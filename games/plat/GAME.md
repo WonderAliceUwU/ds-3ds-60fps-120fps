@@ -1,6 +1,7 @@
 # Pokemon Platinum at 60 fps
 
-Internal ROM name `POKEMON PL`, game ID `CPUE D074D1B3`. Codes in `codes.txt`, tests in `tests/`.
+Internal ROM name `POKEMON PL`, game ID `CPUE D074D1B3`. Codes in `codes.txt` (generated: edit `caves/*.s` and
+`notes/build_codes.py`, then `build_codes.py 2`), tests in `tests/`.
 Source-level names come from the pret decompilation (github.com/pret/pokeplatinum, `src/main.c`,
 `src/system.c`), which matches this ROM (US, CPUE) byte for byte.
 
@@ -187,7 +188,7 @@ More battle addresses (anim script, waits, fades, PokemonAnim): side-session not
 | 0x023DF0F4 | map prop toggle byte (not written by codes) | |
 | 0x023DFB60-0x023DFB7F | battle extra RLIST: sprite managers to redraw on odd steps (not written by codes) | |
 | 0x023DF400-0x023DF41F | battle extra variables: saved presses, snapshot of BFLAG/STEP at step start (not written by codes) | |
-| 0x023DF420-0x023DF937 | `caves/battle.s` (optional extra): fixed entry table 420-44C (444 sdraw, 448 sfree), call30, task, input, pdraw, msprite, WHITE list at the end | see build_battle.py |
+| 0x023DF420-0x023DF937 | `caves/battle.s` (optional extra): fixed entry table 420-44C (444 sdraw, 448 sfree), call30, task, input, pdraw, msprite, WHITE list at the end | see build_codes.py |
 | 0x023DFB00-0x023DFB47 | sprite interpolation variables (not written by codes) | |
 | 0x023DFC00 | overlay patch table of the battle extra (linked from overlay.s, empty for now) | |
 Free: the unallocated top of the ARM9 MAIN arena, 0x023B0ECC-0x023E0000 (arena table at 0x023FFDA0, lo/hi),

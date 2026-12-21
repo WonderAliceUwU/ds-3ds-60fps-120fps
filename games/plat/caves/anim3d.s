@@ -1,5 +1,5 @@
 @ Pokemon Platinum (US), 60 fps: 3D animation clocks whose functions do not push lr.
-@ Assemble:  tools/asm.py asm 023DF200 -f games/plat/caves/anim3d.s
+@ Built at 0x023DF200 by notes/build_codes.py, which defines F (steps per original step) and SH = log2(F).
 @ Entry hooks (8 bytes, Thumb): `ldr rX,[pc,#0]` + `bx rX` + literal = cave address (ARM). The cave runs
 @ the replaced instructions, halves the frame delta r1 when FLAG is set and jumps back with a register
 @ that the function sets later anyway. Uses r12.
@@ -13,7 +13,7 @@ easy3d_update:
     ldr   r12, litFlag
     ldrb  r12, [r12]
     cmp   r12, #0
-    movne r1, r1, asr #1
+    movne r1, r1, asr #SH
     ldr   r4, litE
     bx    r4
 @ 0x023DF228 Simple3D_UpdateAnim 0x02073AC0 (was push {r3-r6} + ldr r3,[r0,#0x10] + ldr r6,[r0,#4] +
@@ -26,7 +26,7 @@ simple3d:
     ldr   r12, litFlag
     ldrb  r12, [r12]
     cmp   r12, #0
-    movne r1, r1, asr #1
+    movne r1, r1, asr #SH
     ldr   r4, litS
     bx    r4
 litFlag: .word 0x023DF0F0

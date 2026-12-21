@@ -1,5 +1,5 @@
 @ Pokemon Platinum (US), 60 fps: patches inside overlay 5 (field map), applied by the gate every step.
-@ Assemble:  tools/asm.py asm 023DF100 -f games/plat/caves/overlay.s   
+@ Built at 0x023DF100 by notes/build_codes.py, which defines F (steps per original step) and SH = log2(F).
 @ AR codes cannot patch overlay code safely (other overlays load at the same addresses), so gate.s
 @ ends with `b ovpatch`: each table entry is patched only while the word at its address is either its
 @ original or its patched value (= overlay 5 is loaded there). Flag-dependent entries are switched back
@@ -16,8 +16,8 @@ tex:
     ldr   r12, litFlag
     ldrb  r12, [r12]
     cmp   r12, #0
-    movne r1, r1, lsl #1
-    orrne r1, r1, #1
+    movne r1, r1, lsl #SH
+    orrne r1, r1, #F-1
     ldrh  r0, [r5, #0x16]
     bx    lr
 

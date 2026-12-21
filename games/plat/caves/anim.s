@@ -1,5 +1,5 @@
 @ Pokemon Platinum (US), 60 fps: animation clocks at the original speed while the gate flag is set.
-@ Assemble:  tools/asm.py asm 023DF060 -f games/plat/caves/anim.s
+@ Built at 0x023DF060 by notes/build_codes.py, which defines F (steps per original step) and SH = log2(F).
 @ Each entry halves the frame delta in r1 (fx32) when FLAG (0x023DF0F0, written by gate.s) is 1, then
 @ runs the two Thumb instructions its blx replaced. Called from Thumb with blx, returns with bx lr.
 @ Uses r12 only.
@@ -8,7 +8,7 @@ sprite:
     ldr   r12, litFlag
     ldrb  r12, [r12]
     cmp   r12, #0
-    movne r1, r1, asr #1
+    movne r1, r1, asr #SH
     adds  r2, r0, #0xec
     bx    lr
 @ 0x023DF078 billboard GetAndAdvanceAnim 0x02021804, site 0x02021806 (was adds r5,r0,#0 + adds r4,r1,#0)
@@ -16,7 +16,7 @@ billboard:
     ldr   r12, litFlag
     ldrb  r12, [r12]
     cmp   r12, #0
-    movne r1, r1, asr #1
+    movne r1, r1, asr #SH
     mov   r5, r0
     mov   r4, r1
     bx    lr
@@ -25,7 +25,7 @@ easy3d:
     ldr   r12, litFlag
     ldrb  r12, [r12]
     cmp   r12, #0
-    movne r1, r1, asr #1
+    movne r1, r1, asr #SH
     mov   r4, r0
     ldr   r0, [r4, #8]
     bx    lr
