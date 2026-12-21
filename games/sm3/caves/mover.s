@@ -1,7 +1,7 @@
 @ Spider-Man 3, 60 fps: make the mover (second integrator at obj+0xB4, update 0x02089748) integrate
 @ the same real-time trajectory at interval 1, plus the two step-rate effects around it.
 @ Assemble:  tools/asm.py asm 023DFC00 -f games/sm3/caves/mover.s   (0x023DFC00-0x023DFD77)
-@ Codes (cave + patch sites) are rebuilt by  games/sm3/notes/build_mover.py
+@ Codes (cave + patch sites) are rebuilt by  games/sm3/notes/build_codes.py
 @ Entry points at fixed offsets (.org) and their patch sites:
 @   A 0x023DFC00  0x02089770 bl (was `mov r7, r0`)
 @   F 0x023DFC30  0x020897E4, 0x020897F0, 0x0208980C, 0x02089818 bl (was `ldr r1, [r5, #0x3c]`)
