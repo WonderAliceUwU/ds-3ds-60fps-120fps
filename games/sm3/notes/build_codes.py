@@ -3,15 +3,20 @@
     .venv/bin/python games/sm3/notes/build_codes.py 2      # 60 fps -> games/sm3/codes.txt
     .venv/bin/python games/sm3/notes/build_codes.py 4      # 120 fps (WideMelon 120) -> games/sm3120/codes.txt
     .venv/bin/python games/sm3/notes/build_codes.py 2 --check   # compare with the codes.txt there, write nothing
+    .venv/bin/python games/sm3/notes/build_codes.py 4 --bench   # tests by game step in DeSmuME, in out/
 
-F = game steps per original step (the original runs 30 fixed steps a second, 2 VBlanks each). The caves
-get F and SH = log2(F) as assembler symbols; the direct patches below are functions of F. Nothing here
-is a precomputed value: write the original one and how it scales (speed / F, acceleration / F^2, step
-count x F).
+F = the most game steps per original step (the original runs 30 fixed steps a second, 2 VBlanks each).
+The caves share one block of free memory and one rate, decided each step by caves/rate.s: n = 1 << SH
+steps per original step. With F = 2 n is 1 (limiter off) or 2; with F = 4 it is also 4 while the emulator
+refreshes at 120 Hz. Everything else reads SH, so nothing here is a precomputed value and patches name
+the cave label they call. When the ROM is there, every patched instruction is checked against it.
 """
 import difflib
-import math
+import glob
+import json
 import os
+import shutil
+import struct
 import sys
 
 ROOT = os.path.abspath(__file__ + "/../../../..")
@@ -19,148 +24,203 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 from asm import assemble  # noqa: E402
 
 CAVES = os.path.join(ROOT, "games", "sm3", "caves")
+ROM = os.path.join(ROOT, "roms", "Spider-Man 3.nds")
+BASE = 0x023DF000   # caves; free area 0x023AA700-0x023DFF00
+VARS = 0x023DEFE0   # their variables (0x20 bytes), never written by the codes
+END = 0x023DFF00
+FILES = ["rate.s", "interval.s", "body.s", "jump.s", "anim.s", "threat.s", "clock.s", "gate30.s", "dodge.s",
+         "mover.s"]
+GETTER = "bl 0x02048BA8"
+DIV, UDIV = "bl 0x0200D81C", "bl 0x0200DA28"
+
+# Durations, x / interval, by function (the two calls are "max(1, x / interval)").
+STEPS = """
+0201F450 0201F46C 02029490 020294AC 02029858 02029874 020298B8 020298D4 02029F68 02029FB0
+0202B9A0 0202B9BC 0202BAC0 0202BADC 0202BDA0 0202BDBC 0202BF34 0202BF50 0202FEEC 0202FF08
+02033120 02033168 020333E4 0203342C 0203F02C 0203F04C 0204057C 0204059C 0204D744 0204D760
+020523C4 020523E0 020613B4 020613D0 020615D0 020615EC 02061674 02061690 0206C840 0206C85C
+0206E5E4 0206E600 0206E944 0206E960 0206EAEC 0206EB08 0206EC50 0206EC6C 0206ED00 0206ED30
+0206FB44 0206FB60 0206FF00 0206FF1C 0206FF68 0206FF84 0206FFB8 0206FFD4 02070028 02070044
+0207051C 02070538 02076340 0207635C 0207E324 0207E354 02080BC8 02080BE4 02083518 02083534
+02083574 02083598 0209B34C 0209B368 0209B41C 0209B438"""
+# The same, but added to the game clock 0x02137224 or compared with it (enemy attack waits, cooldowns,
+# hit stun, the double-tap window 0x02045F00), and at 0x0206F138 a number of animation frames.
+CLOCK = """
+02045F28 02045F44 0201DE1C 0201DE38 0201DE6C 0201DE8C 02026A98 02026AB4 02026AE8 02026B08 02027CAC 02027CC8
+02027D00 02027D1C 020281BC 020281D8 0202829C 020282B8 02028350 0202836C 02029408 02029424
+0202B310 0202B32C 0202F14C 0202F168 02032CD4 02032CF0 0204B5A4 0204B5C0 020520D0 020520EC
+0206E8B0 0206E8CC 0206F27C 0206F2AC"""
+CLOCK_U = "02019F78 02019F94 02019FC4 02019FFC"     # random wait 0x02019F58
 
 
-def cave(base, name):
-    return ("cave", base, name)
+def sites(text, new, was, note=None):
+    out = [(int(a, 16), new, was, None) for a in text.split()]
+    out[0] = out[0][:3] + (note,)
+    return out
 
 
-def asm(addr, template, note=None, value=None):
-    """One patched instruction. "{}" in the template is value(F)."""
-    return ("asm", addr, template, note, value)
-
-
-def word(addr, value, note=None):
-    """One patched data word: value(F)."""
-    return ("word", addr, value, note)
-
-
-def accel(v):       # added to a speed once per step
-    return lambda F: v // (F * F)
-
-
-def steps(n):       # a number of steps
-    return lambda F: n * F
-
-
+# (title, [(address, new instruction or data word, original instruction, note)]). {name} = cave label.
 SECTIONS = [
-    ("""60 fps: limiter interval = 1 VBlank. The game scales its physics by this interval itself
-(getter 0x02048BA8, 142 callers: substep loops, divisions), so nothing else needs rescaling.""", [
-        word(0x02134C70, lambda F: 1),
+    ("""60 fps: limiter interval = 1 VBlank, and the rate of each step (cave source: caves/rate.s).""", [
+        (0x02134C70, 1, None, "limiter interval in VBlanks (2 in the original)"),
+        (0x02048AA0, "bl {rate_update}", "ldrb r0, [r1, #0x10]", "end of the VBlank sync"),
     ]),
-    ("""Jump hold boost (variable jump height): while X is held, vy -= [obj+0x324]*interval each step, while
-counter < limit = c0 + [obj+0x320]/interval (set at takeoff, 0x0206FB74). At 30 the first boost lands
-2 substeps after takeoff; at 60 it would land 1 substep after, so every jump got half a boost extra
-(+15-30 % height). Cave at 0x023DFE00: also require counter >= c0 + 2 (14 boosts of 48 = 7 of 96).""", [
-        cave(0x023DFE00, "jump.s"),
-        asm(0x0206E36C, "bl 0x023DFE00"),
+    ("""Durations and speeds (cave source: caves/interval.s). The game scales itself by the interval
+(getter 0x02048BA8, 142 calls), which cannot say half a tick: each use goes through a helper.""",
+     sites(STEPS, "bl {div_steps}", DIV, "durations in steps")
+     + sites(CLOCK, "bl {div_clock}", DIV, "durations on the 30 Hz game clock: enemy waits and cooldowns, hit stun")
+     + sites(CLOCK_U, "bl {div_clock}", UDIV, "random waits on the game clock (0x02019F58)") + [
+        (0x0201C560, "bl {frames_step}", GETTER, "last animation frames of a move"),
+        (0x02025B54, "bl {frames_step}", GETTER, None),
+        (0x0203E080, "bl {ticks_whole}", GETTER, "path follower"),
+        (0x0206E3A8, "bl {speed_r2_r1_r2}", "mul r2, r1, r2", "jump boost per step"),
+        (0x0201A580, "bl {speed_r1_r2_r3}", "mul r1, r2, r3", "script variables read as ticks"),
+        (0x0201A5C0, "bl {speed_r1_r2_r3}", "mul r1, r2, r3", None),
+     ]),
+    ("""Movement (cave source: caves/body.s): the physics body moves half a tick per step at 120.""", [
+        (0x020933F8, "b {body_step}", "push {r3, r4, r5, r6, r7, r8, sb, lr}", None),
     ]),
-    ("""Combat and touch at the original 30 Hz (cave source: caves/gate30.s). The touch gesture manager
-(0x02045708: stroke tracker 0x0204900C with per-sample speed threshold, 3-sample grace, smoothing,
-hold counter) runs per game step, so at 60 short swipes passed and slow ones failed. The
-character push-apart 0x02087F98 (ends the punch lunge and starts the knockback) is checked per step,
-so at 60 the lunge stopped one substep earlier (+382 instead of +666). Gameplay only (limiter
-enable set): touch sample on even steps, gesture manager on odd steps, player push-apart on even
-steps, other characters' push-apart on odd steps.""", [
-        cave(0x023DFE1C, "gate30.s"),
-        asm(0x02087FA0, "bl 0x023DFE1C"),
-        asm(0x02045708, "b 0x023DFE7C"),
-        asm(0x020488A4, "bl 0x023DFEA4"),
+    ("""Camera (cave source: caves/interval.s): smoothing, look speed and acceleration.""", [
+        (0x0203FA50, "bl {smooth_r5}", GETTER, "smoothing loops, by the register of their factor"),
+        (0x020409F0, "bl {smooth_r5}", GETTER, None),
+        (0x0203FDD4, "bl {smooth_r6}", GETTER, None),
+        (0x020407B4, "bl {smooth_r6}", GETTER, None),
+        (0x020417D8, "bl {smooth_r6}", GETTER, None),
+        (0x0204186C, "bl {smooth_r6}", GETTER, None),
+        (0x020418F4, "bl {smooth_r6}", GETTER, None),
+        (0x0204260C, "bl {smooth_r6}", GETTER, None),
+        (0x0204267C, "bl {smooth_r6}", GETTER, None),
+        (0x0204001C, "bl {smooth_r4}", GETTER, None),
+        (0x020400E4, "bl {smooth_r4}", GETTER, None),
+        (0x02040758, "bl {smooth_r8}", GETTER, None),
+        (0x0203F6A4, "bl {speed_r0_r1_r0}", "mul r0, r1, r0", "look speed"),
+        (0x0203F6E0, "bl {accel_r1_r3_r0}", "mul r1, r3, r0", "look acceleration"),
     ]),
-    ("""Dodge (player state 480): its move object (vtable 0x0211C630, mover 0x02094134) gets accel
-[0x020CC668](800)*interval, applied once per step: it needs interval^2 (1600 at 30 = 400 at 60), so at
-60 the dodge arc ended early. Readers of 0x020CC668: 0x0207FDA4, 0x02080754 only.""", [
-        word(0x020CC668, accel(1600)),
-        """Dodge wind-up: the move object is created after counter [player+0x2DC] reaches 3 steps
-(0x02076F50 cmp r0,#3); 6 steps at 60.""",
-        asm(0x02076F50, "cmp r0, #{}", value=steps(3)),
+    ("""Jump height (cave source: caves/jump.s): the hold boost starts one original step after takeoff.""", [
+        (0x0206E36C, "bl {boost_window}", "ldr r1, [r7, #0x2c4]", None),
     ]),
-    ("""Animations at the original speed (cave source: caves/anim.s, 0x023DFB00-0x023DFB27). The per-step
-animation update 0x0205BA94 advances every animated object by 4 quarter frames (1 frame) per step with
-no interval scaling, so at 60 all animations, and every state that ends on an animation event (web-pull
-wind-up 479, ...), ran at 2x. With the 60 fps code on (interval 1, limiter enabled) advance 2 per step.""", [
-        cave(0x023DFB00, "anim.s"),
-        asm(0x0205BA98, "b 0x023DFB00", "jump from the update wrapper (was mov r1,#4)"),
+    ("""Combat and touch at the original 30 Hz (cave source: caves/gate30.s): gestures are judged per
+sample and the character push-apart per step.""", [
+        (0x02087FA0, "bl {push_gate}", "ldrb r0, [r4, #0x21]", "push-apart"),
+        (0x02045708, "b {gest_gate}", "push {r3, r4, lr}", "gesture manager"),
+        (0x020488A4, "bl {input_gate}", "bl 0x020486EC", "touch sample"),
     ]),
-    ("""Mission threat meter at the original speed (cave source: caves/threat.s, 0x023DFB30-0x023DFB6B).
-Threat sources (update 0x020981D0) add 5 to the meter every 31 steps with a per-step countdown that
-ignores the interval, so at 60 the meter filled twice as fast (first mission failed at ~45 s).
-With the 60 fps code on, the countdown and its tick only run on even steps (62 steps per tick).""", [
-        cave(0x023DFB30, "threat.s"),
-        asm(0x0209822C, "bl 0x023DFB30", "before the countdown in 0x020981D0 (was cmp r0,#0)"),
+    ("""Dodge (cave sources: caves/dodge.s, caves/interval.s): wind-up and acceleration.""", [
+        (0x02076F50, "bl {dodge_windup}", "cmp r0, #3", "wind-up steps"),
+        (0x0207FDAC, "bl {accel_r1_r2_r3}", "mul r1, r2, r3", "acceleration of the move object"),
+        (0x0208075C, "bl {accel_r1_r2_r3}", "mul r1, r2, r3", None),
+        (0x0208088C, "bl {accel_r1_r2_r3}", "mul r1, r2, r3", None),
+        (0x02080AA4, "bl {accel_r1_r2_r3}", "mul r1, r2, r3", None),
+        (0x02080DA8, "bl {accel_r1_r2_r3}", "mul r1, r2, r3", None),
     ]),
-    ("""Game clock at 30 Hz (cave source: caves/clock.s, 0x023DFB70-0x023DFBAB).
-0x02137224 is a step clock used as "now" for timestamp windows by 70+ functions (e.g. the wall
-double-tap Up jump, window 7 steps). It advanced every step, so at 60 those windows were half as
-long. With the 60 fps code on it only advances on even steps.""", [
-        cave(0x023DFB70, "clock.s"),
-        asm(0x0204D54C, "bl 0x023DFB70", "clock increment in the world update 0x0204D52C (was add r2,r2,#1)"),
+    ("""Animations at the original speed (cave source: caves/anim.s).""", [
+        (0x0205BA98, "b {anim_step}", "mov r1, #4", None),
     ]),
-    ("""Mover at 60 (cave source: caves/mover.s, 0x023DFC00-0x023DFD33, codes from notes/build_mover.py).
-Launched, juggled, pulled and retrieved characters move with a second integrator (obj+0xB4, update
-0x02089748) that runs once per step with a time factor f = [m+0x3C] and no interval scaling, so at 60
-the whole arc (rise, apex slow motion, fall, bounce, slide) played at 2x. Only with the 60 fps code on
-(interval 1 and limiter enabled; cutscenes untouched): f is halved in the ramp and position step, so
-gravity and per-step requests give the same v(t) and x(t); one-shot impulses (launch, hit/pull,
-landing bounce) are doubled to keep their velocity change; the two continuous requests (ground
-friction, edge damping) are halved back; the apex hang countdown and its f -= 10 ramp (0x02022EB4)
-run on even steps; the floor query box of movers reaches 0x28 lower, because a grounded mover sinks
-only 19 per step at 60 and the floor was found every other step (half friction); the player's attack
-hit check (0x0207C50C) runs on even steps, because at 60 it saw the lunge after one substep and the
-launch hit one 30-fps step early (thug launched before its second push-apart).""", [
-        cave(0x023DFC00, "mover.s"),
-        asm(0x02089770, "bl 0x023DFC00", "A: double the requests (was mov r7,r0)"),
-        asm(0x020897E4, "bl 0x023DFC30", "F: f/2 in the x ramp (was ldr r1,[r5,#0x3c])"),
-        asm(0x020897F0, "bl 0x023DFC30", "F: f/2 in the x position step"),
-        asm(0x0208980C, "bl 0x023DFC30", "F: f/2 in the y ramp"),
-        asm(0x02089818, "bl 0x023DFC30", "F: f/2 in the y position step"),
-        asm(0x0208A328, "bl 0x023DFC58", "H: half ground friction request (was bl 0x02089850)"),
-        asm(0x0208A428, "bl 0x023DFC58", "H: half edge damping request (was bl 0x02089850)"),
-        asm(0x0202300C, "bl 0x023DFC80", "T: apex hang countdown on even steps (was sub r0,r0,#1)"),
-        asm(0x0207C518, "bl 0x023DFCC0", "P: player attack hit check on even steps (was bl 0x02070A38)"),
-        asm(0x0208981C, "bl 0x023DFD40", "Y: gravity term in the y position step (was ldr r0,[r5,#0x24])"),
-        asm(0x0208AF78, "bl 0x023DFD00", "S: floor query box +0x28 down for movers (was str ip,[sp,#0x10])"),
+    ("""Mission threat meter at the original speed (cave source: caves/threat.s).""", [
+        (0x0209822C, "bl {threat_gate}", "cmp r0, #0", None),
+    ]),
+    ("""Game clock at 30 Hz (cave source: caves/clock.s): timing windows of 70+ functions.""", [
+        (0x0204D54C, "bl {clock_step}", "add r2, r2, #1", None),
+    ]),
+    ("""Launched and pulled characters (cave source: caves/mover.s).""", [
+        (0x02089770, "bl {requests}", "mov r7, r0", "impulses"),
+        (0x020897E4, "bl {time_factor}", "ldr r1, [r5, #0x3c]", "x ramp and position, y ramp and position"),
+        (0x020897F0, "bl {time_factor}", "ldr r1, [r5, #0x3c]", None),
+        (0x0208980C, "bl {time_factor}", "ldr r1, [r5, #0x3c]", None),
+        (0x02089818, "bl {time_factor}", "ldr r1, [r5, #0x3c]", None),
+        (0x0208981C, "bl {grav_pos}", "ldr r0, [r5, #0x24]", "gravity term of the y position"),
+        (0x0208A328, "bl {continuous}", "bl 0x02089850", "ground friction"),
+        (0x0208A428, "bl {continuous}", "bl 0x02089850", "edge damping"),
+        (0x0202300C, "bl {hang_gate}", "sub r0, r0, #1", "apex hang"),
+        (0x0207C518, "bl {hit_gate}", "bl 0x02070A38", "player attack hit check"),
+        (0x0208AF78, "bl {floor_box}", "str ip, [sp, #0x10]", "floor query box"),
     ]),
 ]
 
-HEADER = """\
+HEADER = {
+    2: """\
 # Action Replay codes for this game: "ADDRESS VALUE" in hex, one per line.
 # Single source of truth: the XML is built from here with  tools/codes.py xml games/<game>
-# Group with "## Title" and comment each code with its reason.
-"""
+# Generated by notes/build_codes.py 2 from caves/*.s and its patch list: edit those, then rebuild.
+""",
+    4: """\
+# Action Replay codes for this game: "ADDRESS VALUE" in hex, one per line.
+# Single source of truth: the XML is built from here with  tools/codes.py xml games/<game>
+# Generated by games/sm3/notes/build_codes.py 4 from games/sm3/caves/*.s and its patch list: edit
+# those, then rebuild. 120 fps in WideMelon 120 (the caves ask for 120 Hz, register 0x04FFFA80);
+# 60 fps where that register does not exist.
+"""}
 
 
-def lines_of(item, F):
-    if item[0] == "cave":
-        _, base, name = item
-        src = f".equ F, {F}\n.equ SH, {int(math.log2(F))}\n" + open(os.path.join(CAVES, name)).read()
-        # zero words are padding (.org): the cave area is zero already
-        return [f"{a:08X} {v:08X}" for a, v in assemble(base, src) if v]
-    if item[0] == "word":
-        _, addr, value, note = item
-        out = [f"{addr:08X} {value(F) & 0xFFFFFFFF:08X}"]
-    else:
-        _, addr, template, note, value = item
-        (_, w), = assemble(addr, template.format(value(F)) if value else template)
-        out = [f"{addr:08X} {w:08X}"]
-    return ([f"# {note}"] if note else []) + out
+def block(F, bench=0):
+    """The caves as one block: ([(address, word)], {label: address})."""
+    src = f".equ F, {F}\n.equ BENCH, {bench}\n.equ VARS, {VARS:#x}\n" + "\n".join(open(os.path.join(CAVES, f)).read() for f in FILES)
+    names = sorted({n for _, items in SECTIONS for _, new, _, _ in items if isinstance(new, str)
+                    for n in [new[new.find("{") + 1:new.find("}")]] if "{" in new})
+    words = assemble(BASE, src + "\n.align 2\n" + "\n".join(f".word {n}" for n in names))
+    table = words[-len(names):]
+    return words[:-len(names)], {n: v for n, (_, v) in zip(names, table)}
 
 
-def render(F):
-    out = [HEADER]
+def verify():
+    """Every site must hold the instruction the list says."""
+    if not os.path.exists(ROM):
+        print("no ROM: original instructions not checked")
+        return
+    rom = open(ROM, "rb").read()
+    off, _, base, size = struct.unpack_from("<4I", rom, 0x20)
+    for _, items in SECTIONS:
+        for addr, _, was, _ in items:
+            if was:
+                (_, w), = assemble(addr, was)
+                got, = struct.unpack_from("<I", rom, off + addr - base)
+                if w != got:
+                    raise SystemExit(f"{addr:08X}: expected {was} ({w:08X}), the ROM has {got:08X}")
+
+
+def render(F, bench=0):
+    words, labels = block(F, bench)
+    if words[-1][0] >= END:
+        raise SystemExit("the caves do not fit")
+    seen = {}
+    # one assembly for all sites is much faster than one each
+    todo = [(a, new.format(**{k: hex(v) for k, v in labels.items()})) for _, items in SECTIONS
+            for a, new, _, _ in items if isinstance(new, str)]
+    for a, text in todo:
+        op, target = text.split()
+        seen[a] = {"bl": 0xEB000000, "b": 0xEA000000}[op] | (int(target, 16) - a - 8 >> 2) & 0xFFFFFF
+    assert len(seen) == len(todo), "two patches write the same address"
+    out = [HEADER[F], f"## Caves: {', '.join('caves/' + f for f in FILES)}"]
+    # zero words are left out: the area is zero already
+    out += [f"{a:08X} {v:08X}" for a, v in words if v]
     for title, items in SECTIONS:
-        out += ["## " + t for t in title.strip().split("\n")]
-        for it in items:
-            if isinstance(it, str):
-                out += ["## " + t for t in it.strip().split("\n")]
-            else:
-                out += lines_of(it, F)
-        out.append("")
-    return "\n".join(out).rstrip("\n") + "\n"
+        out += [""] + ["## " + t for t in title.split("\n")]
+        for a, new, was, note in items:
+            out += [f"# {note}"] if note else []
+            out.append(f"{a:08X} {(seen[a] if a in seen else new):08X}" + (f"   # was {was}" if was else ""))
+    return "\n".join(out) + "\n"
 
 
 def code_lines(text):
     return [c.upper() for c in (raw.split("#", 1)[0].strip() for raw in text.splitlines()) if c]
+
+
+def make_bench(F):
+    """out/sm3bench<F>/: the tests of games/sm3 at factor F for tools/test.py. DeSmuME always refreshes at
+    60 Hz and has no speed register, so the 120 build is made to run its 4 steps regardless."""
+    src, out = os.path.join(ROOT, "games", "sm3"), os.path.join(ROOT, "out", f"sm3bench{F}")
+    os.makedirs(os.path.join(out, "tests"), exist_ok=True)
+    open(os.path.join(out, "codes.txt"), "w").write(render(F, 1))
+    shutil.copy(os.path.join(src, "game.json"), out)
+    if not os.path.exists(os.path.join(out, "states")):
+        os.symlink(os.path.join(src, "states"), os.path.join(out, "states"))
+    for path in glob.glob(os.path.join(src, "tests", "*.json")):
+        spec = json.load(open(path))
+        if spec.get("axis") == "steps":
+            spec["frames"] = spec["frames"] * F // 2
+            spec["factor"] = F
+        json.dump(spec, open(os.path.join(out, "tests", os.path.basename(path)), "w"), indent=2)
+    print(f"tools/test.py {os.path.relpath(out, ROOT)}/tests/<test>.json")
 
 
 def main():
@@ -168,13 +228,16 @@ def main():
     if F not in (2, 4):
         raise SystemExit("factor must be 2 or 4")
     out = os.path.join(ROOT, "games", "sm3" if F == 2 else "sm3120", "codes.txt")
+    verify()
+    if "--bench" in sys.argv:
+        make_bench(F)
+        return
     text = render(F)
     n = len(code_lines(text))
     if "--check" in sys.argv:
         old = open(out).read()
         same = code_lines(old) == code_lines(text)
-        print(f"factor {F}: {n} codes, {'IDENTICAL to' if same else 'DIFFERENT from'} {os.path.relpath(out, ROOT)}"
-              + (" (comments too)" if old == text else ""))
+        print(f"factor {F}: {n} codes, {'IDENTICAL to' if same else 'DIFFERENT from'} {os.path.relpath(out, ROOT)}")
         if not same:
             print("\n".join(difflib.unified_diff(code_lines(old), code_lines(text), "current", "built", lineterm="", n=0)))
             raise SystemExit(1)
