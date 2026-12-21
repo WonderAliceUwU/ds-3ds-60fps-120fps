@@ -12,6 +12,7 @@ export the public per-game cheat files.
      "status": "done" | "wip", "summary": "one line for players",
      "completion": 85,                    # optional: % done, shown in the README table
      "known_issues": ["optional", "list"],
+     "status_text": "optional: replaces the generic status line on the public page",
      "guard": ["02000DF8", "F0096325"],   # optional, see below
      "blocks": true}                      # optional: deliver runs of writes as block writes (type E)
 
@@ -314,11 +315,11 @@ def render_md(short: str, g: dict, groups) -> str:
     chunks = chunked(codes, g.get("guard"), g.get("blocks", False))
     status = g.get("status", "wip")
     title = public_title(g)
-    out = [f"<!-- {GENERATED.format(short=short)} -->", f"# {title}: 60 fps", ""]
+    out = [f"<!-- {GENERATED.format(short=short)} -->", f"# {title}: {g.get('folder', '60 FPS').lower()}", ""]
     if g.get("summary"):
         out += [g["summary"], ""]
     out += [
-        f"- **Status:** {STATUS.get(status, status)}",
+        f"- **Status:** {g.get('status_text') or STATUS.get(status, status)}",
         *([f"- **Completion:** {g['completion']}%"] if "completion" in g else []),
         f"- **Game ID:** `{g['gameid']}`",
         f"- **Codes:** {len(codes)} lines in {len(chunks)} part{'s' if len(chunks) > 1 else ''}",
@@ -360,7 +361,7 @@ def render_md(short: str, g: dict, groups) -> str:
 def render_xml(short: str, g: dict, codes: List[Code], extras=()) -> str:
     folder = build_folder(codes, g.get("folder", "60 FPS"), extras, g.get("guard"), g.get("blocks", False))
     return (f"<?xml version='1.0' encoding='UTF-8'?>\n<!-- {GENERATED.format(short=short)} -->\n"
-            f"<codelist>\n  <name>{escape(public_title(g))} 60 fps</name>\n  <game>\n"
+            f"<codelist>\n  <name>{escape(public_title(g))} {g.get('folder', '60 FPS').lower()}</name>\n  <game>\n"
             f"    <name>{escape(g['name'])}</name>\n    <gameid>{g['gameid']}</gameid>\n"
             f"{folder}\n  </game>\n</codelist>\n")
 

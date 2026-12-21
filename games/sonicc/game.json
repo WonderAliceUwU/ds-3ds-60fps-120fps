@@ -1,0 +1,18 @@
+{
+  "name": "Sonic Chronicles - The Dark Brotherhood",
+  "rom": "roms/Sonic Chronicles - The Dark Brotherhood.nds",
+  "gameid": "YWSE ACB0DF12",
+  "folder": "120 FPS",
+  "status": "wip",
+  "status_text": "Work in progress: measured on a computer with WideMelon 120's core, not checked on a device yet",
+  "summary": "Runs the game at 120 fps in WideMelon 120 (the game already adapts to any frame rate). No effect in other emulators.",
+  "completion": 40,
+  "known_issues": [
+    "Only the start of the game (Green Hill field) has been measured, on a computer. Battles and the rest are not checked yet."
+  ],
+  "guard": [
+    "020D96FC",
+    "2001B508"
+  ],
+  "blocks": true
+}

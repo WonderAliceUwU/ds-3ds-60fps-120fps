@@ -1,0 +1,14 @@
+# Action Replay codes for this game: "ADDRESS VALUE" in hex, one per line.
+# Single source of truth: the XML is built from here with  tools/codes.py xml games/<game>
+# Group with "## Title" and comment each code with its reason.
+
+## 120 fps in WideMelon 120 (cave source: caves/refresh.s). The game has no frame limiter: it waits one
+## VBlank per step and moves everything by the real time between steps, so it only needs a 120 Hz display.
+## The cave makes every step ask WideMelon 120 for it (register 0x04FFFA80 = 2). Other emulators ignore it.
+# Cave: ask for 120 Hz, then the two replaced instructions.
+023DB000 21024802
+023DB004 20016001
+023DB008 47702101
+023DB00C 04FFFA80
+# OS_WaitVBlankIntr: movs r0,#1 / adds r1,r0,#0  ->  bl 0x023DB000 (Thumb)
+020D9704 FC7CF301
