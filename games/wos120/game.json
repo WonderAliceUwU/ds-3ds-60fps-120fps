@@ -1,0 +1,20 @@
+{
+  "name": "Spider-Man - Web of Shadows (USA)",
+  "public_name": "Spider-Man - Web of Shadows (USA) for WideMelon 120",
+  "rom": "roms/Spider-Man - Web of Shadows.nds",
+  "gameid": "CS5E 87DEB62E",
+  "folder": "120 FPS",
+  "status": "wip",
+  "status_text": "Work in progress: measured on a computer with WideMelon 120's core, not checked on a device yet",
+  "completion": 60,
+  "summary": "Runs the game at 120 fps in WideMelon 120 instead of 30, with physics, enemies and timers rescaled so it plays at the original speed. Built from the same sources as the 60 fps code. Only for WideMelon 120: in other emulators use the 60 FPS code.",
+  "known_issues": [
+    "Only for WideMelon 120: in other emulators the game would run at half speed. Use the 60 FPS code there.",
+    "Measured on a computer only (WideMelon 120's core and DeSmuME), not played on a device yet.",
+    "Wall jump with a short press goes lower than in the original (as with the 60 FPS code).",
+    "In the opening scene the shadows that cross the screen move about 4 times too fast.",
+    "Jumps from the ground go about 5% higher; enemies start their jumps a little early; a thrown crate leaves the hands about 1/40 s early.",
+    "Web swings go higher than in the original (as with the 60 FPS code). Other enemy types, combat and some animations are not reviewed."
+  ],
+  "blocks": true
+}

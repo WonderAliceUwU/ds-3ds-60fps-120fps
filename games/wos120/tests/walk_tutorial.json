@@ -1,0 +1,32 @@
+{
+ "description": "120 fps version of games/wos/tests (factor 4, frames x2 so the patch covers the same game time). walk right for 45 steps up to the tutorial wall: same trajectory per game step",
+ "state": "../wos/states/nav.dst",
+ "frames": 300,
+ "inputs": [
+  [
+   5,
+   45,
+   "RIGHT"
+  ]
+ ],
+ "watch": {
+  "x": [
+   "022A4EA0",
+   "s32"
+  ]
+ },
+ "relative": [
+  "x"
+ ],
+ "count": {
+  "limiter": "020067BC"
+ },
+ "counter": "02296248",
+ "axis": "steps",
+ "inputs_in_steps": true,
+ "every": 8,
+ "screenshots": [
+  100
+ ],
+ "factor": 4
+}

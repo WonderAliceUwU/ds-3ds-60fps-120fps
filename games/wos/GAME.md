@@ -38,6 +38,11 @@ Mac workshop.
   its original value). `build_codes.py 2` writes `codes.txt`; `--check` compares. At F = 2 the codes
   are identical to the delivered ones. Do not edit `codes.txt` by hand any more.
 
+- 2026-12-21: 120 fps version for WideMelon 120 built from the same sources at F = 4: `games/wos120/`
+  (folder "120 FPS"). It found three enemy values the 60 fps code never scaled (still unscaled
+  here, see "To do"): the enemy speed ramp `0x0209ED18`/`0x0209ED60`, the ground friction
+  `0x020742C4` (vx / 2 per step) and the enemy walk speed after landing (`0x020986DC`).
+
 ## States
 | State | What it is |
 |---|---|
@@ -110,5 +115,16 @@ States 1, 2, 7, 9 and 10 from the history were DeSmuME-on-Windows states and are
     floors): halving it made the floor ramp /8. Check how a table value is used (multiply + `lsr #12`)
     before scaling it.
 
+12. **A step limit can overflow its counter.** `cmp r0,#N` after `ldrb/strb` counts in a byte: x2 of
+    100 fits, x4 does not (the yoyo hang never ended at 120). Check the counter's width before
+    scaling a limit.
+13. **A cave that works by coincidence breaks at another factor.** The enemy chase cave halves vx
+    only when it is exactly +-4096; at 60 the unscaled ramp lands on 4096 every step, at 120 it does
+    not. Scale the source (the ramp) rather than recognise its output.
+
 ## To do
 - See section 6 of `notes/windows_history.md`.
+- Enemies at 60: brake twice as fast (friction `0x020742C4`) and walk twice as fast after landing
+  (`0x020986DC`); the enemy ramp `0x0209ED18` is unscaled (only the chase reaching 4096 is caught).
+  The 120 fps build fixes them in `caves/only120.s`; porting them to F = 2 changes the code the
+  player has checked, so it needs a Retroid round.

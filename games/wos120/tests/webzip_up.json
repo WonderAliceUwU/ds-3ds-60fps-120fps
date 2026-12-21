@@ -1,0 +1,40 @@
+{
+ "description": "120 fps version of games/wos/tests (factor 4, frames x2 so the patch covers the same game time). web zip up (player state 3 of round 3): short jump (B 2 steps), then hold UP+A: Spider-Man shoots a web upward and travels along it; watch hero x, y",
+ "state": "../wos/states/wallrun.dst",
+ "frames": 480,
+ "inputs": [
+  [
+   2,
+   2,
+   "B"
+  ],
+  [
+   6,
+   100,
+   "UP+A"
+  ]
+ ],
+ "watch": {
+  "x": [
+   "022A4EA0",
+   "s32"
+  ],
+  "y": [
+   "022A4EA4",
+   "s32"
+  ]
+ },
+ "relative": [
+  "x",
+  "y"
+ ],
+ "count": {
+  "limiter": "020067BC"
+ },
+ "counter": "02296248",
+ "axis": "steps",
+ "inputs_in_steps": true,
+ "every": 6,
+ "screenshots": [],
+ "factor": 4
+}

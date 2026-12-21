@@ -1,0 +1,22 @@
+{
+ "description": "120 fps version of games/wos/tests (factor 4, frames x2 so the patch covers the same game time). intro after the opening comic (cold boot from title.dst): Spider-Man drops on his web and hangs; watch the camera controller value (object 0x022B25B4 +0x128, closes in from -163840 to 0)",
+ "state": "../wos/states/intro.dst",
+ "frames": 960,
+ "inputs": [],
+ "watch": {
+  "cam": [
+   "022B26DC",
+   "s32"
+  ]
+ },
+ "count": {
+  "limiter": "020067BC"
+ },
+ "counter": "02296248",
+ "axis": "steps",
+ "inputs_in_steps": true,
+ "every": 6,
+ "screenshots": [],
+ "tolerance": 0.25,
+ "factor": 4
+}

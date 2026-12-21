@@ -34,6 +34,7 @@ CAVE_FILES = [
     (0x02370500, "timers.s", (2, 4)),
     (0x02370600, "chase.s", (2, 4)),
     (0x02370640, "minigame.s", (2,)),  # unused, kept only so the 60 fps codes stay as delivered
+    (0x02370880, "only120.s", (4,)),
     (0x023706A0, "air.s", (2, 4)),
     (0x023706AC, "limiter.s", (2, 4)),
     (0x02370740, "backjump.s", (2, 4)),
@@ -61,6 +62,8 @@ def cave(base, name, F):
 #   "accel"                 / F^2 (gravity, drag, accelerations added every step)
 #   "same"                  written with the original value (an old change undone; harmless)
 #   ("value", f)            f(F) directly (special cases, see the note)
+# Optional 5th item: {"v60": value at F = 2 when the delivered 60 fps code rounded otherwise},
+# {"only": F} for a patch that exists only at that factor.
 def steps(n):            # a step count n that the 60 fps patch doubled: n x F
     return lambda F: n * F
 
@@ -91,6 +94,7 @@ PATCHES = [
     (0x02070A6C, 0xE1A05001, ("hook", "bl 0x02370600"), "enemy chase speed / F (caves/chase.s)"),
     (0x0207325C, 0xE1DD16D8, ("hook", "bl 0x02370860"), "smooth-move routine 0x02073098: n steps x F (caves/lerp.s)"),
     (0x02073278, 0xE1DD06D8, ("hook", "bl 0x02370870"), "smooth-move routine 0x02073098: n steps x F, twin"),
+    (0x020742C4, 0xE5900000, ("hook", "bl 0x02370990"), "ground friction vx / 2 per step -> vx * 2^(-1/F) (caves/only120.s)", {"only": 4}),
     (0x02075A8C, 0xE2400001, ("hook", "bl 0x023707C0"), "camera track node duration: count one step in F (caves/enemy.s)"),
     (0x0207D534, 0xE5920000, ("hook", "bl 0x02370780"), "camera controller accel A / F^2 (caves/camera.s)"),
     (0x0207D544, 0xE59700A0, ("hook", "bl 0x02370760"), "camera controller gain B / F"),
@@ -101,6 +105,9 @@ PATCHES = [
     (0x0209201C, 0xE2400001, ("hook", "bl 0x023707C0"), "enemy AI countdown brain+0x7C, second site"),
     (0x02092134, 0xE2400001, ("hook", "bl 0x023707C0"), "enemy AI countdown brain+0x7C, third site"),
     (0x02093BBC, 0x00000399, "accel", "gravity literal 921"),
+    (0x020986DC, 0xE5910024, ("hook", "bl 0x023709C0"), "enemy walk speed after landing / F (caves/only120.s)", {"only": 4}),
+    (0x0209ED18, 0xE5903044, ("hook", "b 0x023708A0"), "enemy ramp vx: target / F, step / F^2 (caves/only120.s)", {"only": 4}),
+    (0x0209ED60, 0xE5903044, ("hook", "b 0x02370920"), "enemy ramp vy: target / F, step / F^2 (caves/only120.s)", {"only": 4}),
     (0x02094D54, 0xE5810018, ("hook", "bl 0x02370440"), "enemy knockback vx / F (caves/knockback.s)"),
     (0x02094D5C, 0xE581001C, ("hook", "bl 0x02370450"), "enemy knockback vy / F"),
     (0x02098314, 0xE5911024, ("hook", "bl 0x023707B0"), "enemy jump impulse / F (caves/enemy.s)"),
@@ -128,7 +135,8 @@ PATCHES = [
     (0x020C9BE8, 0xE1520003, ("asm", "cmp r2, r3, asr #{}", SH), "air control: compare with max air speed T+0x3C / F"),
     (0x020C9C44, 0xE1520003, ("asm", "cmp r2, r3, asr #{}", SH), "air control: same compare, twin"),
     (0x020CE2A8, 0xE3500019, ("asm", "cmp r0, #{}", steps(25)), "web-move state machine: timer 25 steps"),
-    (0x020CE6B0, 0xE3500064, ("asm", "cmp r0, #{}", steps(100)), "web moves: hang before the yoyo, 100 steps"),
+    (0x020CE6A4, 0xE2801001, ("hook", "bl 0x02370880"), "web moves: hang counter +0x88 counts one step in F/2 (caves/only120.s)", {"only": 4}),
+    (0x020CE6B0, 0xE3500064, ("asm", "cmp r0, #{}", lambda F: 200), "web moves: hang before the yoyo, 100 steps: 200 (byte counter: 400 does not fit, so at F = 4 it counts every other step)"),
     (0x020CE82C, 0xE3500019, ("asm", "cmp r0, #{}", steps(25)), "web moves: timer 25 steps"),
     (0x020CEC8C, 0xE3500014, ("asm", "cmp r0, #{}", steps(20)), "web moves: timer 20 steps"),
     (0x020CEF5C, 0xE350002D, ("asm", "cmp r0, #{}", steps(45)), "web moves: timer 45 steps"),
@@ -160,9 +168,9 @@ PATCHES = [
     (T + 0x94, 0x2800, "speed", "T+0x94 epic jump impulse"),
     (T + 0x98, 0x0266, "speed", "T+0x98 air-control ramp step (CA divides by F again)"),
     (T + 0x9C, 0x0333, "speed", "T+0x9C run/walk ramp step (CA divides by F again)"),
-    (T + 0xBC, 0x0999, "speed", "T+0xBC speed", {2: 0x4CC}),
+    (T + 0xBC, 0x0999, "speed", "T+0xBC speed", {"v60": 0x4CC}),
     (T + 0xD4, 0x1000, "speed", "T+0xD4 first swing impulse (x2 at 0x020C0C3C)"),
-    (T + 0x110, 0x3333, "speed", "T+0x110 speed", {2: 0x1999}),
+    (T + 0x110, 0x3333, "speed", "T+0x110 speed", {"v60": 0x1999}),
     (T + 0x150, 0x0666, "speed", "T+0x150 speed"),
     (T + 0x154, 0x1800, "speed", "T+0x154 speed"),
     (T + 0x158, 0x0333, "speed", "T+0x158 skid/brake ramp step (CA divides by F again)"),
@@ -179,7 +187,7 @@ PATCHES = [
     (T + 0x294, 0x3800, "speed", "T+0x294 speed"),
     (T + 0x298, 0xFFFFC800, "speed", "T+0x298 speed (negative)"),
     # Thrown props parameter row 0x02139798 (crates)
-    (0x021397BC, 0x039A, "accel", "thrown prop gravity (row+0x24)", {2: 0xE6}),
+    (0x021397BC, 0x039A, "accel", "thrown prop gravity (row+0x24)", {"v60": 0xE6}),
     (0x021397C4, 0x007B, "accel", "thrown prop drag (row+0x2C)"),
     (0x0213CA94, 0x0333, "speed", "skid/brake related ramp step"),
 ]
@@ -200,7 +208,10 @@ def build(F):
             codes += cave(base, name, F)
     for entry in PATCHES:
         addr, orig, kind, what = entry[:4]
-        v60 = entry[4] if len(entry) > 4 else {}
+        opt = entry[4] if len(entry) > 4 else {}
+        if opt.get("only", F) != F:
+            continue
+        v60 = {2: opt["v60"]} if "v60" in opt else {}
         if kind in ("speed", "accel"):
             d = F if kind == "speed" else F * F
             exact = s32(orig) / d

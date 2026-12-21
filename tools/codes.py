@@ -13,6 +13,7 @@ export the public per-game cheat files.
      "completion": 85,                    # optional: % done, shown in the README table
      "known_issues": ["optional", "list"],
      "status_text": "optional: replaces the generic status line on the public page",
+     "public_name": "optional: title of the public page, for a 2nd code set of a game (e.g. 120 fps)",
      "guard": ["02000DF8", "F0096325"],   # optional, see below
      "blocks": true}                      # optional: deliver runs of writes as block writes (type E)
 
@@ -297,8 +298,9 @@ STATUS_SHORT = {"done": "Done", "wip": "Work in progress"}
 
 
 def public_title(g: dict) -> str:
-    """Clean game title with region, e.g. "Spider-Man 3 (USA)"."""
-    name = g["name"].strip()
+    """Clean game title with region, e.g. "Spider-Man 3 (USA)". game.json "public_name" overrides it
+    (a second code set for the same game, e.g. a 120 fps one, needs its own public page)."""
+    name = g.get("public_name", g["name"]).strip()
     region = REGIONS.get(g["gameid"][3:4])
     if "(" in name or not region:
         return name
