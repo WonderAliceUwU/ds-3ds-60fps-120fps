@@ -32,6 +32,12 @@ Mac workshop.
   been halved like a speed: back to 0x800. Jump already matched. `melon_import.py` handles states
   saved in the OS idle thread.
 
+- 2026-12-21: the codes are now built from commented sources: `caves/*.s` (every cave, with F =
+  steps per original step as an assembler symbol) and the patch list in `notes/build_codes.py`
+  (each of the 73 direct patches classified as speed, acceleration, step limit, hook or other, with
+  its original value). `build_codes.py 2` writes `codes.txt`; `--check` compares. At F = 2 the codes
+  are identical to the delivered ones. Do not edit `codes.txt` by hand any more.
+
 ## States
 | State | What it is |
 |---|---|

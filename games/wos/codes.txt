@@ -1,253 +1,258 @@
-020067BC EB0DA7BF
-020067CC EB0DA7B6
-02013010 E1A016A3
-02013014 E1811982
-0201304C E1A016A3
-02013050 E1811982
-0205E308 EA0C487C
-0206E5C0 E3A00014
-0206F14C E3A0190A
-0206F16C E3A01905
-0206FCEC EB0C02C3
-02070A40 000000E6
-02070A6C EB0BFEE3
-0207325C EB0BF57F
-02073278 EB0BF57C
-02075A8C EB0BEB4B
-0207D534 EB0BCC91
-0207D544 EB0BCC85
-0207D5D4 EB01F499
-0207D5FC EB0BCC5B
-0208BADC EA0B9297
-02090B30 CB0B7F22
-0209201C EB0B79E7
-02092134 EB0B79A1
-02093BBC 000000E6
-02094D54 EB0B6DB9
-02094D5C EB0B6DBB
-02098314 EB0B6125
-020B2018 E3E010E5
-020B2080 000000E6
-020B3E40 EB0AF1CA
-020B3E4C EB0AF1CB
-020B5958 E3500011
-020B5A48 E3510011
-020B7B68 E3500009
-020BAF04 E3500009
-020BAF38 E3500009
-020BAF50 E3500009
-020BAFC8 E3500009
-020BF838 EB0AC398
-020BF9E8 EB0AC354
-020C1614 E350000B
-020C6C88 EB0AA6EC
-020C6CD4 EB0AA6D9
-020C6E4C EB0AA673
-020C7524 E3500007
-020C9AE8 EB0A9A44
-020C9B40 EB0A9A2E
-020C9B48 EB0A9A30
-020C9BE8 E15200C3
-020C9C44 E15200C3
-020CE2A8 E3500032
-020CE6B0 E35000C8
-020CE82C E3500032
-020CEC8C E3500028
-020CEF5C E350005A
-020CF110 E350000A
-0212E260 00000800
-02134200 00001800
-02134204 00000800
-02134208 00001600
-0213420C 00001333
-02134210 00000C00
-02134214 00000C00
-0213421C 00001600
-02134220 00000800
-02134228 00001800
-02134230 00001800
-02134240 000000CD
-02134244 00001000
-02134250 00000066
-02134258 00002800
-0213425C 00000600
-02134268 00000600
-0213426C 00001000
-02134270 00002800
-02134280 00001CCD
-02134284 0000000C
-02134288 00001400
-0213428C 00000133
-02134290 0000019A
-021342B0 000004CC
-021342C8 00000800
-02134304 00001999
-02134344 00000333
-02134348 00000C00
-0213434C 0000019A
-0213438C 00001400
-02134390 00000600
-021343F8 000000CD
-02134408 000000CD
-02134410 00001C00
-02134414 0000159A
-02134458 00000F33
-02134468 00001400
-0213446C 00000066
-02134484 FFFFD800
-02134488 00001C00
-0213448C FFFFE400
-021397BC 000000E6
-021397C4 0000001F
-0213CA94 0000019A
-02370400 E5951000
-02370404 E1A010C1
-02370408 E12FFF1E
-02370410 E5943000
-02370414 E59FC00C
-02370418 E154000C
-0237041C 01A03143
-02370420 11A030C3
-02370424 E12FFF1E
-02370428 02134368
-02370440 E1A000C0
-02370444 E5810018
-02370448 E12FFF1E
-02370450 E1A000C0
-02370454 E581001C
-02370458 E12FFF1E
-02370500 E59F1014
-02370504 E5911000
-02370508 E3110001
-0237050C 02500001
-02370510 12900000
-02370514 EAF3B77C
-0237051C 02296248
-02370540 E3500000
-02370544 DA000004
-02370548 E59F1010
-0237054C E5911000
-02370550 E3110001
-02370554 02400001
-02370558 05860080
-0237055C EAF46D60
-02370560 02296248
-02370570 E1A010C1
-02370574 E5831018
-02370578 E12FFF1E
-02370580 E1A020C2
-02370584 E583201C
-02370588 E12FFF1E
-02370600 E1A05001
-02370604 E596C000
-02370608 E59CC000
-0237060C E24CC621
-02370610 E24CCA2E
-02370614 E25CCFFC
-02370618 0A000007
-0237061C E595C000
-02370620 E92D0010
-02370624 E28C4A01
-02370628 E3540000
-0237062C 13540A02
-02370630 01A0C0CC
-02370634 0585C000
-02370638 E8BD0010
-0237063C E12FFF1E
-02370640 E92D0002
-02370644 E59FC018
-02370648 E59C1000
-0237064C E2311001
-02370650 E58C1000
-02370654 E8BD0002
-02370658 012FFF1E
-0237065C E92D4030
-02370660 EAF5E91F
-02370664 02370680
-023706A0 E590103C
-023706A4 E1A010C1
-023706A8 E12FFF1E
-023706AC E59FC008
-023706B0 E59CC008
-023706B4 E150000C
-023706B8 E12FFF1E
-023706BC 02370690
-023706C0 E92D000E
-023706C4 E59F1058
-023706C8 E5911000
-023706CC E59F2054
-023706D0 E5923000
-023706D4 E1510003
-023706D8 E5821000
-023706DC 0A000003
-023706E0 E3A03000
-023706E4 E5823004
-023706E8 E3A03001
-023706EC EA000007
-023706F0 E5923004
-023706F4 E2833001
-023706F8 E3530004
-023706FC C3A03004
-02370700 E5823004
-02370704 E3530003
-02370708 A3A03002
-0237070C B3A03001
-02370710 E5823008
-02370714 E1A0C003
-02370718 E8BD000E
-0237071C E150000C
-02370720 E12FFF1E
-02370724 02296248
-02370728 02370690
-02370740 E591003C
-02370744 E1A000C0
-02370748 E12FFF1E
-02370760 E59700A0
-02370764 E1A000C0
-02370768 E12FFF1E
-02370770 E1A01141
-02370774 E0921001
-02370778 E12FFF1E
-02370780 E5920000
-02370784 E3500000
-02370788 B2600000
-0237078C E59F3014
-02370790 E5933000
-02370794 E2033003
-02370798 E0800003
-0237079C E1A00120
-023707A0 B2600000
-023707A4 E12FFF1E
-023707A8 02296248
-023707B0 E5911024
-023707B4 E1A010C1
-023707B8 E12FFF1E
-023707C0 E2400001
-023707C4 E59FC00C
-023707C8 E59CC000
-023707CC E20CC001
-023707D0 E080000C
-023707D4 E12FFF1E
-023707D8 02296248
-02370800 E5960174
-02370804 E1A000C0
-02370808 E5860174
-0237080C E5960178
-02370810 E1A000C0
-02370814 E5860178
-02370818 E5960108
-0237081C E12FFF1E
-02370820 E5950008
-02370824 E3100001
-02370828 13A00064
-0237082C 01A000C0
-02370830 E12FFF1E
-02370840 E5950008
-02370844 E1A000C0
-02370848 E12FFF1E
-02370860 E1DD16D8
-02370864 E1A01081
-02370868 E12FFF1E
-02370870 E1DD06D8
-02370874 E1A00080
-02370878 E12FFF1E
+# Action Replay codes for this game: "ADDRESS VALUE" in hex, one per line.
+# Single source of truth: the XML is built from here with  tools/codes.py xml games/<game>
+# Generated by notes/build_codes.py 2 from caves/*.s and its patch list: edit those, then rebuild.
+# 60 fps: speeds / 2, accelerations / 4, step counters x 2. Sorted by address (the delivered order).
+
+020067BC EB0DA7BF   # limiter: cmp r0,#2 -> gate (1 VBlank in gameplay, 2 when G stalls)
+020067CC EB0DA7B6   # limiter: second cmp r0,#2 -> gate threshold
+02013010 E1A016A3   # animation time delta / F (low word)
+02013014 E1811982   # animation time delta / F (high word)
+0201304C E1A016A3   # animation time delta / F, twin (low word)
+02013050 E1811982   # animation time delta / F, twin (high word)
+0205E308 EA0C487C   # countdown timer: subs r0,r0,#1 -> count one step in F (caves/timers.s)
+0206E5C0 E3A00014   # crate pickup: interpolation countdown crate+0x20C, 10 steps x F
+0206F14C E3A0190A   # crate pickup: interpolation divisor D (0x200 case) x F
+0206F16C E3A01905   # crate pickup: interpolation divisor D x F
+0206FCEC EB0C02C3   # crate launch velocity / F (caves/crate.s)
+02070A40 000000E6   # gravity literal 921 (not the hero's)
+02070A6C EB0BFEE3   # enemy chase speed / F (caves/chase.s)
+0207325C EB0BF57F   # smooth-move routine 0x02073098: n steps x F (caves/lerp.s)
+02073278 EB0BF57C   # smooth-move routine 0x02073098: n steps x F, twin
+02075A8C EB0BEB4B   # camera track node duration: count one step in F (caves/enemy.s)
+0207D534 EB0BCC91   # camera controller accel A / F^2 (caves/camera.s)
+0207D544 EB0BCC85   # camera controller gain B / F
+0207D5D4 EB01F499   # camera spring FX_Div call, original (an older cave there was undone)
+0207D5FC EB0BCC5B   # camera spring product / F^2
+0208BADC EA0B9297   # enemy wait between attacks obj+0x80: count one step in F (caves/timers.s)
+02090B30 CB0B7F22   # enemy AI countdown brain+0x7C: count one step in F
+0209201C EB0B79E7   # enemy AI countdown brain+0x7C, second site
+02092134 EB0B79A1   # enemy AI countdown brain+0x7C, third site
+02093BBC 000000E6   # gravity literal 921
+02094D54 EB0B6DB9   # enemy knockback vx / F (caves/knockback.s)
+02094D5C EB0B6DBB   # enemy knockback vy / F
+02098314 EB0B6125   # enemy jump impulse / F (caves/enemy.s)
+020B2018 E3E010E5   # gravity -921 (mvn) in the per-state gravity switch: / F^2
+020B2080 000000E6   # gravity literal 921 (per-state gravity switch)
+020B3E40 EB0AF1CA   # launch vector on death vx / F (caves/knockback.s)
+020B3E4C EB0AF1CB   # launch vector on death vy / F
+020B5958 E3500011   # dodge (state 53): cancel allowed after counter > 8
+020B5A48 E3510011   # dodge (state 53): ends after counter > 8
+020B7B68 E3500009   # shoot web (state 30): gives up after counter > 4
+020BAF04 E3500009   # wall run (handler 0x020BAEF8): ends after counter > 4
+020BAF38 E3500009   # wall run: same limit
+020BAF50 E3500009   # wall run: same limit
+020BAFC8 E3500009   # wall run: same limit
+020BF838 EB0AC398   # air state entry: max air speed T+0x3C / F (caves/air.s)
+020BF9E8 EB0AC354   # back jump entry vx: T+0x3C / F (caves/backjump.s)
+020C1614 E350000B   # yoyo rope drop: grows while web counter <= 5
+020C6C88 EB0AA6EC   # crate throw: substate counter / F (compare with 3)
+020C6CD4 EB0AA6D9   # crate throw: substate counter / F (compare with 5)
+020C6E4C EB0AA673   # crate throw: switch over the substate counter (caves/crate.s)
+020C7524 E3500007   # web target search done after counter > 2, plus one original step (the zip started early)
+020C9AE8 EB0A9A44   # ramp target / F (caves/ramp.s, CT)
+020C9B40 EB0A9A2E   # ramp target / F, second site
+020C9B48 EB0A9A30   # ramp step / F (CA; / F^2 for T+0x174)
+020C9BE8 E15200C3   # air control: compare with max air speed T+0x3C / F
+020C9C44 E15200C3   # air control: same compare, twin
+020CE2A8 E3500032   # web-move state machine: timer 25 steps
+020CE6B0 E35000C8   # web moves: hang before the yoyo, 100 steps
+020CE82C E3500032   # web moves: timer 25 steps
+020CEC8C E3500028   # web moves: timer 20 steps
+020CEF5C E350005A   # web moves: timer 45 steps
+020CF110 E350000A   # web moves: start of the swing, 5 steps
+0212E260 00000800   # animation timeline clock step (class 0x0212E244 +0x1C)
+02134200 00001800   # T+0x0C wall run start vy clamp, max
+02134204 00000800   # T+0x10 speed
+02134208 00001600   # T+0x14 speed
+0213420C 00001333   # T+0x18 wall run start vy clamp, min
+02134210 00000C00   # T+0x1C speed
+02134214 00000C00   # T+0x20 wall run ends (crawl) when vy is below
+0213421C 00001600   # T+0x28 wall-jump apex window, low edge
+02134220 00000800   # T+0x2C slippery-surface ramp multiplier (x0.5, dimensionless): unchanged
+02134228 00001800   # T+0x34 wall-jump apex window, high edge
+02134230 00001800   # T+0x3C max air speed: unchanged, scaled at its readers
+02134240 000000CD   # T+0x4C air-control ramp step (CA divides by F again)
+02134244 00001000   # T+0x50 speed
+02134250 00000066   # T+0x5C swing acceleration (added to vx every step, 0x020C0F60)
+02134258 00002800   # T+0x64 web zip speed
+0213425C 00000600   # T+0x68 speed
+02134268 00000600   # T+0x74 wall-jump apex window value
+0213426C 00001000   # T+0x78 vy of the second chained wall jump
+02134270 00002800   # T+0x7C unchanged
+02134280 00001CCD   # T+0x8C wall jump vy (first jump)
+02134284 0000000C   # T+0x90 swing acceleration (added to vx, 0x020C0F7C): the 60 fps patch has 12, not 122/4; 120 keeps its real-time value 12*4/16
+02134288 00001400   # T+0x94 epic jump impulse
+0213428C 00000133   # T+0x98 air-control ramp step (CA divides by F again)
+02134290 0000019A   # T+0x9C run/walk ramp step (CA divides by F again)
+021342B0 000004CC   # T+0xBC speed
+021342C8 00000800   # T+0xD4 first swing impulse (x2 at 0x020C0C3C)
+02134304 00001999   # T+0x110 speed
+02134344 00000333   # T+0x150 speed
+02134348 00000C00   # T+0x154 speed
+0213434C 0000019A   # T+0x158 skid/brake ramp step (CA divides by F again)
+0213438C 00001400   # T+0x198 speed
+02134390 00000600   # T+0x19C yoyo: hero speed needed to start the swing
+021343F8 000000CD   # T+0x204 speed or ramp step
+02134408 000000CD   # T+0x214 speed or ramp step
+02134410 00001C00   # T+0x21C wall jump vertical impulse
+02134414 0000159A   # T+0x220 wall jump vertical impulse
+02134458 00000F33   # T+0x264 wall jump horizontal speed
+02134468 00001400   # T+0x274 speed
+0213446C 00000066   # T+0x278 wall run gravity
+02134484 FFFFD800   # T+0x290 speed (negative)
+02134488 00001C00   # T+0x294 speed
+0213448C FFFFE400   # T+0x298 speed (negative)
+021397BC 000000E6   # thrown prop gravity (row+0x24)
+021397C4 0000001F   # thrown prop drag (row+0x2C)
+0213CA94 0000019A   # skid/brake related ramp step
+02370400 E5951000   # cave ramp.s
+02370404 E1A010C1   # cave ramp.s
+02370408 E12FFF1E   # cave ramp.s
+02370410 E5943000   # cave ramp.s
+02370414 E59FC00C   # cave ramp.s
+02370418 E154000C   # cave ramp.s
+0237041C 01A03143   # cave ramp.s
+02370420 11A030C3   # cave ramp.s
+02370424 E12FFF1E   # cave ramp.s
+02370428 02134368   # cave ramp.s
+02370440 E1A000C0   # cave knockback.s
+02370444 E5810018   # cave knockback.s
+02370448 E12FFF1E   # cave knockback.s
+02370450 E1A000C0   # cave knockback.s
+02370454 E581001C   # cave knockback.s
+02370458 E12FFF1E   # cave knockback.s
+02370500 E59F1014   # cave timers.s
+02370504 E5911000   # cave timers.s
+02370508 E3110001   # cave timers.s
+0237050C 02500001   # cave timers.s
+02370510 12900000   # cave timers.s
+02370514 EAF3B77C   # cave timers.s
+0237051C 02296248   # cave timers.s
+02370540 E3500000   # cave timers.s
+02370544 DA000004   # cave timers.s
+02370548 E59F1010   # cave timers.s
+0237054C E5911000   # cave timers.s
+02370550 E3110001   # cave timers.s
+02370554 02400001   # cave timers.s
+02370558 05860080   # cave timers.s
+0237055C EAF46D60   # cave timers.s
+02370560 02296248   # cave timers.s
+02370570 E1A010C1   # cave knockback.s
+02370574 E5831018   # cave knockback.s
+02370578 E12FFF1E   # cave knockback.s
+02370580 E1A020C2   # cave knockback.s
+02370584 E583201C   # cave knockback.s
+02370588 E12FFF1E   # cave knockback.s
+02370600 E1A05001   # cave chase.s
+02370604 E596C000   # cave chase.s
+02370608 E59CC000   # cave chase.s
+0237060C E24CC621   # cave chase.s
+02370610 E24CCA2E   # cave chase.s
+02370614 E25CCFFC   # cave chase.s
+02370618 0A000007   # cave chase.s
+0237061C E595C000   # cave chase.s
+02370620 E92D0010   # cave chase.s
+02370624 E28C4A01   # cave chase.s
+02370628 E3540000   # cave chase.s
+0237062C 13540A02   # cave chase.s
+02370630 01A0C0CC   # cave chase.s
+02370634 0585C000   # cave chase.s
+02370638 E8BD0010   # cave chase.s
+0237063C E12FFF1E   # cave chase.s
+02370640 E92D0002   # cave minigame.s
+02370644 E59FC018   # cave minigame.s
+02370648 E59C1000   # cave minigame.s
+0237064C E2311001   # cave minigame.s
+02370650 E58C1000   # cave minigame.s
+02370654 E8BD0002   # cave minigame.s
+02370658 012FFF1E   # cave minigame.s
+0237065C E92D4030   # cave minigame.s
+02370660 EAF5E91F   # cave minigame.s
+02370664 02370680   # cave minigame.s
+023706A0 E590103C   # cave air.s
+023706A4 E1A010C1   # cave air.s
+023706A8 E12FFF1E   # cave air.s
+023706AC E59FC008   # cave limiter.s
+023706B0 E59CC008   # cave limiter.s
+023706B4 E150000C   # cave limiter.s
+023706B8 E12FFF1E   # cave limiter.s
+023706BC 02370690   # cave limiter.s
+023706C0 E92D000E   # cave limiter.s
+023706C4 E59F1058   # cave limiter.s
+023706C8 E5911000   # cave limiter.s
+023706CC E59F2054   # cave limiter.s
+023706D0 E5923000   # cave limiter.s
+023706D4 E1510003   # cave limiter.s
+023706D8 E5821000   # cave limiter.s
+023706DC 0A000003   # cave limiter.s
+023706E0 E3A03000   # cave limiter.s
+023706E4 E5823004   # cave limiter.s
+023706E8 E3A03001   # cave limiter.s
+023706EC EA000007   # cave limiter.s
+023706F0 E5923004   # cave limiter.s
+023706F4 E2833001   # cave limiter.s
+023706F8 E3530004   # cave limiter.s
+023706FC C3A03004   # cave limiter.s
+02370700 E5823004   # cave limiter.s
+02370704 E3530003   # cave limiter.s
+02370708 A3A03002   # cave limiter.s
+0237070C B3A03001   # cave limiter.s
+02370710 E5823008   # cave limiter.s
+02370714 E1A0C003   # cave limiter.s
+02370718 E8BD000E   # cave limiter.s
+0237071C E150000C   # cave limiter.s
+02370720 E12FFF1E   # cave limiter.s
+02370724 02296248   # cave limiter.s
+02370728 02370690   # cave limiter.s
+02370740 E591003C   # cave backjump.s
+02370744 E1A000C0   # cave backjump.s
+02370748 E12FFF1E   # cave backjump.s
+02370760 E59700A0   # cave camera.s
+02370764 E1A000C0   # cave camera.s
+02370768 E12FFF1E   # cave camera.s
+02370770 E1A01141   # cave camera.s
+02370774 E0921001   # cave camera.s
+02370778 E12FFF1E   # cave camera.s
+02370780 E5920000   # cave camera.s
+02370784 E3500000   # cave camera.s
+02370788 B2600000   # cave camera.s
+0237078C E59F3014   # cave camera.s
+02370790 E5933000   # cave camera.s
+02370794 E2033003   # cave camera.s
+02370798 E0800003   # cave camera.s
+0237079C E1A00120   # cave camera.s
+023707A0 B2600000   # cave camera.s
+023707A4 E12FFF1E   # cave camera.s
+023707A8 02296248   # cave camera.s
+023707B0 E5911024   # cave enemy.s
+023707B4 E1A010C1   # cave enemy.s
+023707B8 E12FFF1E   # cave enemy.s
+023707C0 E2400001   # cave enemy.s
+023707C4 E59FC00C   # cave enemy.s
+023707C8 E59CC000   # cave enemy.s
+023707CC E20CC001   # cave enemy.s
+023707D0 E080000C   # cave enemy.s
+023707D4 E12FFF1E   # cave enemy.s
+023707D8 02296248   # cave enemy.s
+02370800 E5960174   # cave crate.s
+02370804 E1A000C0   # cave crate.s
+02370808 E5860174   # cave crate.s
+0237080C E5960178   # cave crate.s
+02370810 E1A000C0   # cave crate.s
+02370814 E5860178   # cave crate.s
+02370818 E5960108   # cave crate.s
+0237081C E12FFF1E   # cave crate.s
+02370820 E5950008   # cave crate.s
+02370824 E3100001   # cave crate.s
+02370828 13A00064   # cave crate.s
+0237082C 01A000C0   # cave crate.s
+02370830 E12FFF1E   # cave crate.s
+02370840 E5950008   # cave crate.s
+02370844 E1A000C0   # cave crate.s
+02370848 E12FFF1E   # cave crate.s
+02370860 E1DD16D8   # cave lerp.s
+02370864 E1A01081   # cave lerp.s
+02370868 E12FFF1E   # cave lerp.s
+02370870 E1DD06D8   # cave lerp.s
+02370874 E1A00080   # cave lerp.s
+02370878 E12FFF1E   # cave lerp.s
