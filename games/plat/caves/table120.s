@@ -1,0 +1,7 @@
+@ Pokemon Platinum (US), 120 fps (F = 4 only): more overlay 5 patches for ovpatch (caves/overlay.s, linked
+@ after mapprop.s's table). Built at 0x023DFC00 by notes/build_codes.py, which fills in the blx words.
+@ Entries: address, original word, patched word, 1 = only while the flag is set.
+    .word 0x021F51F0, 0x60601C40, BLX_FXWAIT, 0         @ effect's wait: blx fxwait (field120.s)
+    .word 0x021F6348, 0x1C4069E8, BLX_MATAW_LO, 0       @ exit arrow's blink: blx mataw, two words around
+    .word 0x021F634C, 0x280F61E8, BLX_MATAW_HI, 0       @ the unaligned site
+    .word 0, 0, 0, 0

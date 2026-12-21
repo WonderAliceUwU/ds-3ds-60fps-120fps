@@ -63,8 +63,8 @@ table:
     .word 0x021D5E0C, 0x7C411808, 0xF2091808, 0
     .word 0x021D5E10, 0x42818AE8, 0x4281E978, 0
     @ ov5_021F17B8 scale-pulse effects: per-step rate movs r0,#0x40 -> #0x20 at 60
-    .word 0x021F18A0, 0x63602040, 0x63602020, 1
-    .word 0x021F1C18, 0x64E02040, 0x64E02020, 1
+    .word 0x021F18A0, 0x63602040, 0x63602000 + 0x40/F, 1
+    .word 0x021F1C18, 0x64E02040, 0x64E02000 + 0x40/F, 1
     @ link to the map prop table (caves/mapprop.s, 0x023DF380), which links on to the optional extra
-    @ "Battles at 60" table at 0x023DFC00 (caves/battle.s, zero when it is off)
+    @ "Battles at 60" table at 0x023DFC00 (caves/battle.s, zero when it is off, caves/table120.s at F = 4)
     .word 1, 0x023DF380, 0, 0

@@ -1,6 +1,7 @@
 """Build Platinum's codes from the cave sources (caves/*.s) and the patch sites below.
 
     .venv/bin/python games/plat/notes/build_codes.py 2           # 60 fps -> games/plat/codes.txt
+    .venv/bin/python games/plat/notes/build_codes.py 4           # 120 fps (WideMelon 120) -> games/plat120/codes.txt
     .venv/bin/python games/plat/notes/build_codes.py 2 --check   # compare with the file there, write nothing
 
 F = game steps per original step (the original runs 30 a second). The caves get F and SH = log2(F) as
@@ -17,9 +18,10 @@ from asm import assemble  # noqa: E402
 CAVES = os.path.join(ROOT, "games", "plat", "caves")
 
 
-def words(base, name, F, lo=0, hi=1 << 32):
+def words(base, name, F, lo=0, hi=1 << 32, syms={}):
     """Assembled words of a cave file whose address is in [lo, hi)."""
-    src = f".equ F, {F}\n.equ SH, {F.bit_length() - 1}\n" + open(os.path.join(CAVES, name)).read()
+    src = f".equ F, {F}\n.equ SH, {F.bit_length() - 1}\n"
+    src += "".join(f".equ {k}, {v:#x}\n" for k, v in syms.items()) + open(os.path.join(CAVES, name)).read()
     return [(a, v) for a, v in assemble(base, src) if lo <= a < hi]
 
 
@@ -142,9 +144,58 @@ def sections_60(F):
     ]
 
 
+def halves(site, target, what):
+    """A Thumb blx as two 16-bit writes whatever the alignment (the word around it is not ours)."""
+    w = assemble(site, f".thumb\nblx 0x{target:X}")[0][1]
+    return [f"1{site:07X} 0000{w & 0xFFFF:04X}   # Thumb blx 0x{target:08X} ({what})", f"1{site + 2:07X} 0000{w >> 16:04X}"]
+
+
+def sections_120(F):
+    """[(text, code lines)] of the 120 fps codes: only the free overworld is faster."""
+    def thumb(site, target):
+        return assemble(site, f".thumb\nblx 0x{target:X}")[0][1]
+    fx, mat = thumb(0x021F51F0, 0x023DF824), thumb(0x021F634A, 0x023DF828)
+    table = {"BLX_FXWAIT": fx, "BLX_MATAW_LO": (mat & 0xFFFF) << 16 | 0x69E8, "BLX_MATAW_HI": 0x280F << 16 | mat >> 16}
+    f = 0x023DF800  # caves/field120.s
+    t = 0x023DF400  # caves/throttle120.s
+    return [
+        ("""## 120 fps in the free overworld (cave source: caves/gate120.s): one step per VBlank at 120 Hz while the field
+## map runs and no script, dialogue, warp or menu does. Asks WideMelon 120 for 120 Hz there and 60 Hz elsewhere,
+## where the game keeps its own 30. Without that emulator's register nothing changes.""",
+         fmt(words(0x023DF260, "gate120.s", F)) + blx(0x02000DC4, 0x023DF260, "was ldr r0,[r4,#0x30] + cmp r0,#0")),
+        ("""## Motion and waits of characters, jumps, uneven walks, camera height (cave source: caves/field120.s).""",
+         fmt(words(f, "field120.s", F))
+         + halves(0x020659D2, f, "walk: one step") + blx(0x020662D2, f + 4, "movement action Delay")
+         + blx(0x02064704, f + 8, "wandering NPC's wait") + blx(0x020645F2, f + 8, "looking around NPC's wait")
+         + blx(0x02064A42, f + 0xC, "turning NPC's wait") + blx(0x02065E1C, f + 0x10, "InitJump: distance, steps")
+         + blx(0x02065E30, f + 0x14, "InitJump: height clock") + blx(0x02065F18, f + 0x18, "jump: height")
+         + blx(0x02066534, f + 0x1C, "uneven walk: steps") + blx(0x02066574, f + 0x20, "uneven walk: distance")
+         + entry(0x02020250, f + 0x2C, 3, "camera follow")),
+        ("""## Walk on spot (wall bump, turning in place): F times as many steps (cave source: caves/mapprop.s, spot).""",
+         fmt(words(0x023DF340, "mapprop.s", F, 0x023DF3B0)) + blx(0x02065C76, 0x023DF3B0, "InitWalkOnSpot")),
+        ("""## Animation clocks / F (cave sources: caves/anim.s, caves/anim3d.s).""",
+         fmt(words(0x023DF060, "anim.s", F)) + blx(0x02021E2E, 0x023DF060, "Sprite_UpdateAnim")
+         + blx(0x02021806, 0x023DF078, "billboard anim") + blx(0x020171CE, 0x023DF094, "Easy3DAnim_UpdateLooped")
+         + fmt(words(0x023DF200, "anim3d.s", F)) + entry(0x02017204, 0x023DF200, 2, "Easy3DAnim_Update")
+         + entry(0x02073AC0, 0x023DF228, 3, "Simple3D_UpdateAnim")),
+        ("""## Overlay 5 patches, applied by the gate (cave sources: caves/overlay.s, mapprop.s, table120.s): map textures and
+## props, scale-pulse effects, two waits.""",
+         fmt(words(0x023DF100, "overlay.s", F))
+         + fmt(words(0x023DF340, "mapprop.s", F, 0, 0x023DF374) + words(0x023DF340, "mapprop.s", F, 0x023DF380, 0x023DF3B0))
+         + fmt(words(0x023DFC00, "table120.s", F, syms=table))),
+        ("""## Everything else in the free overworld at the original rate, once every F steps (cave source:
+## caves/throttle120.s): other tasks, fades, sound fades, effects that only count.""",
+         fmt(words(t, "throttle120.s", F)) + blx(0x0201CDFC, t, "SysTaskManager_ExecuteTasks callback call")
+         + halves(0x0207154A, t + 4, "field effect update") + blx(0x02000D8C, t + 8, "main loop: bl ReadKeypadAndTouchpad")
+         + halves(0x02000DFA, t + 0x14, "main loop: bl BrightnessController_Update")
+         + halves(0x02000DFE, t + 0xC, "main loop: bl ExecScreenFade") + blx(0x02000E0C, t + 0x10, "main loop: bl SoundSystem_Tick")),
+        (FASTBARS[0], FASTBARS[1](F)),
+    ]
+
+
 def render(F):
-    out = HEAD
-    for title, lines in {2: sections_60}[F](F):
+    out = HEAD if F == 2 else HEAD + "# Generated by games/plat/notes/build_codes.py 4: edit the caves in games/plat/caves, not this file.\n"
+    for title, lines in {2: sections_60, 4: sections_120}[F](F):
         glued = lines[-1] is None       # no blank line after this section
         out += "\n" * (not out.endswith("\n\n")) + title + "\n" + "\n".join(l for l in lines if l is not None) + "\n"
         out += "" if glued else "\n"
@@ -155,9 +206,9 @@ def render(F):
 
 def main():
     F = int(sys.argv[1]) if len(sys.argv) > 1 else 2
-    if F not in (2,):
-        raise SystemExit("factor must be 2")
-    path = os.path.join(ROOT, "games", {2: "plat"}[F], "codes.txt")
+    if F not in (2, 4):
+        raise SystemExit("factor must be 2 or 4")
+    path = os.path.join(ROOT, "games", {2: "plat", 4: "plat120"}[F], "codes.txt")
     text = render(F)
     if "--check" in sys.argv:
         old = open(path, encoding="utf-8").read()
