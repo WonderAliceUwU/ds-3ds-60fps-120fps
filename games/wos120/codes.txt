@@ -40,13 +40,22 @@
 020B2080 0000003A   # gravity literal 921 (per-state gravity switch)
 020B3E40 EB0AF1CA   # launch vector on death vx / F (caves/knockback.s)
 020B3E4C EB0AF1CB   # launch vector on death vy / F
+020B4308 EB0AF1BD   # hero input buffer +0x28: entries age once per original step (caves/smtimers.s)
+020B437C EB0AF197   # hero air attack lockout byte +0x90 (10 steps after an air attack): counts once per original step (caves/smtimers.s)
 020B5958 E3500023   # dodge (state 53): cancel allowed after counter > 8
 020B5A48 E3510023   # dodge (state 53): ends after counter > 8
 020B7B68 E3500013   # shoot web (state 30): gives up after counter > 4
+020B9C84 E3510028   # wall crawl corner (states 11-14) ends when the state counter reaches 10: 10 x F
 020BAF04 E3500013   # wall run (handler 0x020BAEF8): ends after counter > 4
 020BAF38 E3500013   # wall run: same limit
 020BAF50 E3500013   # wall run: same limit
 020BAFC8 E3500013   # wall run: same limit
+020BF344 E3500014   # wall crawl corner: first half lasts 5 steps (state counter < 5): 5 x F
+020BF3A0 E2634014   # wall crawl corner, first half: move remaining / (5 - counter): 5 x F
+020BF474 E2634014   # wall crawl corner, first half (other directions): 5 x F
+020BF534 E3500027   # wall crawl corner: second half until counter 9 (then snap = remaining / 1): 10 x F - 1
+020BF588 E2634028   # wall crawl corner, second half: move remaining / (10 - counter): 10 x F
+020BF634 E2634028   # wall crawl corner, second half (other directions): 10 x F
 020BF838 EB0AC398   # air state entry: max air speed T+0x3C / F (caves/air.s)
 020BF9E8 EB0AC354   # back jump entry vx: T+0x3C / F (caves/backjump.s)
 020C1614 E3500017   # yoyo rope drop: grows while web counter <= 5
@@ -66,6 +75,8 @@
 020CEC8C E3500050   # web moves: timer 20 steps
 020CEF5C E35000B4   # web moves: timer 45 steps
 020CF110 E3500014   # web moves: start of the swing, 5 steps
+020E2934 E35000B7   # death: the revive minigame starts when the counter at +0xBC (counts while health <= 0) passes 45
+0212E258 00000200   # web rope: shortening speed while holding UP (rope class data 0x0212E244 +0x14, 0x0205FC50)
 0212E260 00000400   # animation timeline clock step (class 0x0212E244 +0x1C)
 02134200 00000C00   # T+0x0C wall run start vy clamp, max
 02134204 00000400   # T+0x10 speed
@@ -98,6 +109,7 @@
 0213434C 000000CD   # T+0x158 skid/brake ramp step (CA divides by F again)
 0213438C 00000A00   # T+0x198 speed
 02134390 00000300   # T+0x19C yoyo: hero speed needed to start the swing
+021343F4 000000B3   # T+0x200 ground slide braking after a knockdown (state 75): measured, behaves as a speed (/F)
 021343F8 00000066   # T+0x204 speed or ramp step
 02134408 00000066   # T+0x214 speed or ramp step
 02134410 00000E00   # T+0x21C wall jump vertical impulse
@@ -328,3 +340,17 @@
 023709C0 E5910024   # cave enemymove.s
 023709C4 E1A00140   # cave enemymove.s
 023709C8 E12FFF1E   # cave enemymove.s
+023709E0 E59F0014   # cave smtimers.s
+023709E4 E5900000   # cave smtimers.s
+023709E8 E3100003   # cave smtimers.s
+023709EC 01D409D0   # cave smtimers.s
+023709F0 012FFF1E   # cave smtimers.s
+023709F4 E59FE004   # cave smtimers.s
+023709F8 E12FFF1E   # cave smtimers.s
+023709FC 02296248   # cave smtimers.s
+02370A00 020B43A4   # cave smtimers.s
+02370A04 E51F1010   # cave smtimers.s
+02370A08 E5911000   # cave smtimers.s
+02370A0C E3110003   # cave smtimers.s
+02370A10 112FFF1E   # cave smtimers.s
+02370A14 EAF57BBB   # cave smtimers.s

@@ -46,6 +46,13 @@ Mac workshop.
   (`0x020986DC`). `tests/enemy_jump.json`: the enemy now brakes, jumps and walks after landing as in
   the original. Pending the player's check on the Retroid.
 
+- 2026-12-21 (Retroid report on the 120 version, every F): knockdown slide braking T+0x200, wall
+  crawl corner lerp (`0x020BF330`, `0x020B9C84`), revive minigame delay (`0x020E2934`), web rope
+  shortening with UP (`0x0212E258`) and the air attack lockout + input buffer aging
+  (`caves/smtimers.s`: air attacks chained after an uppercut and kept Spider-Man floating). Open:
+  enemies dying after an uppercut fall, lobby animations. Details: `notes/retroid_bugs_3.md`.
+  Pending the player's check on the Retroid.
+
 ## States
 | State | What it is |
 |---|---|
@@ -77,6 +84,8 @@ States 1, 2, 7, 9 and 10 from the history were DeSmuME-on-Windows states and are
 | `0x020B1F40` | per-state gravity switch (vtable+0x64 of the hero physics object); wall run uses T+0x278 | integrator `0x0207069C` |
 | path object (class `0x02075718`) | scripted camera track; node duration +0x1C decremented at `02075A8C` (now on even steps) | counter search |
 | `0x02370740`-`0x0237084B` | new caves (see `notes/retroid_bugs_2.md`) | |
+| hero state machine (class `0x021352A4`, update `0x020B42F8`) | state +0x14, counter +8, input buffer +0x28 (16-byte entries, time to live +4), air attacks this jump +0x80, byte countdowns +0x8A..+0x94 (+0x90 air attack lockout, counted per original step by `caves/smtimers.s`); transitions picked by `0x020B4888` | `notes/retroid_bugs_3.md` |
+| `0x023709E0`-`0x02370A17` | cave `smtimers.s` | |
 
 - On DeSmuME 0.9.12 (Mac) the patched tutorial runs at **~43 steps/s, not 60**. The player confirms the
   Retroid reaches 60, so it is a limit of the Mac emulator. **Per game step the physics are correct**:
@@ -125,7 +134,14 @@ States 1, 2, 7, 9 and 10 from the history were DeSmuME-on-Windows states and are
     only when it is exactly +-4096; at 60 the unscaled ramp lands on 4096 every step, at 120 it does
     not. Scale the source (the ramp) rather than recognise its output.
 
+14. **Gate a countdown, not its whole family.** Counting one byte timer per original step
+    (G % F) avoids scaling its several setters. Gating the whole block of the hero state machine's
+    countdowns at once broke the web zip at 120: gate only the timer that was measured.
+15. **A lost button press can be a timer too.** Input buffers drop entries after a time to live in
+    steps; at F a press made during a lockout expired before the lockout ended.
+
 ## To do
 - See section 6 of `notes/windows_history.md`.
+- Open items of `notes/retroid_bugs_3.md` (enemies dying after an uppercut fall, lobby animations).
 - Enemies: check other enemy types against the new ramp scaling (only the chasing enemy of
   `enemyjump.dst` is measured).

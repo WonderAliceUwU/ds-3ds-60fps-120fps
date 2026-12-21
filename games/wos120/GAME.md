@@ -11,6 +11,10 @@ the step factor F = 4. Never edit `codes.txt` by hand. The 60 fps code (`games/w
 - 2026-12-21: first version (324 codes, 15 parts with block writes). Measured on the Mac only: per
   game step in DeSmuME (`tests/`, original step k against patched step 4k) and in real time in
   WideMelon 120's core (`notes/host_scenes.py`). Not on the Retroid yet.
+- 2026-12-21: the player's first test on the Retroid (`games/wos/notes/retroid_bugs_3.md`). The
+  slowdowns were WideMelon 120's ARM9 clock at x1 (x2 or more is needed). Six fixes at every F
+  (slide braking, wall crawl corners, revive delay, rope shortening, air attack lockout and
+  input buffer). Open: enemies dying after an uppercut fall, lobby animations.
 
 ## How it works
 - Same patch as the 60 fps one with F = 4 instead of 2: speeds / 4, accelerations / 16, step

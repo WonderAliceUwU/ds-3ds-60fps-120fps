@@ -6,7 +6,7 @@ Runs the game at 60 fps instead of 30, with physics, enemies and timers rescaled
 - **Status:** Work in progress: measured in DeSmuME only, not checked on a device yet
 - **Completion:** 95%
 - **Game ID:** `CS5E 87DEB62E`
-- **Codes:** 321 lines in 18 parts
+- **Codes:** 347 lines in 20 parts
 - **melonDS import file:** [Spider-Man - Web of Shadows (USA).xml](Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29.xml)
 
 **Known issues:**
@@ -18,9 +18,9 @@ Runs the game at 60 fps instead of 30, with physics, enemies and timers rescaled
 
 ## How to use
 
-Add every part below as an Action Replay cheat and enable **all 18**. Parts hold at most 18 lines because melonDS on Android cuts longer cheats off. On melonDS you can instead import the `.xml` file (Cheats, Import).
+Add every part below as an Action Replay cheat and enable **all 20**. Parts hold at most 18 lines because melonDS on Android cuts longer cheats off. On melonDS you can instead import the `.xml` file (Cheats, Import).
 
-### Part 1 of 18
+### Part 1 of 20
 
 ```
 020067BC EB0DA7BF
@@ -43,7 +43,7 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 0207D534 EB0BCC91
 ```
 
-### Part 2 of 18
+### Part 2 of 20
 
 ```
 0207D544 EB0BCC85
@@ -66,18 +66,32 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 020B3E4C EB0AF1CB
 ```
 
-### Part 3 of 18
+### Part 3 of 20
 
 ```
+020B4308 EB0AF1BD
+020B437C EB0AF197
 020B5958 E3500011
 020B5A48 E3510011
 020B7B68 E3500009
+020B9C84 E3510014
 020BAF04 E3500009
 020BAF38 E3500009
 020BAF50 E3500009
 020BAFC8 E3500009
+020BF344 E350000A
+020BF3A0 E263400A
+020BF474 E263400A
+020BF534 E3500013
+020BF588 E2634014
+020BF634 E2634014
 020BF838 EB0AC398
 020BF9E8 EB0AC354
+```
+
+### Part 4 of 20
+
+```
 020C1614 E350000B
 020C6C88 EB0AA6EC
 020C6CD4 EB0AA6D9
@@ -87,11 +101,6 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 020C9B40 EB0A9A2E
 020C9B48 EB0A9A30
 020C9BE8 E15200C3
-```
-
-### Part 4 of 18
-
-```
 020C9C44 E15200C3
 020CE2A8 E3500032
 020CE6B0 E35000C8
@@ -99,6 +108,13 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 020CEC8C E3500028
 020CEF5C E350005A
 020CF110 E350000A
+020E2934 E350005B
+0212E258 00000400
+```
+
+### Part 5 of 20
+
+```
 0212E260 00000800
 02134200 00001800
 02134204 00000800
@@ -110,11 +126,6 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 02134220 00000800
 02134228 00001800
 02134230 00001800
-```
-
-### Part 5 of 18
-
-```
 02134240 000000CD
 02134244 00001000
 02134250 00000066
@@ -122,6 +133,11 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 0213425C 00000600
 02134268 00000600
 0213426C 00001000
+```
+
+### Part 6 of 20
+
+```
 02134270 00002800
 02134280 00001CCD
 02134284 0000000C
@@ -133,17 +149,18 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 02134304 00001999
 02134344 00000333
 02134348 00000C00
-```
-
-### Part 6 of 18
-
-```
 0213434C 0000019A
 0213438C 00001400
 02134390 00000600
+021343F4 00000166
 021343F8 000000CD
 02134408 000000CD
 02134410 00001C00
+```
+
+### Part 7 of 20
+
+```
 02134414 0000159A
 02134458 00000F33
 02134468 00001400
@@ -156,17 +173,17 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 0213CA94 0000019A
 02370400 E5951000
 02370404 E1A010C1
-```
-
-### Part 7 of 18
-
-```
 02370408 E12FFF1E
 02370410 E5943000
 02370414 E59FC00C
 02370418 E154000C
 0237041C 01A03143
 02370420 11A030C3
+```
+
+### Part 8 of 20
+
+```
 02370424 E12FFF1E
 02370428 02134368
 02370440 E1A000C0
@@ -179,17 +196,17 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 02370504 E5911000
 02370508 E3110001
 0237050C 02500001
-```
-
-### Part 8 of 18
-
-```
 02370510 12900000
 02370514 EAF3B77C
 0237051C 02296248
 02370540 E3500000
 02370544 DA000004
 02370548 E59F1010
+```
+
+### Part 9 of 20
+
+```
 0237054C E5911000
 02370550 E3110001
 02370554 02400001
@@ -202,17 +219,17 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 02370580 E1A020C2
 02370584 E583201C
 02370588 E12FFF1E
-```
-
-### Part 9 of 18
-
-```
 02370600 E1A05001
 02370604 E596C000
 02370608 E59CC000
 0237060C E24CC621
 02370610 E24CCA2E
 02370614 E25CCFFC
+```
+
+### Part 10 of 20
+
+```
 02370618 0A000007
 0237061C E595C000
 02370620 E92D0010
@@ -225,17 +242,17 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 0237063C E12FFF1E
 02370640 E92D0002
 02370644 E59FC018
-```
-
-### Part 10 of 18
-
-```
 02370648 E59C1000
 0237064C E2311001
 02370650 E58C1000
 02370654 E8BD0002
 02370658 012FFF1E
 0237065C E92D4030
+```
+
+### Part 11 of 20
+
+```
 02370660 EAF5E91F
 02370664 02370680
 023706A0 E590103C
@@ -248,17 +265,17 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 023706BC 02370690
 023706C0 E92D000E
 023706C4 E59F1058
-```
-
-### Part 11 of 18
-
-```
 023706C8 E5911000
 023706CC E59F2054
 023706D0 E5923000
 023706D4 E1510003
 023706D8 E5821000
 023706DC 0A000003
+```
+
+### Part 12 of 20
+
+```
 023706E0 E3A03000
 023706E4 E5823004
 023706E8 E3A03001
@@ -271,17 +288,17 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 02370704 E3530003
 02370708 A3A03002
 0237070C B3A03001
-```
-
-### Part 12 of 18
-
-```
 02370710 E5823008
 02370714 E1A0C003
 02370718 E8BD000E
 0237071C E150000C
 02370720 E12FFF1E
 02370724 02296248
+```
+
+### Part 13 of 20
+
+```
 02370728 02370690
 02370740 E591003C
 02370744 E1A000C0
@@ -294,17 +311,17 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 02370778 E12FFF1E
 02370780 E5920000
 02370784 E3500000
-```
-
-### Part 13 of 18
-
-```
 02370788 B2600000
 0237078C E59F3014
 02370790 E5933000
 02370794 E2033003
 02370798 E0800003
 0237079C E1A00120
+```
+
+### Part 14 of 20
+
+```
 023707A0 B2600000
 023707A4 E12FFF1E
 023707A8 02296248
@@ -317,17 +334,17 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 023707CC E20CC001
 023707D0 E080000C
 023707D4 E12FFF1E
-```
-
-### Part 14 of 18
-
-```
 023707D8 02296248
 02370800 E5960174
 02370804 E1A000C0
 02370808 E5860174
 0237080C E5960178
 02370810 E1A000C0
+```
+
+### Part 15 of 20
+
+```
 02370814 E5860178
 02370818 E5960108
 0237081C E12FFF1E
@@ -340,17 +357,17 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 02370844 E1A000C0
 02370848 E12FFF1E
 02370860 E1DD16D8
-```
-
-### Part 15 of 18
-
-```
 02370864 E1A01081
 02370868 E12FFF1E
 02370870 E1DD06D8
 02370874 E1A00080
 02370878 E12FFF1E
 023708A0 E5903044
+```
+
+### Part 16 of 20
+
+```
 023708A4 E591C000
 023708A8 E5920000
 023708AC E5931000
@@ -363,17 +380,17 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 023708C8 E5931018
 023708CC E151000C
 023708D0 012FFF1E
-```
-
-### Part 16 of 18
-
-```
 023708D4 E15C0001
 023708D8 DA000004
 023708DC E0810000
 023708E0 E150000C
 023708E4 C583C018
 023708E8 D5830018
+```
+
+### Part 17 of 20
+
+```
 023708EC E12FFF1E
 023708F0 E0410000
 023708F4 E150000C
@@ -386,17 +403,17 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 02370928 E5920000
 0237092C E5931000
 02370930 E59F204C
-```
-
-### Part 17 of 18
-
-```
 02370934 E1510002
 02370938 0A000002
 0237093C E1A0C0CC
 02370940 E1B00140
 02370944 03A00001
 02370948 E593101C
+```
+
+### Part 18 of 20
+
+```
 0237094C E151000C
 02370950 012FFF1E
 02370954 E15C0001
@@ -409,17 +426,17 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 02370970 E0410000
 02370974 E150000C
 02370978 B583C01C
-```
-
-### Part 18 of 18
-
-```
 0237097C A583001C
 02370980 E12FFF1E
 02370984 0212E3F0
 02370990 E5940018
 02370994 E59FC014
 02370998 E3500000
+```
+
+### Part 19 of 20
+
+```
 0237099C B2600000
 023709A0 E000009C
 023709A4 E1A00620
@@ -429,6 +446,25 @@ Add every part below as an Action Replay cheat and enable **all 18**. Parts hold
 023709C0 E5910024
 023709C4 E1A000C0
 023709C8 E12FFF1E
+023709E0 E59F0014
+023709E4 E5900000
+023709E8 E3100001
+023709EC 01D409D0
+023709F0 012FFF1E
+023709F4 E59FE004
+023709F8 E12FFF1E
+023709FC 02296248
+02370A00 020B43A4
+```
+
+### Part 20 of 20
+
+```
+02370A04 E51F1010
+02370A08 E5911000
+02370A0C E3110001
+02370A10 112FFF1E
+02370A14 EAF57BBB
 ```
 
 Source with comments: [games/wos/codes.txt](../games/wos/codes.txt)

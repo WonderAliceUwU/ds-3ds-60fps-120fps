@@ -43,6 +43,7 @@ CAVE_FILES = [
     (0x023707B0, "enemy.s", (2, 4)),
     (0x02370800, "crate.s", (2, 4)),
     (0x02370860, "lerp.s", (2, 4)),
+    (0x023709E0, "smtimers.s", (2, 4)),
 ]
 
 
@@ -116,6 +117,8 @@ PATCHES = [
     (0x020B2080, 0x00000399, "accel", "gravity literal 921 (per-state gravity switch)"),
     (0x020B3E40, 0xE5831018, ("hook", "bl 0x02370570"), "launch vector on death vx / F (caves/knockback.s)"),
     (0x020B3E4C, 0xE583201C, ("hook", "bl 0x02370580"), "launch vector on death vy / F"),
+    (0x020B4308, 0xEB006D7E, ("hook", "bl 0x02370A04"), "hero input buffer +0x28: entries age once per original step (caves/smtimers.s)"),
+    (0x020B437C, 0xE1D409D0, ("hook", "bl 0x023709E0"), "hero air attack lockout byte +0x90 (10 steps after an air attack): counts once per original step (caves/smtimers.s)"),
     (0x020B5958, 0xE3500008, ("asm", "cmp r0, #{}", steps_incl(8)), "dodge (state 53): cancel allowed after counter > 8"),
     (0x020B5A48, 0xE3510008, ("asm", "cmp r1, #{}", steps_incl(8)), "dodge (state 53): ends after counter > 8"),
     (0x020B7B68, 0xE3500004, ("asm", "cmp r0, #{}", steps_incl(4)), "shoot web (state 30): gives up after counter > 4"),
@@ -123,6 +126,13 @@ PATCHES = [
     (0x020BAF38, 0xE3500004, ("asm", "cmp r0, #{}", steps_incl(4)), "wall run: same limit"),
     (0x020BAF50, 0xE3500004, ("asm", "cmp r0, #{}", steps_incl(4)), "wall run: same limit"),
     (0x020BAFC8, 0xE3500004, ("asm", "cmp r0, #{}", steps_incl(4)), "wall run: same limit"),
+    (0x020B9C84, 0xE351000A, ("asm", "cmp r1, #{}", lambda F: 10 * F), "wall crawl corner (states 11-14) ends when the state counter reaches 10: 10 x F"),
+    (0x020BF344, 0xE3500005, ("asm", "cmp r0, #{}", lambda F: 5 * F), "wall crawl corner: first half lasts 5 steps (state counter < 5): 5 x F"),
+    (0x020BF3A0, 0xE2634005, ("asm", "rsb r4, r3, #{}", lambda F: 5 * F), "wall crawl corner, first half: move remaining / (5 - counter): 5 x F"),
+    (0x020BF474, 0xE2634005, ("asm", "rsb r4, r3, #{}", lambda F: 5 * F), "wall crawl corner, first half (other directions): 5 x F"),
+    (0x020BF534, 0xE3500009, ("asm", "cmp r0, #{}", lambda F: 10 * F - 1), "wall crawl corner: second half until counter 9 (then snap = remaining / 1): 10 x F - 1"),
+    (0x020BF588, 0xE263400A, ("asm", "rsb r4, r3, #{}", lambda F: 10 * F), "wall crawl corner, second half: move remaining / (10 - counter): 10 x F"),
+    (0x020BF634, 0xE263400A, ("asm", "rsb r4, r3, #{}", lambda F: 10 * F), "wall crawl corner, second half (other directions): 10 x F"),
     (0x020BF838, 0xE590103C, ("hook", "bl 0x023706A0"), "air state entry: max air speed T+0x3C / F (caves/air.s)"),
     (0x020BF9E8, 0xE591003C, ("hook", "bl 0x02370740"), "back jump entry vx: T+0x3C / F (caves/backjump.s)"),
     (0x020C1614, 0xE3500005, ("asm", "cmp r0, #{}", steps_incl(5)), "yoyo rope drop: grows while web counter <= 5"),
@@ -143,6 +153,8 @@ PATCHES = [
     (0x020CEF5C, 0xE350002D, ("asm", "cmp r0, #{}", steps(45)), "web moves: timer 45 steps"),
     (0x020CF110, 0xE3500005, ("asm", "cmp r0, #{}", steps(5)), "web moves: start of the swing, 5 steps"),
     # Static class data
+    (0x020E2934, 0xE350002D, ("asm", "cmp r0, #{}", steps_incl(45)), "death: the revive minigame starts when the counter at +0xBC (counts while health <= 0) passes 45"),
+    (0x0212E258, 0x00000800, "speed", "web rope: shortening speed while holding UP (rope class data 0x0212E244 +0x14, 0x0205FC50)"),
     (0x0212E260, 0x00001000, "speed", "animation timeline clock step (class 0x0212E244 +0x1C)"),
     # Physics table T (0x021341F4), filled at runtime
     (T + 0x0C, 0x3000, "speed", "T+0x0C wall run start vy clamp, max"),
@@ -177,6 +189,7 @@ PATCHES = [
     (T + 0x158, 0x0333, "speed", "T+0x158 skid/brake ramp step (CA divides by F again)"),
     (T + 0x198, 0x2800, "speed", "T+0x198 speed"),
     (T + 0x19C, 0x0C00, "speed", "T+0x19C yoyo: hero speed needed to start the swing"),
+    (T + 0x200, 0x02CC, "speed", "T+0x200 ground slide braking after a knockdown (state 75): measured, behaves as a speed (/F)"),
     (T + 0x204, 0x0199, "speed", "T+0x204 speed or ramp step"),
     (T + 0x214, 0x0199, "speed", "T+0x214 speed or ramp step"),
     (T + 0x21C, 0x3800, "speed", "T+0x21C wall jump vertical impulse"),
