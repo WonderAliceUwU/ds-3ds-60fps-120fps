@@ -1,0 +1,22 @@
+{
+  "name": "Pokemon Black",
+  "public_name": "Pokemon Black (USA, Europe) for WideMelon 120",
+  "rom": "roms/Pokemon Black.nds",
+  "gameid": "IRBO 106820A5",
+  "folder": "120 FPS",
+  "status": "wip",
+  "status_text": "Work in progress: measured on a computer in WideMelon 120's core, not checked on a device yet",
+  "completion": 75,
+  "summary": "Overworld drawn at 120 pictures a second in WideMelon 120 (camera and characters interpolated between the game's 30 steps; game speed unchanged), plus the opening gift-box cutscene at 60. Do not enable it together with the 60 FPS code.",
+  "known_issues": [
+    "Only for WideMelon 120. In other emulators it runs, but at 60 fps like the 60 FPS code.",
+    "Only the overworld runs at 120 (walking, bike, towns, routes, dialogue and events on the map). Menus, battles and special scenes keep the game's own 60.",
+    "Characters' leg animation, water and other map animations keep their original number of drawings; what is smoother is the movement of the camera and the characters.",
+    "Surfing has not been tried."
+  ],
+  "guard": [
+    "02005168",
+    "F000F941"
+  ],
+  "blocks": true
+}

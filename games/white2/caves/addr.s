@@ -1,7 +1,7 @@
 @ Pokemon White 2: addresses and field map offsets used by games/black/caves/field.s (what each one is:
 @ GAME.md). An odd address is Thumb. Same names as games/black/caves/addr.s.
 .equ OS_WAITIRQ,     0x02079BDC   @ ARM
-.equ SWAP,           0            @ TODO
+.equ SWAP,           0x02049AE5   @ main loop: swaps the 3D buffers if a draw asked for it (Thumb here)
 .equ UPD,            0x0217FFA5   @ field logic step
 .equ DRW,            0x0218015D   @ field draw
 .equ TBL_LOGIC,      0x021CA020   @ the field function table's entry for UPD

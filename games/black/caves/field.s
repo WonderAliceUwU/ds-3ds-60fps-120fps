@@ -9,6 +9,13 @@
 @ changes every frame. The extra draw is skipped when the frame has no time left for it (VCOUNT check
 @ against the last measured draw), so heavy scenes never slow the game down.
 @ in: r0, r1 = args (r1 = fieldmap). out: r0 = result (the dispatcher does "adds r6,r0,#0" itself).
+@ F = 4 (WideMelon 120): the way between two steps is drawn in 4 parts, one per 120 Hz VBlank. The main loop
+@ still turns 60 times a second (everything else in the game counts its turns), so of the 4 pictures of a
+@ logic step the 1st is drawn on the logic frame, the 3rd is the game's own draw, and the 2nd and 4th are
+@ extra draws in the middle of the main loop's wait (refresh, below). WT = how many quarters of the way the
+@ next draw shows. Without the 120 Hz register it draws as F = 2 does (2/4 and 4/4).
+@ More variables at F = 4: XF 0x023DFC70 (fieldmap that ran in this turn, 0 = none), XA +4 (its arg0), XW +8
+@ (WT of the extra draw in the wait), MODE +C (1 = at 120 Hz), WT +10.
 @ Variables (not written by the codes): PREV 0x023DF400 (64 x 16: x y z inuse), CUR 0x023DF800
 @ (64 x 16: x y z written), CAM 0x023DFC00 (prev eye, prev target, cur eye, cur target, written),
 @ DT 0x023DFC40 (last draw duration in scanlines), DEND 0x023DFC50 (VCOUNT+1 when the dispatcher returned
@@ -45,7 +52,11 @@ loopend:
     str r0, [r2, #4]
     pop {r0, r1}
 loopend_go:
+.if F == 2
     ldr pc, =OS_WAITIRQ
+.else
+    b refresh
+.endif
 
 entry_logic:
     push {r0, r1, r2, r4, r5, r6, r7, r8, r9, r10, r11, lr}
@@ -59,10 +70,39 @@ entry_draw:
 @ normal draw frame: time it
     bl vcount
     mov r7, r0
+.if F == 4
+@ at 120 Hz the game's own draw is the 3rd picture of the step, not the last
+    ldr r3, =0x023DFC70
+    ldr r0, [r3, #0xC]
+    cmp r0, #0
+    beq draw_go
+    mov r0, #3
+    str r0, [r3, #0x10]
+    ldr r1, [sp, #4]
+    str r7, [sp, #-4]!
+    bl mid
+    bl mid_act
+    ldr r7, [sp], #4
+draw_go:
+.endif
     bl prologue
     ldmia sp, {r0, r1, r2}
     blx r2
     mov r6, r0
+.if F == 4
+    ldr r3, =0x023DFC70
+    ldr r0, [r3, #0xC]
+    cmp r0, #0
+    beq draw_end
+    ldr r1, [sp, #4]
+    str r7, [sp, #-4]!
+    bl restore
+    bl rs_act
+    ldr r7, [sp], #4
+draw_end:
+    mov r0, #4
+    bl record
+.endif
     bl vcount
     sub r0, r0, r7
     cmp r0, #0
@@ -90,6 +130,10 @@ logic:
     str r0, [r3]
     cmp r6, #0
     bne out
+.if F == 4
+    mov r0, #2
+    bl record
+.endif
 @ time left? elapsed since the VBlank (line 192) + last draw + tail after the field + 8 lines margin
 @ must fit in 263
     bl vcount
@@ -106,7 +150,25 @@ logic:
     sub r0, r0, #256
     cmp r0, #7
     bge out
+.if F == 4
+    ldr r3, =0x023DFC70
+    ldr r2, [r3, #0xC]
+    cmp r2, #0
+    moveq r2, #2
+    movne r2, #1
+    ldmia sp, {r0, r1}
+    bl extra
+    b out
+
+@ one more draw, WT = r2 quarters of the way. r0, r1 = the field's args
+extra:
+    ldr r3, =0x023DFC80
+    str r2, [r3]
+    push {r0, r1, r2, lr}
     ldr r1, [sp, #4]
+.else
+    ldr r1, [sp, #4]
+.endif
     bl mid
     bl mid_act
 @ the per-frame updater at fieldmap+0x28 (tasks, effect anims) already ran in this frame's logic
@@ -168,6 +230,10 @@ logic:
     str r0, [r1, #0x28]
     bl restore
     bl rs_act
+.if F == 4
+    add sp, sp, #12
+    pop {pc}
+.endif
 out:
     bl vcount
     add r0, r0, #1
@@ -176,6 +242,20 @@ out:
     mov r0, r6
     add sp, sp, #12
     pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+
+.if F == 4
+@ the field ran in this turn of the main loop: the wait may draw it again, r0 quarters of the way.
+@ In: r6 = the field's result (0 = still running), stack as in entry_logic / entry_draw
+record:
+    cmp r6, #0
+    bxne lr
+    ldr r3, =0x023DFC70
+    str r0, [r3, #8]
+    ldmia sp, {r1, r2}
+    str r2, [r3]
+    str r1, [r3, #4]
+    bx lr
+.endif
 
 vcount:
     ldr r0, =0x04000006
@@ -246,11 +326,21 @@ mid3_l:
     cmp r11, #3
     blt mid3_l
     mov r11, #0
+.if F == 4
+    ldr r5, =0x023DFC80
+    ldr r5, [r5]
+.endif
 mid3_w:
     ldr r2, [r10, r11, lsl #2]
     ldr r3, [r9, r11, lsl #2]
+.if F == 2
     add r2, r2, r3
     mov r2, r2, asr #1
+.else
+    sub r2, r2, r3
+    mul r4, r2, r5
+    add r2, r3, r4, asr #2
+.endif
     str r2, [r0, r11, lsl #2]
     add r11, r11, #1
     cmp r11, #3
@@ -568,4 +658,94 @@ prologue:
     orr r1, r1, #0x8000
     strh r1, [r4]
     pop {r4, pc}
+
+.if F == 4
+@ ---- the main loop's wait ----
+@ One turn of the main loop lasts one VBlank at 60 Hz. At 120 Hz it lasts two, and between them the field is
+@ drawn once more. The register 0x04FFFA80 is WideMelon 120's: 2 = the emulator can refresh at 120 Hz
+@ (0 elsewhere). Writing 2 asks for it, 1 goes back to 60. It asks only while the field runs: menus, battles
+@ and everything else keep the DS's own 60 Hz.
+@ OS_WaitIrq(clear, mask) waits for the VBlank bit of the IRQ check flags (DTCM 0x02FE3FF8). The bit is
+@ cleared as each turn starts, so here it tells if the turn already ran past its first VBlank (then the
+@ extra draw starts at once, if it still fits).
+refresh:
+    push {r4, r5, r6, r7, r8, r9, r10, r11, lr}
+    ldr r4, =0x023DFC70
+    ldmia r4, {r5, r6, r7}
+    mov r0, #0
+    str r0, [r4]
+    ldr r8, =0x04FFFA80
+    cmp r5, #0
+    beq rf_off
+    ldr r0, [r8]
+    cmp r0, #2
+    beq rf_on
+rf_off:
+    mov r0, #0
+    str r0, [r4, #0xC]
+    mov r0, #1
+    str r0, [r8]
+    mov r1, #1
+    bl waitirq
+    pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+rf_on:
+    str r0, [r8]
+    mov r0, #1
+    str r0, [r4, #0xC]
+    mov r0, #0
+    mov r1, #1
+    bl waitirq
+    bl clrvbl
+@ still the running field? (its overlay in place: the table entry is ours)
+    ldr r0, =TBL_LOGIC
+    ldr r0, [r0]
+    ldr r1, =entry_logic
+    cmp r0, r1
+    bne rf_wait
+@ fits before the next VBlank? elapsed since the last one + last draw + 8 lines
+    bl vcount
+    subs r0, r0, #192
+    addlt r0, r0, #256
+    addlt r0, r0, #7
+    ldr r1, =0x023DFC40
+    ldr r1, [r1]
+    add r0, r0, r1
+    cmp r0, #255
+    bge rf_wait
+    mov r0, r6
+    mov r1, r5
+    mov r2, r7
+    bl extra
+    ldr r12, =SWAP
+    blx r12
+rf_wait:
+    mov r0, #0
+    mov r1, #1
+    bl waitirq
+    bl clrvbl
+@ L+R+START+SELECT resets the game, which would forget to go back to 60 Hz: do it now
+    ldr r0, =0x04000130
+    ldrh r0, [r0]
+    ldr r1, =0x30C
+    tst r0, r1
+    ldreq r8, =0x04FFFA80
+    moveq r0, #1
+    streq r0, [r8]
+    pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+
+waitirq:
+    ldr pc, =OS_WAITIRQ
+
+@ clear the VBlank bit of the IRQ check flags, with IRQs off
+clrvbl:
+    mrs r3, cpsr
+    orr r2, r3, #0x80
+    msr cpsr_c, r2
+    ldr r0, =0x02FE3FF8
+    ldr r1, [r0]
+    bic r1, r1, #1
+    str r1, [r0]
+    msr cpsr_c, r3
+    bx lr
+.endif
     .ltorg
