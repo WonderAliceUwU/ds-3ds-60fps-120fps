@@ -45,16 +45,16 @@ loopend:
     str r0, [r2, #4]
     pop {r0, r1}
 loopend_go:
-    ldr pc, =0x0208459C
+    ldr pc, =OS_WAITIRQ
 
 entry_logic:
     push {r0, r1, r2, r4, r5, r6, r7, r8, r9, r10, r11, lr}
-    ldr r3, =0x02188759
+    ldr r3, =UPD
     str r3, [sp, #8]
     b logic
 entry_draw:
     push {r0, r1, r2, r4, r5, r6, r7, r8, r9, r10, r11, lr}
-    ldr r3, =0x02188911
+    ldr r3, =DRW
     str r3, [sp, #8]
 @ normal draw frame: time it
     bl vcount
@@ -119,9 +119,9 @@ logic:
     str r0, [r1, #0x28]
 @ that updater also loaded the camera into the 3D engine: load the interpolated camera instead
 @ (GFL camera switching 0x02048AD0, r0 = G3D camera)
-    ldr r0, [r1, #0xA4]
+    ldr r0, [r1, #FM_CAMERA]
     cmp r0, #0
-    ldrne r3, =0x02048AD0
+    ldrne r3, =CAM_LOAD
     blxne r3
 @ the draw ends by clearing byte +0x1C8 of [arg0+0x1C]: the frame counter that lets game events
 @ (scripts, warps, fades) run only every other frame. Keep it, or events run at 60.
@@ -129,12 +129,12 @@ logic:
     ldr r0, [r0, #0x1C]
     ldr r3, =0x023DFC48
     str r0, [r3]
-    ldrb r2, [r0, #0x1C8]
+    ldrb r2, [r0, #GATE_BYTE]
     str r2, [r3, #4]
 @ map animations (water, flowers...) advance in every draw (ov021 0x0218CC34, skipped while
 @ [[fieldmap+0x48]+0x1C] is 0): hide them from the extra draw, or they run at double speed
     ldr r1, [sp, #4]
-    ldr r0, [r1, #0x48]
+    ldr r0, [r1, #FM_MAPANIM]
     cmp r0, #0
     ldrne r2, [r0, #0x1C]
     movne r3, #0
@@ -149,10 +149,10 @@ logic:
     ldr r3, =0x023DFC44
     ldr r0, [r3]
     cmp r0, #0
-    ldrne r3, =0x0219047D
+    ldrne r3, =BALLOON_DRAW
     blxne r3
     ldmia sp, {r0, r1}
-    ldr r3, =0x02188911
+    ldr r3, =DRW
     blx r3
     ldr r3, =0x023DFC68
     ldmia r3, {r0, r2}
@@ -161,7 +161,7 @@ logic:
     ldr r3, =0x023DFC48
     ldr r0, [r3]
     ldr r2, [r3, #4]
-    strb r2, [r0, #0x1C8]
+    strb r2, [r0, #GATE_BYTE]
     ldr r1, [sp, #4]
     ldr r3, =0x023DFC44
     ldr r0, [r3]
@@ -185,13 +185,13 @@ vcount:
 @ r1 = fieldmap. Sets r8 = first map object, r7 = count (max 64), or r7 = 0.
 objs:
     mov r7, #0
-    ldr r5, [r1, #0x38]
+    ldr r5, [r1, #FM_MMDLSYS]
     cmp r5, #0
     bxeq lr
     ldrh r7, [r5, #4]
     cmp r7, #64
     movgt r7, #64
-    ldr r8, [r5, #0x18]
+    ldr r8, [r5, #MMDLSYS_BUF]
     cmp r8, #0
     moveq r7, #0
     bx lr
@@ -213,7 +213,7 @@ snap_l:
     add r8, r8, #0x100
     b snap_l
 snap_cam:
-    ldr r5, [r1, #0xA4]
+    ldr r5, [r1, #FM_CAMERA]
     ldr r9, =0x023DFC00
     cmp r5, #0
     streq r5, [r9, #0x30]
@@ -284,7 +284,7 @@ mid_n:
     add r10, r10, #16
     b mid_l
 mid_cam:
-    ldr r5, [r1, #0xA4]
+    ldr r5, [r1, #FM_CAMERA]
     ldr r9, =0x023DFC00
     ldr r10, =0x023DFC18
     mov r0, #0
@@ -336,7 +336,7 @@ rs_l:
     add r10, r10, #16
     b rs_l
 rs_cam:
-    ldr r5, [r1, #0xA4]
+    ldr r5, [r1, #FM_CAMERA]
     ldr r9, =0x023DFC00
     ldr r0, [r9, #0x30]
     cmp r0, #0
@@ -443,6 +443,7 @@ ra_l:
 @ 0x0204F638 ARM "ldr r3, [r0, #8]" (E5903008) -> "b set_hook"
 patch:
     push {r4, lr}
+.if HAS_ANIM
 @ NNS anim format table: joint-animation calc (0x0206EB7C) -> anim.s jnt_wrap (data word, no cache op)
     ldr r0, =0x020A8224
     ldr r1, [r0]
@@ -463,9 +464,10 @@ patch:
     ldr r1, =0x6B011C0A
     ldr r2, =0x023DE80C
     bl thpatch
-    ldr r4, =0x020051A0
+.endif
+    ldr r4, =LOOP_SITE
     ldr r0, [r4]
-    ldr r1, =0xE9FCF07F
+    ldr r1, =LOOP_ORIG
     cmp r0, r1
     bne patch2
     ldr r0, =loopend
@@ -482,11 +484,20 @@ patch:
     str r1, [r4]
     bl flush
 patch2:
-    ldr r4, =0x0204F638
+    ldr r4, =SETTER
     ldr r0, [r4]
-    ldr r1, =0xE5903008
+    ldr r1, =SETTER_ORIG
     cmp r0, r1
     popne {r4, pc}
+.if SETTER_THUMB
+@ "bx pc / nop", then ARM "ldr pc, [pc, #-4]" and the word set_hook (12 bytes, one cache line, leaf function)
+    ldr r0, =0x46C04778
+    ldr r1, =0xE51FF004
+    ldr r2, =set_hook
+    stmia r4, {r0, r1, r2}
+    bl flush
+    pop {r4, pc}
+.else
     ldr r0, =set_hook
     sub r0, r0, r4
     sub r0, r0, #8
@@ -496,7 +507,9 @@ patch2:
     str r0, [r4]
     bl flush
     pop {r4, pc}
+.endif
 
+.if HAS_ANIM
 @ r4 = Thumb function (4-aligned), r1 = its original first word, r2 = ARM target. Only while original.
 thpatch:
     ldr r0, [r4]
@@ -510,6 +523,7 @@ thpatch:
     add r4, r4, #8
     bl flush
     pop {pc}
+.endif
 
 @ r4 = patched address: clean D line, drain write buffer, invalidate I line
 flush:
@@ -531,7 +545,7 @@ pro_hook:
     ldr r12, =0x023DFC5C
     ldr r12, [r12]
     cmp r12, #0
-    ldreq r12, =0x021897DD
+    ldreq r12, =PRO_MODE0
     bxeq r12
     ldr r12, =0x023DFC60
     str r0, [r12]
@@ -548,7 +562,7 @@ prologue:
     ldrh r1, [r4]
     bic r1, r1, #0x8000
     strh r1, [r4]
-    ldr r3, =0x02189085
+    ldr r3, =PROLOGUE
     blx r3
     ldrh r1, [r4]
     orr r1, r1, #0x8000

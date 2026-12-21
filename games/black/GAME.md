@@ -206,7 +206,7 @@ Arena (0x023FFDA0): MAIN 0x023B47F0-0x023E0000, unused (zero in every state and 
    with `notes/steptimes.py` (frame of each logic step + object positions, original vs patch): a warp
    that starts early means something gated per draw (here: the event-gate byte).
 6. Probes that hook cave addresses read them from codes.txt with `notes/cave.py` (DRAW_BLX, LOGIC_BLX,
-   EXTRA_BLX); `notes/build.py` also rewrites the table and main-loop hook words. Avoid ";" in cave
+   EXTRA_BLX); `notes/build_codes.py` writes the table hook words. Avoid ";" in cave
    comments (asm.py splits on it).
 7. DeSmuME's frame boundary falls in the middle of the extra draw: per-frame RAM reads after
    `emu.step` can show the interpolated midpoint. Compare logic-step values, not end-of-frame values.

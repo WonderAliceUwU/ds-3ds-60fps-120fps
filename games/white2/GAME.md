@@ -13,7 +13,7 @@ field interpolation cave (`games/black/caves/field.s`) and its codes.
   north-west of the main road), get the starter, then test field -> battle (Black `tests/encounter.json`
   analogue, watching the table words 0x021CA020/24 and 0x021C9F28 inside the battle overlay).
 - **2026-12-17, session 1c: smooth overworld ported and working in the bench.** `caves/field.s` is
-  Black's cave with White 2 addresses (built by `notes/build.py`), codes in `codes.txt`.
+  Black's cave with White 2 addresses (now one source for both games: `games/black/caves/field.s` + `caves/addr.s`, built by `games/black/notes/build_codes.py white2 2`), codes in `codes.txt`.
   Measured from state 1: walking 48 logic steps in both versions, same final x, extra draw on every
   logic step, picture changes 60/96 frames vs 36/96 (`notes/smoke.py`). `tests/walk.json` OK (55/55
   steps, same distance). `notes/visual.py` (idle: every patched frame is an original picture) OK.
