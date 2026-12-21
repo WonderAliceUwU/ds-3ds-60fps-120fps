@@ -9,6 +9,16 @@
 02013014 E1811982   # animation time delta / F (high word)
 0201304C E1A016A3   # animation time delta / F, twin (low word)
 02013050 E1811982   # animation time delta / F, twin (high word)
+0204E2FC 42800018   # button icon in the world (lobby X): blink period 12 steps
+020541F4 1B0C7171   # pickup +0x10C countdown: one step in F
+02054250 03A0000A   # pickup: 5 slow steps before it settles (+0x10C)
+02054C60 CB0C6ED6   # pickup +0x10C countdown while slow: one step in F
+02056048 CB0C69DC   # pickup life +0x150 (300 steps): one step in F
+0205616C CB0C6993   # pickup +0x14C countdown: one step in F
+02056180 AB0C698E   # pickup +0x158 (steps before it flies to the hero): one step in F
+02057B18 EB0C6458   # projectile launch vx / F (caves/projectile.s)
+02057B24 EB0C6458   # projectile launch vy / F (caves/projectile.s)
+020581E4 C3A00006   # projectile: 3 steps left after touching
 0205E308 EA0C487C   # countdown timer: subs r0,r0,#1 -> count one step in F (caves/timers.s)
 0206E5C0 E3A00014   # crate pickup: interpolation countdown crate+0x20C, 10 steps x F
 0206F14C E3A0190A   # crate pickup: interpolation divisor D (0x200 case) x F
@@ -19,36 +29,190 @@
 0207325C EB0BF57F   # smooth-move routine 0x02073098: n steps x F (caves/lerp.s)
 02073278 EB0BF57C   # smooth-move routine 0x02073098: n steps x F, twin
 020742C4 EB0BF1B1   # ground friction vx / 2 per step -> vx * 2^(-1/F) (caves/enemymove.s)
+020743CC EB0BF0FB   # hit pause of every object (byte +0x20): counts one step in F
 02075A8C EB0BEB4B   # camera track node duration: count one step in F (caves/enemy.s)
 0207D534 EB0BCC91   # camera controller accel A / F^2 (caves/camera.s)
 0207D544 EB0BCC85   # camera controller gain B / F
 0207D5D4 EB01F499   # camera spring FX_Div call, original (an older cave there was undone)
 0207D5FC EB0BCC5B   # camera spring product / F^2
 0208BADC EA0B9297   # enemy wait between attacks obj+0x80: count one step in F (caves/timers.s)
+0208BD4C CB0B929B   # enemy countdown, wait obj+0x7C: counts one step in F
+0208BF14 EB0B9229   # enemy countdown, idle wait obj+0x78: counts one step in F
+0208C068 EB0B91D4   # enemy countdown, idle wait obj+0x78: counts one step in F
+0208C14C EB0B919B   # enemy countdown, idle wait obj+0x78: counts one step in F
+0208C1B0 EB0B9182   # enemy countdown, idle wait obj+0x78: counts one step in F
+0208C214 EB0B9169   # enemy countdown, idle wait obj+0x78: counts one step in F
+0208C338 EB0B9120   # enemy countdown, idle wait obj+0x78: counts one step in F
+0208CAF0 EB0B8F32   # enemy countdown, idle wait obj+0x78: counts one step in F
 02090B30 CB0B7F22   # enemy AI countdown brain+0x7C: count one step in F
 0209201C EB0B79E7   # enemy AI countdown brain+0x7C, second site
 02092134 EB0B79A1   # enemy AI countdown brain+0x7C, third site
+02092754 EB0B7819   # enemy countdown, brain+0x7C: counts one step in F
+02093280 EB0B754E   # enemy countdown, burst delay brain+0x7C: counts one step in F
+02093B84 E351002E   # enemy state counter >= 23
 02093BBC 000000E6   # gravity literal 921
+02093D74 E3500020   # enemy state counter >= 16
+020946F0 E3500003   # enemy state counter > 1
 02094D54 EB0B6DB9   # enemy knockback vx / F (caves/knockback.s)
 02094D5C EB0B6DBB   # enemy knockback vy / F
+02094E28 E08105C0   # enemy hit while falling: fall counter += speed / gravity, speed is / F
+0209577C 1B0B6C0F   # enemy countdown, state machine byte +0x7C: counts one step in F
+02095790 CB0B6C0A   # enemy countdown, state machine byte +0x7D: counts one step in F
+020957E8 1B0B6C94   # enemy fall counter +0x7E: counts one step in F, 35 steps or more killed on landing (caves/falltime.s)
+02095B14 E3500003   # enemy state counter <= 1
+02095B78 E35000C8   # enemy state counter < 100
+02095B84 E3500003   # enemy state counter <= 1
+02095C78 E351005A   # enemy state counter >= 45
+02095C90 E3510036   # enemy state counter < 27
+02095D18 E3510014   # enemy state counter < 10
+02096128 E3500010   # enemy state counter < 8
+020969E8 E3510014   # enemy state counter < 10
+02097214 EB0B6611   # enemy state 46: duration from the enemy type (caves/falltime.s)
+02097328 E3500003   # enemy state counter > 1
+02097348 E350000E   # enemy state counter >= 7
+02097410 E350001E   # enemy state counter >= 15
+02097514 E3500003   # enemy state counter <= 1
+02097724 13A03078   # enemy state counter limit 60
+02097728 03A0303C   # enemy state counter limit 30
+020977F8 E3510012   # enemy state counter >= 9
 02098314 EB0B6125   # enemy jump impulse / F (caves/enemy.s)
+020986B8 EB0B6108   # enemy |vx| limit / F (caves/velread.s)
 020986DC EB0B60B7   # enemy walk speed after landing / F (caves/enemymove.s)
+020997C4 E3500002   # enemy state counter == 1
+02099AFC E3500022   # enemy state counter < 17
+02099C04 E350002F   # enemy state counter <= 23
+0209A00C E3500005   # enemy state counter <= 2
+0209ABDC E2871032   # enemy state counter == 25, 50, 75
+0209AD48 E2877032   # enemy state counter == 25, 50, 75 (loop step)
+0209AD58 E35000C8   # enemy state counter < 100
+0209B3B4 E3500040   # enemy state counter == 32
+0209CD98 E350000A   # enemy state counter >= 5
+0209D9DC EB0B4C43   # enemy |vx| limit / F (caves/velread.s)
+0209E7F4 E3500003   # enemy state counter <= 1
+0209EAAC E3500046   # enemy state counter < 35
+0209ED00 E3500003   # enemy state counter <= 1
 0209ED18 EA0B46E0   # enemy ramp vx: target / F, step / F^2 (caves/enemymove.s)
 0209ED60 EA0B46EE   # enemy ramp vy: target / F, step / F^2 (caves/enemymove.s)
+0209F9A0 CB0B4386   # enemy countdown, brain+0x80: counts one step in F
+0209FBA4 CB0B4305   # enemy countdown, brain+0x7C: counts one step in F
+020A0EB8 E3500003   # enemy state counter > 1
+020A11E4 E3500003   # enemy state counter > 1
+020A172C E08105C0   # enemy hit while falling: fall counter += speed / gravity, speed is / F
+020A213C 1B0B399F   # enemy countdown, state machine byte +0x90: counts one step in F
+020A2184 E3500011   # enemy state counter <= 8
+020A221C 1B0B3967   # enemy countdown, state machine byte +0x91: counts one step in F
+020A2258 E3500003   # enemy state counter > 1
+020A3914 EB0B3479   # enemy |vx| limit / F (caves/velread.s)
+020A3A28 E3500024   # enemy state counter == 18
+020A3E00 CB0B326E   # enemy countdown, brain+0x84: counts one step in F
+020A3E1C CB0B3267   # enemy countdown, brain+0x80: counts one step in F
+020A3F90 CB0B320A   # enemy countdown, brain+0x7C: counts one step in F
+020A40A8 E3500012   # enemy state counter == 9
+020A4110 E3500032   # enemy state counter == 25
+020A578C E3500078   # enemy brain counter +0x78 >= 60
+020A68AC CB0B27C3   # enemy countdown, brain+0x7C: counts one step in F
+020A7EF4 EB0B2231   # enemy countdown, brain+0x7C: counts one step in F
+020A83B0 EB0B2102   # enemy countdown, brain+0x7C: counts one step in F
+020AAB38 E3500007   # enemy state counter <= 3
+020AAC98 E3500011   # enemy state counter <= 8
+020AB13C E3500003   # enemy state counter > 1
+020AB328 E3500003   # enemy state counter > 1
+020AB5D0 E3500005   # enemy state counter <= 2
+020AB8CC E350000B   # enemy state counter <= 5
+020AC0E8 EB0B1254   # attack sequence counter +0xAC: counts one step in F (caves/falltime.s)
+020AC130 EB0B1242   # attack sequence counter +0xAC: counts one step in F (caves/falltime.s)
+020AC1C4 EB0B121D   # attack sequence counter +0xAC: counts one step in F (caves/falltime.s)
+020AC264 EB0B11F5   # attack sequence counter +0xAC: counts one step in F (caves/falltime.s)
+020AC2BC EB0B11DF   # attack sequence counter +0xAC: counts one step in F (caves/falltime.s)
+020AC73C E3500005   # enemy state counter <= 2
+020ACA98 E3500011   # enemy state counter <= 8
+020ACEAC E3500046   # enemy state counter < 35
+020ACFF0 E3510003   # enemy state counter <= 1
+020AD144 CB0B0D9D   # enemy countdown, state machine byte +0x8B: counts one step in F
+020AE23C CB0B095F   # enemy countdown, brain+0x80: counts one step in F
+020AE3D8 CB0B08F8   # enemy countdown, brain+0x7C: counts one step in F
+020AF37C EB0B050F   # enemy countdown, brain+0x78: counts one step in F
+020AFA40 E3500003   # enemy state counter > 1
+020AFC94 E3500003   # enemy state counter > 1
+020B00D4 E08105C0   # enemy hit while falling: fall counter += speed / gravity, speed is / F
+020B0AC0 1B0AFF3E   # enemy countdown, state machine byte +0x88: counts one step in F
+020B0AD0 1B0AFF3A   # enemy countdown, state machine byte +0x89: counts one step in F
+020B0B18 E3500011   # enemy state counter <= 8
+020B0BB0 1B0AFF02   # enemy countdown, state machine byte +0x8A: counts one step in F
+020B0BEC E3500003   # enemy state counter > 1
 020B2018 E3E010E5   # gravity -921 (mvn) in the per-state gravity switch: / F^2
 020B2080 000000E6   # gravity literal 921 (per-state gravity switch)
+020B2684 E3500003   # enemy state counter > 1
+020B38AC E3500003   # enemy state counter > 1
 020B3E40 EB0AF1CA   # launch vector on death vx / F (caves/knockback.s)
 020B3E4C EB0AF1CB   # launch vector on death vy / F
 020B4308 EB0AF1BD   # hero input buffer +0x28: entries age once per original step (caves/smtimers.s)
 020B437C EB0AF197   # hero air attack lockout byte +0x90 (10 steps after an air attack): counts once per original step (caves/smtimers.s)
 020B5958 E3500011   # dodge (state 53): cancel allowed after counter > 8
 020B5A48 E3510011   # dodge (state 53): ends after counter > 8
+020B5DE4 E3500009   # state counter > 4
+020B6380 E3500029   # state counter > 20
+020B6838 E3500007   # state counter > 3
+020B6A00 E3500007   # state counter <= 3
+020B6CA8 E351000B   # state counter <= 5
+020B740C E351000C   # state counter < 6
+020B7588 E3510004   # state counter >= 2
+020B7788 E3500007   # state counter <= 3
+020B7A90 E3500007   # state counter <= 3
 020B7B68 E3500009   # shoot web (state 30): gives up after counter > 4
+020B7CE8 E3500005   # state counter > 2
+020B7D0C E350000A   # state counter < 5
+020B7F1C E3510009   # state counter > 4
+020B7FE4 E351000B   # state counter <= 5
+020B8328 E3500007   # state counter <= 3
+020B8468 E350000B   # state counter <= 5
+020B8928 E350000B   # state counter <= 5
+020B8AC4 E350000D   # state counter <= 6
+020B8B48 E3510015   # state counter <= 10
+020B8BD0 E3500013   # state counter <= 9
+020B8CD8 E350000B   # state counter <= 5
+020B8D0C E3500007   # state counter <= 3
+020B8E30 E350000B   # state counter <= 5
+020B8E54 E3500013   # state counter <= 9
+020B8E78 E3500007   # state counter <= 3
+020B9160 E350000B   # state counter <= 5
+020B9184 E3500013   # state counter <= 9
+020B91A8 E3500007   # state counter <= 3
+020B9438 E350000B   # state counter <= 5
+020B945C E3500013   # state counter <= 9
+020B9480 E3500007   # state counter <= 3
+020B9558 E350000B   # state counter > 5
+020B9644 E3500005   # state counter <= 2
+020B98D0 E3500023   # state counter <= 17
+020B98F4 E350000B   # state counter <= 5
+020B9918 E3500013   # state counter <= 9
+020B993C E3500007   # state counter <= 3
+020B9990 E3500007   # state counter <= 3
+020B9AF8 E3510004   # state counter >= 2
+020B9B5C E351000E   # state counter >= 7
+020B9B6C E351000A   # state counter >= 5
 020B9C84 E3510014   # wall crawl corner (states 11-14) ends when the state counter reaches 10: 10 x F
+020BAB70 E3500003   # state counter > 1
+020BADD4 E3500009   # state counter <= 4
 020BAF04 E3500009   # wall run (handler 0x020BAEF8): ends after counter > 4
 020BAF38 E3500009   # wall run: same limit
 020BAF50 E3500009   # wall run: same limit
 020BAFC8 E3500009   # wall run: same limit
+020BB314 E3500007   # state counter <= 3
+020BB848 E350000D   # state counter <= 6
+020BB9D0 E3500003   # state counter > 1
+020BB9F4 E350000E   # state counter >= 7
+020BBAF4 E350001E   # state counter >= 15
+020BBBF8 E3500003   # state counter <= 1
+020BBF08 E3500007   # state counter > 3
+020BC9FC E3500003   # state counter > 1
+020BCA14 E3500005   # state counter > 2
+020BCAF8 E350000B   # state counter > 5
+020BCB4C E3500007   # state counter <= 3
+020BD800 E3500002   # state counter == 1
+020BDC38 E35000F0   # state counter <= 120
+020BDF80 EB0ACACA   # T+0x15C as a ramp target: x F, the ramp divides it (caves/velread.s)
+020BF2A0 E3500008   # state counter == 4
 020BF344 E350000A   # wall crawl corner: first half lasts 5 steps (state counter < 5): 5 x F
 020BF3A0 E263400A   # wall crawl corner, first half: move remaining / (5 - counter): 5 x F
 020BF474 E263400A   # wall crawl corner, first half (other directions): 5 x F
@@ -56,26 +220,86 @@
 020BF588 E2634014   # wall crawl corner, second half: move remaining / (10 - counter): 10 x F
 020BF634 E2634014   # wall crawl corner, second half (other directions): 10 x F
 020BF838 EB0AC398   # air state entry: max air speed T+0x3C / F (caves/air.s)
+020BF9A4 E3500007   # state counter > 3
 020BF9E8 EB0AC354   # back jump entry vx: T+0x3C / F (caves/backjump.s)
+020C03A8 EB0AC1C4   # T+0x268 stored in vx: / F (caves/velread.s)
+020C06FC E3510013   # state counter > 9
+020C09A8 EB0AC040   # T+0x15C as a ramp target: x F, the ramp divides it (caves/velread.s)
+020C0B44 E3500005   # state counter <= 2
+020C15B4 E350000B   # state counter <= 5
 020C1614 E350000B   # yoyo rope drop: grows while web counter <= 5
+020C2384 E350000A   # state counter == 5
+020C2620 EB0AB916   # T+0x254 as a ramp target: x F, the ramp divides it (caves/velread.s)
+020C27B0 EB0AB8B2   # T+0x254 as a ramp target: x F, the ramp divides it (caves/velread.s)
+020C3A78 E3500006   # state counter == 3
+020C3F70 EB0AB2C2   # T+0x254 as a ramp target: x F, the ramp divides it (caves/velread.s)
+020C4274 E3500007   # state counter > 3
+020C42EC E3500011   # state counter <= 8
+020C4400 E3520018   # state counter >= 12
+020C4B7C EB0AAFC7   # T+0x218 as a ramp target: x F, the ramp divides it (caves/velread.s)
+020C4DE4 E3500004   # state counter == 2
+020C59C8 EB0AAC30   # T+0x1F0 as a ramp target: x F, the ramp divides it (caves/velread.s)
+020C5A64 EB0AAC09   # T+0x1F0 as a ramp target: x F, the ramp divides it (caves/velread.s)
+020C68A0 EB0AA88A   # minimum vx carrying a crate (T+0x80, T+0x14C): / F (caves/velread.s)
+020C6B8C E1A02582   # crate wind-up: hand position from the state counter / F
 020C6C88 EB0AA6EC   # crate throw: substate counter / F (compare with 3)
 020C6CD4 EB0AA6D9   # crate throw: substate counter / F (compare with 5)
+020C6D9C EB0AA737   # T+0x254 as a ramp target: x F, the ramp divides it (caves/velread.s)
 020C6E4C EB0AA673   # crate throw: switch over the substate counter (caves/crate.s)
+020C73BC E3530008   # state counter >= 4
+020C74F0 E3500003   # state counter <= 1
 020C7524 E3500007   # web target search done after counter > 2, plus one original step (the zip started early)
+020C76B4 E3500006   # state counter == 3
+020C8434 E3500005   # state counter <= 2
+020C8498 E3500006   # state counter == 3
+020C99DC E3500003   # state counter > 1
 020C9AE8 EB0A9A44   # ramp target / F (caves/ramp.s, CT)
 020C9B40 EB0A9A2E   # ramp target / F, second site
 020C9B48 EB0A9A30   # ramp step / F (CA; / F^2 for T+0x174)
 020C9BE8 E15200C3   # air control: compare with max air speed T+0x3C / F
 020C9C44 E15200C3   # air control: same compare, twin
+020CA324 E3500008   # state counter >= 4
 020CE2A8 E3500032   # web-move state machine: timer 25 steps
 020CE6B0 E35000C8   # web moves: hang before the yoyo, 100 steps: 200 (byte counter: 400 does not fit, so at F = 4 it counts every other step)
 020CE82C E3500032   # web moves: timer 25 steps
 020CEC8C E3500028   # web moves: timer 20 steps
 020CEF5C E350005A   # web moves: timer 45 steps
 020CF110 E350000A   # web moves: start of the swing, 5 steps
+020D2F74 EB0A76A9   # global step counter: also store it at a fixed address, the original moves on a reload (caves/gcopy.s)
 020E2934 E350005B   # death: the revive minigame starts when the counter at +0xBC (counts while health <= 0) passes 45
+020EAAE0 EA0A180E   # revive minigame: full frame rate, one step in F (caves/minigame.s)
+0212D144 00000066   # pickup gravity
+0212D150 00000066   # pickup rest speed
+0212D158 00000C00   # pickup launch speed
+0212D15C 00000510   # pickup speed kept per step once collected
+0212D160 00000AF0   # pickup drag once collected
+0212D168 00000400   # pickup launch speed, random part
+0212D174 00000033   # pickup pull to the hero, far
+0212D180 00000FC3   # pickup speed kept per step
+0212D184 00000033   # pickup pull to the hero, near
+0212D18C 00000200   # pickup bounce threshold speed
+0212D194 0000003D   # pickup drag
+0212D7EC 038E0100   # projectile random spin (high half)
+0212D7F8 00001000   # projectile knocked back: max vx
+0212D7FC 00001000   # projectile knocked back: max vy
+0212D800 00000666   # projectile knocked back: min vy
+0212D804 00000800   # projectile knocked back: min vx
+0212D828 00000800   # projectile knocked back: vx factor
+0212D82C 00000600   # projectile knocked back: vy factor
 0212E258 00000400   # web rope: shortening speed while holding UP (rope class data 0x0212E244 +0x14, 0x0205FC50)
 0212E260 00000800   # animation timeline clock step (class 0x0212E244 +0x1C)
+021329F0 00002000   # enemy E1+0x38 swing exit speed
+021329F8 00000800   # enemy E1+0x40 speed after a jump, split by an angle; vy threshold
+02132A18 00000800   # enemy E1+0x60 vy threshold
+02132A30 00001200   # enemy E1+0x78 |vx| threshold
+02132A58 00000600   # enemy E1+0xA0 vx push limit
+02132A6C 00000200   # enemy E1+0xB4 slow slide vx
+02132A7C 000000F0   # enemy E1+0xC4 hit in the air: vy kept every step (HOVER)
+02132AB8 FFFFD800   # enemy E1+0x100 dive vy
+02132AC4 00001C00   # enemy E1+0x10C dive vx
+02132AC8 FFFFE400   # enemy E1+0x110 dive vy
+02132AD0 0000099A   # enemy E1+0x118 vy
+021336AC FFFFFE80   # enemy E2+0x40 hit in the air: vy kept every step (HOVER)
 02134200 00001800   # T+0x0C wall run start vy clamp, max
 02134204 00000800   # T+0x10 speed
 02134208 00001600   # T+0x14 speed
@@ -88,6 +312,7 @@
 02134230 00001800   # T+0x3C max air speed: unchanged, scaled at its readers
 02134240 000000CD   # T+0x4C air-control ramp step (CA divides by F again)
 02134244 00001000   # T+0x50 speed
+02134248 00001800   # T+0x54 vy given on the state change at 0x020BE48C
 02134250 00000066   # T+0x5C swing acceleration (added to vx every step, 0x020C0F60)
 02134258 00002800   # T+0x64 web zip speed
 0213425C 00000600   # T+0x68 speed
@@ -99,25 +324,87 @@
 02134288 00001400   # T+0x94 epic jump impulse
 0213428C 00000133   # T+0x98 air-control ramp step (CA divides by F again)
 02134290 0000019A   # T+0x9C run/walk ramp step (CA divides by F again)
+021342A0 00001200   # T+0xAC |vx| threshold when landing
 021342B0 000004CC   # T+0xBC speed
+021342B4 0000003D   # T+0xC0 excess air speed ramp step (CA divides by F again)
 021342C8 00000800   # T+0xD4 first swing impulse (x2 at 0x020C0C3C)
 02134304 00001999   # T+0x110 speed
+0213430C 000000A4   # T+0x118 air attack vx ramp step (CA divides by F again)
+02134310 00000333   # T+0x11C air attack vy ramp step (vertical ramp 0x020C9B88)
+02134314 000000F0   # T+0x120 air attack: vy kept every step (HOVER)
+02134318 00001600   # T+0x124 crate jump vy
+0213431C 00000C00   # T+0x128 vy, off a ceiling
+02134328 00000200   # T+0x134 slow slide vx
+0213433C 00001000   # T+0x148 crate jump vy, light crate
 02134344 00000333   # T+0x150 speed
 02134348 00000C00   # T+0x154 speed
 0213434C 0000019A   # T+0x158 skid/brake ramp step (CA divides by F again)
+02134350 00000C00   # T+0x15C |vx| threshold to brake
+02134358 00000800   # T+0x164 ramp step on slippery floor (CA divides by F again)
 0213438C 00001400   # T+0x198 speed
 02134390 00000600   # T+0x19C yoyo: hero speed needed to start the swing
+021343C4 00001200   # T+0x1D0 |vx| threshold
+021343D4 00002000   # T+0x1E0 swing exit speed, split by the rope angle
+021343D8 00000333   # T+0x1E4 vy ramp step, twin of T+0x11C
+021343DC 000000F0   # T+0x1E8 vy kept every step, twin of T+0x120 (HOVER)
+021343E0 000000A4   # T+0x1EC vx ramp step (CA divides by F again)
+021343E4 00000200   # T+0x1F0 vx limit
+021343E8 00000800   # T+0x1F4 vy threshold
+021343EC 00000600   # T+0x1F8 vx push limit
 021343F4 00000166   # T+0x200 ground slide braking after a knockdown (state 75): measured, behaves as a speed (/F)
 021343F8 000000CD   # T+0x204 speed or ramp step
+021343FC 0000009A   # T+0x208 knockdown vy ramp step (vertical ramp)
+02134400 00000133   # T+0x20C knockdown vx ramp step (CA divides by F again)
+02134404 00001000   # T+0x210 roll after a knockdown: minimum vx
 02134408 000000CD   # T+0x214 speed or ramp step
+0213440C 00001000   # T+0x218 roll vx
 02134410 00001C00   # T+0x21C wall jump vertical impulse
 02134414 0000159A   # T+0x220 wall jump vertical impulse
+02134418 00000C00   # T+0x224 vx
+0213442C 00000C00   # T+0x238 vx of the dive
+02134430 FFFFD800   # T+0x23C dive vy
+02134438 00000600   # T+0x244 vx clamp
+02134448 0000019A   # T+0x254 air attack max vx
+02134450 FFFFFFB3   # T+0x25C air attack with a web line: vy kept every step (HOVER)
 02134458 00000F33   # T+0x264 wall jump horizontal speed
 02134468 00001400   # T+0x274 speed
 0213446C 00000066   # T+0x278 wall run gravity
 02134484 FFFFD800   # T+0x290 speed (negative)
 02134488 00001C00   # T+0x294 speed
 0213448C FFFFE400   # T+0x298 speed (negative)
+02134494 0000099A   # T+0x2A0 vy
+02138CA8 000304B0   # projectile type 1: life 600 steps
+02138CB4 00000067   # projectile type 1: gravity
+02138CC8 00000015   # projectile type 1: drag
+02138CCC 000001B0   # projectile type 1: drag after the hit
+02138CDC 00000200   # projectile type 1: bounce threshold speed
+02138CF8 000000B4   # projectile type 2: life 90 steps
+02138D04 00000067   # projectile type 2: gravity
+02138D18 00000015   # projectile type 2: drag
+02138D1C 000001B0   # projectile type 2: drag after the hit
+02138D2C 00000267   # projectile type 2: bounce threshold speed
+02138D48 00000258   # projectile type 3: life 300 steps
+02138D64 00001000   # projectile type 3: speed
+02138D6C 0000029D   # projectile type 3: drag after the hit
+02138D98 00000258   # projectile type 4: life 300 steps
+02138DB4 00001000   # projectile type 4: speed
+02138DBC 0000029D   # projectile type 4: drag after the hit
+02138DE8 00000258   # projectile type 5: life 300 steps
+02138E04 00001000   # projectile type 5: speed
+02138E0C 0000029D   # projectile type 5: drag after the hit
+02138E38 00000078   # projectile type 6: life 60 steps
+02138E48 000A01C7   # projectile type 6: turn rate, homing from step 5
+02138E4C 00000028   # projectile type 6: homing until step 20
+02138E50 00000200   # projectile type 6: thrust
+02138E54 00001000   # projectile type 6: speed
+02138E58 000001B0   # projectile type 6: drag
+02138E5C 00000800   # projectile type 6: drag after the hit
+02138E88 00000258   # projectile type 7: life 300 steps
+02138E94 00000067   # projectile type 7: gravity
+02138EA8 00000015   # projectile type 7: drag
+02138EAC 000004B0   # projectile type 7: drag after the hit
+02138EFC 0000029D   # projectile type 8: drag after the hit
+02138F4C 0000029D   # projectile type 9: drag after the hit
 021397BC 000000E6   # thrown prop gravity (row+0x24)
 021397C4 0000001F   # thrown prop drag (row+0x2C)
 0213CA94 0000019A   # skid/brake related ramp step
@@ -143,7 +430,7 @@
 0237050C 02500001   # cave timers.s
 02370510 12900000   # cave timers.s
 02370514 EAF3B77C   # cave timers.s
-0237051C 02296248   # cave timers.s
+0237051C 0237069C   # cave timers.s
 02370540 E3500000   # cave timers.s
 02370544 DA000004   # cave timers.s
 02370548 E59F1010   # cave timers.s
@@ -152,7 +439,7 @@
 02370554 02400001   # cave timers.s
 02370558 05860080   # cave timers.s
 0237055C EAF46D60   # cave timers.s
-02370560 02296248   # cave timers.s
+02370560 0237069C   # cave timers.s
 02370570 E1A010C1   # cave knockback.s
 02370574 E5831018   # cave knockback.s
 02370578 E12FFF1E   # cave knockback.s
@@ -175,16 +462,6 @@
 02370634 0585C000   # cave chase.s
 02370638 E8BD0010   # cave chase.s
 0237063C E12FFF1E   # cave chase.s
-02370640 E92D0002   # cave minigame.s
-02370644 E59FC018   # cave minigame.s
-02370648 E59C1000   # cave minigame.s
-0237064C E2311001   # cave minigame.s
-02370650 E58C1000   # cave minigame.s
-02370654 E8BD0002   # cave minigame.s
-02370658 012FFF1E   # cave minigame.s
-0237065C E92D4030   # cave minigame.s
-02370660 EAF5E91F   # cave minigame.s
-02370664 02370680   # cave minigame.s
 023706A0 E590103C   # cave air.s
 023706A4 E1A010C1   # cave air.s
 023706A8 E12FFF1E   # cave air.s
@@ -218,7 +495,7 @@
 02370718 E8BD000E   # cave limiter.s
 0237071C E150000C   # cave limiter.s
 02370720 E12FFF1E   # cave limiter.s
-02370724 02296248   # cave limiter.s
+02370724 0237069C   # cave limiter.s
 02370728 02370690   # cave limiter.s
 02370740 E591003C   # cave backjump.s
 02370744 E1A000C0   # cave backjump.s
@@ -239,7 +516,7 @@
 0237079C E1A00120   # cave camera.s
 023707A0 B2600000   # cave camera.s
 023707A4 E12FFF1E   # cave camera.s
-023707A8 02296248   # cave camera.s
+023707A8 0237069C   # cave camera.s
 023707B0 E5911024   # cave enemy.s
 023707B4 E1A010C1   # cave enemy.s
 023707B8 E12FFF1E   # cave enemy.s
@@ -249,7 +526,7 @@
 023707CC E20CC001   # cave enemy.s
 023707D0 E080000C   # cave enemy.s
 023707D4 E12FFF1E   # cave enemy.s
-023707D8 02296248   # cave enemy.s
+023707D8 0237069C   # cave enemy.s
 02370800 E5960174   # cave crate.s
 02370804 E1A000C0   # cave crate.s
 02370808 E5860174   # cave crate.s
@@ -343,10 +620,146 @@
 023709F0 012FFF1E   # cave smtimers.s
 023709F4 E59FE004   # cave smtimers.s
 023709F8 E12FFF1E   # cave smtimers.s
-023709FC 02296248   # cave smtimers.s
+023709FC 0237069C   # cave smtimers.s
 02370A00 020B43A4   # cave smtimers.s
 02370A04 E51F1010   # cave smtimers.s
 02370A08 E5911000   # cave smtimers.s
 02370A0C E3110001   # cave smtimers.s
 02370A10 112FFF1E   # cave smtimers.s
 02370A14 EAF57BBB   # cave smtimers.s
+02370A20 E5840018   # cave gcopy.s
+02370A24 E59F1004   # cave gcopy.s
+02370A28 E5810000   # cave gcopy.s
+02370A2C E12FFF1E   # cave gcopy.s
+02370A30 0237069C   # cave gcopy.s
+02370A40 E59F1010   # cave falltime.s
+02370A44 E5911000   # cave falltime.s
+02370A48 E2011001   # cave falltime.s
+02370A4C E2411001   # cave falltime.s
+02370A50 E0800FA1   # cave falltime.s
+02370A54 E12FFF1E   # cave falltime.s
+02370A58 0237069C   # cave falltime.s
+02370A60 E5D1004C   # cave falltime.s
+02370A64 E2800001   # cave falltime.s
+02370A68 E1A00080   # cave falltime.s
+02370A6C E2400001   # cave falltime.s
+02370A70 E12FFF1E   # cave falltime.s
+02370A80 E5900254   # cave velread.s
+02370A84 E1A00080   # cave velread.s
+02370A88 E12FFF1E   # cave velread.s
+02370A90 E59001F0   # cave velread.s
+02370A94 E1A00080   # cave velread.s
+02370A98 E12FFF1E   # cave velread.s
+02370AA0 E5910218   # cave velread.s
+02370AA4 E1A00080   # cave velread.s
+02370AA8 E12FFF1E   # cave velread.s
+02370AB0 E591015C   # cave velread.s
+02370AB4 E1A00080   # cave velread.s
+02370AB8 E12FFF1E   # cave velread.s
+02370AC0 E5910268   # cave velread.s
+02370AC4 E1A000C0   # cave velread.s
+02370AC8 E12FFF1E   # cave velread.s
+02370AD0 E5901000   # cave velread.s
+02370AD4 E1A010C1   # cave velread.s
+02370AD8 E12FFF1E   # cave velread.s
+02370AE0 E5900024   # cave velread.s
+02370AE4 E1A000C0   # cave velread.s
+02370AE8 E12FFF1E   # cave velread.s
+02370AF0 E5900088   # cave velread.s
+02370AF4 E1A000C0   # cave velread.s
+02370AF8 E12FFF1E   # cave velread.s
+02370B00 E5900014   # cave velread.s
+02370B04 E1A000C0   # cave velread.s
+02370B08 E12FFF1E   # cave velread.s
+02370B20 E59FC13C   # cave minigame.s
+02370B24 E59F113C   # cave minigame.s
+02370B28 E5911000   # cave minigame.s
+02370B2C E1E01001   # cave minigame.s
+02370B30 E58C1000   # cave minigame.s
+02370B34 E59F3130   # cave minigame.s
+02370B38 E5932000   # cave minigame.s
+02370B3C E2822001   # cave minigame.s
+02370B40 E3520002   # cave minigame.s
+02370B44 2A000010   # cave minigame.s
+02370B48 E59F1120   # cave minigame.s
+02370B4C E1D110B6   # cave minigame.s
+02370B50 E3510000   # cave minigame.s
+02370B54 1A00000C   # cave minigame.s
+02370B58 E59FC114   # cave minigame.s
+02370B5C E1DC10B6   # cave minigame.s
+02370B60 E3510000   # cave minigame.s
+02370B64 1A00000C   # cave minigame.s
+02370B68 E1DC10B4   # cave minigame.s
+02370B6C E3510000   # cave minigame.s
+02370B70 0A000009   # cave minigame.s
+02370B74 E1DC10BE   # cave minigame.s
+02370B78 E3510000   # cave minigame.s
+02370B7C 1A000002   # cave minigame.s
+02370B80 E1DC10BC   # cave minigame.s
+02370B84 E3510000   # cave minigame.s
+02370B88 1A000003   # cave minigame.s
+02370B8C E3A02000   # cave minigame.s
+02370B90 E5832000   # cave minigame.s
+02370B94 E92D4030   # cave minigame.s
+02370B98 EAF5E7D1   # cave minigame.s
+02370B9C E5832000   # cave minigame.s
+02370BA0 E5D011C0   # cave minigame.s
+02370BA4 E3510000   # cave minigame.s
+02370BA8 112FFF1E   # cave minigame.s
+02370BAC E92D4070   # cave minigame.s
+02370BB0 E24DD008   # cave minigame.s
+02370BB4 E1A05002   # cave minigame.s
+02370BB8 E59040C8   # cave minigame.s
+02370BBC E3540000   # cave minigame.s
+02370BC0 0A000025   # cave minigame.s
+02370BC4 E5946008   # cave minigame.s
+02370BC8 E3560000   # cave minigame.s
+02370BCC 0A000020   # cave minigame.s
+02370BD0 E2466004   # cave minigame.s
+02370BD4 E5D600CC   # cave minigame.s
+02370BD8 E3500000   # cave minigame.s
+02370BDC 1A00000A   # cave minigame.s
+02370BE0 E5960018   # cave minigame.s
+02370BE4 E0010590   # cave minigame.s
+02370BE8 E596000C   # cave minigame.s
+02370BEC E08000C1   # cave minigame.s
+02370BF0 E58D0000   # cave minigame.s
+02370BF4 E596001C   # cave minigame.s
+02370BF8 E0010590   # cave minigame.s
+02370BFC E5960010   # cave minigame.s
+02370C00 E08000C1   # cave minigame.s
+02370C04 E58D0004   # cave minigame.s
+02370C08 EA00000E   # cave minigame.s
+02370C0C E59FC060   # cave minigame.s
+02370C10 E1DC00B4   # cave minigame.s
+02370C14 E3500000   # cave minigame.s
+02370C18 0A00000D   # cave minigame.s
+02370C1C E1DC00B6   # cave minigame.s
+02370C20 E3500000   # cave minigame.s
+02370C24 1A00000A   # cave minigame.s
+02370C28 E1DC00B0   # cave minigame.s
+02370C2C E59610D0   # cave minigame.s
+02370C30 E0810600   # cave minigame.s
+02370C34 E58D0000   # cave minigame.s
+02370C38 E1DC00B2   # cave minigame.s
+02370C3C E59610D4   # cave minigame.s
+02370C40 E0810600   # cave minigame.s
+02370C44 E58D0004   # cave minigame.s
+02370C48 E2860024   # cave minigame.s
+02370C4C E1A0100D   # cave minigame.s
+02370C50 EBF27579   # cave minigame.s
+02370C54 E5944000   # cave minigame.s
+02370C58 EAFFFFD7   # cave minigame.s
+02370C5C E28DD008   # cave minigame.s
+02370C60 E8BD8070   # cave minigame.s
+02370C64 02370690   # cave minigame.s
+02370C68 0237069C   # cave minigame.s
+02370C6C 02370684   # cave minigame.s
+02370C70 02145A48   # cave minigame.s
+02370C74 02145A88   # cave minigame.s
+02370C80 E5941000   # cave projectile.s
+02370C84 E1A010C1   # cave projectile.s
+02370C88 E12FFF1E   # cave projectile.s
+02370C8C E5942004   # cave projectile.s
+02370C90 E1A020C2   # cave projectile.s
+02370C94 E12FFF1E   # cave projectile.s

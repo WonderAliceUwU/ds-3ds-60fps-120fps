@@ -31,4 +31,4 @@ cam_accel:
     lsr   r0, r0, #(2*SH)
     rsblt r0, r0, #0
     bx    lr
-1:  .word 0x02296248
+1:  .word GCOPY

@@ -49,9 +49,11 @@ Mac workshop.
 - 2026-12-21 (Retroid report on the 120 version, every F): knockdown slide braking T+0x200, wall
   crawl corner lerp (`0x020BF330`, `0x020B9C84`), revive minigame delay (`0x020E2934`), web rope
   shortening with UP (`0x0212E258`) and the air attack lockout + input buffer aging
-  (`caves/smtimers.s`: air attacks chained after an uppercut and kept Spider-Man floating). Open:
-  enemies dying after an uppercut fall, lobby animations. Details: `notes/retroid_bugs_3.md`.
-  Pending the player's check on the Retroid.
+  (`caves/smtimers.s`: air attacks chained after an uppercut and kept Spider-Man floating).
+- 2026-12-21 (same report, second round, 760 codes): uppercut (floating, enemies dying on landing),
+  state counters of hero and enemies, projectiles, pickups, lobby button and the revive minigame at
+  the full rate. Details and what is left: `notes/retroid_bugs_3.md`. Pending the player's check on
+  the Retroid.
 
 ## States
 | State | What it is |
@@ -70,6 +72,12 @@ States 1, 2, 7, 9 and 10 from the history were DeSmuME-on-Windows states and are
 | Address | What it is | How it was found |
 |---|---|---|
 | `0x022A4D58` | hero object in `nav.dst` (vtable `0x0212E3F0`) | searched RAM for the vtable |
+| `0x0237069C` | copy of the step counter G (`caves/gcopy.s`, hook `0x020D2F74`): G is in a heap object and moves between levels, so caves must not use a fixed address | G read as garbage in the training room |
+| `0x021329B8` (E1), `0x0213366C` (E2) | enemy physics tables, like T (`0x021341F4`) for the hero | readers of the enemy state handlers |
+| enemy +0x7E | byte, steps falling: 0x12 / 0x19 / 0x23 = damage / more damage / death on landing (`0x0209E2A0`) | write watch on the enemy's health |
+| `0x02138C54` + type x 0x50 | projectile types 0-10 (+4 life, +0x10 gravity, +0x14 turn, +0x1C thrust, +0x20 speed, +0x24 / +0x28 drag); object vtable `0x0212D8E4`, velocity +0x194 | RAM dumps one step apart: words that grow by a constant |
+| `0x0212D13C` | pickup (orb) physics; object vtable `0x0212D510`, velocity +0x114 | same |
+| `0x020EAAE0` | revive minigame step (object: +0xC8 orb list, +0xF4 timer) | decompiled |
 | hero+`0x148` | x (4.12 fixed point) | diffed the object before and after walking |
 | hero+`0x18` | vx per step (6144 original, 3072 with patch) | same |
 | `0x02134230` (T+0x3C) | max air speed, back to 0x1800: all readers halve it except `020BF9E8`, now a cave | read hook |
@@ -140,8 +148,18 @@ States 1, 2, 7, 9 and 10 from the history were DeSmuME-on-Windows states and are
 15. **A lost button press can be a timer too.** Input buffers drop entries after a time to live in
     steps; at F a press made during a lockout expired before the lockout ended.
 
+16. **A velocity rewritten every step is not a speed.** If the game writes vy just before gravity on
+    every step, what counts is vy - gravity: scale the difference and add the scaled gravity
+    (`HOVER`). Dividing it makes the object float.
+17. **Scan the readers of a table, not the moves.** Listing every instruction that reads the physics
+    tables found about 30 unscaled speeds at once; bug by bug they took a session each.
+18. **Moves of other classes have their own tables.** Projectiles, pickups and props each have a type
+    table with life, gravity and drag: scaling the table fixes every type, seen or not.
+19. **To show a 30 Hz screen at a higher rate, do not scale it: interpolate it.** Run its step once in F
+    and move only the sprites in between. No rule or timer can go wrong.
+
 ## To do
 - See section 6 of `notes/windows_history.md`.
-- Open items of `notes/retroid_bugs_3.md` (enemies dying after an uppercut fall, lobby animations).
+- Open items of `notes/retroid_bugs_3.md`.
 - Enemies: check other enemy types against the new ramp scaling (only the chasing enemy of
   `enemyjump.dst` is measured).

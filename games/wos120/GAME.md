@@ -14,17 +14,20 @@ the step factor F = 4. Never edit `codes.txt` by hand. The 60 fps code (`games/w
 - 2026-12-21: the player's first test on the Retroid (`games/wos/notes/retroid_bugs_3.md`). The
   slowdowns were WideMelon 120's ARM9 clock at x1 (x2 or more is needed). Six fixes at every F
   (slide braking, wall crawl corners, revive delay, rope shortening, air attack lockout and
-  input buffer). Open: enemies dying after an uppercut fall, lobby animations.
+  input buffer).
+- 2026-12-21, second round (773 codes): uppercut, combat timers, projectiles, orbs, lobby button and
+  the revive minigame at 120. Measured in WideMelon 120's core. Pending the player's check.
 
 ## How it works
 - Same patch as the 60 fps one with F = 4 instead of 2: speeds / 4, accelerations / 16, step
   limits x 4 (or `4(N+1)-1` where the 60 fps code had `2N+1`), countdowns counted one step in 4
   (G % 4 == 0), camera accel / 16 dithered with G % 16, smooth-move n x 4, animation time delta
   `>> 14`.
-- Limiter gate (`caves/limiter.s`): 1 VBlank while G advances, 2 once G stalls (menus, comic, pause,
-  revive minigame), as at 60. At F = 4 the gate also writes WideMelon 120's register 0x04FFFA80:
-  2 (120 Hz) with 1 VBlank, 1 (60 Hz) with 2 VBlanks, so gameplay runs 120 steps a second and the
-  rest keeps the original 30. The register is ARM9-only: the cave writes it, not an AR code.
+- Limiter gate (`caves/limiter.s`): 1 VBlank while G advances, 2 once G stalls (menus, comic,
+  pause), as at 60. The revive minigame stalls G too but asks for 1 (`caves/minigame.s`). At F = 4 the
+  gate also writes WideMelon 120's register 0x04FFFA80: 2 (120 Hz) with 1 VBlank, 1 (60 Hz) with 2
+  VBlanks, so gameplay runs 120 steps a second and the rest keeps the original 30. The register is
+  ARM9-only: the cave writes it, not an AR code.
 - **Only in WideMelon 120.** In another emulator the register does nothing: gameplay would run 60
   steps a second with 120 fps physics, i.e. at half speed. Use the 60 FPS code there.
 
@@ -51,10 +54,10 @@ original (fraction of the range of movement); the 60 fps column is `games/wos/te
 | intro_web | cam 1.8 % | cam 2.5 % |
 | run_jump | x 3.5 %, y 16.2 % | x 4.2 %, y 19.1 % |
 | smoke_title | stays at 30 | stays at 30 |
-| stand_jump | x 2.9 %, y 12.5 % | x 3.4 %, y 15.8 % (peak +5 %, see below) |
+| stand_jump | x 2.9 %, y 12.5 % | x 3.4 %, y 14.6 % (peak +5 %, see below) |
 | symfloor_jump | x 1.8 %, y 10.2 % | x 3.0 %, y 11.1 % |
 | symfloor_run | x 1.2 % | x 2.2 % |
-| symwall_jumps | x 20.2 %, y 39.9 % | x 20.2 %, y 168.7 % (wall contacts diverge; max heights below) |
+| symwall_jumps | x 20.2 %, y 39.9 % | x 20.2 %, y 171.8 % (wall contacts diverge; max heights below) |
 | symwall_long | x 20.9 %, y 47.8 % | x 20.2 %, y 32.6 % |
 | walk_tutorial | x 3.6 % | x 6.2 % |
 | wallrun | x 13.5 %, y 10.6 % | x 13.8 %, y 10.0 % |
@@ -124,9 +127,8 @@ counts every other step, so the hang can end up to half an original step late.
 - Anything on the Retroid (performance at 120 Hz, feel).
 - Real time in the host: the wall run, enemies and combat, the crate, the yoyo, the symbiote levels
   (no route to them from a fresh profile yet); those are covered per step in DeSmuME only.
-- Combat moves, other enemy types, bosses, the revive minigame at 120 (it should stay at 30 through
-  the gate), menus and pause in gameplay, long sessions, saving.
-- The cave area 0x02370400-0x023709CB is inside the MAIN arena (0x0214F420-0x023E0000) but zero
+- Other enemy types, bosses, menus and pause in gameplay, long sessions, saving.
+- The cave area 0x02370400-0x02370C97 is inside the MAIN arena (0x0214F420-0x023E0000) but zero
   in every bench state, like the 60 fps caves; not watched over a long session.
 
 ## Known issues (also in game.json)

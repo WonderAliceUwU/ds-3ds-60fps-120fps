@@ -26,4 +26,4 @@ count_1_in_F:
     add   r0, r0, r12, lsr #SH
 .endif
     bx    lr
-1:  .word 0x02296248
+1:  .word GCOPY

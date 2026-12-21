@@ -9,7 +9,7 @@
   "known_issues": [
     "Wall jump with a short press goes lower than in the original.",
     "In the opening scene the shadows that cross the screen still move about twice as fast.",
-    "Some animations (symbiote waterfall) and enemies are not fully reviewed: other enemy types and hero moves may still have step timers at double speed.",
+    "Some animations (symbiote waterfall), other enemy types and bosses are not fully reviewed.",
     "When thrown, a crate leaves the hands about 1/60 s earlier than in the original."
   ]
 }

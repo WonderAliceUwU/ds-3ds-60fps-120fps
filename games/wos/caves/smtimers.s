@@ -20,7 +20,7 @@ sm_timers:
     bxeq  lr
     ldr   lr, 2f
     bx    lr
-1:  .word 0x02296248
+1:  .word GCOPY
 2:  .word 0x020B43A4
 
 @ Input buffer at +0x28 (16-byte entries: command, time to live at +4, ...): 0x020CF908 drops the

@@ -12,4 +12,4 @@ hang_count:
     rsb   r1, r1, #1
     add   r1, r0, r1
     bx    lr
-1:  .word 0x02296248
+1:  .word GCOPY

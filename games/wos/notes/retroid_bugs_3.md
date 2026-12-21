@@ -34,22 +34,39 @@ After the last two, `.ml5` with UP held and Y every 0.3 s gives the original's r
 the pause is within one original step; later the run diverges because the attack connects with the
 enemy at another point (vy held at 884 while attached to it), not because of the lockout.
 
+## Fixed, second round (2026-12-21, every F)
+| Report | Cause | Fix |
+|---|---|---|
+| Enemies hit by the uppercut die when they land | enemy fall counter (byte +0x7E, steps falling): landing (`0x0209E2A0`) takes 0x800 / 0x1000 health at 0x12 / 0x19 steps and kills at 0x23 | `caves/falltime.s`: +1 only when G % F == 0. Health after the fall is the original's (27044 -> 21924) |
+| Uppercut, then hitting upwards: Spider-Man floats | a hit in the air writes the same vy every step just before gravity (942 against 921). Divided like a speed it beats the scaled gravity | table values of that kind use `HOVER(v)` = round((v - 921) / F) + gravity per step (T+0x120, T+0x1E8, T+0x25C, E1+0xC4, E2+0x40) |
+| Combat timing in general | hero (73) and enemy (93) state counters +8 compared with unscaled constants; about 30 more speeds in the tables T, E1, E2; hit pause byte +0x20 | `build_codes.py`: `steps` / `steps_incl`, countdown hooks, table entries. Entries read with two scales go through `caves/velread.s` |
+| The enemy's projectile flies fast | projectile class `0x0212D8E4`: 8 steps of flight at every F | type table `0x02138C54` (0x50 bytes a type, 0-10: life, gravity, turn, speed, drag) and `caves/projectile.s` for the launch velocity |
+| Orbs fly to Spider-Man too fast | pickup class `0x0212D510`, table `0x0212D13C` (gravity, pull, drag) and its countdowns +0x10C, +0x14C, +0x150, +0x158 | table + countdown hooks. Same path and same arrival as the original at 60 and 120 |
+| Lobby button blinks fast | countdown of 12 steps at `0x0204E2FC` | 12 x F: 0.40 s in the three versions |
+| "The revive minigame runs at 60" (the player asked for 120) | G stops in it, so the gate kept it at 30 steps a second | `caves/minigame.s`: its step runs once in F and the orbs are drawn at position + velocity x k / F in between. Rules, timer and healing are the original's |
+| Crates land too close | not reproduced. The hand position of the wind-up used the unscaled counter (`0x020C6B8C`) | fixed; the flight has the original speed per step and never ends closer than the original |
+
+Checked, right already: the lobby's tank light and monitor (same times at 30 / 60 / 120), the slide
+after the deadly hit (`.ml6`: 78 / 78 / 79 thousand units in 0.5 s).
+
+Left: enemies attack a little more often (cycle 2.3 / 2.2 / 2.1 s in `.ml5` standing still).
+
 ## Measured, no change
-- **Revive minigame at 60 Hz.** Expected: G stops during the minigame, so the limiter gate drops to
-  2 VBlanks and 60 Hz; its logic is not scaled and runs at the original speed.
 - **Crates land too close.** In `crate.dst` the launch happens at the same G in every version; the
   patch starts moving one game step after launch instead of one original step (a time shift only);
   flight speed and gravity match. No shortening measured (walls limit the range in that state).
   Needs a state with open space if it persists.
-- **Projectile of the left enemy (state 5), orbs flying to Spider-Man, particles.** The objects that
-  move linearly in `.ml5` RAM dumps are scaled correctly. The purple projectile object was not found.
 
 ## Open
-- Enemies hit by the uppercut die when they land (as if from a big fall). Not found yet: the
-  uppercut in `.ml5` with UP held for 0.5 s did not launch an enemy (no enemy physics object rose in
-  the RAM dumps). Suspect a fall-time counter or a landing speed threshold in the enemy code.
-- Lobby animations (button in/out, background) run fast: not looked at.
 - Wall crawl state 9 (2 original steps) is shorter at 60 / 120; its exit was not found.
 - The other enemy cooldowns: `0x020A0C0C`..`0x020A2210` set byte +0x90 / +0x89 of another class
   (enemy brains?) to 25 / 10 / 5 / 15 / 8 / 7 with `movlo`; check whether that class counts them per
   step.
+- Not scaled, use unknown: counters at `0x0208FE30`, `0x02093548`, `0x020A87BC`, `0x02092F50`,
+  `0x0209F918`.
+
+## Tools of this round
+- WideMelon 120's host with NDS subclassed (`ARM9Write8/16/32`) prints PC and LR of the writers of an
+  address: it works on the player's `.mlN` states, where DeSmuME hangs.
+- To compare an event, save a state from the original just before it and run the three versions from
+  there. Objects already in flight keep the velocity of the version that launched them.

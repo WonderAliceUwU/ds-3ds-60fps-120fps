@@ -1,10 +1,10 @@
 @ Spider-Man: Web of Shadows (USA): gated frame limiter. The main loop waits until the VBlank
 @ count r0 reaches 2 (`cmp r0,#2` at 0x020067BC and 0x020067CC). Both compares now call these
 @ caves and compare r0 with a threshold instead:
-@ - 1 VBlank while gameplay runs: the global step counter G (0x02296248) advanced since the
+@ - 1 VBlank while gameplay runs: the global step counter G (its copy, see gcopy.s) advanced since the
 @   previous main-loop iteration,
-@ - 2 VBlanks (the original 30 fps) once G has stalled for 3 iterations: intro comic, menus,
-@   pause, revive minigame, whose timings count iterations and not G.
+@ - 2 VBlanks (the original 30 fps) once G has stalled for 3 iterations: intro comic, menus and
+@   pause, whose timings count iterations and not G (the revive minigame: see minigame.s).
 @ State at 0x02370690: previous G (+0), stall count (+4, capped at 4), threshold (+8).
 @ F = game steps per original step (see notes/build_codes.py). With F = 4 (120 fps) the gate
 @ also asks WideMelon 120 for a 120 Hz display while gameplay runs (register 0x04FFFA80 = 2: one
@@ -52,7 +52,7 @@ gate:
     pop   {r1, r2, r3}
     cmp   r0, r12
     bx    lr
-litG:     .word 0x02296248
+litG:     .word GCOPY
 litState: .word 0x02370690
 .if F == 4
 litReg:   .word 0x04FFFA80
