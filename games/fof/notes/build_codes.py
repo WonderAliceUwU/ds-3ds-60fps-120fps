@@ -1,44 +1,56 @@
-"""Rebuild games/fof/codes.txt from caves/core.s and the patch sites below.
+"""Build the Friend or Foe codes from caves/core.s and the patch sites below.
 
-    .venv/bin/python games/fof/notes/build_codes.py
+    .venv/bin/python games/fof/notes/build_codes.py 2           # 60 fps -> games/fof/codes.txt
+    .venv/bin/python games/fof/notes/build_codes.py 2 --check   # compare with codes.txt, write nothing
 
-BASE must match `.equ BASE` in caves/core.s. Every site is assembled here (asm.py), so moving the caves
-only needs BASE changed in both files. Cave data words (BASE+0x2F0..0x2FF, table 0x500..0x57F, FRONT 0x580, RN 0x584..0x58F) are never emitted.
+F = the rate factor: 2 = 60 fps, 4 = 120 fps. The original logic steps 20 times a second, so there are
+P = 3F/2 steps per original step. Every rate-dependent number comes from F here; the caves get them as
+assembler symbols. Cave data words are never emitted (DATA).
 """
-import subprocess, sys
-BASE = 0x0237F400
-PY = sys.executable
+import os
+import sys
 
-def asm(addr, text):
-    out = subprocess.run([PY, "tools/asm.py", "asm", f"{addr:08X}", text], capture_output=True, text=True, check=True).stdout
-    return [l.split() for l in out.split("\n") if l.strip()]
+ROOT = os.path.abspath(__file__ + "/../../../..")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from asm import assemble  # noqa: E402
+
+F = int(sys.argv[1])
+P = 3 * F // 2                                   # steps per logic tick (original step)
+BASE = 0x0237F400
+SYMBOLS = {"F": F, "BASE": BASE, "P": P, "SHARE": 65536 // P + 1, "PINV": 2**32 // P + 1,
+           "PERIOD": round(50000 / P)}
+
 
 def site(addr, text):
     """Assemble one patch; Thumb words at 4n+2 go out as two 16-bit codes."""
     lines = []
-    for a, v in asm(addr, text):
-        a, v = int(a, 16), int(v, 16)
+    for a, v in assemble(addr, text):
         if a % 4:
             lines += [f"1{a:07X} 0000{v & 0xFFFF:04X}", f"1{a + 2:07X} 0000{v >> 16:04X}"]
         else:
             lines.append(f"{a:08X} {v:08X}")
     return lines
 
-out = subprocess.run([PY, "tools/asm.py", "asm", f"{BASE:08X}", "-f", "games/fof/caves/core.s"],
-                     capture_output=True, text=True, check=True).stdout.split("\n")
-cave = {int(l.split()[0], 16): l.split()[1] for l in out if l.strip()}
+
+EQU = "".join(f".equ {k}, {v:#x}\n" for k, v in SYMBOLS.items())
+cave = dict(assemble(BASE, EQU + open(os.path.join(ROOT, "games/fof/caves/core.s")).read()))
+
+
 def rng(a, b):  # cave words in [BASE+a, BASE+b), zero padding and data words skipped
-    return [f"{k:08X} {v}" for k, v in sorted(cave.items())
-            if BASE + a <= k < BASE + b and v != "00000000" and not BASE + 0x2F0 <= k < BASE + 0x300 and not BASE + 0x500 <= k < BASE + 0x590]
-C = lambda off: f"0x{BASE + off:08X}"
+    return [f"{k:08X} {v:08X}" for k, v in sorted(cave.items())
+            if BASE + a <= k < BASE + b and v and not any(BASE + x <= k < BASE + y for x, y in DATA)]
+
+
+def C(off):
+    return f"0x{BASE + off:08X}"
+
+
 EMITTED = [(0, 0xA0), (0x280, 0x2F0), (0x108, 0x140), (0x240, 0x280), (0x300, 0x380), (0x400, 0x500),
            (0x600, 0x740), (0x740, 0x800), (0x800, 0x900), (0xE0, 0x108), (0x380, 0x3C0), (0x140, 0x200)]
 DATA = [(0x2F0, 0x300), (0x500, 0x590)]
-UNUSED = [(0xA0, 0xE0), (0x200, 0x240)]  # JG, JH, TK: assembled but not emitted
-for k, v in cave.items():  # guard: every non-zero cave word must be emitted, data or known-unused
-    o = k - BASE
-    if v != "00000000" and not any(a <= o < b for a, b in EMITTED + DATA + UNUSED):
-        raise SystemExit(f"cave word at BASE+0x{o:X} is outside every emitted range: widen rng()")
+for k, v in cave.items():  # guard: every non-zero cave word must be emitted or data
+    if v and not any(a <= k - BASE < b for a, b in EMITTED + DATA):
+        raise SystemExit(f"cave word at BASE+0x{k - BASE:X} is outside every emitted range: widen rng()")
 
 S = [
 ("""60 fps core (cave source: caves/core.s). The engine runs time-based tasks (scheduler 0x020935A4);
@@ -58,7 +70,7 @@ TK also measures dt (VBlanks since the last step, 1-3) so slow scenes keep the g
  + rng(0x800, 0x900) + site(0x02026130, f".thumb; blx {C(0x800)}") + site(0x020275BC, f".thumb; blx {C(0x828)}")
  + site(0x02014D76, f".thumb; blx {C(0x240)}")
  + site(0x020324A0, f".thumb; blx {C(0x300)}")
- + ["02032480 46C04778", "02032484 E51FF004", f"02032488 {BASE + 0x340:08X}"]),
+ + site(0x02032480, f".thumb; bx pc; nop; .arm; ldr pc, [pc, #-4]; .word {C(0x340)}")),
 ("""Animations at the original speed (caves/core.s AS, AB). The animation player 0x020714F8 adds a speed
 to the frame and a rate to the blend ratio every step: now the exact dt/3 share of each (EX: 3 substeps add
 up to exactly one original step, so tick logic sees the same frames).""",
@@ -66,7 +78,7 @@ up to exactly one original step, so tick logic sees the same frames).""",
  + site(0x02071520, f"bl {C(0xE0)}") + site(0x02071544, f"bl {C(0xE0)}") + site(0x02071630, f"bl {C(0x380)}")),
 ("""Animation frame as the game logic sees it (caves/core.s FG). Getter 0x020150A8 (58 callers, many test
 exact frames: attack hit frames, sounds) returns the frame rounded to the original 20 Hz grid.""",
- rng(0x140, 0x200) + ["020150A8 47104A00", f"020150AC {BASE + 0x140:08X}"]),
+ rng(0x140, 0x200) + site(0x020150A8, f".thumb; ldr r2, [pc, #0]; bx r2; .word {C(0x140)}")),
 ]
 txt = """# Action Replay codes for this game: "ADDRESS VALUE" in hex, one per line.
 # Single source of truth: the XML is built from here with  tools/codes.py xml games/<game>
@@ -75,4 +87,9 @@ txt = """# Action Replay codes for this game: "ADDRESS VALUE" in hex, one per li
 """
 for title, codes in S:
     txt += "\n" + "\n".join("## " + l for l in title.split("\n")) + "\n" + "\n".join(codes) + "\n"
-open("games/fof/codes.txt", "w").write(txt)
+path = os.path.join(ROOT, "games/fof/codes.txt")
+if "--check" in sys.argv:
+    same = open(path).read() == txt
+    print("identical" if same else "DIFFERENT")
+    sys.exit(not same)
+open(path, "w").write(txt)

@@ -1,8 +1,11 @@
 @ Spider-Man Friend or Foe, 60 fps core (ARM caves).
-@ Assemble and build codes.txt:  .venv/bin/python games/fof/notes/build_codes.py
-@ BASE must match BASE in build_codes.py (0x0237FC00: 1 KB below the ARM7 image at 0x02380000, zero
-@ and never written in menus or gameplay, see GAME.md "Code caves").
-    .equ BASE, 0x0237F400
+@ Assemble and build codes.txt:  .venv/bin/python games/fof/notes/build_codes.py 2
+@ build_codes.py defines, from the rate factor F (2 = 60 fps, 4 = 120 fps):
+@   BASE    where the caves live (0x0237F400: zero and never written, see GAME.md "Code caves")
+@   P       steps per logic tick: the original's 50000 us step in units of 1/60 s (3) or 1/120 s (6)
+@   SHARE   1/P in 1/65536, rounded up
+@   PINV    1/P in 1/2^32, rounded up (division by P with smull)
+@   PERIOD  us of one step
 @ The engine is a time-based task scheduler (0x020935A4): each task has a period in microseconds at
 @ task+0x18 (gameplay tasks 50000 = 20 Hz). Logic is fixed-step: everything moves a fixed amount per run.
 @ Entry points (fixed offsets from BASE, keep the .org lines). Sites: see build_codes.py.
@@ -51,26 +54,6 @@ IK: ldr   r0, [r7, #0x130]
     mov   r0, r3, lsr #16
     orr   r0, r0, r12, lsl #16
     bx    lr
-    .org 0xA0
-@ JG: jump/fall gravity. Sites 0x02034B50 (FUN_02034B3C) and 0x02034BE0 (FUN_02034BCC), Thumb "blx",
-@ were `ldr r0,[r0]` + `rsbs r1,r0,#0` (g = per-step vertical speed loss from a vfunc).
-@ Returns r1 = -(g / 3).
-JG: ldr   r0, [r0]
-    ldr   r12, L3
-    smull r3, r12, r0, r12
-    mov   r1, r3, lsr #16
-    orr   r1, r1, r12, lsl #16
-    rsb   r1, r1, #0
-    bx    lr
-    .org 0xC0
-@ JH: jump rise hold (FUN_02038504): counter c (+1 per step) holds the takeoff speed while
-@ c*0x1000 < D (D-1 steps). At 60: c*0x1000 < 3D - 3*0x1000 (3D-4 steps, measured peak -1.5 %, +2 was +7 %).
-@ Site 0x02038564 Thumb "blx", was `lsls r0,r0,#0xc` + `cmp r1,r0` (flags survive bx lr).
-JH: add   r0, r0, #3
-    mov   r0, r0, lsl #12
-    add   r1, r1, r1, lsl #1
-    cmp   r1, r0
-    bx    lr
     .org 0xE0
 @ AS: animation speed. Animation player 0x020714F8 (anim task 0x02070FA8, per object per step):
 @ frame [[p+0x10]] (fx32) += or -= speed [p+0x18], events fire when the frame crosses an event frame.
@@ -87,10 +70,10 @@ DTC: ldr  r2, LPREV
     sub   r3, r1, r3
     cmp   r3, #1
     movlt r3, #1
-    cmp   r3, #3
-    movgt r3, #3
-    mov   r12, #0x5500
-    orr   r12, r12, #0x56
+    cmp   r3, #P
+    movgt r3, #P
+    mov   r12, #(SHARE & 0xFF00)
+    orr   r12, r12, #(SHARE & 0xFF)
     mul   r1, r3, r12
     str   r1, [r2, #4]
     b     DTX
@@ -142,26 +125,6 @@ FG: ldr   r2, [r1, #0xd8]
 9:  str   r2, [r0]
     bx    lr
 LNONE: .word 0xFFFFF000
-    .org 0x200
-@ TK: (unused since TKM, kept for reference) 20 Hz logic tick. Actor manager task update 0x020C313C (once per step): sets TICK = 1 when
-@ VBlank counter / 3 changed since the last tick, else 0. Site 0x020C3140 ARM "bl", was
-@ `ldr r4,[r0,#0x2c]` (lr already saved). Keeps r0.
-TK: ldr   r1, LVB
-    ldr   r1, [r1]
-    ldr   r2, L13t
-    smull r3, r12, r1, r2
-    ldr   r2, LTLAST
-    ldr   r3, [r2]
-    cmp   r3, r12
-    strne r12, [r2]
-    movne r3, #1
-    moveq r3, #0
-    str   r3, [r2, #4]
-    ldr   r4, [r0, #0x2c]
-    b     DTC
-LVB:  .word 0x0210E1D8
-L13t: .word 0x55555556
-LTLAST: .word BASE + 0x2F8
     .org 0x240
 @ RG: actor state-machine runner 0x02014D74 (AI, input, state timers, all fixed 20 Hz logic) runs
 @ only on logic ticks. Site 0x02014D76 Thumb "blx", was `sub sp,#4` + `adds r5,r0,#0` (after
@@ -193,14 +156,14 @@ MAP: ldr   r12, L50000
     ldrhs r1, L16667
     bx    lr
 L50000: .word 50000
-L16667: .word 16667
+L16667: .word PERIOD
 LFRONT: .word BASE + 0x580
 LVB4:   .word 0x0210E1D8
     .org 0x2F0
 @ Data: PREV (VBlank counter at the previous step), F (dt * 0x5556), TLAST (last tick = VBlank
 @ counter / 3), TICK (1 on logic steps). Not written by the codes.
 PREV:  .word 0
-F:     .word 0x5556
+F:     .word SHARE
 TLAST: .word 0
 TICK:  .word 1
     .org 0x300
@@ -327,7 +290,7 @@ TKM: push {lr}
     pop   {lr}
     ldr   pc, LSCHED
 LVB2:   .word 0x0210E1D8
-L13t2:  .word 0x55555556
+L13t2:  .word PINV
 LTLAST3: .word BASE + 0x2F8
 LSCHED: .word 0x020935A4
     .org 0x680
@@ -415,8 +378,8 @@ EX: push  {r1-r5}
     sub   r0, r4, r5
     pop   {r1-r5}
     bx    lr
-L13d:  .word 0x55555556
-L5556: .word 0x5556
+L13d:  .word PINV
+L5556: .word SHARE
 LRN:   .word BASE + 0x584
     .org 0x800
 @ EG: generic enemy update 0x0202612C (vfunc +8 of thugs and most enemies, base of 0x020275B8) does
