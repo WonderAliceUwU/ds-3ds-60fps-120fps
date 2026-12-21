@@ -49,7 +49,7 @@ hang_gate:
 @ first with the body still where the original step left it. Its result is unused.
 hit_gate:
     push  {r2, r3}
-    phase 2, r2, r3
+    phase 0, r2, r3
     pop   {r2, r3}
     bxne  lr
     b     0x02070A38

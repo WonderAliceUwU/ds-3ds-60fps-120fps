@@ -73,7 +73,8 @@ SECTIONS = [
         (0x0201C560, "bl {frames_step}", GETTER, "last animation frames of a move"),
         (0x02025B54, "bl {frames_step}", GETTER, None),
         (0x0203E080, "bl {ticks_whole}", GETTER, "path follower"),
-        (0x0206E3A8, "bl {speed_r2_r1_r2}", "mul r2, r1, r2", "jump boost per step"),
+        (0x0206E3A8, "bl {boost_amount}", "mul r2, r1, r2", "jump boost per step"),
+        (0x0206E3B8, "bl {boost_release}", "mov r0, r7", None),
         (0x0201A580, "bl {speed_r1_r2_r3}", "mul r1, r2, r3", "script variables read as ticks"),
         (0x0201A5C0, "bl {speed_r1_r2_r3}", "mul r1, r2, r3", None),
      ]),
@@ -219,6 +220,9 @@ def make_bench(F):
         if spec.get("axis") == "steps":
             spec["frames"] = spec["frames"] * F // 2
             spec["factor"] = F
+        elif F == 4:                # keys in frames (2 per original step): the same moments in steps
+            spec.update(axis="steps", inputs_in_steps=True, counter="02133CB8", factor=F, frames=spec["frames"] * 2)
+            spec["inputs"] = [[a // 2, max(1, n // 2), k] for a, n, k in spec["inputs"]]
         json.dump(spec, open(os.path.join(out, "tests", os.path.basename(path)), "w"), indent=2)
     print(f"tools/test.py {os.path.relpath(out, ROOT)}/tests/<test>.json")
 
