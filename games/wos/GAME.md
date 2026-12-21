@@ -39,9 +39,12 @@ Mac workshop.
   are identical to the delivered ones. Do not edit `codes.txt` by hand any more.
 
 - 2026-12-21: 120 fps version for WideMelon 120 built from the same sources at F = 4: `games/wos120/`
-  (folder "120 FPS"). It found three enemy values the 60 fps code never scaled (still unscaled
-  here, see "To do"): the enemy speed ramp `0x0209ED18`/`0x0209ED60`, the ground friction
-  `0x020742C4` (vx / 2 per step) and the enemy walk speed after landing (`0x020986DC`).
+  (folder "120 FPS"). It found three enemy movements the 60 fps code never scaled, now fixed at
+  every F (`caves/enemymove.s`, 321 codes): the enemy speed ramps `0x0209ED18`/`0x0209ED60` (target
+  / F, step / F^2, not the hero; the chase cave only caught the 4096 the ramp landed on), ground
+  friction `0x020742C4` (vx / 2 per step -> vx * 2^(-1/F)) and the enemy walk speed after landing
+  (`0x020986DC`). `tests/enemy_jump.json`: the enemy now brakes, jumps and walks after landing as in
+  the original. Pending the player's check on the Retroid.
 
 ## States
 | State | What it is |
@@ -124,7 +127,5 @@ States 1, 2, 7, 9 and 10 from the history were DeSmuME-on-Windows states and are
 
 ## To do
 - See section 6 of `notes/windows_history.md`.
-- Enemies at 60: brake twice as fast (friction `0x020742C4`) and walk twice as fast after landing
-  (`0x020986DC`); the enemy ramp `0x0209ED18` is unscaled (only the chase reaching 4096 is caught).
-  The 120 fps build fixes them in `caves/only120.s`; porting them to F = 2 changes the code the
-  player has checked, so it needs a Retroid round.
+- Enemies: check other enemy types against the new ramp scaling (only the chasing enemy of
+  `enemyjump.dst` is measured).

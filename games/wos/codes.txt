@@ -18,6 +18,7 @@
 02070A6C EB0BFEE3   # enemy chase speed / F (caves/chase.s)
 0207325C EB0BF57F   # smooth-move routine 0x02073098: n steps x F (caves/lerp.s)
 02073278 EB0BF57C   # smooth-move routine 0x02073098: n steps x F, twin
+020742C4 EB0BF1B1   # ground friction vx / 2 per step -> vx * 2^(-1/F) (caves/enemymove.s)
 02075A8C EB0BEB4B   # camera track node duration: count one step in F (caves/enemy.s)
 0207D534 EB0BCC91   # camera controller accel A / F^2 (caves/camera.s)
 0207D544 EB0BCC85   # camera controller gain B / F
@@ -31,6 +32,9 @@
 02094D54 EB0B6DB9   # enemy knockback vx / F (caves/knockback.s)
 02094D5C EB0B6DBB   # enemy knockback vy / F
 02098314 EB0B6125   # enemy jump impulse / F (caves/enemy.s)
+020986DC EB0B60B7   # enemy walk speed after landing / F (caves/enemymove.s)
+0209ED18 EA0B46E0   # enemy ramp vx: target / F, step / F^2 (caves/enemymove.s)
+0209ED60 EA0B46EE   # enemy ramp vy: target / F, step / F^2 (caves/enemymove.s)
 020B2018 E3E010E5   # gravity -921 (mvn) in the per-state gravity switch: / F^2
 020B2080 000000E6   # gravity literal 921 (per-state gravity switch)
 020B3E40 EB0AF1CA   # launch vector on death vx / F (caves/knockback.s)
@@ -55,7 +59,7 @@
 020C9BE8 E15200C3   # air control: compare with max air speed T+0x3C / F
 020C9C44 E15200C3   # air control: same compare, twin
 020CE2A8 E3500032   # web-move state machine: timer 25 steps
-020CE6B0 E35000C8   # web moves: hang before the yoyo, 100 steps
+020CE6B0 E35000C8   # web moves: hang before the yoyo, 100 steps: 200 (byte counter: 400 does not fit, so at F = 4 it counts every other step)
 020CE82C E3500032   # web moves: timer 25 steps
 020CEC8C E3500028   # web moves: timer 20 steps
 020CEF5C E350005A   # web moves: timer 45 steps
@@ -256,3 +260,67 @@
 02370870 E1DD06D8   # cave lerp.s
 02370874 E1A00080   # cave lerp.s
 02370878 E12FFF1E   # cave lerp.s
+023708A0 E5903044   # cave enemymove.s
+023708A4 E591C000   # cave enemymove.s
+023708A8 E5920000   # cave enemymove.s
+023708AC E5931000   # cave enemymove.s
+023708B0 E59F204C   # cave enemymove.s
+023708B4 E1510002   # cave enemymove.s
+023708B8 0A000002   # cave enemymove.s
+023708BC E1A0C0CC   # cave enemymove.s
+023708C0 E1B00140   # cave enemymove.s
+023708C4 03A00001   # cave enemymove.s
+023708C8 E5931018   # cave enemymove.s
+023708CC E151000C   # cave enemymove.s
+023708D0 012FFF1E   # cave enemymove.s
+023708D4 E15C0001   # cave enemymove.s
+023708D8 DA000004   # cave enemymove.s
+023708DC E0810000   # cave enemymove.s
+023708E0 E150000C   # cave enemymove.s
+023708E4 C583C018   # cave enemymove.s
+023708E8 D5830018   # cave enemymove.s
+023708EC E12FFF1E   # cave enemymove.s
+023708F0 E0410000   # cave enemymove.s
+023708F4 E150000C   # cave enemymove.s
+023708F8 B583C018   # cave enemymove.s
+023708FC A5830018   # cave enemymove.s
+02370900 E12FFF1E   # cave enemymove.s
+02370904 0212E3F0   # cave enemymove.s
+02370920 E5903044   # cave enemymove.s
+02370924 E591C000   # cave enemymove.s
+02370928 E5920000   # cave enemymove.s
+0237092C E5931000   # cave enemymove.s
+02370930 E59F204C   # cave enemymove.s
+02370934 E1510002   # cave enemymove.s
+02370938 0A000002   # cave enemymove.s
+0237093C E1A0C0CC   # cave enemymove.s
+02370940 E1B00140   # cave enemymove.s
+02370944 03A00001   # cave enemymove.s
+02370948 E593101C   # cave enemymove.s
+0237094C E151000C   # cave enemymove.s
+02370950 012FFF1E   # cave enemymove.s
+02370954 E15C0001   # cave enemymove.s
+02370958 DA000004   # cave enemymove.s
+0237095C E0810000   # cave enemymove.s
+02370960 E150000C   # cave enemymove.s
+02370964 C583C01C   # cave enemymove.s
+02370968 D583001C   # cave enemymove.s
+0237096C E12FFF1E   # cave enemymove.s
+02370970 E0410000   # cave enemymove.s
+02370974 E150000C   # cave enemymove.s
+02370978 B583C01C   # cave enemymove.s
+0237097C A583001C   # cave enemymove.s
+02370980 E12FFF1E   # cave enemymove.s
+02370984 0212E3F0   # cave enemymove.s
+02370990 E5940018   # cave enemymove.s
+02370994 E59FC014   # cave enemymove.s
+02370998 E3500000   # cave enemymove.s
+0237099C B2600000   # cave enemymove.s
+023709A0 E000009C   # cave enemymove.s
+023709A4 E1A00620   # cave enemymove.s
+023709A8 B2600000   # cave enemymove.s
+023709AC E12FFF1E   # cave enemymove.s
+023709B0 00000B50   # cave enemymove.s
+023709C0 E5910024   # cave enemymove.s
+023709C4 E1A000C0   # cave enemymove.s
+023709C8 E12FFF1E   # cave enemymove.s

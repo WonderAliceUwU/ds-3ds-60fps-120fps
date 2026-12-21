@@ -24,17 +24,15 @@ the step factor F = 4. Never edit `codes.txt` by hand. The 60 fps code (`games/w
 - **Only in WideMelon 120.** In another emulator the register does nothing: gameplay would run 60
   steps a second with 120 fps physics, i.e. at half speed. Use the 60 FPS code there.
 
-### Patches that exist only at F = 4 (`games/wos/caves/only120.s`, 0x02370880-0x023709CB)
+### Patches added with this version
 | Site | What | Why |
 |---|---|---|
-| `020CE6A4` + `020CE6B0 cmp #200` | yoyo hang counter (web-move +0x88) counts every other step, limit 200 | the counter is a byte: 100 x 4 = 400 does not fit (the hang never ended) |
-| `0209ED18`, `0209ED60` -> `b` | enemy speed ramps (vx, vy): target / 4, step / 16 (at least 1), not for the hero | the 60 fps code never scaled them; its chase cave only works because 2048 + 2048 lands on 4096 again. At F = 4 enemies ran 2x and never braked |
-| `020742C4` | ground friction vx / 2 per step -> vx * 3444/4096 (2^-1/4) per step | at 60 it is still / 2 per step (2x the original braking per second) |
-| `020986DC` | enemy walk speed after landing ([0x021329B8]+0x24 = 0x400) / 4 | unscaled at 60 (2x) |
+| `020CE6A4` + `020CE6B0 cmp #200` (F = 4 only, `caves/hang120.s`) | yoyo hang counter (web-move +0x88) counts every other step, limit 200 | the counter is a byte: 100 x 4 = 400 does not fit (the hang never ended) |
+| `0209ED18`, `0209ED60` -> `b` (`caves/enemymove.s`, every F) | enemy speed ramps (vx, vy): target / F, step / F^2 (at least 1), not for the hero | the 60 fps code had not scaled them; its chase cave only worked because 2048 + 2048 lands on 4096 again. At F = 4 enemies ran 2x and never braked |
+| `020742C4` (every F) | ground friction vx / 2 per step -> vx * 2^(-1/F) (2896/4096 at F = 2, 3444/4096 at F = 4) | braking was F times too fast |
+| `020986DC` (every F) | enemy walk speed after landing ([0x021329B8]+0x24 = 0x400) / F | it walked F times too fast |
 
-The last three are also wrong in the 60 fps code (enemies brake twice as fast and walk twice as fast
-after landing, `tests/enemy_jump.json` of `games/wos` only covers the first steps). They were left
-out of the 60 fps code on purpose: that code is the one the player has checked.
+The last three were ported to the 60 fps code too (2026-12-21, at the player's request).
 
 ## Tests (DeSmuME, per game step)
 `tests/` are copies of `games/wos/tests/` with `"factor": 4`, frames x 2 (so the patch covers the same
@@ -45,7 +43,7 @@ original (fraction of the range of movement); the 60 fps column is `games/wos/te
 |---|---|---|
 | crate_throw | cx 21.8 %, cy 5.0 % | cx 32.6 %, cy 11.0 % (release ~3/4 step early, was 1/2) |
 | dodge | x 0 %, 18 handler runs (9 x 2) | x 0 %, 36 handler runs (9 x 4) |
-| enemy_jump | ex 11.9 %, ey 13.7 % | ex 9.5 %, ey 26.5 % (jumps ~2 original steps early; was 1) |
+| enemy_jump | ex 6.1 %, ey 13.7 % (was ex 11.9 % before the enemy fixes) | ex 9.5 %, ey 26.5 % (jumps ~2 original steps early; was 1) |
 | intro_web | cam 1.8 % | cam 2.5 % |
 | run_jump | x 3.5 %, y 16.2 % | x 4.2 %, y 19.1 % |
 | smoke_title | stays at 30 | stays at 30 |
