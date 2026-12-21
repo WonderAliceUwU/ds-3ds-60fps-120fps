@@ -24,7 +24,8 @@ ACT: push {r4-r8, lr}
     cmp   r2, #0
     beq   between
     ldr   r2, [r7, #0x90]
-    ldr   r3, =NOPHYS
+    ldrh  r2, [r2, #-1]
+    ldr   r3, =EMPTY
     cmp   r2, r3
     beq   1f
     blx   r1
@@ -48,7 +49,7 @@ ACT: push {r4-r8, lr}
     ldr   r0, [r5]
     cmp   r0, r7                  @ destroyed itself
     popne {r4-r8, pc}
-    ldr   r0, [r4, #ACC]
+    ldr   r0, [r4, #DT]
     cmp   r0, #P
     popeq {r4-r8, pc}
     ldr   r0, [r5, #0x2C]
@@ -106,7 +107,8 @@ between:
     blx   r1
     pop   {r4-r8, pc}
 5:  ldr   r2, [r7, #0x90]
-    ldr   r3, =NOPHYS
+    ldrh  r2, [r2, #-1]
+    ldr   r3, =EMPTY
     cmp   r2, r3
     bne   6f
     bl    MFIND
@@ -155,12 +157,14 @@ MOWN: push {r8, lr}
     ldreq r8, [r5, #0x34]
     cmpeq r8, r3
     pop   {r8, pc}
-@ MSTEP: put actor r5 at target - delta * (P - ACC) / P.
+@ MSTEP: put actor r5 at target - delta * (P - 1 - R) / P. R + 1 and not ACC: where a pass is 2 steps of a
+@ tick of 3 (scenes with 3D in both screens at 60 fps) the steps come out even.
 MSTEP: push {r7-r9, lr}
     ldr   r0, [r4, #STAMP]
     str   r0, [r6, #4]
-    ldr   r0, [r4, #ACC]
-    rsb   r0, r0, #P
+    ldr   r0, [r4, #R]
+    rsbs  r0, r0, #P - 1
+    movmi r0, #0
     ldr   r12, =SHARE
     mul   r12, r0, r12
     add   r0, r6, #32
@@ -200,7 +204,8 @@ RG: sub   sp, sp, #4
     bxeq  r12
     ldr   r2, [r0]
     ldr   r2, [r2, #0x90]
-    ldr   r3, =NOPHYS
+    ldrh  r2, [r2, #-1]
+    ldr   r3, =EMPTY
     cmp   r2, r3
     bxeq  lr
     ldr   r3, [r12, #NACT]

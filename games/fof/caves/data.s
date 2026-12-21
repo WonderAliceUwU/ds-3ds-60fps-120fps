@@ -37,4 +37,4 @@
     .equ VBLANKS,   0x0210E1D8  @ VBlank counter
     .equ FRAMEUS,   0x021096B4  @ main loop period in us (16667)
     .equ REFRESH,   0x04FFFA80  @ WideMelon 120: reads 2 where 120 Hz can be asked for, 0 elsewhere
-    .equ NOPHYS,    0x02013C71  @ vfunc +0x90 of the actors without physics (empty function)
+    .equ EMPTY,     0x4770      @ `bx lr`: vfunc +0x90 (physics) of an actor without physics starts with it
