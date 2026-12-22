@@ -8,9 +8,13 @@ WALK:
     ldr   r5, =BUF
     ldr   r0, =0x0217AA4C         @ camera
     ldr   r0, [r0]
+    cmp   r9, #1
+    bleq  CAMCUT
     ldr   r1, =D_CAM
     mov   r2, r5
     bl    OBJ
+    cmp   r9, #1
+    bleq  EYE
     add   r5, r5, #CAMSZ
     ldr   r0, =0x0217ACF8         @ karts
     ldr   r6, [r0]
@@ -95,6 +99,68 @@ WALK:
     bl    PARTS
     ldr   r5, [r5]
     b     8b
+
+@ CAMCUT: r0 camera, r5 its buffer. After a cut (another camera, a jump, or a turn of more than some 11 degrees in
+@ one step; the smooth ones stay under 7) nothing is averaged (r9 = 0): karts half way in a view that is not would
+@ jump for one picture. Keeps r0.
+CAMCUT:
+    ldmia r5, {r1, r2}
+    add   r2, r2, #1
+    cmp   r1, r0
+    cmpeq r2, r10
+    bne   3f
+    add   r1, r5, #8              @ kept: position (3 words), +0x00 (9), the matrix
+    add   r2, r0, #0x24
+    mov   r11, #3
+    mov   r12, #CUT
+1:  ldr   r3, [r1], #4
+    ldr   r4, [r2], #4
+    subs  r3, r3, r4
+    rsbmi r3, r3, #0
+    cmp   r3, r12
+    bhs   3f
+    subs  r11, r11, #1
+    bne   1b
+    cmp   r12, #0x300             @ then the rotation
+    bxeq  lr
+    add   r1, r1, #36
+    add   r2, r0, #0x30
+    mov   r11, #9
+    mov   r12, #0x300
+    b     1b
+3:  mov   r9, #0
+    bx    lr
+
+@ EYE: the averaged camera matrix gets its translation worked out again, -(eye * rotation), as the game does. The
+@ averaged rotation is rounded by up to half a unit (1/8192) and the world's coordinates multiply it by a hundred
+@ or more: the average of the translations knows nothing of that, and the kart, 3 units away, shook by up to 1.5 pixels.
+EYE:
+    push  {r5, r6, r7, lr}
+    ldr   r0, =0x0217AA4C
+    ldr   r0, [r0]
+    add   r1, r0, #0x30           @ rotation: 9 words, then the translation
+    add   r5, r0, #0x9C           @ eye
+    mov   r4, #3
+1:  ldmia r5, {r2, r3, r12}
+    ldr   r7, [r1, #12]           @ a column of the rotation
+    ldr   r8, [r1, #24]
+    ldr   r6, [r1], #4
+    mov   r0, #0x800
+    mov   r11, #0
+    smlal r0, r11, r2, r6
+    smlal r0, r11, r3, r7
+    smlal r0, r11, r12, r8
+    mov   r0, r0, lsr #12
+    orr   r0, r0, r11, lsl #20
+    rsb   r0, r0, #0
+    push  {r0}
+    subs  r4, r4, #1
+    bne   1b
+    pop   {r2, r3, r12}           @ z, y, x
+    str   r12, [r1, #24]
+    str   r3, [r1, #28]
+    str   r2, [r1, #32]
+    pop   {r5, r6, r7, pc}
 
 @ PARTS: r6 = first particle of a list. They have no fixed place in any list, so each one's buffer is found from
 @ its address; when two share one, the second is drawn as it is. Buffer: address, step, age, and the values.

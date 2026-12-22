@@ -4,8 +4,10 @@ Game ID `AMCE 59604513`. Target: WideMelon 120, whose display refreshes at 120 H
 0x04FFFA80). `codes.txt` is **generated** by `notes/build_codes.py` from `caves/*.s`: never edit it by hand.
 
 ## Current status
-- 2026-12-22: 569 codes in 31 guarded parts. Races, time trials, battles, missions, the replay and the title's demo draw 120
-  different pictures a second. Measured on the Mac in WideMelon 120's core only: **not tried on a device**.
+- 2026-12-23: 631 codes in guarded parts of up to 18 lines. Races, time trials, battles, missions, the replay and the title's demo draw 120
+  different pictures a second.
+- The player tried the first version (569 codes) on the Retroid: it runs very well, but Mario's model shook in drifts and in
+  the view after the finish. Cause found and fixed (see "The shake"); **the fix has only been measured on the Mac**.
 - The game itself is untouched: 60 steps a second, as the original. The same buttons give the same race, step by step.
 - Still at 60: menus, the fly-over before a race and before a battle (it draws 3D on both screens), the map on the lower
   screen, wireless and Wi-Fi.
@@ -38,6 +40,30 @@ Time from a key press to the start of the first picture that shows it, 8 phases 
   once per step.
 - Guard: the code sits behind overlay 1 (0x021D0600-0x021DA300). Nintendo WFC loads overlays 0 and 3 there; then the two
   patched instructions get their original words back.
+
+## The shake (first version) and its fix
+Measured with the polygons of the core's geometry engine (sixteenths of a pixel): how far each part of the model is, in the
+half-way picture, from half way between its two neighbours. In a drift the original moves the model some 0.1-0.2 pixels
+a step on screen; the half-way pictures put it up to 1.8 pixels away, somewhere else each time, body, driver, wheels and
+shadow together. On a device that draws several times the original size it is several pixels, 60 times a second.
+- Cause: rounding. The camera's matrix has a rotation in 1/4096 units and the translation -(eye * rotation). Both were
+  averaged. Halving the rotation loses up to half a unit, which is multiplied by the world position (100 units and more),
+  and the averaged translation did not include that loss. The kart is only 3 units from the camera, so it shows there most.
+- Fix (EYE in `interp.s`): the translation is worked out again from the averaged eye and the averaged rotation, as the
+  game does. Every step of 8 modes and courses was checked to follow that formula (within 0.00012 units).
+- Also (CAMCUT): at a cut (the finish line, a respawn, the replay's cameras) the camera was not averaged but the karts were,
+  so one picture had the kart up to 14 pixels away. Now nothing is averaged in that step.
+
+| Distance to half way, pixels (mean / 99 of 100) | First version | Now |
+|---|---|---|
+| Mario, kart body, drifts on Figure-8 | 0.49 / 1.38 | 0.03 / 0.11 |
+| Mario, kart body, after the finish | 0.27 / 1.83 | 0.06 / 0.18 |
+| Toad (light), kart, 50cc | 0.44 / 1.39 | 0.04 / 0.15 |
+| Bowser (heavy), kart, 150cc | 0.46 / 1.44 | 0.04 / 0.31 |
+| Everything within 6 units, Waluigi Pinball 150cc | 0.82 | 0.20 |
+| Other karts, items and scenery at 6-15 units, Delfino | 0.28 | 0.03 |
+
+What is left is mostly the characters' poses, which change once a step as in the original.
 
 ## Measured (WideMelon 120's core on the Mac, ARM9 x4 unless said)
 "Equal" = all of every kart's memory, the race status and the camera, compared at every step with the same buttons.
@@ -73,7 +99,7 @@ Time from a key press to the start of the first picture that shows it, 8 phases 
 | 0x020B2EC0 | returns 1 when paused (**Thumb**) |
 | 0x02037658, 0x0200C894, 0x0214A9D0 | swap and wait, wait for an interrupt, G3X_Reset |
 | [0x0217AA34] | race state: +4 step counter, +8 pictures drawn |
-| [0x0217AA4C] | camera: position +0x24, matrix +0x30, +0x24C != 0 when it draws on both screens |
+| [0x0217AA4C] | camera: eye +0x24 (and +0x9C, / 16), target +0x90, matrix +0x30 (translation = -(eye * rotation)), +0x24C != 0 when it draws on both screens |
 | [0x0217ACF8] | karts, 0x5A8 each: position +0x80, matrices +0x120, +0x150, +0x184 (tilted), wheel angle +0x3A4, flicker +0x384 |
 | [0x0217B4D0] | course objects: list +0, count +4. Object: type +0, position +4, scale +0x1C, matrix +0x28 |
 | [0x027E00CC] | 14 item sets of 0x44: list +4, size +8, in use +0x10. Item: position +0x50, matrix +0x94 |
@@ -81,9 +107,11 @@ Time from a key press to the start of the first picture that shows it, 8 phases 
 | particle (0x44) | position +8, rotation +0x20, age +0x26, size +0x30, origin +0x38 |
 | [0x021755FC] | race status: random seed +0x47C, +0x494, +0x498 |
 | [0x021759A0] | race configuration: course +0, mode +8 (0 GP, 1 TT, 2 battle, 3 VS, 4 mission, 5 Wi-Fi), display +0xC |
-| 0x023CDEC0 | course of the next race (write it in the menu to force a course) |
+| 0x023CDEC0 | next race: course +0, mode +8, class +0x10 (0-2: 50, 100, 150cc), player's character +0x68, kart +0x6C (poke in the menu) |
 
 ## Lessons
+0. Never average a view matrix's translation on its own: average eye and rotation, then work the translation out again.
+   Counting strange pixels at 256x192 did not show it (it is one pixel there); positions of polygons did at once.
 1. The random seed comes from the clock while the race loads. Comparisons must start from a state saved after that, or even
    two runs of the original at different CPU speeds are different races.
 2. Compare the last sample of each step: at the middle VBlank the averaged values can still be in memory.
