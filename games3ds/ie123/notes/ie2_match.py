@@ -17,7 +17,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import patch60 as P  # noqa: E402
-from hook import assemble, branch  # noqa: E402
+from hook import assemble, branch, split  # noqa: E402
 
 M2 = (0x009EC000, 0x00C8B000)
 MGR = 0x0857FAF8                # IE2 match manager
@@ -450,6 +450,8 @@ _EV3D_CAM = """ldr r1, [r4]
         ldreq r1, [r1, #0x1E4]
         movne r1, #0
         nop"""
+if P.INTERP120:                 # the word's upper half is ANIM's mark (patch60): only the flag's byte
+    _EV3D_CAM = _EV3D_CAM.replace("ldr r2, [r1, #0x1EC]", "ldrb r2, [r1, #0x1EC]")
 # 120 Hz "fine" mode for the IE2 field (patch60 FINE120: the IE1 design and words, here for ina_main2). D2/HALF/MASK
 # are the same bss words as IE1 (one game runs at a time); the IE2 caves compute them from ina_main2's main loop.
 _D2, _HALF, _MASK = P.D2, P.D2 + 0xC, P.D2 + 0x10
@@ -457,7 +459,20 @@ _D2, _HALF, _MASK = P.D2, P.D2 + 0xC, P.D2 + 0x10
 
 def _d2_2():
     """nngxGetVSyncCount thunk of ina_main2 (0x9ED648); the main loop's call returns to 0xBF3D80 (r8 = its last
-    count): virtual count, as patch60's D2/D2B/D2C (one cave here). INTERP120: RESTI_2 first, MASK 2 at 120."""
+    count): virtual count, as patch60's D2/D2B/D2C. INTERP120: patch60's D2T source, in two caves."""
+    if P.INTERP120:
+        HOOKS["D2E_2"] = (None, None, None, P.D2T_C)
+        HOOKS["D2C_2"] = (None, None, None, P.D2T_B.replace("@@D2E@@", "@@D2E_2@@"))
+        HOOKS["D2B_2"] = (None, None, None, "\n        bl @@RESTI_2@@" + P.D2T_A + "\n        b @@D2C_2@@\n        .ltorg")
+        return (0x9ED648, 0xE51FF004, "b", """
+        push {r4, lr}
+        bl 0x1BFC84
+        ldr r1, =0xBF3D80
+        ldr r2, [sp, #4]
+        cmp r2, r1
+        popne {r4, pc}
+        b @@D2B_2@@
+        .ltorg""")
     return (0x9ED648, 0xE51FF004, "b", f"""
         push {{r4, lr}}
         bl 0x1BFC84
@@ -465,7 +480,6 @@ def _d2_2():
         ldr r2, [sp, #4]
         cmp r2, r1
         popne {{r4, pc}}
-        {"bl @@RESTI_2@@" if P.INTERP120 else ""}
         mov r4, r0
         svc #0x28
         ldr ip, =0x{_D2:X}
@@ -485,8 +499,8 @@ def _d2_2():
         str r1, [ip]
         sbc r2, r2, r2
         str r2, [ip, #0xC]
-        {"and r2, r2, #1" if P.INTERP120 else "and r2, r2, #2"}
-        {"add r2, r2, #1" if P.INTERP120 else "orr r2, r2, #1"}
+        and r2, r2, #2
+        orr r2, r2, #1
         str r2, [ip, #0x10]
         add r0, r8, r1
         sub r3, r0, r4
@@ -578,27 +592,29 @@ if P.INTERP120:
     # ball records 0x2C at mgr+0xF48 (IE1 +0xEF4), players 22 x 0x20 per entry at mgr+0x1EC0 (copy of the first 0x20
     # bytes of [player+0xE8]; IE1 22 x 0x28 at +0x1E6C). Match camera 0x085664BC (IE1 0x08609BA8, found by the
     # identical readers 0xAEF0DC / 0xAF5F54 = IE1 0xB58C68 / 0xB5E9D8).
-    _I2M = ["RESTM", "MW", "MMC", "MMP", "MMB", "MMID", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"]
+    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"]
     _I2M = _I2M if ON and "MLOG" in P.HOOKS else []
-    _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI"]
-    _I2 = _I2M[:7] + _I2 + _I2M[7:]       # dependency order (RESTI chains to RESTM)
+    _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "EYE", "ANIM2", "ANIM", "EV120B", "EV120"]
+    _I2 = _I2 + _I2M                      # dependency order
     _I2_SITES = {"MID": (0xBF33F4, 0xEBFBFB40, "bl"), "FIELDI": (0xA4366C, 0xC3A00002, "blgt"),
-                 "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
+                 "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "CALC": (0xBF3628, 0xEBF7E95A, "bl"), "EYE": (0xBF3860, 0xEBF7E8BA, "bl"), "ANIM": (0xBF28FC, 0xE0010190, "bl"), "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
                  "BLINK": (0xAA5B64, 0xE320F000, "bl"), "RIPD": (0xAA6EC8, 0x12400001, "blne"),
-                 "RIPF": (0xAA6EE0, 0xE2801001, "bl")}
+                 "RIPF": (0xAA6EE0, 0xE2801001, "bl"),
+                 # the pitch view 0xAC8940 (IE1 0xB383B8) and the setters it places things with
+                 "HPIT": (0xAA470C, 0xEB00908B, "bl"), "HEX": (0xB0F6CC, 0xED800A07, "bl"), "HEY": (0xB0F6DC, 0xEDC00A08, "bl"),
+                 "HGX": (0xB0FAE8, 0xED800A02, "bl"), "HGY": (0xB0FAF8, 0xEDC00A03, "bl"), "HBB": (0xA29D00, 0xEB0319E8, "bl"),
+                 "HMOD": (0xAEF0A8, 0xEB03F5D0, "bl")}
     _MGR1 = f"=0x{P.MGR:X}"
     # per cave: (IE1 text, IE2 text, expected count); every one must be found (patch60 is edited by other sessions)
     _I2_SUBS = {
         "MID": [("b 0xB5B5C8", "b 0xAF20FC", 1)], "MIDE": [("b 0xB5B5C8", "b 0xAF20FC", 1)],
         "MIDS": [("=0x86099E0", "=0x85662A8", 1)],
-        "RESTI": [] if _I2M else [("beq @@RESTM@@", "bxeq lr", 1)],
-        "MMC": [(f"=0x{P.CAM:X}", "=0x85664BC", 1)],
-        "MMP": [("add r4, r4, #0x6C", "add r4, r4, #0xC0", 1), ("mov r1, #0x370", "mov r1, #0x2C0", 1),
-                ("add r5, r5, #0x28", "add r5, r5, #0x20", 1), ("add r6, r6, #0x28", "add r6, r6, #0x20", 1)],
-        "MMID": [("add r4, r7, #0xE00\n        add r4, r4, #0xF4", "add r4, r7, #0xF00\n        add r4, r4, #0x48", 1)],
+        "EYE": [("b 0xA8AA78", "b 0x9EDB50", 1)],
+        "CALC": [("b 0xA8AAC0", "b 0x9EDB98", 1)],
+        "HPIT": [("bl 0xB383B8", "bl 0xAC8940", 1)],
+        "HBB": [("ble 0xB59FEC", "ble 0xAF04A8", 1), ("bl 0xB59FEC", "bl 0xAF04A8", 1)],
         "MLOG2": [(_MGR1, "=0x857FAF8", 1), ("#0xC1C]", "#0xC70]", 1)],
-        "MLOGL": [(_MGR1, "=0x857FAF8", 1), ("#0xC1C]", "#0xC70]", 1), ("bl 0xB7B3AC", "bl 0xAA6200", 1),
-                  (f"=0x{P.CAM:X}", "=0x85664BC", 1)],
+        "MLOGL": [(_MGR1, "=0x857FAF8", 1), ("#0xC1C]", "#0xC70]", 1), ("bl 0xB7B3AC", "bl 0xAA6200", 1)],
     }
 
     def _i2_src(name, src):
@@ -610,7 +626,7 @@ if P.INTERP120:
         import re
         assert all(n.endswith("_2") and n[:-2] in _I2 for n in re.findall(r"@@(\w+)@@", src)), src
         # no IE1 address left (code.bin addresses and the bss words are shared)
-        for x in ("B5B5C8", "86099E0", f"{P.CAM:X}", f"{P.MGR:X}", "B7B3AC", "C1C]"):
+        for x in ("B5B5C8", "86099E0", f"{P.CAM:X}", f"{P.MGR:X}", "B7B3AC", "C1C]", "B383B8", "B59FEC", "C121E0"):
             assert x not in src.upper(), (name, x)
         return src
     for _k in _I2:
@@ -705,14 +721,7 @@ _BLOCKS = []
 def cro_blocks():
     if not _BLOCKS:
         C = _compact()
-        fs = [f for f in C.funcs() if f < C.THI] + [C.THI]
-        for lo, hi in zip(fs, fs[1:]):
-            try:
-                _, free = C.compact(lo, hi)
-            except Exception:
-                continue
-            _BLOCKS.extend([a, b, lo, hi] for a, b in free if b - a >= 16)
-        _BLOCKS.sort(key=lambda b: b[1] - b[0])
+        _BLOCKS.extend(C.free_blocks())
     return _BLOCKS
 
 
@@ -777,8 +786,11 @@ def _patches():
     for name, (addr, orig, how, src) in hooks.items():
         for k, v in start.items():              # caves reached from other caves (@@name@@, placed earlier)
             src = src.replace(f"@@{k}@@", f"0x{v:X}")
+        size = len(assemble(cro_blocks()[-1][0], src))          # a cave's size does not depend on its address
         for blk in cro_blocks():
             if blk[0] in taken or (blk[2], blk[3]) in used or any(blk[2] <= x < blk[3] for x in pinned):
+                continue
+            if 4 * size > blk[1] - blk[0]:
                 continue
             words = assemble(blk[0], src)
             if max(words) + 4 <= blk[1]:
@@ -786,7 +798,20 @@ def _patches():
                 used.add((blk[2], blk[3]))
                 break
         else:
-            raise SystemExit(f"no room for IE2 cave {name}")
+            avail = {}                          # over several blocks, one per packed function (120 build only)
+            for b in cro_blocks():
+                if b[1] - b[0] >= 32 and b[0] not in taken and (b[2], b[3]) not in used \
+                        and not any(b[2] <= x < b[3] for x in pinned):
+                    avail = {k: v for k, v in avail.items() if v[2] != b[2]}
+                    avail[b[0], b[1]] = b
+            got = split(src, avail) if P.INTERP120 else None
+            if not got:
+                raise SystemExit(f"no room for IE2 cave {name}")
+            words, at, blks = got
+            for b in blks:
+                taken.add(b[0])
+                used.add((avail[b][2], avail[b][3]))
+            blk = [at]
         start[name] = blk[0]
         for a, w in words.items():
             p[a] = (None, w)
@@ -805,7 +830,7 @@ def _patches():
         p.setdefault(a, v)
     if not only or "WORDS" in only:
         p.update(WORDS)
-    cave = event3d_cave()
+    cave = start["EV120_2"] if P.INTERP120 and "EV120_2" in start else event3d_cave()
     for name, (addr, origs, src) in REWRITES.items():
         if only and name not in only:
             continue

@@ -6,7 +6,7 @@ versions) and IE3 (three versions), picked from a hexagon menu on the bottom scr
 
 Emulator: Azahar on the Retroid Pocket Duo, **New 3DS mode**. ROM: `roms/Inazuma Eleven 1-2-3.3ds`
 (temporary copy, 2.2 GB). `code.bin` (extracted with `games3ds/tools/ctr.py code`) loads at
-0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, match SAVE 0x42FA10+, INTERP120 INT 0x42FC00-0x42FDA8, DIV/FINE/D2 0x42FF80-0x42FFB8).
+0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, MARM/INT_MAX/MSTEP 0x42F600-0x42F60B, HGATE (once SAVE) 0x42FA10, INTERP120 INT 0x42FC00-0x42FF67, DIV/FINE/D2 0x42FF80-0x42FFBF).
 Ghidra export in `out/ie123/ghidra/` (`-processor ARM:LE:32:v6 -loader-baseAddr 0x00100000`, ~5 min,
 only 4379 functions found and `refs.tsv` empty: disassemble with capstone when needed).
 
@@ -43,7 +43,8 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
-- **120 Hz abandoned (2026-12-19)**: after the player's device check the game stays at 60 fps; the Retroid has the 60 fps mod again (see "120 Hz").
+- **120 Hz taken up again (2026-12-22)**: opt-in build (`IE_HZ120=1 IE_INTERP120=1`), ready for a check on the Retroid;
+  the default 60 fps build is byte-identical. State, measurements and what is unverified: "120 Hz, second round".
 - **Where it stands (2026-12-16)**: IE1 and IE2 at a real 60 fps at the original speed (field, story scenes,
   matches, duels, special moves, menus, title screens, game selector), with the Spanish v3.2 translation layered
   as a mod; pre-match/pre-duel dialogs still at 30; IE3 not started. Session log below, newest last.
@@ -1106,8 +1107,73 @@ User data on the Retroid:
   - Not covered (other renderers, TEXTW does not touch them): letter-spaced names in the pause/status menus ("Ma rk",
     "1 3 1 8 8 P") and the DUELO banner's player tags; the translation's -1 mode gaps. A session of its own.
 
+## 120 Hz, second round (2026-12-22)
+Build: `IE_HZ120=1 IE_INTERP120=1 IE_MOD_OUT=mod120 build_mod.py`. Logic at 60, a draw-only pass in between (S), and the
+update passes (L) show the state half an update back. IE1 and IE2 share the sources (`patch60.py`, ported by `ie2_match.py`).
+
+**Why the first build looked wrong** (bench, `ab120.py`, emulated CPU clock lowered with `BENCH_CPU`):
+- With CPU to spare it was exact (0 of ~5000 object pictures off, fields of both games). But an IE1 field pass took 84 % of
+  1/120 s of emulated CPU on average, 90 % at most, in a nearly empty place. One missed VBlank gave a double step and
+  switched the midpoint off: at 70 % CPU 112 of 119 pictures were new and the camera moved 0, 232, 696, 0, 464 instead of
+  232 each time; at 45 %, 85 of 119. On the device emulated CPU time follows host time, so it varies: this explains the doubled,
+  dragging image, but it is an inference, not measured there.
+- In matches the midpoints were rounded to whole DS pixels: slow players stood still on half of the pictures and shifted up
+  to 1 px against the pitch.
+
+**What changed**
+- *Placement by time* (D2T_A/B/C): a pass is placed by the system tick of the last VBlank, in halves of 1/60 s, so a late pass still
+  shows the right moment. After 30 passes in a row of 2 halves (a 60 Hz display) it shows true states, no midpoints.
+- *Cheaper passes*: CALC (the first layout calculation is skipped on S), EYE (no right eye with the 3D slider at 0). IE1 field:
+  S 45 % (max 55), L 75 % (max 81); IE2: S 54 % (max 61), L 81 % (max 88).
+- *Matches* (HMID and the H* hooks): what the pitch view places is averaged with what is on screen, at the setters, in 1/4096 px. Nothing
+  is put back and the logic never sees a midpoint. The replay ring and the camera are no longer touched.
+- *3D animations* (ANIM, one hook at 0xC177BC, every skeleton and cutscene camera): half of a step is held back on L and given on S.
+  EV120 opens the 120 gate in Event3D.
+  Traps: `obj+0x42` holds ANIM's mark, so IE2's gate (CAM3D) must read the ended flag as a byte; when the animation ends EV120
+  clears both fine countdowns, because what follows counts passes.
+
+**Measured** (`ab120.py <case> --report pace|ideal|new`; `ideal` = every object against the 60 Hz run)
+- Fields IE1/IE2: camera, player, followers, others 0 off at 100 % and 75 % CPU; drawn background even at 100 % (mean 0.02 px)
+  and in IE1 at 60 %; IE2 at 60 % holds a picture and catches up (2 px).
+- Live play IE1/IE2, 100 % and 65 % CPU: a new bottom picture on every VBlank while the camera moves; players, shadows, ball
+  and pitch 0 off, except one picture on jumps of 24+ px (repositioning) and the first after a load. S pictures = the 60 Hz state.
+  IE1 duel: same while the camera moves; when only the prompt or a sprite's legs move, 60.
+- Special moves (`ev120.py`), IE1 and IE2, 100 % CPU: 47 of 47 new top pictures; skeletons and cutscene camera 0 off. IE2 pre-match
+  stadium flight: 88 of 89, camera 0 off.
+- IE2 story dialogs (two of the player's states): S = L while standing; one character started to walk 1/60 s early; text and
+  sprite frames at 60. Game selector and title: same picture at the same real time.
+- Cold boots of the built mod at 60 Hz: IE1 11591 and IE2 11584 words present; both reached a random encounter and played it. Played on
+  at 120 with taps: IE2 5838 VBlanks with 4 special moves, IE1 1698 with duels and 2 special moves, no wild memory access.
+- 60 build: `patch60.py` and `ie2_match.py` print the same words as before (md5 compared after every change).
+
+**Stays at 60** (each picture shown twice): sprite frames (legs, faces: drawn at far fewer than 60 a second anyway), dialog text, menus,
+titles, game selector, fades, the prompts and gauges of a duel, 2D effects. At 30 as in the 60 build: pre-match and pre-duel
+dialogs, loads. In matches, effects that read the camera themselves (0xAB51F0; code read, not measured) show the true position: up to half a step (1-2 px)
+off the players on L pictures.
+
+**Known differences**: the exit of an IE2 special move came 8/60 s sooner than at 60 (64 against 73 frames after the saved moment); the part
+that plays has the same length.
+
+**Cutscenes are the tightest scene**: an IE1 special move run without the clock option set (the core's own default) dropped to one picture per
+1/60 s (true states, right speed), and went back to 120 with the clock given as 100 %, 120 %, 150 % or 200 %; why was not looked into.
+
+**Not verified**: anything on the Retroid (see the CPU note: if passes do not fit there, scenes fall back to 60 true states, not to a double
+image); IE1 story scenes, area changes, crowded towns; an 11-a-side match to the end; goal celebrations at 120.
+If the Retroid still misses pictures, raise the game's emulated CPU clock to 150-200 % first.
+
+**IE3**: not started, not even at 60, so no 120 yet. 18 of the 55 IE1/IE2 patch sites are found word for word in `ina_main3ogre.cro` (IE2: 25 of 55,
+the rest were found by hand), so it is the same engine and feasible, but it needs its own 60 port first (as IE2 did); the 120 part
+is then the `*_2` table of `ie2_match.py` again.
+
+**Tools**: `even120.py` (one state at 60 and 120, `ideal`/`pace`/`news`), `ab120.py` (batch), `ev120.py` (cutscenes), `prof120.py` (time inside a pass),
+`cmpimg.py`, `track120.py`. Stock-core and device states load in the rf core once bytes 12-32 of the header hold its revision
+(`rfstate.py`); then `cst2st.py` under `EMU3DS_CORE=rf`.
+**Lessons**: a bench state made with an older build of the mod ran wild at the duel prompt (`duel_rf.st`, writes to unmapped memory, also with no
+new words): remake states after a change, and count "unmapped" in azahar.log before blaming a patch. One corner pixel changes on every
+buffer swap: count a picture as new only above a few pixels.
+
 ## 120 Hz (2026-12-19: study, then a bench build of step 0 + the field at 120; the shipped 60 fps build unchanged)
-- **Abandoned (2026-12-19, evening).** The player tried the interpolated build (`IE_INTERP120`) on the Retroid:
+- **Abandoned (2026-12-19, evening; taken up again 2026-12-22, see "120 Hz, second round").** The player tried the interpolated build (`IE_INTERP120`) on the Retroid:
   it looked almost the same as 60, and some sprites showed a doubled, dragging image. Decision: the game stays at
   60 fps. The default 60 fps build was pushed back to the Retroid, the `refresh` file was removed and md5s were
   checked. The 120 Hz code stays in the notes behind opt-in flags (default build byte-identical), for reference only.

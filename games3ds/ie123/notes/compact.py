@@ -275,6 +275,28 @@ def funcs():
     return sorted(set(f))
 
 
+def free_blocks():
+    """[[lo, hi, func_lo, func_hi]]: every free block of 16+ bytes in this CRO, smallest first. Scanning ~8000
+    functions takes minutes, so the list is cached in out/ie123/ by the contents of this file and the dumps."""
+    import hashlib, json
+    h = hashlib.md5(open(os.path.abspath(__file__), "rb").read() + _M + _F).hexdigest()[:12]
+    c = os.path.join(OUT, f"free_{_NAME}.{h}.json")
+    if os.path.exists(c):
+        return json.load(open(c))
+    out = []
+    fs = [f for f in funcs() if f < THI] + [THI]
+    for lo, hi in zip(fs, fs[1:]):
+        try:
+            _, free = compact(lo, hi)
+        except Exception:
+            continue
+        out.extend([a, b, lo, hi] for a, b in free if b - a >= 16)
+    out.sort(key=lambda b: b[1] - b[0])
+    json.dump(out, open(c + f".{os.getpid()}", "w"))
+    os.replace(c + f".{os.getpid()}", c)
+    return out
+
+
 def region_of(addr):
     fs = funcs()
     i = bisect.bisect_right(fs, addr) - 1
