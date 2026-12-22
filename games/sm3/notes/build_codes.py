@@ -104,6 +104,8 @@ SECTIONS = [
     ("""Combat and touch at the original 30 Hz (cave source: caves/gate30.s): gestures are judged per
 sample and the character push-apart per step.""", [
         (0x02087FA0, "bl {push_gate}", "ldrb r0, [r4, #0x21]", "push-apart"),
+        (0x02087FEC, "bl {push_start}", "bl 0x02087E00", "push-apart: first step"),
+        (0x02088020, "bl {push_start}", "bl 0x02087E00", None),
         (0x02045708, "b {gest_gate}", "push {r3, r4, lr}", "gesture manager"),
         (0x020488A4, "bl {input_gate}", "bl 0x020486EC", "touch sample"),
     ]),

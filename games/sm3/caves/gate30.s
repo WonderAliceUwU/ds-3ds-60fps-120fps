@@ -36,6 +36,47 @@ push_gate:
     ldrbeq r0, [r4, #0x21]
     bx    lr
 
+@ --- Sites 0x02087FEC, 0x02088020 (was `bl 0x02087E00`, body speed [r0+0xC] = r1): the push starts. r4 = self.
+@ At 30 an enemy found touching the player is pushed at once for the whole step: speed +-0x80, then both
+@ ticks of its body. Here its check is in the last of the n steps, so only 1/n of that movement was left
+@ (each push moved it 1 tick less at 60, 1.5 at 120, and what follows, a hit that stops it or the next
+@ contact, came too soon): give it the rest now, minus what it moved in the step with its old speed.
+@ x only (y keeps its own steps), and only for bodies: in mover mode the body is not integrated. The
+@ player's own check is in the first of the n steps: nothing to add.
+push_start:
+    push  {r4, r5, r6, r7, r8, lr}
+    ldr   r2, [r0, #0xc]            @ old speed
+    str   r1, [r0, #0xc]
+    ldr   r3, [r4]
+    ldr   r5, =0x0211C08C           @ player vtable
+    cmp   r3, r5
+    beq   2f
+    ldrb  r3, [r4, #0x22]
+    tst   r3, #8
+    bne   2f
+    getsh r3
+    ldr   r8, =MASKV
+    ldr   r8, [r8]                  @ n - 1 steps
+    cmp   r8, #0
+    beq   2f
+    ldr   r5, [r4, #0xb0]           @ body: y speed +0x28
+    ldr   r6, [r5, #0x28]
+    ldr   r7, [r4, #0x58]
+    mul   r12, r2, r8               @ (n - 1) old speeds, each of 2 / n ticks
+    sub   r3, r3, #1
+    ldr   r2, [r4, #0x54]
+    sub   r2, r2, r12, asr r3
+    str   r2, [r4, #0x54]
+1:  mov   r0, r5
+    add   r1, r4, #0x54
+    bl    0x020933F8                @ one step of the body (body.s)
+    subs  r8, r8, #1
+    bne   1b
+    str   r6, [r5, #0x28]
+    str   r7, [r4, #0x58]
+2:  pop   {r4, r5, r6, r7, r8, pc}
+    .ltorg
+
 @ --- touch-gesture manager 0x02045708 (stroke tracker 0x0204900C, hold counter +0xA8,
 @ countdowns). Its first instruction (push {r3,r4,lr}) becomes `b gest_gate`.
 gest_gate:
