@@ -1,4 +1,4 @@
-# DS and 3DS games at REAL 60 and 120 fps, no frame gen, no interpolation
+# DS and 3DS games at REAL 60 and 120 fps, no frame gen: every frame is drawn by the game
 
 A casual hobby project: getting Claude (Claude Code, with a small suite of agents and tools in this
 repo) to automate making 60 and 120 fps patches for Nintendo DS and 3DS games. It disassembles the game,
@@ -9,7 +9,16 @@ Pocket Duo.
 
 **60 or 120?** The 60 fps codes work in any melonDS. A DS screen refreshes 60 times a second, so the 120 fps ones
 need [WideMelon 120](https://github.com/WonderAliceUwU/widemelon-120fps), our fork of WideMelon for Android whose
-emulated screen can refresh at 120 Hz, and a 120 Hz display. No frames are generated: the game draws them.
+emulated screen can refresh at 120 Hz, and a 120 Hz display.
+
+**Are they real frames?** Yes. Each one is a full picture drawn by the game, not a blend of two finished ones. What changes
+from game to game is how the 120 fps codes get there:
+- **The game itself takes 120 steps a second:** Spider-Man: Web of Shadows, Spider-Man 3, Sonic Chronicles, and the
+  overworld of Pokemon Platinum and SoulSilver. In Spider-Man 3, moves also answer 1/60 to 1/30 of a second sooner.
+- **The game keeps its original steps and draws 120 pictures:** Pokemon Black and White 2, Spider-Man: Friend or Foe,
+  Ultimate Spider-Man and Mario Kart DS. The pictures in between show the camera and the characters part of the way from
+  one step to the next, as many PC games do. In Mario Kart DS, a button press still shows up about 17 ms sooner than in the
+  original.
 
 ## Cheats
 
