@@ -19,6 +19,8 @@ CASES = {   # name: (state in out/ie123/hz120, game, bench save, script)
     "ie2": ("field_m2boot.st", "2", "modtest/save_hz120", "LEFT+B*60"),
     "live1": ("live_rf.st", "1", "modtest/save", "-*4,touch:120:60*4"),
     "duel1": ("duel_rf.st", "1", "modtest/save", "-*60"),
+    "story02": ("story02.st", "2", "modtest/save_n2", "-*10,A*3,-*30,A*3,-*60"),     # IE2 dialog outdoors (stock state)
+    "story03": ("story03.st", "2", "modtest/save_n2", "-*10,A*3,-*30,A*3,-*60"),     # IE2 dialog in the caravan
     "live2": ("live2_rf.st", "2", "modtest/save_ie2", "-*4,touch:120:60*4"),
 }
 

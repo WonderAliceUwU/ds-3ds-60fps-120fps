@@ -44,7 +44,7 @@ def report(tag):
     print("delta 120", "".join(str(min(x, 9)) for x in rb[:, 0]))
     for n, z in (("60", a), ("120", b)):
         t = z["top"]
-        new = [(x != y).any() for x, y in zip(t, t[1:])]
+        new = [E.changed(x, y) for x, y in zip(t, t[1:])]
         print(f"new top pictures at {n}: {sum(new)}/{len(new)}", "".join(".#"[int(x)] for x in new))
     ta, tb = np.cumsum(ra[:, 0]), np.cumsum(rb[:, 0])
     at = {int(t): i for i, t in reversed(list(enumerate(ta)))}

@@ -423,9 +423,11 @@ if INTERP120:
     # Event3D (special moves): GATE's EVENT3D cave for 120. L: the same FLAG 2/3 count, plus both fine countdowns; S:
     # FLAG kept through the GATE's step of this pass, no clock tick (Z clear).
     HOOKS["EV120"] = (None, None, None, f"""
-        cmp r1, #0
-        bxeq lr                         @ loading: 30 Hz, tick the clock
         ldr ip, =0x{D2:X}
+        cmp r1, #0
+        streq r1, [ip, #-0x{D2 - FINE:X}]      @ loading, or the animation is over: 30 Hz at once (what follows counts passes),
+        streq r1, [ip, #-0x{D2 - FINE - 8:X}]       @ and tick the clock
+        bxeq lr
         ldr r1, [ip]
         ldr r2, [ip, #0xC]              @ HALF
         ldr ip, =0x{FLAG:X}

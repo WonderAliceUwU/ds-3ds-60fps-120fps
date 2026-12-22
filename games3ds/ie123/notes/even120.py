@@ -35,7 +35,7 @@ def view(rd, game):
     v, el, mo, sh, pit = VIEW[game]
     v, el, mo = rd(v), rd(el), rd(mo)
     out = []
-    t, i = (rd(el + 0x20), rd(v + sh)) if v and el else (0, 0)
+    t, i = (rd(el + (0x20 if game == "1" else 0x1C)), rd(v + sh)) if v and el else (0, 0)
     e = rd(t + 0x20 * (i - 1)) if t and 0 < i < 256 else 0
     for n in range(22 if e else 0):
         out.append([0x1000 + n, rd(e + 0xA8 * n + 0x1C, "s32"), rd(e + 0xA8 * n + 0x20, "s32"), 0])
@@ -199,10 +199,15 @@ def pace(tag, frm=5):
           f" px per picture {' '.join(str(int(x)) for x in d[:70] * int(np.sign(v)))}")
 
 
+def changed(x, y):
+    """A new picture. One pixel in the corner changes on every buffer swap, also when nothing moves: not counted."""
+    return int((x != y).any(-1).sum()) > 4
+
+
 def news(tag):
     b = np.load(os.path.join(DIR, f"even_{tag}_2.npz"))
     im, d = b["img"], b["meta"][:, 0]
-    s = "".join("." if (x == y).all() else "#" for x, y in zip(im, im[1:]))
+    s = "".join("#" if changed(x, y) else "." for x, y in zip(im, im[1:]))
     print(f"  {tag}: new pictures {s.count('#')}/{len(s)} {s}\n    delta " + "".join(str(min(int(v), 9)) for v in d))
 
 
