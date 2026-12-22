@@ -1,0 +1,9 @@
+{
+  "name": "Ultimate Spider-Man",
+  "public_name": "Ultimate Spider-Man (USA)",
+  "rom": "roms/Ultimate Spiderman.nds",
+  "gameid": "AUSE 09CD33CA",
+  "folder": "60 FPS",
+  "status": "wip",
+  "summary": "The original game already runs at 60 fps: there is no 60 fps code because there is nothing to change."
+}

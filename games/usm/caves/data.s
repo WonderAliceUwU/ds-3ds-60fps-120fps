@@ -1,0 +1,64 @@
+@ Ultimate Spider-Man, 120 fps: addresses of the game and layout of the caves' own data.
+@ Code and data live in the C++ static initializers (0x020A1A98-0x020A77C3), start-up code that the game runs
+@ once (table 0x020EB334, called by 0x0209ABBC) and never reads again. The data area is never written by a code.
+
+@ --- the game ---
+.equ STEP,        0x01FFD748    @ one pass of the main loop: send the 3D of the last step, logic, draw lists, VBlank
+.equ SEND_LISTS,  0x01FFF214    @ sends the 7 draw lists, goes on from the DMA interrupt
+.equ POSE_EVAL,   0x01FFE38C    @ (anim, model, time): writes the bones of a model for that time
+.equ START_SEND,  0x020833E4    @ (render manager)
+.equ WAIT_SEND,   0x02083398    @ (render manager): waits until the lists are sent
+.equ RESET_3D,    0x0207D8A4
+.equ SWAP_3D,     0x0207D890
+.equ VBLANK_SYNC, 0x0205CA8C
+.equ STREAM,      0x021475C0    @ pointer to the cartridge streamer: +0x53 it may start reads, +0x54 how many are left
+.equ STREAM_STOP, 0x020867D4    @ (streamer): forbids reads and waits for the one on its way
+.equ STREAM_GO,   0x02086810    @ (streamer, the old +0x53): starts the next read
+.equ WIRELESS_ON, 0x0208B6F8    @ 0 without wireless
+.equ RENDER,      0x021475C8    @ pointer to the render manager: +0 the 7 lists (+4 array, +0xC count)
+.equ SYNC_FLAGS,  0x02145C18    @ +4: the last sync came late, +8: the one before too (both: the game runs a step undrawn)
+.equ VCOUNTER,    0x02145C24    @ VBlanks, counted in the interrupt
+.equ OAM_MAIN,    0x0213D4A0    @ sprites of the step, copied to OAM after the VBlank
+.equ OAM_SUB,     0x0213D8AC
+.equ SPEED_REG,   0x04FFFA80    @ WideMelon 120: reads 2 where 120 Hz is available, write 2 for 120 Hz, 1 for 60
+@ send methods (vtable +0x14) of the four kinds of nodes in the lists
+.equ SEND_MODEL,  0x01FFF144    @ instance = [node + 4]
+.equ SEND_ACTOR,  0x01FFC9F8    @ instance = [node + 0xBC]
+.equ SEND_CAMERA, 0x0206F804
+.equ SEND_SHADOW, 0x02083E48
+
+@ --- the caves' data ---
+.equ DATA,     0x020A3000
+.equ MAGICV,   DATA             @ MAGIC once the area is cleared
+.equ MODE,     DATA + 0x04      @ 2: 120 Hz, an extra picture between steps. 1: 60 Hz, the original game
+.equ DUE,      DATA + 0x08      @ VBlank at which the current step should end
+.equ NODES_N,  DATA + 0x0C      @ entries in the current NODES table
+.equ NODES_C,  DATA + 0x10      @ the current NODES table (the other is the last step's)
+.equ NODES_ON, DATA + 0x14      @ entries in the last step's
+.equ NODES_OC, DATA + 0x18
+.equ SHAD_N,   DATA + 0x1C      @ the same for shadows
+.equ SHAD_C,   DATA + 0x20
+.equ SHAD_ON,  DATA + 0x24
+.equ SHAD_OC,  DATA + 0x28
+.equ SAVE_P,   DATA + 0x2C      @ top of the SAVE stack
+.equ POSE_N,   DATA + 0x30      @ models posed in this step
+.equ POSE_P,   DATA + 0x34      @ next free word of POOL
+.equ CURSOR,   DATA + 0x38      @ where the last node was found in the last step's table
+.equ NODES_A,  DATA + 0xC0      @ 192 x (instance | matrix buffer | pose buffer << 1)
+.equ NODES_B,  NODES_A + 0x300
+.equ NODES_MAX, 192
+.equ SHAD_A,   NODES_B + 0x300  @ 12 x (node, 4x3 matrix)
+.equ SHAD_B,   SHAD_A + 12 * 52
+.equ SHAD_MAX, 12
+.equ OAM_OLD,  SHAD_B + 12 * 52 @ sprites of the last step, both screens
+.equ SAVE,     OAM_OLD + 0x800  @ what the in-between picture overwrites: (words) (address, count), from the bottom up
+.equ SAVE_END, SAVE + 0x1000
+.equ POSES,    SAVE_END         @ 32 x (model, its bones in POOL, | 1 while they are blended)
+.equ POSES_MAX, 32
+.equ POOL,     POSES + 8 * POSES_MAX   @ bones of the last step
+.equ POOL_END, 0x020A77C0
+.equ MAGIC,    0x75736D31
+
+@ An in-between value is only drawn when both ends are close, across a cut (camera, turn, teleport) it stays whole.
+.equ TURN_MAX, 0xE00            @ largest change of a rotation element (4096 = 1): about 50 degrees in one step
+.equ MOVE_MAX, 0x1800           @ largest move in one step, running is 230
