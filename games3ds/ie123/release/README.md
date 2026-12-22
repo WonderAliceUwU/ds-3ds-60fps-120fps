@@ -14,7 +14,7 @@ Some scenes still run at 30 (listed below). Inazuma Eleven 3 is not done yet.
 ## Prepare the mod (on a PC, once)
 1. Install Python 3 if you don't have it: <https://www.python.org/downloads/> (on Windows, tick
    "Add python.exe to PATH" in the installer).
-2. Download this project: <https://github.com/WonderAliceUwU/60fps-ds-3ds/archive/refs/heads/main.zip>
+2. Download this project: <https://github.com/WonderAliceUwU/ds-3ds-60fps-120fps/archive/refs/heads/main.zip>
    and unzip it.
 3. Open the unzipped folder, then `games3ds`, then `ie123`, then `release`. Put your game file in
    this `release` folder.

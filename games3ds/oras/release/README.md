@@ -21,7 +21,7 @@ Use only one 60 fps patch at a time: this one works only on v1.0, the other two 
 - The emulator **Azahar** (Android or PC).
 
 ## Install on Android (Retroid, phones)
-1. Download this project: <https://github.com/WonderAliceUwU/60fps-ds-3ds/archive/refs/heads/main.zip>
+1. Download this project: <https://github.com/WonderAliceUwU/ds-3ds-60fps-120fps/archive/refs/heads/main.zip>
    and unzip it. Open `games3ds`, then `oras`, then `release`.
 2. Copy the folder `000400000011C400` to the device, into `Azahar/load/mods/` (create the `load`
    and `mods` folders if they don't exist). You should end up with

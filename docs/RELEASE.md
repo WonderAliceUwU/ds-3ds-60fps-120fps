@@ -56,7 +56,7 @@ folder path written out in full, Android first (most players), then PC. Sections
 <- For this game only: a PC with Python 3, once, to prepare the files.>
 
 ## Install on Android (Retroid, phones)
-1. Download this project: <https://github.com/WonderAliceUwU/60fps-ds-3ds/archive/refs/heads/main.zip>
+1. Download this project: <https://github.com/WonderAliceUwU/ds-3ds-60fps-120fps/archive/refs/heads/main.zip>
    and unzip it. Open `games3ds`, then `<g>`, then `release`.
 2. Copy the folder `<TITLEID>` to `Azahar/load/mods/` on the device, so that you have
    `Azahar/load/mods/<TITLEID>/exefs/code.ips`.
