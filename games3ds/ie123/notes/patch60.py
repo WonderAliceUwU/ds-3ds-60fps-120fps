@@ -351,6 +351,7 @@ if INTERP120:
         str r0, [ip]
         bx lr
         .ltorg""")
+    TXTKEY, TXTTOUCH = 0x861C714, 0x861C738     # IE1's text window (0x8615F64 + 0x2848): +0x3F68, +0x3F8C
     # main loop input block (the MATCH60 site 0xC17E68, `cmp r4, #0`): Z clear = skip input. Skipped on S passes.
     HOOKS["INPUTI"] = (0xC17E68, 0xE3540000, "bl", f"""
         cmp r4, #0
@@ -362,7 +363,17 @@ if INTERP120:
         cmp r0, #0
         movne ip, #0
         cmp ip, #0
-        pop {{r0}}
+        beq 1f
+        @ S pass: the text window keeps its own copy of the keys pressed on the last update (0xAD0F4C: +0x3F68 pressed,
+        @ +0x3F6A repeat, +0x3F8C touched) and reads it on every pass: one press completed the text and closed it too
+        ldr ip, =0x{TXTKEY:X}
+        mov r0, #0
+        strh r0, [ip]
+        strh r0, [ip, #2]
+        ldr ip, =0x{TXTTOUCH:X}
+        str r0, [ip]
+        movs ip, #1                     @ Z clear = skip the input
+    1:  pop {{r0}}
         bx lr
         .ltorg""")
 

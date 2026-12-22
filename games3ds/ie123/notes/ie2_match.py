@@ -621,6 +621,7 @@ if P.INTERP120:
         "MID": [("b 0xB5B5C8", "b 0xAF20FC", 1)], "MIDE": [("b 0xB5B5C8", "b 0xAF20FC", 1)],
         "MIDS": [("=0x86099E0", "=0x85662A8", 1)],
         "EYE": [("b 0xA8AA78", "b 0x9EDB50", 1)],
+        "INPUTI": [("=0x861C714", "=0x8579D5E", 1), ("=0x861C738", "=0x8579D84", 1)],   # text window +0x3F6E, +0x3F94
         "CALC": [("b 0xA8AAC0", "b 0x9EDB98", 1)], "SIZE": [("b 0xABA82C", "b 0xA22060", 1)],
         "HPIT": [("bl 0xB383B8", "bl 0xAC8940", 1)],
         "HBB": [("ble 0xB59FEC", "ble 0xAF04A8", 1), ("bl 0xB59FEC", "bl 0xAF04A8", 1)],
