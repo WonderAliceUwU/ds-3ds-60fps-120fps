@@ -1,0 +1,2 @@
+# Ultimate Spider-Man already runs at 60 fps: 60 logic steps and 60 pictures a second, measured (see GAME.md).
+# No codes on purpose. The 120 fps version for WideMelon 120 is in games/usm120/, built from the sources in caves/.

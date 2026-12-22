@@ -1,9 +1,20 @@
 {
-  "name": "Ultimate Spiderman",
+  "name": "Ultimate Spider-Man",
   "public_name": "Ultimate Spider-Man (USA) for WideMelon 120",
   "rom": "roms/Ultimate Spiderman.nds",
   "gameid": "AUSE 09CD33CA",
   "folder": "120 FPS",
   "status": "wip",
+  "status_text": "Work in progress: measured on a computer, not tried on a device yet",
+  "completion": 70,
+  "summary": "Shows 120 fps in WideMelon 120. The game already runs at 60: its own 60 steps a second do not change, and an extra 3D picture is drawn between every two, with camera, characters, web line and sprites halfway. In other emulators the game stays at its original 60.",
+  "known_issues": [
+    "Not tried on a device yet.",
+    "The buttons are still read 60 times a second, as in the original.",
+    "Menus, comics and loading stay at 60 Hz.",
+    "Effects that change their drawing instead of moving (flashes, animated textures) still change 60 times a second.",
+    "2-player wireless is meant to stay at 60 fps, and has not been tried.",
+    "Only the football field and the first levels (17 % of the game) have been checked. Later levels and most bosses have not."
+  ],
   "blocks": true
 }
