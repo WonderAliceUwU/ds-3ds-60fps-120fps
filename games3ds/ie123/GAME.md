@@ -1178,8 +1178,15 @@ Same for presses of 33, 83 and 200 ms starting at each 1/120 s of a 1/30 s step,
 answer after 5.5-6 (original and 60 build 7-8), 33 ms taps count at every phase (lost in the other two), 16 ms never do. The pause menu has no draw-only passes (delta 1 on each):
 cursor, key repeat and A move it as in the original.
 
+**The 60 build's match difference (open: the player decides)**. The 120 build's files also run on a 60 Hz screen. There its matches
+are the original's update by update, and the field is the 60 build's picture by picture (IE1 and IE2, 80 pictures of running with
+turns: camera, characters and bottom screen 0 off; an IE2 dialog is within 1/60 s). So those files fix the 60 build with no new
+code. The default was left as it is because the change costs something: duel prompt, gauges and celebration step at 30 there (60 in
+the default), and the default was already confirmed on the device. To switch: make `IE_HZ120=1 IE_INTERP120=1` the default.
+IE2's 60 build was not compared over many matches.
+
 **Tools**: `exact30.py` (is the logic the original's, update by update), `memdiff.py` (every data word at the same match clock), `fidelity.py`
-(averages over many matches), `spr120.py` (sub-pixel swings of field characters), `ab120.py ... --report quarters`, `ie.nodraw` (no
+(averages over many matches), `press.py` (answers per press), `spr120.py` (sub-pixel swings of field characters), `ab120.py ... --report quarters`, `ie.nodraw` (no
 drawing, 2-5x faster).
 **Lessons**: the bench draws at x1, so a swing of a quarter of a DS pixel is invisible there and plain on the device: log the
 matrices. Interpolating the original logic beats rescaling it: it can be proved equal, a rescaled one only looks close. Equal
