@@ -1,0 +1,12 @@
+{
+  "name": "Mario Kart DS (USA)",
+  "public_name": "Mario Kart DS (USA) for WideMelon 120",
+  "rom": "roms/Mario Kart DS.nds",
+  "gameid": "AMCE 59604513",
+  "folder": "120 FPS",
+  "status": "wip",
+  "status_text": "Work in progress: measured on a computer, not tried on a device yet",
+  "completion": 50,
+  "summary": "Draws races at 120 pictures a second in WideMelon 120. The game's logic is untouched (60 steps a second).",
+  "blocks": true
+}
