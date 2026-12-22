@@ -13,8 +13,21 @@
 @ - F = 4: steps are 1/120 s. While the display refreshes at 60 Hz (menus, videos, other emulators) a
 @   VBlank counts as two, so the same codes give 60 fps there. REFRESH gets 2 while actors run and 1
 @   elsewhere, only where it does not read 0, and the main loop's period follows (8333 or 16667 us).
+@   Wireless stays at 60 Hz: the parent console sends one exchange per VBlank, and at 120 the other one
+@   ran up to twice as fast as the parent and lost it.
 TKM: push  {r4-r8, lr}
     ldr   r4, =DATA
+    ldr   r0, [r4, #READY]
+    cmp   r0, #1
+    beq   7f
+    mov   r0, #0                  @ first pass ever: clear the block, then let the other caves in
+    mov   r1, #DATASZ
+8:  subs  r1, r1, #4
+    str   r0, [r4, r1]
+    bne   8b
+    mov   r0, #1
+    str   r0, [r4, #READY]
+7:
     ldr   r5, =VBLANKS
     ldr   r6, [r5]                @ v
     ldr   r7, [r4, #GAME]
@@ -122,6 +135,10 @@ front:
     ldr   r2, [r1]
     mov   r0, #1
     cmp   r2, #2
+    bne   3f
+    ldr   r12, =0x0210FEB4        @ PXI callback 10: set while wireless is on
+    ldr   r12, [r12]
+    cmp   r12, #0
     bne   3f
     cmp   r7, #16
     movlo r0, #2

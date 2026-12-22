@@ -4,7 +4,7 @@ Internal ROM name `SPIDERMANFOF`, game ID `YSFP 5C5398FC` (Europe). Developer Ar
 (A2M), mostly Thumb C++ code. Codes in `codes.txt`, caves in `caves/`, tests in `tests/`.
 
 ## Current status
-- **2026-12-22: the 60 fps codes were rebuilt** (718 codes; before, 349). Commit 18c05d7 moved the
+- **2026-12-22: the 60 fps codes were rebuilt** (883 codes; before, 349). Commit 18c05d7 moved the
   delivered patch to sources with one rate factor F (`caves/*.s`, `.venv/bin/python
   games/fof/notes/build_codes.py F`; F = 2 -> here, F = 4 -> `games/fof120/`) and proved that F = 2 gave
   the same `codes.txt` byte for byte. After that the bugs below were fixed in the sources for every F,
@@ -30,12 +30,20 @@ Internal ROM name `SPIDERMANFOF`, game ID `YSFP 5C5398FC` (Europe). Developer Ar
   - A hit was told to the game up to three times per step, or in the middle of one (at 120 the hero turned
     his back on the enemy after a hit).
   - Two passes in one VBlank (no wait after a long pass) made the game run fast for a moment.
-- `tools/test.py games/fof/tests/`: walk, jump, climb and anim OK. `punch_time` FAILs, as before: same
-  damage in the same order, but in DeSmuME the first punch of the patch misses and the rest comes later.
-  In melonDS's core the hits of a street fight land within 0.1 s of the original.
+  - **Crash in Survival** with Doc Ock, Green Goblin, Blade or Sandman as partner: the game's heap grew over
+    the codes (0x0237EC00-0x0237FFFF, "always zero" until then). Codes and data now live in start-up code
+    that never runs again. See "Code caves".
+  - **Blows that just reach missed** (the old `punch_time` FAIL, a fault of the codes and not of the test).
+    In the original an actor goes a whole step into another one or into the ground before it is pushed out,
+    and hits are looked at there. With short passes they hardly overlapped. PU now records the pushes of the
+    passes between ticks and IP takes them back in the LAST pass, so hits are looked at where the original
+    does. The first punch of the rooftop fight came more than 1 s late at both rates; now within 0.05 s.
+  - At the bottom of a boss arena the hero sank 0.3 units and bounced (PIT in IP).
+- `tools/test.py games/fof/tests/`: walk, jump, climb, anim and punch_time OK, also for `games/fof120/`.
 - CPU: DeSmuME stays near 20 passes a second in the city (each costs ~38 ms of ARM9 time there). melonDS's
   core reached 60 in the street and the park with the ARM9 at x1.
-- Not found or not tested: web attacks, minigames, multiplayer, most levels past their start, saving.
+- Specials, mini-games, saving, all scenes, Survival, wireless: measured for both rates in
+  `games/fof120/GAME.md`.
 
 ## States (clean savestates, saved with cheats OFF)
 | State | What it is |
@@ -111,11 +119,17 @@ Walk: hs 1229 per step (0.3).
 ## Code caves (free memory in use)
 | Address | Purpose | Patched site |
 |---|---|---|
-| 0x0237F000-0x0237FBFF | code, `caves/clock.s`, `actors.s`, `physics.s`, `anim.s`, `camera.s` (ends at 0x0237FA90 at F = 2; `build_codes.py F --labels` prints every label, and it stops if the code does not fit) | `sites()` in `notes/build_codes.py`; each cave's comment names its sites and what they were |
-| 0x0237FC00-0x0237FFFF | data, never written by a code: names in `caves/data.s` | |
-Why there: 0x0237F000-0x0237FFFF is zero and never written from the title menu through level 1, the
-rooftop fight, the 100 % save and the boss fight (notes/cavecheck.py; heap A tops at ~0x022E1C00, the
-ARM7 image starts at 0x02380000). The first base 0x023DFC00 sat next to heap-tail allocations: abandoned.
+| 0x020E2400-0x020E33FF | code, `caves/clock.s`, `actors.s`, `physics.s`, `anim.s`, `camera.s` (ends at 0x020E3000 at F = 2, 0x020E3064 at F = 4; `build_codes.py F --labels` prints every label, and it stops if the code does not fit) | `sites()` in `notes/build_codes.py`; each cave's comment names its sites and what they were |
+| 0x020E3400-0x020E39FF | data, never written by a code: names in `caves/data.s` | |
+Why there: 0x020E2194-0x020E836B is the code of the C++ static initializers (`.init`, table 0x020F02E8, called
+once by 0x020A2AF0 before main). It is part of the program, outside the heap, and nothing reads or writes it
+again: unchanged in 104 states of all scenes. Before use:
+- The codes wait for 0x0210FEA8 = 0x020CFDB0 (PXI callback 7, set for good by SND_Init, after the initializers).
+- The data block holds old code, so TKM clears it on its first pass and sets READY; the codes that call the
+  other caves wait for READY.
+- Each delivered part carries both conditions and one D2. `game.json` "guard" is not used: a D0 inside a false
+  condition turns on the codes that follow (melonDS), and the game crashed at power-on.
+Abandoned: 0x0237EC00-0x0237FFFF (heap in Survival), 0x023DFC00 (heap tail).
 
 ## To do
 - [x] Find the limiter (task periods)
@@ -124,7 +138,7 @@ ARM7 image starts at 0x02380000). The first base 0x023DFC00 sat next to heap-tai
 - [x] Jump gravity and rise hold (JG, JH). [ ] Hold-B higher jump? double jump? web swing?
 - [x] Animation clock (AS, AB)
 - [x] Combat and enemies (tutorial thug, street thug, Mysterio), menus/cutscenes, cave area safety, CPU budget (big levels CPU bound)
-- [ ] Try on the Retroid. Player damage check, web swing (B,B in the air gives state 0x02039AC9 in both: double jump?), Retroid fps in big levels
+- [ ] Try on the Retroid (frame rate in big levels)
 
 ## Lessons for this game
 1. The frame rate is set per task (period in us), not by a VBlank-count limiter: look for a scheduler
@@ -175,3 +189,6 @@ ARM7 image starts at 0x02380000). The first base 0x023DFC00 sat next to heap-tai
    the middle of a tick is read together with moves that had not happened yet. Tell it just before the tick.
 18. Know which tests see it: DeSmuME samples inside a pass, so a height that dips 0.15 units before the
    ground pushes back looked like an error (`walk` does not watch the height any more).
+- "Zero in every dump" does not make memory free: load every scene and every character first, or use memory
+  the game cannot hand out (start-up code). Scenes can be loaded directly: `games/fof120/GAME.md`.
+- Test delivered codes from power-on, in their packed form, after any change of conditions.

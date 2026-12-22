@@ -5,11 +5,13 @@ memory map. The codes are **generated**: `.venv/bin/python games/fof/notes/build
 `codes.txt` from the sources of the 60 fps version (`games/fof/caves/*.s`) with F = 4. Never edit it by hand.
 
 ## Current status
-- 2026-12-22: first version, 739 codes (27 parts with block writes, each guarded). Measured on the Mac only,
-  in WideMelon 120's core and in DeSmuME. **Not tried on the Retroid.**
-- Checked: walk, jump, wall climb, fall, street fight, partner, character swap, boss level with its bombs,
-  camera, pause, menus, a video, the start of 5 Free Play levels, and 60 s of random keys in three levels.
-- Not found or not tested: web attacks, minigames, multiplayer, most levels past their start, saving.
+- 2026-12-22: 911 codes (33 parts). Measured on the Mac only, in WideMelon 120's core and in DeSmuME.
+  **Not tried on the Retroid.**
+- Checked against the original: movement, fights, all special attacks, the 4 mini-games, saving, a power-on
+  boot, all 44 scenes of the game (every level part and boss arena), Survival with each partner, and
+  2-player wireless. Tables below. Not checked: see "Known differences" and "To do".
+- Fixed on 2026-12-22 for both rates (sources in `games/fof/caves/`): a crash in Survival, and blows that
+  missed. See "Current status" in `games/fof/GAME.md`.
 
 ## How it works
 - The logic still runs 20 times a second, now on one pass in 6 (1 in 3 at 60 fps). Physics, animation,
@@ -34,59 +36,110 @@ is this version's codes where 120 Hz is not available.
 | Scene | Version | Different images/s | At 120 Hz | Distance (units) | Highest | Worst difference |
 |---|---|---|---|---|---|---|
 | walk | original | 20.3 | 0 % | 8.70 | 0.00 | — |
-|  | 60 | 59.3 | 0 % | 8.70 | 0.00 | 0.10 |
-|  | 120 | 116.7 | 99 % | 8.70 | 0.00 | 0.15 |
-|  | 120@60 | 60.0 | 0 % | 8.70 | 0.00 | 0.10 |
+|  | 60 | 59.0 | 0 % | 8.70 | 0.00 | 0.10 |
+|  | 120 | 116.0 | 99 % | 8.70 | 0.00 | 0.15 |
+|  | 120@60 | 59.7 | 0 % | 8.70 | 0.00 | 0.10 |
 | jump | original | 20.5 | 0 % | 0.00 | 3.30 | — |
-|  | 60 | 57.5 | 0 % | 0.00 | 3.30 | 0.28 |
-|  | 120 | 110.5 | 99 % | 0.00 | 3.30 | 0.38 |
-|  | 120@60 | 57.5 | 0 % | 0.00 | 3.30 | 0.28 |
+|  | 60 | 57.0 | 0 % | 0.00 | 3.30 | 0.28 |
+|  | 120 | 109.0 | 99 % | 0.00 | 3.30 | 0.38 |
+|  | 120@60 | 57.0 | 0 % | 0.00 | 3.30 | 0.28 |
 | climb | original | 20.2 | 0 % | 5.64 | 9.56 | — |
-|  | 60 | 59.4 | 0 % | 5.64 | 9.55 | 0.36 |
-|  | 120 | 116.8 | 100 % | 5.64 | 9.55 | 0.67 |
-|  | 120@60 | 59.4 | 0 % | 5.64 | 9.55 | 0.36 |
+|  | 60 | 59.4 | 0 % | 5.64 | 9.56 | 0.36 |
+|  | 120 | 116.8 | 99 % | 5.64 | 9.56 | 0.66 |
+|  | 120@60 | 59.4 | 0 % | 5.64 | 9.56 | 0.36 |
 | level5 | original | 20.3 | 0 % | 7.41 | 3.30 | — |
-|  | 60 | 58.0 | 0 % | 7.41 | 3.30 | 0.50 |
-|  | 120 | 114.3 | 99 % | 7.41 | 3.30 | 0.45 |
-|  | 120@60 | 59.3 | 0 % | 7.41 | 3.30 | 0.50 |
+|  | 60 | 57.7 | 0 % | 7.41 | 3.30 | 0.50 |
+|  | 120 | 113.7 | 99 % | 7.41 | 3.30 | 0.45 |
+|  | 120@60 | 59.0 | 0 % | 7.41 | 3.30 | 0.50 |
 | city | original | 40.0 | 0 % | 8.84 | 3.30 | — |
-|  | 60 | 60.0 | 0 % | 8.84 | 3.27 | 0.70 |
-|  | 120 | 119.4 | 100 % | 8.84 | 3.30 | 0.45 |
-|  | 120@60 | 60.0 | 0 % | 8.84 | 3.27 | 0.70 |
-| fight | original | 40.2 | 0 % | 2.80 | 0.00 | — |
-|  | 60 | 60.0 | 0 % | 3.19 | 0.00 | 0.86 |
-|  | 120 | 119.3 | 100 % | 3.03 | 0.00 | 0.53 |
-|  | 120@60 | 60.0 | 0 % | 3.19 | 0.00 | 0.86 |
+|  | 60 | 59.8 | 0 % | 8.84 | 3.33 | 0.72 |
+|  | 120 | 119.0 | 99 % | 8.84 | 3.30 | 0.54 |
+|  | 120@60 | 59.8 | 0 % | 8.84 | 3.33 | 0.72 |
+| fight | original | 40.0 | 0 % | 5.25 | 0.00 | — |
+|  | 60 | 60.0 | 0 % | 5.09 | 0.00 | 0.61 |
+|  | 120 | 119.0 | 99 % | 5.18 | 0.00 | 0.50 |
+|  | 120@60 | 60.0 | 0 % | 5.09 | 0.00 | 0.61 |
 | fall | original | 40.0 | 0 % | 8.10 | 0.00 | — |
-|  | 60 | 60.0 | 0 % | 7.80 | 0.00 | 1.41 |
-|  | 120 | 118.5 | 99 % | 7.77 | 0.00 | 1.23 |
-|  | 120@60 | 60.0 | 0 % | 7.80 | 0.00 | 1.41 |
+|  | 60 | 59.5 | 0 % | 8.07 | 0.00 | 1.13 |
+|  | 120 | 118.0 | 98 % | 7.77 | 0.00 | 1.07 |
+|  | 120@60 | 59.5 | 0 % | 8.07 | 0.00 | 1.13 |
 
-In `fall` the hero drops 18 units a second or more, so 50 ms of phase is about a unit; he comes back to the
-platform at the same moment in all of them.
+**`fall`: 4 % shorter at 120, not slower.** The hero drops 0.9 units per original step, so 50 ms of phase is
+about a unit. The path is the same, up to one step late; the original finishes the whole step in which he
+touches the bottom, and the patch stops where he touches it.
 
 Health lost in `fight` (time and amount; enemies have 40):
 
 | Version | Enemy 1 | Enemy 2 |
 |---|---|---|
 | original | 1.59 s -10, 1.94 s -10, 2.42 s -20 | 1.04 s -10, 1.44 s -12, 1.94 s -14, 4.45 s -4 |
-| 60 | 1.60 s -10, 1.94 s -10, 2.44 s -20 | 1.00 s -10, 1.50 s -12, 2.04 s -14, 4.45 s -4 |
-| 120 | 1.60 s -10, 1.96 s -10, 2.46 s -20 | 1.05 s -10, 1.50 s -12, 2.01 s -14 (last blow later than 4.5 s) |
+| 60 | 1.59 s -10, 1.96 s -10, 2.46 s -20 | 1.05 s -10, 1.55 s -12, 2.09 s -14, 4.50 s -4 |
+| 120 | 1.61 s -10, 1.96 s -10, 2.47 s -20 | 1.06 s -10, 1.51 s -12, 2.01 s -14, 4.52 s -4 |
 
-Longer fights drift apart: a blow lands a little further on, and enemies choose something else from there.
-In 10 s both enemies fell in every version, one of them after 3.6 s, 4 s and 5.2 s (original, 60, 120).
+**The last blow (4.45 s) is the partner's**, 0.07 s later at 120. Earlier notes called it "later than 4.5 s"
+only because that test stopped at 4.50 s.
+
+With the first punch at 31 different moments the same three blows land in every version, usually within
+0.1 s. Near the limit of a combo a blow can go to the next turn (0.4 s or 1 s later); at 60, with a punch in
+the first 0.07 s after the codes are switched on, enemy 1 was not hit in 5 s. Longer fights drift apart.
+
+### Special attacks
+Meter filled with `notes/poke.py`. Damage and meter use are the original's in every case.
+
+| Attack | Original | 60 | 120 |
+|---|---|---|---|
+| Web shot, web net: speed | 4096 per step | same | same (683 per pass) |
+| Web shot, meter use at | 0.53 / 0.69 s | 0.53 / 0.67 s | 0.52 / 0.67 s |
+| Web spin (-40 to the enemy) | 0.53 / 0.58 s | 0.53 / 0.64 s | 0.55 / 0.65 s |
+| Partners (6, in Survival), meter use twice | 0.7-0.9, 1.9-2.1 s | within 0.1 s | within 0.1 s |
+
+The fourth entry of the special menu did nothing without an enemy in reach, in any version.
+
+### Mini-games, saving, wireless
+- The 4 mini-games (Extras) with the same stylus moves: same digits, clock, dial and results on the same
+  frames. They and the menus are 2D screens that keep the original 20 steps a second at 60 Hz.
+- Saving after a boss: the 512 bytes of the save are identical in the original, 60, 120 and 120@60. The save
+  loads after a power-on with these codes (coins and progress right). Web Store and the menus around it OK.
+- **Wireless co-op runs at 60, on purpose.** Two consoles in one program on the Mac (LocalMP) connect, enter the
+  boss fight and stay in step for 80 s: no exchange lost, clocks within 0.03 s, 60 images a second (original
+  40). At 120 Hz the parent sends 120 exchanges a second instead of 60; the other console ran almost twice as
+  fast as the parent, and one run ended in "Communication Error". So `clock.s` leaves the register at 1 while
+  0x0210FEB4 (PXI callback 10, wireless) is set; it is cleared on leaving, and 0 in 115 one-player states.
+
+### All scenes
+Each scene loaded directly, against the original: every actor once a second, and every word of RAM that counts
+at another pace. 7 s without keys in the 44 scenes (before the codes were moved to their present place), and
+7 s running, jumping, punching and shooting in scenes 0-40 (after it).
+- In 32 of the 41 scenes with keys no actor was ever more than 0.6 units away. The rest: scenes 4, 16, 31 and
+  39 go through a door, and the shorter loading (0.2 s) shifts the same keys; 5, 25, 32 and 40 are fights that
+  drift; in 12 two objects are up to 1.5 units off for a moment. The flying boss of 25 follows the original's path 0.07 s later.
+- No counter at another pace, but the matrix of the last model drawn (0x02110094) and draw stamps.
+- 20 s of random keys at 120 in 41 scenes and in Survival with five partners: no crash.
 
 - Boss bombs: 2458 per step in the original, the same speed at 60 and 120, in even moves of 819 at 120.
 - `games/fof/notes/rates.py` (every word of RAM, original against 120) in the park, street, boss and four more
   levels: nothing left at another pace but the display's counters, the caves' data and a pass counter that
   only repeats sounds, in the same proportion.
-- DeSmuME (`tests/`, where these codes run at 60): walk, jump and climb OK. `punch_time` is a known FAIL
-  (see `games/fof/GAME.md`); `anim` and it were not rerun with F = 4.
+- DeSmuME (`tests/`, where these codes run at 60): walk, jump, climb, anim and punch_time OK.
+
+## How the scenes were reached
+No save past the start of a level was needed. States of WideMelon 120's core (in `out/`, not in git):
+- By playing (100 % save): park, wall, rooftop fight, street, one boss, the first 5 levels, the menus.
+- **By setting memory** (`notes/poke.py in.mln out.mln ADDRESS=VALUE`): the 44 scenes. In a state just after
+  choosing a level in Free Play, 0x02148BC0 (next scene) gets a hash from the table 0x020E926C (44 words).
+  The scene then loads normally, from its first point.
+- The special meter: 0x02149FE0 + 0x1C x character (fx32, 100.0 = 00064000). Chosen special: byte 0x023BC012.
+- End of a boss (for saving): state member of the boss of scene 32, +0xC0 = 0x02021D05, +0x820 = 0.
 
 ## Known differences
+- Not ours: in the arena of scene 40 a boss knocked to the very edge (z 39.3 to 39.75, state 0x0201F5F5) can stay
+  there, half fallen. The original does the same from the same places (with the codes up to 39.8). Seen twice
+  in wireless with these codes, not in two runs of the original; 0 of 64 pushes in any version.
+- Wireless: 60 images a second (see above).
 - Sliding along a car at an angle was up to 3 % shorter.
 - At 120@60 the follow camera stops about 0.2 units closer to its target than at 60.
 
 ## To do
 - [ ] Try on the Retroid (ARM9 clock x2 or more).
-- [ ] Web attacks, minigames and the levels past their start.
+- [ ] Whole levels played from start to end, and bosses beaten by playing (here: the first seconds of each part).
+- [ ] Two consoles with different codes (one original, one patched) in wireless.

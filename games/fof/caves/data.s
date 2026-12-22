@@ -8,8 +8,10 @@
 @ VBlank. What decides things (states, AI, input, timers, counters) runs on one pass of every P, the
 @ "tick"; what moves (physics, animation, camera) runs every pass with its exact share of a tick.
 @
-@ DATA block (0x0237FC00-0x0237FFFF): zero at boot, written only by the caves, never by a code.
-    .equ DATA,    0x0237FC00
+@ DATA block (0x020E3400-0x020E39FF, PUSH included): old start-up code, see GAME.md. TKM clears it the first
+@ time and sets READY; the codes that call the other caves wait for READY. Never written by a code.
+    .equ DATA,    0x020E3400
+    .equ DATASZ,  0x600
     .equ PREVV,   0x00          @ VBlank counter at the previous pass
     .equ DT,      0x04          @ this pass's length in steps (1/60 s or 1/120 s), 0..P
     .equ R,       0x08          @ steps since the last tick boundary, after this pass (0..P)
@@ -30,12 +32,13 @@
     .equ ACTORS,  0x44          @ 44 words: actors with physics that ran on the last tick, in order
     .equ MAXACT,  44
     .equ REST,    0xF4          @ on ticks: how much of the current actor's y displacement is still to come
+    .equ READY,   0xF8          @ 1 once the block has been cleared
     .equ DIRS,    0x100         @ 4 x {actor, STAMP, x, y, z, -, -, -}: movement directions (CR)
     .equ MOVES,   0x180         @ 14 x {actor, STAMP, last xyz, target xyz, delta xyz}: see ACT
     .equ MOVESZ,  44
     .equ MAXMOVE, 14
-    .equ PUSH,    0x0237EC00    @ 24 x {actor, STAMP, x, y, z}: contact pushes since the last LAST pass (PU, IP)
-    .equ MAXPUSH, 24            @ (up to 0x0237EDDF, zero and free like the block above)
+    .equ PUSH,    DATA + 0x400     @ 24 x {actor, STAMP, x, y, z}: contact pushes since the last LAST pass (PU, IP)
+    .equ MAXPUSH, 24            @ (0x1E0 bytes)
 @ Game
     .equ VBLANKS,   0x0210E1D8  @ VBlank counter
     .equ FRAMEUS,   0x021096B4  @ main loop period in us (16667)

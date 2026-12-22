@@ -10,11 +10,8 @@
   "Levels with 3D on both screens (the city streets, some bosses): the DS draws one 3D screen at a time, so each screen gets half of the images (30 a second).",
   "In heavy levels some emulators stay near 20 fps (DeSmuME does). If it happens, set the emulated ARM9 clock to x2.",
   "Fights are not identical move by move: hits land at the same moment within 1/20 s, but enemies then choose differently.",
-  "Not tested: most of the levels past their start, web attacks, minigames and multiplayer. This version of the codes has not been tried on a device yet."
- ],
- "guard": [
-  "020935A4",
-  "E92D47F0"
+  "Mini-games and menus stay at the original rate.",
+  "Not tried on a device yet. On a computer: start of every scene, bosses, special attacks, mini-games, saving and 2-player wireless; not whole levels from start to end."
  ],
  "blocks": true
 }

@@ -64,7 +64,7 @@ def main():
                     hidden += 1
                     continue
                 a = 0x02000000 + int(i) * step
-                if 0x0237F000 <= a < 0x02380000:
+                if 0x020E2400 <= a < 0x020E3A00:
                     continue
                 r = f"x{mn[i] / mo[i]:.2f}" if mo[i] else "only here"
                 print(f"{size} {a:08X} original {mo[i]:.1f} {ver} {mn[i]:.1f} per step of the test  {r}  first {o[0][i]}")

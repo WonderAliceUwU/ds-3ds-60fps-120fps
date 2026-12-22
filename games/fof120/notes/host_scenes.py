@@ -47,7 +47,7 @@ STATES = {  # name: (from, seconds, keys)
     "street": ("fp", 24.6, "0.3:20:6,6:80:6,12:10:12"),         # next to two enemies
     "Lf": ("title", 40, FREE + ",23.5:10:0.1,24.1:10:0.1,24.7:10:0.1,25.3:10:0.1,26.5:1:0.1"),  # level 5
 }
-PUNCH = ",".join(f"{0.05 + 0.4 * i:.2f}:800:0.1" for i in range(11))
+PUNCH = ",".join(f"{0.45 + 0.4 * i:.2f}:800:0.1" for i in range(11))  # the codes are fully in after two VBlanks
 HERO_PARK, HERO_CITY, HERO_LF = 0x021A1D18, 0x02183780, 0x021A1028
 SCENES = {  # name: (state, seconds, keys, actor, watched HP addresses, what)
     "walk": ("park0", 3, "0.2:10:1.5", HERO_PARK, (), "walk right 1.5 s and stop"),
