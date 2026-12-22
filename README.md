@@ -29,7 +29,7 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 
 | Game | 60 fps (any melonDS) | 120 fps (WideMelon 120) | Game ID |
 |---|---|---|---|
-| Mario Kart DS (USA) for WideMelon 120 | — | **85%**<br>[code](cheats/Mario%20Kart%20DS%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Mario%20Kart%20DS%20%28USA%29%20for%20WideMelon%20120.xml) | `AMCE 59604513` |
+| Mario Kart DS (USA) | the original already runs at 60 | **85%**<br>[code](cheats/Mario%20Kart%20DS%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Mario%20Kart%20DS%20%28USA%29%20for%20WideMelon%20120.xml) | `AMCE 59604513` |
 | Pokemon - White Version 2 (USA, Europe) | **75%**<br>[code](cheats/Pokemon%20-%20White%20Version%202%20%28USA%2C%20Europe%29.md) · [.xml](cheats/Pokemon%20-%20White%20Version%202%20%28USA%2C%20Europe%29.xml) | **75%**<br>[code](cheats/Pokemon%20White%20Version%202%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20White%20Version%202%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.xml) | `IRDO 012AF769` |
 | Pokemon Black (USA, Europe) | **85%**<br>[code](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29.md) · [.xml](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29.xml) | **85%**<br>[code](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.xml) | `IRBO 106820A5` |
 | Pokemon Platinum (USA) | **85%**<br>[code](cheats/Pokemon%20Platinum%20%28USA%29.md) · [.xml](cheats/Pokemon%20Platinum%20%28USA%29.xml) | **75%**<br>[code](cheats/Pokemon%20Platinum%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Platinum%20%28USA%29%20for%20WideMelon%20120.xml) | `CPUE D074D1B3` |
@@ -38,7 +38,7 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 | Spider-Man - Web of Shadows (USA) | **95%**<br>[code](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29.md) · [.xml](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29.xml) | **85%**<br>[code](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29%20for%20WideMelon%20120.xml) | `CS5E 87DEB62E` |
 | Spider-Man 3 (USA) | **85%**<br>[code](cheats/Spider-Man%203%20%28USA%29.md) · [.xml](cheats/Spider-Man%203%20%28USA%29.xml) | **80%**<br>[code](cheats/Spider-Man%203%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%203%20%28USA%29%20for%20WideMelon%20120.xml) | `AQ3E C38FB991` |
 | Spider-Man Friend or Foe (Europe) | **75%**<br>[code](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29.md) · [.xml](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29.xml) | **70%**<br>[code](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29%20for%20WideMelon%20120.xml) | `YSFP 5C5398FC` |
-| Ultimate Spider-Man (USA) for WideMelon 120 | — | **70%**<br>[code](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.xml) | `AUSE 09CD33CA` |
+| Ultimate Spider-Man (USA) | the original already runs at 60 | **70%**<br>[code](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.xml) | `AUSE 09CD33CA` |
 
 ### 3DS
 
@@ -56,7 +56,11 @@ of the game already plays right at that rate; some parts may keep the original o
 is for the overworld only.
 
 Most 120 fps codes have only been measured on a computer so far. On a Retroid Pocket Duo, Web of Shadows and
-SoulSilver have been measured. Each game's page says what was checked and its known issues.
+SoulSilver have been measured, and Spider-Man 3 has been played. Each game's page says what was checked and its known
+issues.
+
+Inazuma Eleven 1 and 2 at 120 fps are being worked on too (3DS, in our
+[Azahar fork](https://github.com/WonderAliceUwU/azahar-rf-framegen)). There is nothing to install yet.
 
 ## Credits
 

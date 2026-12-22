@@ -14,6 +14,7 @@ export the public per-game cheat files.
      "known_issues": ["optional", "list"],
      "status_text": "optional: replaces the generic status line on the public page",
      "public_name": "optional: title of the public page, for a 2nd code set of a game (e.g. 120 fps)",
+     "original_60": true,                 # optional: the original already runs at 60 (shown in the 60 fps column)
      "guard": ["02000DF8", "F0096325"],   # optional, see below
      "blocks": true}                      # optional: deliver runs of writes as block writes (type E)
 
@@ -437,7 +438,9 @@ def export() -> None:
             n3ds.append(f"| {title} | {status} | {completion(g)}{link} | `{g['gameid']}` |")
         else:
             q = quote(base)
-            row = ds.setdefault(g["gameid"], {"title": title})
+            row = ds.setdefault(g["gameid"], {"title": title.removesuffix(" for WideMelon 120")})
+            if g.get("original_60"):
+                row.setdefault("60 FPS", "the original already runs at 60")
             row[g.get("folder", "60 FPS")] = f"{completion(g)}[code](cheats/{q}.md) · [.xml](cheats/{q}.xml)"
             if g.get("folder") != "120 FPS":
                 row["title"] = title

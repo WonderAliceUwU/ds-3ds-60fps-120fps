@@ -5,6 +5,7 @@
   "gameid": "AMCE 59604513",
   "folder": "120 FPS",
   "status": "wip",
+  "original_60": true,
   "status_text": "Work in progress: measured on a computer, not yet tried on a device",
   "completion": 85,
   "summary": "Draws races at 120 pictures a second in WideMelon 120 instead of 60: grand prix, time trials, VS, battles, missions and replays. The game's own logic is untouched, so the same buttons give the same race, lap times and ghosts, and no delay is added. Menus stay at 60. In other emulators it plays as the original.",

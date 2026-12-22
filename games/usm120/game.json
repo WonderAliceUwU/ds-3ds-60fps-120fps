@@ -5,6 +5,7 @@
   "gameid": "AUSE 09CD33CA",
   "folder": "120 FPS",
   "status": "wip",
+  "original_60": true,
   "status_text": "Work in progress: measured on a computer, not tried on a device yet",
   "completion": 70,
   "summary": "Shows 120 fps in WideMelon 120. The game already runs at 60: its own 60 steps a second do not change, and an extra 3D picture is drawn between every two, with camera, characters, web line and sprites halfway. In other emulators the game stays at its original 60.",
