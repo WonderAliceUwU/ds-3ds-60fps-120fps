@@ -1,0 +1,22 @@
+{
+  "name": "Pokemon - White Version 2",
+  "public_name": "Pokemon White Version 2 (USA, Europe) for WideMelon 120, battles",
+  "rom": "roms/Pokemon - White Version 2.nds",
+  "gameid": "IRDO 012AF769",
+  "folder": "120 FPS battles",
+  "status": "wip",
+  "status_text": "Work in progress: measured on a computer in WideMelon 120's core, not checked on a device yet",
+  "completion": 75,
+  "summary": "Optional add-on to the 120 FPS overworld codes: battles drawn at 120 pictures a second too (camera, background, Pokemon, move particles). Same battle at the same speed: only the pictures in between are new. Turn on both folders.",
+  "known_issues": [
+    "Needs the 120 FPS (overworld) codes of the same game turned on too. Alone it does nothing.",
+    "Only for WideMelon 120. Without its 120 Hz mode, battles stay as in the original.",
+    "Pokemon sprite drawings, health and experience bar filling, texts, fades and the touch screen's background keep the game's own 60.",
+    "Not tried: wireless and online battles, and battles outside the ones listed in the notes."
+  ],
+  "guard": [
+    "02005168",
+    "F000F963"
+  ],
+  "blocks": true
+}

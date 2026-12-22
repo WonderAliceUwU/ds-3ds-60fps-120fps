@@ -24,3 +24,26 @@
 .equ PTC_ORIG,       0xEB00025C
 .equ PTC_CALC,       0x02051574   @ moves every particle system one step
 .equ PTC_THUMB,      0
+@ battle.s
+.equ BEW,            0x0220AF20   @ battle effect work (ov094)
+.equ BEW_SITE,       0x021F7954   @ its main: the draw block
+.equ BEW_ORIG0,      0xE806F650
+.equ BEW_ORIG1,      0xE83EF650
+.equ BEW_MCSS,       0x190        @ sprites, stage, field, camera
+.equ BEW_STAGE,      0x194
+.equ BEW_FIELD,      0x198
+.equ BEW_CAMERA,     0x19C
+.equ STAGE_DRAW,     0x021F69B1
+.equ FIELD_DRAW,     0x021F6DD5
+.equ MCSS_DRAW,      0x021FEE9D
+.equ DRAW_START,     0x02047964
+.equ LOOKAT,         0x020479D8
+.equ DRAW_END,       0x02047970
+.equ PTC_COUNT,      0x02051504   @ particles: number of systems, draw all
+.equ PTC_DRAW,       0x02051534
+.equ PTC_SYS,        0x02146A88   @ pointer to the 16 system pointers
+.equ STAGE_NUM,      4            @ stage work: number of animations, first of its two models
+.equ STAGE_OBJ,      0x24
+.equ MODEL_ANMS,     8            @ model object: its animations
+.equ OAM_SHADOW,     0x02146CC8   @ copy of the OAM (main screen), sent in the VBlank after each turn
+.equ OAM_SHADOW_B,   0x540        @ the sub screen's, from there
