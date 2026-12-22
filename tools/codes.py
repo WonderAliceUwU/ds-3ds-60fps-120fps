@@ -441,11 +441,14 @@ def export() -> None:
             row = ds.setdefault(g["gameid"], {"title": title.removesuffix(" for WideMelon 120")})
             if g.get("original_60"):
                 row.setdefault("60 FPS", "the original already runs at 60")
-            row[g.get("folder", "60 FPS")] = f"{completion(g)}[code](cheats/{q}.md) · [.xml](cheats/{q}.xml)"
-            if g.get("folder") != "120 FPS":
+            folder = g.get("folder", "60 FPS")
+            row[folder] = f"{completion(g)}[code](cheats/{q}.md) · [.xml](cheats/{q}.xml)"
+            if folder == "120 FPS battles":   # add-on to the 120 fps codes: same cell, below them
+                row[folder] = "<br>Battles (add-on): " + row[folder].replace("<br>", " ")
+            if not folder.startswith("120 FPS"):
                 row["title"] = title
     table = [TABLE_START, "### DS", "", "| Game | 60 fps (any melonDS) | 120 fps (WideMelon 120) | Game ID |", "|---|---|---|---|"]
-    table += [f"| {r['title']} | {r.get('60 FPS', '—')} | {r.get('120 FPS', '—')} | `{gid}` |" for gid, r in ds.items()]
+    table += [f"| {r['title']} | {r.get('60 FPS', '—')} | {r.get('120 FPS', '—')}{r.get('120 FPS battles', '')} | `{gid}` |" for gid, r in ds.items()]
     table += ["", "### 3DS", "", "| Game | Status | 60 fps (Azahar) | Game ID |", "|---|---|---|---|", *n3ds, TABLE_END]
     readme = open(README, encoding="utf-8").read()
     if TABLE_START not in readme:
