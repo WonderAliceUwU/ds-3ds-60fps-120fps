@@ -4,7 +4,7 @@
 # those, then rebuild. 120 fps in WideMelon 120 (the caves ask for 120 Hz, register 0x04FFFA80);
 # 60 fps where that register does not exist.
 
-## Caves: caves/rate.s, caves/interval.s, caves/body.s, caves/jump.s, caves/anim.s, caves/threat.s, caves/clock.s, caves/gate30.s, caves/dodge.s, caves/mover.s
+## Caves: caves/rate.s, caves/interval.s, caves/body.s, caves/jump.s, caves/anim.s, caves/threat.s, caves/clock.s, caves/gate30.s, caves/dodge.s, caves/mover.s, caves/once.s
 023DF000 E92D0032
 023DF004 E59FC08C
 023DF008 E59F208C
@@ -400,6 +400,92 @@
 023DF620 023DEFE0
 023DF624 023DEFE8
 023DF628 023DEFE4
+023DF62C E52DC004
+023DF630 E59FC144
+023DF634 E59CC000
+023DF638 E24CC001
+023DF63C E0800FAC
+023DF640 E49DC004
+023DF644 E12FFF1E
+023DF648 E52DC004
+023DF64C E59FC128
+023DF650 E59CC000
+023DF654 E24CC001
+023DF658 E0811FAC
+023DF65C E49DC004
+023DF660 E12FFF1E
+023DF664 E52DC004
+023DF668 E59FC10C
+023DF66C E59CC000
+023DF670 E24CC001
+023DF674 E0820FAC
+023DF678 E49DC004
+023DF67C E12FFF1E
+023DF680 E52DC004
+023DF684 E59FC0F0
+023DF688 E59CC000
+023DF68C E24CC001
+023DF690 E0801FAC
+023DF694 E49DC004
+023DF698 E12FFF1E
+023DF69C E52DC004
+023DF6A0 E59FC0D4
+023DF6A4 E59CC000
+023DF6A8 E24CC001
+023DF6AC E0812FAC
+023DF6B0 E49DC004
+023DF6B4 E12FFF1E
+023DF6B8 E52DC004
+023DF6BC E59FC0B8
+023DF6C0 E59CC000
+023DF6C4 E24CC001
+023DF6C8 E0400FAC
+023DF6CC E49DC004
+023DF6D0 E12FFF1E
+023DF6D4 E52DC004
+023DF6D8 E59FC09C
+023DF6DC E59CC000
+023DF6E0 E24CC001
+023DF6E4 E0411FAC
+023DF6E8 E49DC004
+023DF6EC E12FFF1E
+023DF6F0 E59FC084
+023DF6F4 E59CC000
+023DF6F8 E24CC001
+023DF6FC E0400FAC
+023DF700 E3500000
+023DF704 E12FFF1E
+023DF708 E59FC06C
+023DF70C E59CC000
+023DF710 E24CC001
+023DF714 E0411FAC
+023DF718 E3510000
+023DF71C E12FFF1E
+023DF720 E59400A8
+023DF724 EAFFFFE3
+023DF728 E59413C4
+023DF72C E59FC048
+023DF730 E59CC000
+023DF734 E35C0000
+023DF738 13E01000
+023DF73C E12FFF1E
+023DF740 E59FC034
+023DF744 E59CC000
+023DF748 E35C0000
+023DF74C 0240000A
+023DF750 E3500000
+023DF754 E12FFF1E
+023DF758 E59F001C
+023DF75C E5900000
+023DF760 E3500000
+023DF764 112FFF1E
+023DF768 E59F0010
+023DF76C E5901008
+023DF770 E2811001
+023DF774 E5801008
+023DF778 E12FFF1E
+023DF77C 023DEFE8
+023DF780 0213723C
 
 ## 60 fps: limiter interval = 1 VBlank, and the rate of each step (cave source: caves/rate.s).
 # limiter interval in VBlanks (2 in the original)
@@ -484,8 +570,6 @@
 02083598 EB0D6EC1   # was bl 0x0200D81C
 0209B34C EB0D0F54   # was bl 0x0200D81C
 0209B368 EB0D0F4D   # was bl 0x0200D81C
-0209B41C EB0D0F20   # was bl 0x0200D81C
-0209B438 EB0D0F19   # was bl 0x0200D81C
 # durations on the 30 Hz game clock: enemy waits and cooldowns, hit stun
 02045F28 EB0E6463   # was bl 0x0200D81C
 02045F44 EB0E645C   # was bl 0x0200D81C
@@ -523,6 +607,8 @@
 0206E8CC EB0DC1FA   # was bl 0x0200D81C
 0206F27C EB0DBF8E   # was bl 0x0200D81C
 0206F2AC EB0DBF82   # was bl 0x0200D81C
+0209B41C EB0D0F26   # was bl 0x0200D81C
+0209B438 EB0D0F1F   # was bl 0x0200D81C
 # random waits on the game clock (0x02019F58)
 02019F78 EB0F144F   # was bl 0x0200DA28
 02019F94 EB0F1448   # was bl 0x0200DA28
@@ -613,3 +699,69 @@
 0207C518 EB0D8C22   # was bl 0x02070A38
 # floor query box
 0208AF78 EB0D5193   # was str ip, [sp, #0x10]
+
+## Counters of one per original step (cave source: caves/once.s).
+# enemy AI wait
+0201B2D8 EB0F10DA   # was add r1, r1, #1
+# move steps
+02077070 EB0DA174   # was add r1, r1, #1
+020771F0 EB0DA114   # was add r1, r1, #1
+# hold steps
+0207F33C EB0D80C1   # was add r1, r1, #1
+0207E0D0 EB0D855C   # was add r1, r1, #1
+# web wobble
+02088EC4 EB0D59DF   # was add r1, r1, #1
+# mission countdown: steps
+0204F694 EB0E3FEB   # was add r1, r1, #1
+# move event steps
+0206C228 EB0DCCFF   # was add r0, r0, #1
+# web pull
+02079F2C EB0D95BE   # was add r0, r0, #1
+# blink
+0207BB10 EB0D8EC5   # was add r0, r0, #1
+# web segments
+02088E70 EB0D59ED   # was add r0, r0, #1
+02088EAC EB0D59DE   # was add r0, r0, #1
+# 2D panel
+0205508C EB0E2966   # was add r0, r0, #1
+# enemy health bar
+020200B8 EB0EFD85   # was sub r1, r1, #1
+# object stun
+02050D80 EB0E3A53   # was sub r1, r1, #1
+# boss aim and shots
+0202BEDC EB0ECDF5   # was sub r0, r0, #1
+0202C1E8 EB0ECD32   # was sub r0, r0, #1
+0202CCA0 EB0ECA84   # was sub r0, r0, #1
+# move steps
+0207EA38 EB0D831E   # was sub r0, r0, #1
+# message
+02060604 EB0DFC2B   # was sub r0, r0, #1
+# camera hold
+02042468 EB0E7492   # was sub r0, r0, #1
+# enemy countdowns
+0201F47C CB0F008D   # was subgt r0, r0, #1
+0201F4EC CB0F0071   # was subgt r0, r0, #1
+# 2D panel
+0205623C CB0E251D   # was subgt r0, r0, #1
+# boss countdown
+0202E7EC CB0EC3B8   # was subgt r1, r1, #1
+# enemy countdown
+02026C20 1B0EE2A4   # was subne r0, r0, #1
+# move steps
+0207D36C BB0D88BC   # was addlt r0, r2, #1
+# object life
+02051634 EB0E3811   # was add r1, r0, #1
+# 2D panel frames
+02055018 EB0E299F   # was add r2, r1, #1
+# meter drain
+0207BC90 EB0D8E96   # was subs r0, r0, #1
+# interface countdown
+0205DC2C EB0E06B5   # was subs r1, r1, #1
+# mission countdown: seconds
+0204F65C 0B0E402F   # was subeq r0, lr, #1
+# move event
+0206C234 EB0DCD3B   # was ldr r1, [r4, #0x3c4]
+# object stun: slow motion
+02050D90 EB0E3A6A   # was subs r0, r0, #0xa
+# sprite animation and script waits
+0209CEFC EA0D0A15   # was ldr r0, [pc, #0xc]

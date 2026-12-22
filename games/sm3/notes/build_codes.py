@@ -29,7 +29,7 @@ BASE = 0x023DF000   # caves; free area 0x023AA700-0x023DFF00
 VARS = 0x023DEFE0   # their variables (0x20 bytes), never written by the codes
 END = 0x023DFF00
 FILES = ["rate.s", "interval.s", "body.s", "jump.s", "anim.s", "threat.s", "clock.s", "gate30.s", "dodge.s",
-         "mover.s"]
+         "mover.s", "once.s"]
 GETTER = "bl 0x02048BA8"
 DIV, UDIV = "bl 0x0200D81C", "bl 0x0200DA28"
 
@@ -42,14 +42,14 @@ STEPS = """
 0206E5E4 0206E600 0206E944 0206E960 0206EAEC 0206EB08 0206EC50 0206EC6C 0206ED00 0206ED30
 0206FB44 0206FB60 0206FF00 0206FF1C 0206FF68 0206FF84 0206FFB8 0206FFD4 02070028 02070044
 0207051C 02070538 02076340 0207635C 0207E324 0207E354 02080BC8 02080BE4 02083518 02083534
-02083574 02083598 0209B34C 0209B368 0209B41C 0209B438"""
+02083574 02083598 0209B34C 0209B368"""
 # The same, but added to the game clock 0x02137224 or compared with it (enemy attack waits, cooldowns,
-# hit stun, the double-tap window 0x02045F00), and at 0x0206F138 a number of animation frames.
+# hit stun, the double-tap window 0x02045F00) or the sprite clock (0x0209B41C), and at 0x0206F138 a number of animation frames.
 CLOCK = """
 02045F28 02045F44 0201DE1C 0201DE38 0201DE6C 0201DE8C 02026A98 02026AB4 02026AE8 02026B08 02027CAC 02027CC8
 02027D00 02027D1C 020281BC 020281D8 0202829C 020282B8 02028350 0202836C 02029408 02029424
 0202B310 0202B32C 0202F14C 0202F168 02032CD4 02032CF0 0204B5A4 0204B5C0 020520D0 020520EC
-0206E8B0 0206E8CC 0206F27C 0206F2AC"""
+0206E8B0 0206E8CC 0206F27C 0206F2AC 0209B41C 0209B438"""
 CLOCK_U = "02019F78 02019F94 02019FC4 02019FFC"     # random wait 0x02019F58
 
 
@@ -136,6 +136,43 @@ sample and the character push-apart per step.""", [
         (0x0207C518, "bl {hit_gate}", "bl 0x02070A38", "player attack hit check"),
         (0x0208AF78, "bl {floor_box}", "str ip, [sp, #0x10]", "floor query box"),
     ]),
+    ("""Counters of one per original step (cave source: caves/once.s).""", [
+        (0x0201B2D8, "bl {inc_r1}", "add r1, r1, #1", "enemy AI wait"),
+        (0x02077070, "bl {inc_r1}", "add r1, r1, #1", "move steps"),
+        (0x020771F0, "bl {inc_r1}", "add r1, r1, #1", None),
+        (0x0207F33C, "bl {inc_r1}", "add r1, r1, #1", "hold steps"),
+        (0x0207E0D0, "bl {inc_r1}", "add r1, r1, #1", None),
+        (0x02088EC4, "bl {inc_r1}", "add r1, r1, #1", "web wobble"),
+        (0x0204F694, "bl {inc_r1}", "add r1, r1, #1", "mission countdown: steps"),
+        (0x0206C228, "bl {inc_r0}", "add r0, r0, #1", "move event steps"),
+        (0x02079F2C, "bl {inc_r0}", "add r0, r0, #1", "web pull"),
+        (0x0207BB10, "bl {inc_r0}", "add r0, r0, #1", "blink"),
+        (0x02088E70, "bl {inc_r0}", "add r0, r0, #1", "web segments"),
+        (0x02088EAC, "bl {inc_r0}", "add r0, r0, #1", None),
+        (0x0205508C, "bl {inc_r0}", "add r0, r0, #1", "2D panel"),
+        (0x020200B8, "bl {dec_r1}", "sub r1, r1, #1", "enemy health bar"),
+        (0x02050D80, "bl {dec_r1}", "sub r1, r1, #1", "object stun"),
+        (0x0202BEDC, "bl {dec_r0}", "sub r0, r0, #1", "boss aim and shots"),
+        (0x0202C1E8, "bl {dec_r0}", "sub r0, r0, #1", None),
+        (0x0202CCA0, "bl {dec_r0}", "sub r0, r0, #1", None),
+        (0x0207EA38, "bl {dec_r0}", "sub r0, r0, #1", "move steps"),
+        (0x02060604, "bl {dec_r0}", "sub r0, r0, #1", "message"),
+        (0x02042468, "bl {dec_r0}", "sub r0, r0, #1", "camera hold"),
+        (0x0201F47C, "blgt {dec_r0}", "subgt r0, r0, #1", "enemy countdowns"),
+        (0x0201F4EC, "blgt {dec_r0}", "subgt r0, r0, #1", None),
+        (0x0205623C, "blgt {dec_r0}", "subgt r0, r0, #1", "2D panel"),
+        (0x0202E7EC, "blgt {dec_r1}", "subgt r1, r1, #1", "boss countdown"),
+        (0x02026C20, "blne {dec_r0}", "subne r0, r0, #1", "enemy countdown"),
+        (0x0207D36C, "bllt {inc_r0_r2}", "addlt r0, r2, #1", "move steps"),
+        (0x02051634, "bl {inc_r1_r0}", "add r1, r0, #1", "object life"),
+        (0x02055018, "bl {inc_r2_r1}", "add r2, r1, #1", "2D panel frames"),
+        (0x0207BC90, "bl {dec_r0_flags}", "subs r0, r0, #1", "meter drain"),
+        (0x0205DC2C, "bl {dec_r1_flags}", "subs r1, r1, #1", "interface countdown"),
+        (0x0204F65C, "bleq {countdown_second}", "subeq r0, lr, #1", "mission countdown: seconds"),
+        (0x0206C234, "bl {event_step}", "ldr r1, [r4, #0x3c4]", "move event"),
+        (0x02050D90, "bl {stun_ramp}", "subs r0, r0, #0xa", "object stun: slow motion"),
+        (0x0209CEFC, "b {sprite_clock}", "ldr r0, [pc, #0xc]", "sprite animation and script waits"),
+    ]),
 ]
 
 HEADER = {
@@ -189,7 +226,8 @@ def render(F, bench=0):
             for a, new, _, _ in items if isinstance(new, str)]
     for a, text in todo:
         op, target = text.split()
-        seen[a] = {"bl": 0xEB000000, "b": 0xEA000000}[op] | (int(target, 16) - a - 8 >> 2) & 0xFFFFFF
+        seen[a] = {"bl": 0xEB000000, "b": 0xEA000000, "bleq": 0x0B000000, "blne": 0x1B000000, "blgt": 0xCB000000,
+                   "bllt": 0xBB000000}[op] | (int(target, 16) - a - 8 >> 2) & 0xFFFFFF
     assert len(seen) == len(todo), "two patches write the same address"
     out = [HEADER[F], f"## Caves: {', '.join('caves/' + f for f in FILES)}"]
     # zero words are left out: the area is zero already
