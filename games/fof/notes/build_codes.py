@@ -1,78 +1,132 @@
-"""Rebuild games/fof/codes.txt from caves/core.s and the patch sites below.
+"""Build the Friend or Foe codes from caves/*.s and the patch sites below.
 
-    .venv/bin/python games/fof/notes/build_codes.py
+    .venv/bin/python games/fof/notes/build_codes.py 2           # 60 fps  -> games/fof/codes.txt
+    .venv/bin/python games/fof/notes/build_codes.py 4           # 120 fps -> games/fof120/codes.txt
+    .venv/bin/python games/fof/notes/build_codes.py 2 --check   # compare with codes.txt, write nothing
 
-BASE must match `.equ BASE` in caves/core.s. Every site is assembled here (asm.py), so moving the caves
-only needs BASE changed in both files. Cave data words (BASE+0x2F0..0x2FF, table 0x500..0x57F, FRONT 0x580, RN 0x584..0x58F) are never emitted.
+F = the rate factor: 2 = 60 fps, 4 = 120 fps. The original logic steps 20 times a second, so there are
+P = 3F/2 steps per original step. Every rate-dependent number comes from F here; the caves get them as
+assembler symbols. Sites name the cave's label: addresses are never written by hand.
 """
-import subprocess, sys
-BASE = 0x0237F400
-PY = sys.executable
+import os
+import re
+import sys
 
-def asm(addr, text):
-    out = subprocess.run([PY, "tools/asm.py", "asm", f"{addr:08X}", text], capture_output=True, text=True, check=True).stdout
-    return [l.split() for l in out.split("\n") if l.strip()]
+ROOT = os.path.abspath(__file__ + "/../../../..")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from asm import assemble  # noqa: E402
+
+F = int(sys.argv[1])
+P = 3 * F // 2                                   # steps per logic tick (original step)
+FPS = 30 * F
+BASE, DATA = 0x020E2400, 0x020E3400              # code, then data (never emitted): see GAME.md
+READY = DATA + 0xF8                              # caves/data.s: 1 once TKM has cleared the data
+SYMBOLS = {"F": F, "P": P, "SHARE": 65536 // P + 1}
+EYE = 0xA4 // (P * P)                            # camera: squared distance per step that moves the eye
+
+FILES = [  # in assembly order; each is a group of codes
+    ("clock.s", f"""{FPS} fps core. The engine runs time-based tasks (scheduler 0x020935A4) and gameplay
+tasks have a 50000 us period (20 Hz). TKM: the clock (ticks, share of a tick per pass{", refresh register" if F == 4 else ""}). PA/PB/MAP:
+50000 us tasks run every pass, except in the front-end menus. RUNG: between ticks only actors, animation,
+collisions, camera and 3D rendering run. EX, PERDT: exact shares."""),
+    ("actors.s", """Actors: state machines, AI, controllers and timers at the original 20 Hz, movement every
+pass (ACT, RG). CR keeps the input requests and the move direction between ticks. HIST, TMR, SPIN: things
+the late update does once per step."""),
+    ("physics.s", """Physics: displacement (IP), knockback (IK, KT) and the ground test (DY) by share. EV5, EV6, EVD: collisions
+push every pass and tell the game once per tick."""),
+    ("anim.s", """Animations: speed (AS) and cross-fade (AB) by share. FG: the logic sees the frames of the original."""),
+    ("camera.s", """Cameras: follow (CAMW, CAMK, eye threshold), transitions (XT, XR), shake (SHK), step counter (STEPC)."""),
+]
+
+
+def sites(c):
+    """{file: [(address, patch)]}; c = label -> cave address."""
+    return {
+        "clock.s": [(0x02000C70, f"bl {c['TKM']}"), (0x020936F4, f"bl {c['PA']}"), (0x020937D4, f"bl {c['PB']}"),
+                    (0x02093570, f"bl {c['RUNG']}")],
+        "actors.s": [(0x020C1684, f"bl {c['ACT']}"), (0x020C184C, f"bl {c['ACT']}"),
+                     (0x02014D76, f".thumb; blx {c['RG']}"),
+                     (0x02032480, f".thumb; bx pc; nop; .arm; ldr pc, [pc, #-4]; .word {c['CR']}"),
+                     (0x020351DC, f".thumb; blx {c['HIST']}"), (0x02032A8C, f".thumb; blx {c['TMR']}"),
+                     (0x02040DB6, f".thumb; blx {c['SPIN']}"), (0x02044612, f".thumb; blx {c['SPIN']}")],
+        "physics.s": [(0x0208181C, f"bl {c['EV5']}"), (0x02081878, f"bl {c['EV6']}"),
+                      (0x02013D16, f".thumb; blx {c['EVD']}"), (0x02014296, f".thumb; blx {c['IP']}"),
+                      (0x02013C94, f".thumb; blx {c['PU']}"),
+                      (0x0201422E, f".thumb; blx {c['IK']}"), (0x020141BC, f".thumb; blx {c['KT']}"),
+                      (0x020141C2, ".thumb; adds r6, r1, #0; str r6, [sp, #0x18]"),
+                      (0x02014302, f".thumb; blx {c['DY']}")],
+        "anim.s": [(0x02071520, f"bl {c['AS']}"), (0x02071544, f"bl {c['AS']}"), (0x02071630, f"bl {c['AB']}"),
+                   (0x020150A8, f".thumb; ldr r2, [pc, #0]; bx r2; .word {c['FG']}")],
+        "camera.s": [(0x0205286E, f".thumb; blx {c['CAMK']}"), (0x02052CCA, f".thumb; cmp r1, #{EYE}; ble . + 0x46"),
+                     (0x020553DE, f".thumb; blx {c['XT']}"), (0x02055430, f".thumb; blx {c['XR']}"),
+                     (0x02052B0C, f".thumb; blx {c['SHK']}"), (0x0205E4F8, f".thumb; blx {c['STEPC']}")],
+    }
+
+
+GUARD = "5210FEA8 020CFDB0"                      # PXI callback 7 (SND_Init): set after the start-up code, for good
+FIRST = 0x02000C70                               # the call to TKM: it prepares the data for the rest
+
 
 def site(addr, text):
     """Assemble one patch; Thumb words at 4n+2 go out as two 16-bit codes."""
     lines = []
-    for a, v in asm(addr, text):
-        a, v = int(a, 16), int(v, 16)
+    for a, v in assemble(addr, text):
         if a % 4:
             lines += [f"1{a:07X} 0000{v & 0xFFFF:04X}", f"1{a + 2:07X} 0000{v >> 16:04X}"]
         else:
             lines.append(f"{a:08X} {v:08X}")
     return lines
 
-out = subprocess.run([PY, "tools/asm.py", "asm", f"{BASE:08X}", "-f", "games/fof/caves/core.s"],
-                     capture_output=True, text=True, check=True).stdout.split("\n")
-cave = {int(l.split()[0], 16): l.split()[1] for l in out if l.strip()}
-def rng(a, b):  # cave words in [BASE+a, BASE+b), zero padding and data words skipped
-    return [f"{k:08X} {v}" for k, v in sorted(cave.items())
-            if BASE + a <= k < BASE + b and v != "00000000" and not BASE + 0x2F0 <= k < BASE + 0x300 and not BASE + 0x500 <= k < BASE + 0x590]
-C = lambda off: f"0x{BASE + off:08X}"
-EMITTED = [(0, 0xA0), (0x280, 0x2F0), (0x108, 0x140), (0x240, 0x280), (0x300, 0x380), (0x400, 0x500),
-           (0x600, 0x740), (0x740, 0x800), (0x800, 0x900), (0xE0, 0x108), (0x380, 0x3C0), (0x140, 0x200)]
-DATA = [(0x2F0, 0x300), (0x500, 0x590)]
-UNUSED = [(0xA0, 0xE0), (0x200, 0x240)]  # JG, JH, TK: assembled but not emitted
-for k, v in cave.items():  # guard: every non-zero cave word must be emitted, data or known-unused
-    o = k - BASE
-    if v != "00000000" and not any(a <= o < b for a, b in EMITTED + DATA + UNUSED):
-        raise SystemExit(f"cave word at BASE+0x{o:X} is outside every emitted range: widen rng()")
 
-S = [
-("""60 fps core (cave source: caves/core.s). The engine runs time-based tasks (scheduler 0x020935A4);
-gameplay tasks have a 50000 us period (20 Hz). PA/PB/MAP: the scheduler uses 16667 us (60 Hz) for every
-50000 us task (RUNG then runs the input tasks only on logic ticks), except in the front-end menus. IP: the physics integrator 0x02014100 moves by dt/3 of the
-per-step displacement. IK: the decaying impulse (knockback, k at obj+0x12C) decays by dt/3 per step.""",
- rng(0, 0xA0) + rng(0x280, 0x2F0)
- + site(0x020936F4, f"bl {C(0x00)}") + site(0x020937D4, f"bl {C(0x18)}")
- + site(0x02014296, f".thumb; blx {C(0x40)}") + site(0x0201422E, f".thumb; blx {C(0x80)}")),
-("""Actor logic at the original 20 Hz (caves/core.s TKM, DTC, RUNG, RG, CT, CR). A logic tick every 3 VBlanks:
-the actor state machines (runner 0x02014D74: AI, state timers, jump and attack scripts), the player
-controller and its request flags, and the per-step AI of the enemy base update 0x0202612C (EG, EW), run only on ticks; the player's move direction set by the logic is
-restored on the substeps between ticks (wall collision overwrites it). Movement, animation and collisions stay at 60.
-TK also measures dt (VBlanks since the last step, 1-3) so slow scenes keep the game speed.""",
- rng(0x108, 0x140) + rng(0x240, 0x280) + rng(0x300, 0x380) + rng(0x400, 0x500)
- + rng(0x600, 0x740) + site(0x02000C70, f"bl {C(0x600)}") + site(0x02093570, f"bl {C(0x680)}")
- + rng(0x800, 0x900) + site(0x02026130, f".thumb; blx {C(0x800)}") + site(0x020275BC, f".thumb; blx {C(0x828)}")
- + site(0x02014D76, f".thumb; blx {C(0x240)}")
- + site(0x020324A0, f".thumb; blx {C(0x300)}")
- + ["02032480 46C04778", "02032484 E51FF004", f"02032488 {BASE + 0x340:08X}"]),
-("""Animations at the original speed (caves/core.s AS, AB). The animation player 0x020714F8 adds a speed
-to the frame and a rate to the blend ratio every step: now the exact dt/3 share of each (EX: 3 substeps add
-up to exactly one original step, so tick logic sees the same frames).""",
- rng(0xE0, 0x108) + rng(0x380, 0x3C0) + rng(0x740, 0x800)
- + site(0x02071520, f"bl {C(0xE0)}") + site(0x02071544, f"bl {C(0xE0)}") + site(0x02071630, f"bl {C(0x380)}")),
-("""Animation frame as the game logic sees it (caves/core.s FG). Getter 0x020150A8 (58 callers, many test
-exact frames: attack hit frames, sounds) returns the frame rounded to the original 20 Hz grid.""",
- rng(0x140, 0x200) + ["020150A8 47104A00", f"020150AC {BASE + 0x140:08X}"]),
-]
-txt = """# Action Replay codes for this game: "ADDRESS VALUE" in hex, one per line.
+def build():
+    def read(name):  # without comments: the assembler step treats ";" as a new line
+        return re.sub("@.*", "", open(os.path.join(ROOT, "games/fof/caves", name)).read())
+
+    src = "".join(f".equ {k}, {v:#x}\n" for k, v in SYMBOLS.items()) + read("data.s")
+    names = []
+    for n, _ in FILES:  # a mark before each file, then the address of every label, to read them back
+        text = read(n)
+        labels = re.findall(r"^([A-Z][A-Z0-9]*):", text, re.M)
+        src += f"\nMARK_{n[:-2]}:\n{text}\n    .align 2\n"
+        names += [f"MARK_{n[:-2]}"] + labels
+    names.append("CODEEND")
+    src += "CODEEND:\n" + "".join(f"    .word {n}\n" for n in names)
+    words = assemble(BASE, src)
+    c = dict(zip(names, (v for _, v in words[-len(names):])))
+    if c["CODEEND"] > DATA:
+        raise SystemExit(f"caves end at 0x{c['CODEEND']:08X}, past the data block")
+    marks = [c[f"MARK_{n[:-2]}"] for n, _ in FILES] + [c["CODEEND"]]
+    where = sites({k: f"0x{v:08X}" for k, v in c.items()})
+    txt = f"""# Action Replay codes for this game: "ADDRESS VALUE" in hex, one per line.
 # Single source of truth: the XML is built from here with  tools/codes.py xml games/<game>
 # Group with "## Title" and comment each code with its reason.
-# Generated by notes/build_codes.py from caves/core.s: edit those and rerun, do not edit by hand.
+# Generated by games/fof/notes/build_codes.py {F} from games/fof/caves/*.s: edit those and rerun.
 """
-for title, codes in S:
-    txt += "\n" + "\n".join("## " + l for l in title.split("\n")) + "\n" + "\n".join(codes) + "\n"
-open("games/fof/codes.txt", "w").write(txt)
+    for (name, title), a, b in zip(FILES, marks, marks[1:]):
+        code = [f"{k:08X} {v:08X}" for k, v in words if a <= k < b]
+        rest = []
+        for s in where[name]:
+            (code if s[0] == FIRST else rest).extend(site(*s))
+        # Every group carries its own conditions and one D2, which closes them all. Not game.json's "guard"
+        # around "5... D0": a D0 inside a false condition turns the codes after it on (melonDS, real AR).
+        codes = []
+        for i in range(0, len(code), 30):  # 30 words and their conditions fill one delivered part
+            codes += [GUARD] + code[i:i + 30] + ["D2000000 00000000"]
+        for i in range(0, len(rest), 14):  # the calls to the caves, once the data is ready
+            codes += [GUARD, f"5{READY:07X} 00000001"] + rest[i:i + 14] + ["D2000000 00000000"]
+        txt += "\n" + "\n".join("## " + l for l in f"{title} (caves/{name})".split("\n")) + "\n" + "\n".join(codes) + "\n"
+    return txt, c
+
+
+if __name__ == "__main__":
+    txt, labels = build()
+    path = os.path.join(ROOT, "games", "fof" if F == 2 else "fof120", "codes.txt")
+    if "--labels" in sys.argv:
+        print("\n".join(f"{v:08X} {k}" for k, v in sorted(labels.items(), key=lambda x: x[1])))
+    elif "--check" in sys.argv:
+        same = os.path.exists(path) and open(path).read() == txt
+        print("identical" if same else "DIFFERENT")
+        sys.exit(not same)
+    else:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "w").write(txt)

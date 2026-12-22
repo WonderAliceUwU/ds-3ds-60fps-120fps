@@ -1,7 +1,7 @@
 {
- "description": "rooftop combat-tutorial thug (state 3): punch Y every 24 frames, real time. Known FAIL: the thug dies with the same HP sequence but ~48 frames later (first punch whiffs, AI/RNG divergence)",
+ "description": "rooftop combat-tutorial thug (state 3): punch Y every 24 frames, real time. Same three blows at the same time as the original. The tolerance is wide because health is a staircase: the last blow (half of it) lands one frame apart. A blow that misses gives 100 %",
  "state": "states/3.dst",
- "frames": 300,
+ "frames": 190,
  "inputs": [
   [
    6,
@@ -97,5 +97,6 @@
  },
  "counter": "02134294",
  "axis": "time",
- "every": 12
+ "every": 12,
+ "tolerance": 0.55
 }

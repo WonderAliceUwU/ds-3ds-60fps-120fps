@@ -1,0 +1,29 @@
+{
+ "description": "walk right 12 steps from a standstill in the park, then stop: same trajectory per game step (height not watched: it changes by 0.006 units, less than the dip inside a pass)",
+ "state": "../fof/states/1.dst",
+ "frames": 150,
+ "inputs": [
+  [
+   2,
+   12,
+   "RIGHT"
+  ]
+ ],
+ "watch": {
+  "x": [
+   "021A1D44",
+   "s32"
+  ]
+ },
+ "relative": [
+  "x"
+ ],
+ "count": {
+  "actors": "020C313C"
+ },
+ "counter": "02134294",
+ "axis": "steps",
+ "inputs_in_steps": true,
+ "factor": 3,
+ "every": 3
+}
