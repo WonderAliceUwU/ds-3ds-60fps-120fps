@@ -1,7 +1,8 @@
 """Test saves for scenes the test games do not reach: takes a save, moves the player to another place and, in White 2
 (whose test game is at the start of the story), adds a team, the bicycle and badges. For measuring only.
 
-    python make_save.py <in.sav> <out.sav> <zone> <x> <y> <z> [Black save to take the team from]
+    python make_save.py <in.sav> <out.sav> <zone> <x> <y> <z> [Black save to take the team from | keep]
+    keep = change only the position (for a save that is already advanced)
     x, z in tiles (whole matrix), y in tiles of height; zone = index in the zone table (narc a/0/1/2, 0x30 bytes
     per zone, last 12 bytes = x, y, z of a good place to appear)
 
@@ -39,10 +40,11 @@ def main(src, dst, zone, x, y, z, team=None):
     g = next(g for g in (WHITE2, BLACK) if struct.unpack_from("<H", b, g["table"] + g["own"])[0]
              == crc(b[g["table"]:g["table"] + g["size"]]))
     TABLE, COPY = g["table"], g["table"] + 0x100
-    if team:
+    keep = team == "keep"
+    if team and not keep:
         t = open(team, "rb").read()
         b[PARTY:PARTY + 0x534] = t[PARTY:PARTY + 0x534]
-    if g is WHITE2:
+    if g is WHITE2 and not keep:
         struct.pack_into("<HH", b, BAG + KEY_ITEMS, 450, 1)        # Bicycle
         struct.pack_into("<HH", b, BAG, 77, 99)                    # Max Repel
         b[g["misc"] + 4] = 0xFF                                    # badges

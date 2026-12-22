@@ -4,6 +4,11 @@ Game ID `IRDO 012AF769`. Same engine as Pokemon Black (`games/black/`): the code
 from Black's field interpolation cave (`games/black/caves/field.s`) with White 2's addresses (`caves/addr.s`).
 
 ## Current status
+- **2026-12-22, fault found and fixed: particles ran at 2x (60 fps) and about 4x (120 fps).** Seen in Fly: the feathers were gone in
+  0.3-0.5 s instead of 0.8. The field's draw ends with the particle main (0x0204F980), which draws every system **and
+  moves it one step**, so each extra draw moved it too. field.s now sends its call to the step function (0x0204F98E -> 0x02050070) to `ptc_hook`,
+  which skips it during an extra draw (flag EXT 0x023DFC84). Particles stay at the original's 30 positions a second.
+  Measured from the take-off to the black screen: original 0.85 s, original with ARM9 x2 0.80 s, 60 0.50 -> 0.80 s, 120 0.80 s.
 - **2026-12-22: the 60 fps code measured in many more scenes** (wild battle, bicycle, surf, cities, bridges, rain, menus, saving,
   soft reset): all like the original. Tables: `games/white2120/GAME.md`. `games/white2120/notes/make_save.py` puts the
   player in any zone. Player's map object: slot 8 (x 0x0223E228) in most outdoor zones.

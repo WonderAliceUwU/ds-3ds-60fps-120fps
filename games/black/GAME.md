@@ -196,6 +196,7 @@ Arena (0x023FFDA0): MAIN 0x023B47F0-0x023E0000, unused (zero in every state and 
 - [x] Gift-box cutscene (bedroom, game start): anim + camera track interpolation (2026-12-14)
 - [ ] Retroid check of the gift-box cutscene; card fade-in alpha / particles still 30 if it shows
 - [ ] Field codes enter the gift-box scene 1 frame late (resyncs): find why if it matters
+- [x] Particles at double speed in Fly (2026-12-22): fixed, see lesson below
 - [x] Surf (2026-12-22, WideMelon 120's core, 60 and 120: `games/black120/GAME.md`; state made with `make_save.py`)
 - [ ] Castelia budget (cheaper draw?) once the Retroid says whether it falls back there too
 
@@ -250,3 +251,11 @@ Arena (0x023FFDA0): MAIN 0x023B47F0-0x023E0000, unused (zero in every state and 
     whole frames (every other scene) give the original result.
 20. Streamed tracks only hold the current chunk: at its last entry F+1 isn't loaded. Extrapolate from
     F-1 rather than reading past the chunk.
+
+### Particles in the extra draw (2026-12-22)
+- **2026-12-22, fault found and fixed: particles ran at 2x (60 fps) and about 4x (120 fps).** Seen in Fly: the feathers were gone in
+  0.3-0.5 s instead of 0.8. The field's draw ends with the particle main (0x02050BE8), which draws every system **and
+  moves it one step**, so each extra draw moved it too. field.s now sends its call to the step function (0x02050BFC -> 0x02051574) to `ptc_hook`,
+  which skips it during an extra draw (flag EXT 0x023DFC84). Particles stay at the original's 30 positions a second.
+  Measured from the take-off to the black screen: original 0.75 s, original with ARM9 x2 0.75 s, 60 0.40 -> 0.75 s, 120 0.75 s.
+  Lesson: a walk or a standing picture shows no particles. Try a field move with effects (Fly, Surf) in every field patch.

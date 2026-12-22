@@ -7,7 +7,9 @@ VBlanks and the behaviour without the 120 Hz register: `games/black120/GAME.md`.
 ## Current status
 - 2026-12-21: first version (561 codes, 19 parts). Measured on the Mac only. **Not on the Retroid yet.**
 - 2026-12-22: second round: wild battles, bicycle, surfing, cities, bridges, weather, menus, saving, soft reset, two
-  later scenes, long session. No fault found, codes unchanged.
+  later scenes, long session.
+- 2026-12-22, third round with an advanced save: undersea tunnel, drawbridge, Fly, late scenes. **Fly's feathers ran too
+  fast (60 and 120): fixed** (`games/white2/GAME.md`).
 - `codes.py export` not run yet (shared files), as in black120.
 - Only new address against the 60 fps code: buffer swap 0x02049AE4 (Thumb, from the main loop 0x02005176).
 
@@ -83,9 +85,26 @@ Zone numbers are in `host_scenes.py`. 120 Hz in 99-100 % of the frames.
 until the walk to the Pokemon Center ends, X, SAVE. Take the save out of the host's state: it is the 0x80000 bytes that
 start 0x19404 before the last but one appearance of the player's name (0x1028FAE in the build used).
 
+## Measured, third round: advanced save (2026-12-22)
+A save of Black 2 (English, 8 badges, League finished) loads in White 2 **as it is**: the version byte (0x1941F, 23) does not
+matter. From the title it needs A three more times (two notices and the C-Gear question). It starts at home, whatever its position says, because it was
+saved by the League's end: save once in the game before editing its position with `make_save.py ... keep`.
+
+| Place, how | End, original = 60 = 120 = x2 | Worst difference 60 / 120 / x2 | Images/s original, 60, 120 |
+|---|---|---|---|
+| undersea tunnel: zone 414 (7, 0, 7), `RIGHT:200 300 DOWN:40 RIGHT:200 LEFT:12 UP:200` | 13.50, 139.51 | 0.13 / 0.19 / 0.26 | 38, 59, 115 |
+| Driftveil Drawbridge: zone 96 (231, 0, 431), `DOWN:96 RIGHT:200 60 UP:48 RIGHT:200` | 48.50, 49.50 | 0.00 / 0.00 / 0.19 | 39, 57, 112 |
+| Route 5: zone 329 (371, 0, 431) | 348.50, 439.50 | 0.13 / 0.19 / 0.19 | 37, 53, 105 |
+
+- Standing still on the bridge: 32 of 32 equal pictures. In the tunnel the ones that differ do so by 0.1 (light effect).
+- Bridge's own wild battles: same Pokemon, back in the field at 16.15 / 16.06 / 16.04 s.
+- Story scene at home after the League (three characters, camera, dialogue): every step at the same time (0.00 s apart).
+- League: plaza and one of the four rooms with its stage animation and walk on rails: same end, times within 0.02 s.
+- Changing map while a direction is held can end some tiles away: the map loads up to 0.3 s sooner. The original at ARM9 x2 does
+  it too; with the key released during the loading all end in the same place.
+
 ## Not covered (compared with Black)
 - **The 60 fps patch does not have it either:** `anim.s` (smooth 3D animation of the cutscene where the
   first partner is picked). Its arm9 addresses have not been looked for in White 2. It plays as in the original.
-- **Not tried:** the Retroid; wireless; sessions of hours; story scenes after the second town, as
-  their events need the real story flags (a save of the player further on would do); drawbridge and
-  inside of the undersea tunnel (the edited position lands outside the path or behind a closed event).
+- **Not tried:** the Retroid; wireless; sessions of hours; story scenes between the second town and the League: the
+  advanced save has them done and the early one has not started them. They need a save from the middle of the story.

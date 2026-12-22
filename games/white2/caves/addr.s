@@ -20,3 +20,7 @@
 .equ SETTER_ORIG,    0x201C6883
 .equ SETTER_THUMB,   1
 .equ HAS_ANIM,       0
+.equ PTC_SITE,       0x0204F98E   @ particle main (0x0204F980): its call to the step function
+.equ PTC_ORIG,       0xFB6F       @ second half of the bl (the first is at a non word-aligned address)
+.equ PTC_CALC,       0x02050071   @ moves every particle system one step (Thumb here, ARM in Black)
+.equ PTC_THUMB,      1

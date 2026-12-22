@@ -22,7 +22,7 @@
 @ this frame, 0 = none), TAIL 0x023DFC54 (estimated lines from the dispatcher's return to the VBlank wait),
 @ LOGN 0x023DFC58 (entries in ACT), LOGON 0x023DFC5C (1 while the logic step runs), PRO 0x023DFC60
 @ (fieldmap whose frame prologue the logic step deferred, 0 = none), ANIM 0x023DFC68 (map anim system,
-@ its saved +0x1C), ACT 0x023DE000-0x023DE7FF (64 x 32: render item position pointer, old xyz, saved
+@ its saved +0x1C), EXT 0x023DFC84 (1 while an extra draw runs), ACT 0x023DE000-0x023DE7FF (64 x 32: render item position pointer, old xyz, saved
 @ current xyz, written flag).
 
 @ Main loop hook (arm9 0x020051A0 "blx OS_WaitIrq" -> "blx loopend", same length so a return address
@@ -206,6 +206,10 @@ extra:
 @ the frame's first part (edge map blocks, map anims) is drawn at the end of the logic step: it was
 @ deferred (pro_hook), draw it now with the interpolated camera
     bl prologue
+@ particles (feathers of Fly...) advance one step every time they are drawn: ptc_hook skips the step now
+    ldr r3, =0x023DFC84
+    mov r0, #1
+    str r0, [r3]
 @ hiding fieldmap+0x28 also hid its draw-only part (ov021 0x0219047C, called at the start of the 3D
 @ draw 0x02189810: talk balloon tail and other immediate polygons): call it here
     ldr r3, =0x023DFC44
@@ -216,6 +220,9 @@ extra:
     ldmia sp, {r0, r1}
     ldr r3, =DRW
     blx r3
+    ldr r3, =0x023DFC84
+    mov r0, #0
+    str r0, [r3]
     ldr r3, =0x023DFC68
     ldmia r3, {r0, r2}
     cmp r0, #0
@@ -531,6 +538,7 @@ ra_l:
 @ I-cache line (melonDS / hardware ARM9 caches): Platinum lesson 6.
 @ 0x020051A0 Thumb "blx OS_WaitIrq" (E9FCF07F) -> "blx loopend"
 @ 0x0204F638 ARM "ldr r3, [r0, #8]" (E5903008) -> "b set_hook"
+@ 0x02050BFC ARM "bl" to the particles' step -> "bl ptc_hook" (White 2: Thumb, "blx ptc_hook", not word aligned)
 patch:
     push {r4, lr}
 .if HAS_ANIM
@@ -574,6 +582,40 @@ patch:
     str r1, [r4]
     bl flush
 patch2:
+@ the particle main (draws them all, then moves them all one step): its second call -> ptc_hook
+    ldr r4, =PTC_SITE
+.if PTC_THUMB
+    ldrh r0, [r4, #2]
+    ldr r1, =PTC_ORIG
+    cmp r0, r1
+    bne patch3
+    ldr r0, =ptc_hook
+    sub r0, r0, r4
+    sub r0, r0, #2
+    mov r1, r0, lsr #12
+    ldr r2, =0x7FF
+    and r1, r1, r2
+    orr r1, r1, #0xF000
+    mov r0, r0, lsr #1
+    and r0, r0, r2
+    orr r0, r0, #0xE800
+    strh r1, [r4]
+    strh r0, [r4, #2]
+.else
+    ldr r0, [r4]
+    ldr r1, =PTC_ORIG
+    cmp r0, r1
+    bne patch3
+    ldr r0, =ptc_hook
+    sub r0, r0, r4
+    sub r0, r0, #8
+    mov r0, r0, asr #2
+    bic r0, r0, #0xFF000000
+    orr r0, r0, #0xEB000000
+    str r0, [r4]
+.endif
+    bl flush
+patch3:
     ldr r4, =SETTER
     ldr r0, [r4]
     ldr r1, =SETTER_ORIG
@@ -622,6 +664,16 @@ flush:
     mcr p15, 0, r0, c7, c10, 4
     mcr p15, 0, r4, c7, c5, 1
     bx lr
+
+@ ---- particles ----
+@ The field's draw ends with the particle main: draw every system, then move every system one step. Drawn 2 or
+@ 4 times per logic step, they ran 2 or 4 times too fast. In an extra draw the step is skipped.
+ptc_hook:
+    ldr r12, =0x023DFC84
+    ldr r12, [r12]
+    cmp r12, #0
+    bxne lr
+    ldr pc, =PTC_CALC
 
 @ ---- frame prologue ----
 @ The logic step ends (ov021 0x021888C8 -> 0x02189084) by starting the 3D frame: camera load, edge map

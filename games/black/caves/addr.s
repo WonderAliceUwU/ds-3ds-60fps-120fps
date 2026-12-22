@@ -20,3 +20,7 @@
 .equ SETTER_ORIG,    0xE5903008
 .equ SETTER_THUMB,   0
 .equ HAS_ANIM,       1            @ anim.s is installed (gift-box cutscene)
+.equ PTC_SITE,       0x02050BFC   @ particle main (0x02050BE8): its call to the step function
+.equ PTC_ORIG,       0xEB00025C
+.equ PTC_CALC,       0x02051574   @ moves every particle system one step
+.equ PTC_THUMB,      0

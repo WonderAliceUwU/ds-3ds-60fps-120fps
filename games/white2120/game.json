@@ -12,7 +12,7 @@
     "Only for WideMelon 120. In other emulators it runs, but at 60 fps like the 60 FPS code.",
     "Only the overworld runs at 120 (walking, bike, towns, routes, dialogue and events on the map). Menus, battles and special scenes keep the game's own 60.",
     "Characters' leg animation, water and other map animations keep their original number of drawings; what is smoother is the movement of the camera and the characters.",
-    "Story scenes after the second town have not been tried.",
+    "Story scenes between the second town and the League have not been tried.",
     "The scene where you pick your first partner is not smoothed (it is in Pokemon Black, at 60)."
   ],
   "guard": [
