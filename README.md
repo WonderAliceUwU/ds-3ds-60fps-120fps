@@ -1,4 +1,4 @@
-# DS and 3DS games at 60 and 120 fps
+# DS and 3DS games at REAL 60 and 120 fps, no frame gen, no interpolation
 
 A casual hobby project: getting Claude (Claude Code, with a small suite of agents and tools in this
 repo) to automate making 60 and 120 fps patches for Nintendo DS and 3DS games. It disassembles the game,
