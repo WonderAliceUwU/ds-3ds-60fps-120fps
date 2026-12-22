@@ -1,0 +1,37 @@
+{
+  "description": "the rest of a web swing already under way, Right held, and the run after landing",
+  "state": "states/3.dst",
+  "frames": 200,
+  "inputs": [
+    [
+      0,
+      200,
+      "RIGHT"
+    ]
+  ],
+  "watch": {
+    "px": [
+      "0225B570",
+      "s32"
+    ],
+    "py": [
+      "0225B574",
+      "s32"
+    ],
+    "pstate": [
+      "0225B810",
+      "s32"
+    ]
+  },
+  "relative": [
+    "px",
+    "py"
+  ],
+  "count": {
+    "sync": "02048A38"
+  },
+  "counter": "02133CB8",
+  "axis": "steps",
+  "inputs_in_steps": true,
+  "every": 1
+}

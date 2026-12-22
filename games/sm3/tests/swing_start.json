@@ -1,0 +1,42 @@
+{
+  "description": "web swing from the ground: Up 4 steps, then Right held",
+  "state": "states/1.dst",
+  "frames": 240,
+  "inputs": [
+    [
+      0,
+      4,
+      "UP"
+    ],
+    [
+      5,
+      200,
+      "RIGHT"
+    ]
+  ],
+  "watch": {
+    "px": [
+      "0225B570",
+      "s32"
+    ],
+    "py": [
+      "0225B574",
+      "s32"
+    ],
+    "pstate": [
+      "0225B810",
+      "s32"
+    ]
+  },
+  "relative": [
+    "px",
+    "py"
+  ],
+  "count": {
+    "sync": "02048A38"
+  },
+  "counter": "02133CB8",
+  "axis": "steps",
+  "inputs_in_steps": true,
+  "every": 1
+}

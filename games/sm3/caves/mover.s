@@ -60,15 +60,20 @@ hit_gate:
 @ 0x0208B2D8 snaps any sinking. At 30 a grounded mover sinks 76 per step (gravity) and touches the floor
 @ every step. In shorter steps it sinks less, so contact (friction, vy = 0) came every other step and
 @ launched/pulled thugs slid twice as far. For objects in mover mode ([obj+0x22] bit 3), extend the box
-@ 0x28 down. At 120 for every character: a thug standing still sinks less than 0x28 in half a tick, was
-@ off the floor in most steps, and attacks took it for an airborne one. r5 = obj, r2/r3 free.
+@ 0x28 down. At 120 for every enemy: a thug standing still sinks less than 0x28 in half a tick, was off
+@ the floor in most steps, and attacks took it for an airborne one. Not the player: a web swing whose
+@ lowest point passes just above the ground would land on it. r5 = obj, r2/r3 free.
 floor_box:
     getsh r2
     cmp   r2, #1
     blt   1f
-    addgt r12, r12, #0x28
-    bgt   1f
-    ldrb  r3, [r5, #0x22]
+    beq   2f
+    ldr   r2, [r5]
+    ldr   r3, =0x0211C08C           @ player vtable
+    cmp   r2, r3
+    addne r12, r12, #0x28
+    bne   1f
+2:  ldrb  r3, [r5, #0x22]
     tst   r3, #8
     addne r12, r12, #0x28
 1:  str   r12, [sp, #0x10]
