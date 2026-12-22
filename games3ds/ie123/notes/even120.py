@@ -25,7 +25,30 @@ sys.path.insert(0, HERE)
 DIR = os.path.join(ROOT, "out", "ie123", "hz120")
 G = {"1": dict(cam=0x86098A0, nodes=0x86099E0, delta=0x8609B80, mgr=0x862210C, idx=0xC1C, ball=0xEF4, mcam=0x8609BA8),
      "2": dict(cam=0x8566168, nodes=0x85662A8, delta=0x8566468, mgr=0x857FAF8, idx=0xC70, ball=0xF48, mcam=0x85664BC)}
-MAXN = 64
+MAXN = 128
+VIEW = {"1": (0x8609980, 0x86099C0, 0x8609920, 0x1A0, 0x268), "2": (0x8566248, 0x8566288, 0x85661E8, 0x1A8, 0x274)}
+
+
+def view(rd, game):
+    """Matches: what the pitch view placed, as rows (label, x, y, z): the 22 shadows (sprite elements) and the ball and
+    pitch models (labels 0x1000 + n, 0x2000 / 0x2001)."""
+    v, el, mo, sh, pit = VIEW[game]
+    v, el, mo = rd(v), rd(el), rd(mo)
+    out = []
+    t, i = (rd(el + 0x20), rd(v + sh)) if v and el else (0, 0)
+    e = rd(t + 0x20 * (i - 1)) if t and 0 < i < 256 else 0
+    for n in range(22 if e else 0):
+        out.append([0x1000 + n, rd(e + 0xA8 * n + 0x1C, "s32"), rd(e + 0xA8 * n + 0x20, "s32"), 0])
+    for k in range(2 if v and mo else 0):
+        i = rd(v + pit - 4 + 4 * k)
+        sz, at = (0x1C, 0x10) if game == "1" else (0x20, 0x14)
+        q = rd(mo + 0x14)
+        n = next((rd(q + sz * j + at) for j in range(rd(mo + 0xC)) if rd(q + sz * j + 8) & 1 and rd(q + sz * j) == i), 0)
+        if n:
+            out.append([0x2000 + k] + [rd(n + 0x54 + 4 * j, "s32") for j in range(3)])
+    return out
+
+
 
 
 def words(game):
@@ -60,12 +83,14 @@ def child(st, n60, script, m, game, tag):
     seq += [(None, None)] * max(0, n60 - len(seq))
     rd = lambda a, t="u32": e.read(a, t) if e.host(a) else 0  # noqa: E731
     img, top, meta, cam, nodes = [], [], [], [], []
-    for f in range(n60 * m):
-        keys, touch = seq[f // m]
+    ran = 0                                     # updates run so far: the script follows them, not the VBlanks, so both
+    for f in range(n60 * m):                    # runs give each update the same input
+        keys, touch = seq[min(max(ran - (m > 1), 0), len(seq) - 1)]   # (at 60 the next pass still reads the old keys)
         e.touch = touch
         e.step(keys)
         data, wd, h, pitch = e.fb
         a = np.frombuffer(data, np.uint8).reshape(h, pitch)[:, :wd * 4].reshape(h, wd, 4)
+        ran += min(rd(g["delta"]), 8)
         img.append(a[h // 2:, 40:360, 2::-1].copy())
         top.append(a[:h // 2, :, 2::-1].copy())
         idx = rd(g["mgr"] + g["idx"])
@@ -80,6 +105,8 @@ def child(st, n60, script, m, game, tag):
         while nd and len(row) < MAXN:
             row.append([nd] + [rd(nd + 0xC + 4 * i, "s32") for i in range(3)])
             nd = rd(nd + 0x20)
+        if b:
+            row = (row + view(rd, game))[:MAXN]
         nodes.append(row + [[0] * 4] * (MAXN - len(row)))
     np.savez(os.path.join(DIR, f"even_{tag}_{m}.npz"), img=np.stack(img), top=np.stack(top), meta=np.array(meta, np.int64),
              cam=np.array(cam, np.int64), nodes=np.array(nodes, np.int64))
@@ -120,6 +147,9 @@ def ideal(tag, frm=0, show=12):
             continue
         s = db[f] == 0
         objs = [("camera", ca[k - 1, 3:], ca[k, 3:], cb[f, 3:])]
+        ma = a["meta"]
+        if ma[k, 3] < 90 and ma[k, 4:7].any():      # a match: no field camera
+            objs = []
         pa, pp = ({r[0]: r[1:] for r in na[j] if r[0]} for j in (k, k - 1))
         for r in nb[f]:
             if r[0] in pa and r[0] in pp:

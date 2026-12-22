@@ -205,7 +205,7 @@ D2 = DIV + 0x20                # D2, carry, system tick of the last main-loop pa
 INT = 0x42FC00                 # +0 field L marker (FIELDI), +4 restore pending, +8 camera entry, +0xC 6 camera words,
                                # +0x24 node count, +0x28 nodes: 24 x (node, x, y, z): the true values of the last L pass
 INT_N = 52                     # nodes, up to DIV (towns can have more than the 24 of the first version)
-INT_MAX = 0x42F608             # limit of this pass's midpoints: INT_LIM, or 0 = only remember the true values
+INT_MAX = 0x42F604             # limit of this pass's midpoints: INT_LIM, or 0 = only remember the true values
 INT_LIM = 0x4000               # larger moves in 1/60 s (warps, cuts) are not interpolated
 if INTERP120:
     # copy r1 words from [r3] to [r2] (r0, r1, r2, r3 clobbered)
@@ -220,7 +220,7 @@ if INTERP120:
         ldr ip, =0x{INT:X}
         ldr r1, [ip, #4]
         cmp r1, #0
-        {"beq @@RESTM@@" if LIVE60 else "bxeq lr"}
+        bxeq lr
         push {{r0, r4, r5, lr}}
         mov r1, #0
         str r1, [ip, #4]
@@ -394,102 +394,84 @@ if INTERP120:
 # countdowns skipped, the sprites redrawn from the true positions with 0 anim steps) and re-arms FLAG (2), so the
 # next L pass still counts as a 60 Hz update (DEC = LPAR). An L pass runs the logic; after a 60 Hz match update
 # (FLAG 2) both fine countdowns are set (divider shows every VBlank), and while HALF, when the logic recorded a new
-# replay-ring entry, the renderer's source (newest ring entry: ball x/y/height + the sprites' height copy, the 22
-# players' x/y/height; MATCH60 layout) and the match camera CAM (whole pixels, saved before the logic in MPCAM) are
-# set to the midpoint of this update and the last one. The true values go into SAVE as groups (address, n, n
-# words; address 0 ends) and RESTM (from RESTI, at the next delta read) writes them back. Touch/keys: INPUTI.
-MPCAM = 0x42F600            # match camera before the logic of this L pass (2 words)
-MSTEP = MPCAM + 8              # match: 1 on L passes, 0 on S passes (per-pass counters after the logic)
+# replay-ring entry, MARM is set: everything the pitch view 0xB383B8 places on this pass is shown half way (HMID).
+# The view turns world into whole DS pixels (0xB58C68) and hands them to a few setters that keep 1/4096 px: sprite
+# elements 0xB70D44 (shadows, cursors, name tags) and 0xB711AC, player billboards 0xB59FEC, models 0xB58BEC (pitch,
+# ball). An L pass stores the average of what the last S pass showed and the new value, so half pixels are drawn;
+# the S pass stores the true value again, so nothing has to be put back and the logic never sees a midpoint.
+# (The first version averaged the replay ring and the camera, in whole pixels: slow players stood still on half of the
+# pictures and moved up to 1 px against the pitch.) Touch/keys: INPUTI.
+MARM = 0x42F600                # HM_LIM on an L pass that shows midpoints, else 0
+MSTEP = MARM + 8               # match: 1 on L passes, 0 on S passes (per-pass counters after the logic)
+HGATE = SAVE                   # MARM while the pitch view draws, 0 outside
+HM_LIM = 0x18000               # moves of 24+ px in 1/60 s (repositioning, cuts, another object's element): no midpoint
 if INTERP120 and LIVE60:
-    assert not MATCH60, "SAVE is the INTERP120 match restore list"
-    HOOKS["RESTM"] = (None, None, None, f"""
-        ldr ip, =0x{SAVE:X}
-        ldr r2, [ip]
-        cmp r2, #0
-        bxeq lr
-        mov r1, #0
-        str r1, [ip], #4
-    1:  ldr r1, [ip], #4
-    2:  ldr r3, [ip], #4
-        str r3, [r2], #4
-        subs r1, r1, #1
-        bne 2b
-        ldr r2, [ip], #4
-        cmp r2, #0
-        bne 1b
-        bx lr
-        .ltorg""")
-    # r2 = live words, r3 = previous values, r1 = count, r0 = limit, ip = SAVE cursor (advanced): group header and
-    # true values saved, live = midpoint when |live - previous| < limit. Keeps r0, r4-r7.
-    HOOKS["MW"] = (None, None, None, """
-        push {r4, r5, r6}
-        str r2, [ip], #4
-        str r1, [ip], #4
-    1:  ldr r4, [r2]
-        str r4, [ip], #4
-        ldr r5, [r3], #4
-        sub r5, r4, r5
-        add r6, r5, r0
-        cmp r6, r0, lsl #1
-        sublo r4, r4, r5, asr #1
-        strlo r4, [r2]
-        add r2, r2, #4
-        subs r1, r1, #1
-        bne 1b
-        pop {r4, r5, r6}
-        bx lr""")
-    HOOKS["MMC"] = (None, None, None, f"""
-        ldr r2, =0x{CAM:X}
-        ldr r3, =0x{MPCAM:X}
-        mov r0, #64                     @ camera: whole pixels
-        mov r1, #2
-        bl @@MW@@
-        mov r1, #0
-        str r1, [ip]                    @ end of the list
-        pop {{r0, r5, r6, r7}}
+    assert not MATCH60, "SAVE is INTERP120's HGATE"
+    HOOKS["HPIT"] = (0xB7A034, 0xEBFEF8DF, "bl", f"""
+        push {{r4, lr}}
+        ldr r4, =0x{HGATE:X}
+        ldr ip, =0x{MARM:X}
+        ldr ip, [ip]
+        str ip, [r4]
+        bl 0xB383B8
+        mov ip, #0
+        str ip, [r4]
         pop {{r4, pc}}
         .ltorg""")
-    # players: 22 records of 0x28 per ring entry at mgr+0x1E6C (r5/r6 = new/previous ring index, r7 = mgr)
-    HOOKS["MMP"] = (None, None, None, """
-        add r4, r7, #0x1E00
-        add r4, r4, #0x6C
-        mov r1, #0x370
-        mla r5, r1, r5, r4
-        mla r6, r1, r6, r4
-        mov r4, #22
-    1:  mov r2, r5
-        mov r3, r6
-        mov r1, #3
-        bl @@MW@@                       @ x, y, height
-        add r5, r5, #0x28
-        add r6, r6, #0x28
-        subs r4, r4, #1
-        bne 1b
-        b @@MMC@@""")
-    HOOKS["MMB"] = (None, None, None, """
-        mov r1, #3
-        bl @@MW@@                       @ x, y, height
-        add r2, r2, #8
-        add r3, r3, #8
-        mov r1, #1
-        bl @@MW@@                       @ +0x14: height copy used by the sprites
-        b @@MMP@@""")
-    # ball: ring of 90 records of 0x2C at mgr+0xEF4 (r2 = mgr, r3 = new ring index; r0 = logic's result kept)
-    HOOKS["MMID"] = (None, None, None, f"""
-        push {{r0, r5, r6, r7}}
-        mov r7, r2
-        mov r5, r3
-        subs r6, r3, #1
-        addlt r6, r6, #90
-        add r4, r7, #0xE00
-        add r4, r4, #0xF4
-        mov r1, #0x2C
-        mla r2, r5, r1, r4
-        mla r3, r6, r1, r4
-        ldr ip, =0x{SAVE:X}
-        mov r0, #0x40000                @ a jump of 64+ px (repositioning): no midpoint
-        b @@MMB@@
+    # [ip] = r3, or the midpoint of [ip] and r3 when the gate is open and they differ by less than it; r3 = stored
+    HOOKS["HMID"] = (None, None, None, f"""
+        push {{r0, r1, r2}}
+        ldr r0, =0x{HGATE:X}
+        ldr r0, [r0]
+        ldr r1, [ip]
+        sub r1, r3, r1
+        add r2, r1, r0
+        cmp r2, r0, lsl #1
+        sublo r3, r3, r1, asr #1
+        str r3, [ip]
+        pop {{r0, r1, r2}}
+        bx lr
         .ltorg""")
+    for _n, _a, _o, _s, _off in (("HEX", 0xB70E0C, 0xED800A07, "s0", 0x1C), ("HEY", 0xB70E1C, 0xEDC00A08, "s1", 0x20),
+                                 ("HGX", 0xB7122C, 0xED800A02, "s0", 8), ("HGY", 0xB7123C, 0xEDC00A03, "s1", 0xC)):
+        HOOKS[_n] = (_a, _o, "bl", f"""
+        push {{lr}}
+        vmov r3, {_s}
+        add ip, r0, #0x{_off:X}
+        bl @@HMID@@
+        vmov {_s}, r3
+        pop {{pc}}""")
+    HOOKS["HBB"] = (0xAC11CC, 0xEB026386, "bl", """
+        cmp r1, #0
+        ble 0xB59FEC
+        push {r4, r5, r6, lr}
+        ldr r4, [r0, #0x20]
+        add r5, r1, r1, lsl #3
+        add r4, r4, r5, lsl #2
+        sub r4, r4, #0x24
+        ldr r5, [r4, #0xC]
+        ldr r6, [r4, #0x10]
+        bl 0xB59FEC
+        ldr r3, [r4, #0xC]
+        str r5, [r4, #0xC]
+        add ip, r4, #0xC
+        bl @@HMID@@
+        ldr r3, [r4, #0x10]
+        str r6, [r4, #0x10]
+        add ip, r4, #0x10
+        bl @@HMID@@
+        pop {r4, r5, r6, pc}""")
+    HOOKS["HMOD"] = (0xB58C34, 0xEB02E569, "bl", """
+        push {r3, lr}
+        add ip, r0, #0x54
+        mov r3, r1
+        bl @@HMID@@
+        add ip, ip, #4
+        mov r3, r2
+        bl @@HMID@@
+        add ip, ip, #4
+        pop {r3, lr}
+        b @@HMID@@""")
     # after the logic (r0 = its result, r4 = ring index before it, {{r4, lr}} pushed)
     HOOKS["MLOG2"] = (None, None, None, f"""
         ldr ip, =0x{FLAG:X}
@@ -504,15 +486,16 @@ if INTERP120 and LIVE60:
         ldr r3, [r2, #0xC1C]            @ newest ring entry
         cmp r1, #0
         cmpne r3, r4
-        popeq {{r4, pc}}
-        b @@MMID@@
+        ldrne r1, =0x{HM_LIM:X}
+        ldrne r2, =0x{MARM:X}
+        strne r1, [r2]
+        pop {{r4, pc}}
         .ltorg""")
     HOOKS["MLOGL"] = (None, None, None, f"""
         push {{r4, lr}}
-        ldr r2, =0x{CAM:X}
-        ldm r2, {{r2, r3}}
-        ldr ip, =0x{MPCAM:X}
-        stm ip, {{r2, r3}}
+        ldr ip, =0x{MARM:X}
+        mov r2, #0
+        str r2, [ip]
         mov r2, #1
         str r2, [ip, #8]                @ MSTEP 1
         ldr r4, =0x{MGR:X}
@@ -529,6 +512,7 @@ if INTERP120 and LIVE60:
         mov r0, #0
         str r0, [ip, #8]                @ DEC 0, result 0
         str r0, [ip, #0x{MSTEP - FLAG:X}]  @ MSTEP 0
+        str r0, [ip, #0x{MARM - FLAG:X}]
         bx lr
         .ltorg""")
     # Per-pass counters after the logic, in calls that also draw (so they run on S passes): the duel command
@@ -572,7 +556,9 @@ if INTERP120 and LIVE60:
 # the true state (S); t even after 2 halves (a pass that missed a VBlank): an update ran, the true state is shown. So a
 # late pass still shows the right moment, where the first version gave a double step and no midpoint (HALF off).
 #   D2+0 updates this pass (= engine delta), +4 t & 1, +8 tick of the last pass's VBlank, +0xC HALF (-1: midpoint on an
-#   L pass / draw only when delta is 0), +0x10 MASK, +0x14 OFS (virtual - real count), +0x18 updates counted
+#   L pass / draw only when delta is 0), +0x10 MASK, +0x14 OFS (virtual - real count), +0x18 updates counted,
+#   +0x1C passes in a row of 2 halves: after 30 of them (a 60 Hz display, or a device that cannot do 120) t is made even,
+#   or every picture could stay a midpoint; the update count does not change
 # Not fine (both countdowns out) or a 60 Hz display: updates = the real delta, HALF 0, as in the 60 fps build.
 # MASK (30 Hz steps of AFADE / VM30, `tst VBlank count, MASK`, step on zero): 1 where one count is one update; else 0 or
 # -1 from the updates counted, because the VBlank count's parity says nothing then.
@@ -601,6 +587,14 @@ D2T_B = """
         str r2, [ip]
         and r0, r0, #1
         str r0, [ip, #4]
+        cmp r1, #2
+        ldreq lr, [ip, #0x1C]
+        addeq lr, lr, #1
+        movne lr, #0
+        str lr, [ip, #0x1C]
+        cmp lr, #30                     @ half a second at 60 Hz: show true states
+        movhs r0, #0
+        strhs r0, [ip, #4]
         cmp r1, #1
         moveq r0, #1
         rsb r0, r0, #0
@@ -1760,7 +1754,7 @@ if INTERP120:
             "    half:\n", "    zero:\n        .word 0\n    half:\n")
         HOOKS["TDT"] = (_a, _o, _how, _src)
     # the caves above take the blocks the 60 fps caves need when placed first: place these last (in dependency order)
-    for _k in ["RESTM", "MW", "MMC", "MMP", "MMB", "MMID", "MLOG2", "MLOGL", "MLOGS", "MLOG", "BLINK", "RIPD", "RIPF"]:
+    for _k in ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MLOG2", "MLOGL", "MLOGS", "MLOG", "BLINK", "RIPD", "RIPF"]:
         if _k in HOOKS:
             HOOKS[_k] = HOOKS.pop(_k)
     for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "EYE", "D2E", "D2C", "D2B", "D2"]:
