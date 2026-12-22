@@ -65,7 +65,7 @@ HOOKS = {
         str r0, [ip]
         mov r0, #1
         bx lr
-    event3d:                            @ cave + 0x2C: EVENT3D (r1 = speed of anim entry 0, 0 until its anim is loaded)
+    event3d:                            @ cave + 0x2C: EVENT3D (r1 = speed of the camera anim, 0 = none plays)
         cmp r1, #0
         bxeq lr                         @ not playing yet: stay at 30, Z set = tick the clock
         ldr ip, =0x{FLAG:X}
@@ -88,8 +88,9 @@ REWRITES = {
     # IE1 match special-move 3D cutscenes: update method 0xB8E0A4 of iz1_CMainPlayScreenEvent3D (vtable
     # 0xC33E80, slot +0x1C). Its anim/camera/effect managers step by the engine delta, so the cutscene
     # plays at the original speed with delta 1. Its tail (0xB8E160-0xB8E1A8, with 2 nops) is rewritten
-    # in place: after the replay check, the cave EVENT3D (GATE + 0x2C) gets the speed of anim entry 0
-    # ([[[0x86098C0]+0xC]+0x10]+0x948, 0 until its anim resource is loaded and bound). Only then: FLAG alternates 2/3 (the gate takes 1
+    # in place: after the replay check, the cave EVENT3D (GATE + 0x2C) gets the speed of the cutscene camera's anim
+    # ([0x86099A0]: +0x1E4, 0 once +0x1EC = segment ended), as IE2's CAM3D: scenes with a camera and no character
+    # anim (the ball going in, the stadium flight) are at 60 too. (Until 2026-12-22: anim entry 0's speed.) Only then: FLAG alternates 2/3 (the gate takes 1
     # off per frame, so the value seen next update gives the parity) and the match clock tick 0xB37C80
     # (once per update) runs on every other update, so it ticks once per 2 VBlanks like the original.
     # Loading (anim entry states 1/2, then the anim resource itself, ~25 + ~12 updates) stays at 30: the
@@ -104,12 +105,12 @@ REWRITES = {
         bl 0xB6BE58                     @ replay running?
         cmp r0, #0
         bne 0xB8E1AC
-        ldr r1, [r5]                    @ r5 = 0x086098C0: event anim manager
-        ldr r1, [r1, #0xC]              @ anim entries (0x1C bytes each, +0xD state, +0x10 anim object)
-        cmp r1, #0
-        ldrne r1, [r1, #0x10]
-        cmpne r1, #0
-        ldrne r1, [r1, #0x948]          @ anim player (object + 0x910) speed: 0 until the anim is bound
+        ldr r1, [r4]                    @ r4 = 0x086099A0: cutscene camera manager (made at boot, never 0)
+        ldrb r2, [r1, #0x1EC]           @ its anim player (+0x1AC): this segment has ended
+        cmp r2, #0
+        ldreq r1, [r1, #0x1E4]          @ its speed, not 0 while a camera animation plays
+        movne r1, #0
+        nop
         bl {CAVE_EVENT3D}
         bne 0xB8E1AC                    @ skip the clock tick on this update
         ldr r0, [pc, #0x24]             @ =0x08615F64 (literal at 0xB8E1B8)
@@ -193,7 +194,11 @@ FINE120 = HZ120 and os.environ.get("IE_FINE120", "0") == "1"
 # Interpolated 120 (IE_INTERP120=1, needs IE_HZ120=1, replaces fine mode): the logic stays the 60 fps mod and the
 # pass in between only draws (see INTERP below). Uses the same D2 virtual count; MASK is 2 at 120 (see AFADE).
 INTERP120 = HZ120 and not FINE120 and os.environ.get("IE_INTERP120", "0") == "1"
+# M30 (INTERP120, matches): the match engine runs exactly as the original, one update of delta 2 per 1/30 s with the
+# original constants (no LIVE60 rescaling), and the passes in between only draw: see "M30" at D2T_M.
+M30 = INTERP120 and os.environ.get("IE_M30", "1") == "1"
 D2 = DIV + 0x20                # D2, carry, system tick of the last main-loop pass, HALF, MASK, OFS (virtual - real)
+M30N, KF = D2 + 0x20, D2 + 0x24       # M30: passes the mode still holds; part of the way this picture adds
 
 
 # INTERP (INTERP120): at 120 the D2 virtual count gives the engine delta 0, 1, 0, 1: on a delta-1 pass (L) the field
@@ -346,6 +351,7 @@ if INTERP120:
         str r0, [ip]
         bx lr
         .ltorg""")
+    TXTKEY, TXTTOUCH = 0x861C714, 0x861C738     # IE1's text window (0x8615F64 + 0x2848): +0x3F68, +0x3F8C
     # main loop input block (the MATCH60 site 0xC17E68, `cmp r4, #0`): Z clear = skip input. Skipped on S passes.
     HOOKS["INPUTI"] = (0xC17E68, 0xE3540000, "bl", f"""
         cmp r4, #0
@@ -357,7 +363,17 @@ if INTERP120:
         cmp r0, #0
         movne ip, #0
         cmp ip, #0
-        pop {{r0}}
+        beq 1f
+        @ S pass: the text window keeps its own copy of the keys pressed on the last update (0xAD0F4C: +0x3F68 pressed,
+        @ +0x3F6A repeat, +0x3F8C touched) and reads it on every pass: one press completed the text and closed it too
+        ldr ip, =0x{TXTKEY:X}
+        mov r0, #0
+        strh r0, [ip]
+        strh r0, [ip, #2]
+        ldr ip, =0x{TXTTOUCH:X}
+        str r0, [ip]
+        movs ip, #1                     @ Z clear = skip the input
+    1:  pop {{r0}}
         bx lr
         .ltorg""")
 
@@ -375,6 +391,21 @@ if INTERP120:
         cmp ip, #0
         bxne lr
         b 0xA8AAC0
+        .ltorg""")
+
+    # Field characters keep their size on screen: every pass scales each one by its depth from the camera (0xC14F2C ->
+    # 0xABA82C), rounded to 1/176. An S pass sees the camera the L picture was drawn with, half an update nearer than the
+    # 60 fps build's, so the rounding went up and down on every picture and the running characters looked double. Only
+    # updates set the size.
+    HOOKS["SIZE"] = (0xC15378, 0xEBFA952B, "bl", f"""
+        ldr ip, =0x{D2:X}
+        ldr r3, [ip]
+        ldr ip, [ip, #0xC]              @ HALF
+        cmp r3, #0
+        movne ip, #0
+        cmp ip, #0
+        bxne lr
+        b 0xABA82C
         .ltorg""")
 
     # The game draws the top screen twice, once per eye, also with the 3D slider at 0. At 120 the right eye is left out
@@ -466,7 +497,7 @@ if INTERP120:
 MARM = 0x42F600                # HM_LIM on an L pass that shows midpoints, else 0
 MSTEP = MARM + 8               # match: 1 on L passes, 0 on S passes (per-pass counters after the logic)
 HGATE = SAVE                   # MARM while the pitch view draws, 0 outside
-HM_LIM = 0x18000               # moves of 24+ px in 1/60 s (repositioning, cuts, another object's element): no midpoint
+HM_LIM = 0x20000 if M30 else 0x18000   # moves of 24+ px in 1/60 s (repositioning, cuts, another object's element): no midpoint
 if INTERP120 and LIVE60:
     assert not MATCH60, "SAVE is INTERP120's HGATE"
     HOOKS["HPIT"] = (0xB7A034, 0xEBFEF8DF, "bl", f"""
@@ -489,7 +520,13 @@ if INTERP120 and LIVE60:
         sub r1, r3, r1
         add r2, r1, r0
         cmp r2, r0, lsl #1
-        sublo r3, r3, r1, asr #1
+        """ + ("""sublo r3, r3, r1, asr #1""" if not M30 else f"""bhs 1f
+        ldr r0, =0x{KF:X}
+        ldr r0, [r0]
+        sub r3, r3, r1
+        mul r1, r0, r1
+        add r3, r3, r1, asr #12
+    1:""") + f"""
         str r3, [ip]
         pop {{r0, r1, r2}}
         bx lr
@@ -577,6 +614,69 @@ if INTERP120 and LIVE60:
         str r0, [ip, #0x{MARM - FLAG:X}]
         bx lr
         .ltorg""")
+    if M30:
+        # M30N (counted down by every pass) = 3 in live play and duels, 2 in the other states of the match process: those
+        # stay at 30 as in the 60 fps build, but when something else opens the gate there (a fade), their updates must
+        # not come at 60 either (seen: 2-3 updates 1/60 s apart after a duel).
+        HOOKS["MLOG2"] = (None, None, None, f"""
+        ldr ip, =0x{FLAG:X}
+        ldr r1, [ip]
+        cmp r1, #2                      @ live play or a duel (LIVE, DUEL)
+        movne r1, #2
+        strne r1, [ip, #0x{M30N - FLAG:X}]
+        popne {{r4, pc}}
+        ldr r1, [ip, #0x{D2 + 0xC - FLAG:X}]   @ HALF: 0 on the first such update (30 Hz until now)
+        ldr r2, =0x{MGR:X}
+        ldr r3, [r2, #0xC1C]            @ newest ring entry
+        cmp r1, #0
+        cmpne r3, r4
+        b @@MARK@@
+        .ltorg""")
+        # ne: show what is on the way (KF); then keep the mode and both fine countdowns up
+        HOOKS["MARK"] = (None, None, None, f"""
+        movne r1, #0x{HM_LIM:X}
+        moveq r1, #0
+        str r1, [ip, #0x{MARM - FLAG:X}]
+        mov r1, #4
+        str r1, [ip, #0x{FINE - FLAG:X}]
+        str r1, [ip, #0x{FINE + 8 - FLAG:X}]
+        mov r1, #3
+        str r1, [ip, #0x{M30N - FLAG:X}]
+        pop {{r4, pc}}""")
+        HOOKS["MLOGL"] = (None, None, None, f"""
+        push {{r4, lr}}
+        ldr ip, =0x{FLAG:X}
+        mov r2, #0
+        str r2, [ip, #0x{MARM - FLAG:X}]
+        ldr r4, [ip]
+        cmp r4, #2
+        moveq r4, #1
+        streq r4, [ip]                  @ only LIVE / DUEL make it 2 during the logic
+        mov r2, #1
+        str r2, [ip, #0x{MSTEP - FLAG:X}]  @ MSTEP 1
+        str r2, [ip, #8]                @ DEC 1
+        ldr r4, =0x{MGR:X}
+        ldr r4, [r4, #0xC1C]
+        bl 0xB7B3AC
+        b @@MLOG2@@
+        .ltorg""")
+        HOOKS["MLOGS"] = (None, None, None, f"""
+        push {{r4, lr}}
+        ldr ip, =0x{FLAG:X}
+        mov r0, #0                      @ result 0: no update
+        str r0, [ip, #8]                @ DEC 0
+        str r0, [ip, #0x{MSTEP - FLAG:X}]  @ MSTEP 0
+        ldr r1, [ip, #0x{M30N - FLAG:X}]
+        cmp r1, #2
+        movlt r1, #2
+        strlt r1, [ip, #0x{M30N - FLAG:X}]
+        poplt {{r4, pc}}
+        mov r1, #2
+        str r1, [ip]                    @ the gate stays open
+        ldr r1, [ip, #0x{KF - FLAG:X}]
+        cmp r1, #0                      @ ne
+        b @@MARK@@
+        .ltorg""")
     # Per-pass counters after the logic, in calls that also draw (so they run on S passes): the duel command
     # blink in 0xB7B0E8 ([0x0860AE28+8] += 1, an effect 0xAC2C14 every 16) is skipped on S (BLINK, on the nop at
     # 0xB7B138, Z set = skip); the touch ripples in 0xB7BD30 (4 entries at proc+0xA4: delay +0xC, frame +0xE) step
@@ -662,6 +762,46 @@ D2T_B = """
         rsb r0, r0, #0
         str r0, [ip, #0xC]              @ HALF
         b @@D2E@@"""
+# M30. While the match process runs live play or a duel (its hook MLOG keeps M30N up), t counts quarters of the original's
+# 1/30 s: an update (delta 2) runs when t passes a multiple of 4 and the picture is t/4 of the way to the new state, so
+# 1/4, 2/4, 3/4 and the state itself on a 120 Hz display (1/2 and itself at 60). KF = how much of what is left between the
+# last picture and the new state this picture adds (1/4096): the setters keep the last picture, nothing else is stored.
+if M30:
+    D2T_B = """
+        ldr lr, [ip, #0x20]
+        subs lr, lr, #1
+        strge lr, [ip, #0x20]
+        bge @@D2M@@
+        and r2, r2, #1""" + D2T_B
+    HOOKS["D2N"] = (None, None, None, """
+        ands r0, r0, #3
+        str r0, [ip, #4]
+        moveq r1, #0x1000               @ t = 4: the new state itself
+        beq 1f
+        cmp r2, #0
+        lslne r1, r0, #10               @ an update ran: t/4 of the way from the old state
+        bne 1f
+        cmp lr, #1                      @ else h of the 4 - t quarters that were left
+        ldreq r0, =0x556
+        movne r0, #0x800
+        mul r1, r0, r1
+    1:  str r1, [ip, #0x24]
+        mvn r0, #0
+        str r0, [ip, #0xC]              @ HALF
+        mov r0, #0
+        b @@D2E@@
+        .ltorg""")
+    HOOKS["D2M"] = (None, None, None, """
+        ldr lr, [ip, #4]
+        and lr, lr, #3
+        add r0, lr, r1                  @ t now
+        add r2, r0, #3
+        lsr r2, r2, #2
+        cmp lr, #0
+        subne r2, r2, #1                @ updates
+        lsl r2, r2, #1
+        str r2, [ip]
+        b @@D2N@@""")
 D2T_C = """
         ldr r1, [ip, #0x18]
         add r1, r1, r2
@@ -1225,6 +1365,26 @@ if LIVE_STEP2:
         0xC1978C: (0xE08002C2, 0xE0800342),  # ball spin angle += speed>>5 per update -> >>6
         0xAA1E8C: (0xE351001E, 0xE351003D),  # mgr+0x15594 AI cycle of 31 updates -> 62
     })
+if M30 and LIVE60:
+    # original logic: of LIVE60 only the marks stay (this update was live play or a duel: FLAG 2) and the banner layer
+    # (R_B4DD38), which the match process also calls on draw-only passes: DEC is 1 on updates, 0 on those.
+    for _n in ["DEC", "TAIL", "THINK", *DEC_SITES]:
+        del LIVE_HOOKS[_n]
+    LIVE_ENTRIES, LIVE_WORDS = {}, {}
+    LIVE_HOOKS["LIVE"] = (0xB7BB24, 0xE320F000, "bl", f"""
+        ldr ip, =0x{FLAG:X}
+        mov r0, #2
+        str r0, [ip]
+        bx lr
+        .ltorg""")
+    if DUEL60:
+        LIVE_HOOKS["DUEL"] = (0xB7B4D4, 0xE5D4000D, "bl", f"""
+        ldr ip, =0x{FLAG:X}
+        mov r0, #2
+        str r0, [ip]
+        ldrb r0, [r4, #0xD]
+        bx lr
+        .ltorg""")
 if LIVE60:
     assert not MATCH60, "IE_MATCH60 and IE_LIVE60 both hook 0xB7BB24"
     HOOKS.update(LIVE_HOOKS)
@@ -1816,11 +1976,12 @@ if INTERP120:
             "    half:\n", "    zero:\n        .word 0\n    half:\n")
         HOOKS["TDT"] = (_a, _o, _how, _src)
     # the caves above take the blocks the 60 fps caves need when placed first: place these last (in dependency order)
-    for _k in ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MLOG2", "MLOGL", "MLOGS", "MLOG", "BLINK", "RIPD", "RIPF"]:
+    for _k in ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "MLOG", "BLINK", "RIPD", "RIPF"]:
         if _k in HOOKS:
             HOOKS[_k] = HOOKS.pop(_k)
-    for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "EYE", "ANIM2", "ANIM", "EV120B", "EV120", "D2E", "D2C", "D2B", "D2"]:
-        HOOKS[_k] = HOOKS.pop(_k)
+    for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "SIZE", "EYE", "ANIM2", "ANIM", "EV120B", "EV120", "D2E", "D2N", "D2M", "D2C", "D2B", "D2"]:
+        if _k in HOOKS:
+            HOOKS[_k] = HOOKS.pop(_k)
 
 OPS = {"bl": 0xEB000000, "b": 0xEA000000}
 OPS.update({"bl" + c: (i << 28) | 0x0B000000 for i, c in enumerate("eq ne cs cc mi pl vs vc hi ls ge lt gt le".split())})

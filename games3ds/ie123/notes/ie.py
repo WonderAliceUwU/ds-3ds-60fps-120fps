@@ -29,3 +29,13 @@ def screens(emu):
     """(top, bottom) raw bytes of the current frame (default layout: 400x240 over 320x240)."""
     data, w, h, pitch = emu.fb
     return data[:pitch * (h // 2)], data[pitch * (h // 2):]
+
+
+DRAWS = {0x195508: 0xF022E, 0x2815F4: 0xF022E, 0x2872D0: 0xF022E, 0x202974: 0xF022F}   # code.bin: PICA "draw" headers
+
+
+def nodraw(emu, on=True):
+    """Turn the game's draw commands into writes to an unused GPU register: black pictures, 2-5x faster, and the game's
+    memory stays identical (checked over 600 VBlanks of match). Put them back (on=False) before saving a state."""
+    for a, w in DRAWS.items():
+        emu.write(a, 0x222 if on else w, 4)

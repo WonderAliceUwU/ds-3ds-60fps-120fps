@@ -168,6 +168,32 @@ def ideal(tag, frm=0, show=12):
         print(f"  {n}: {tot} moving pictures, {k} off" + ("" if not k else ": " + " ".join(f"{f}{t}:{e}/{st}" for f, t, e, st in w[:show])))
 
 
+def quarters(tag, show=10):
+    """Matches with the original's logic (M30: an update of delta 2 every 4 pictures): the pictures between two states
+    must be 1/4, 2/4 and 3/4 of the way. Prints, per object, the updates it moved in and the pictures off that line."""
+    b = np.load(os.path.join(DIR, f"even_{tag}_2.npz"))
+    nb, db = b["nodes"], b["meta"][:, 0]
+    up = [f for f in range(1, len(db)) if db[f]]
+    print("-- pictures per update: " + " ".join(f"{k}:{(np.diff(up) == k).sum()}" for k in sorted(set(np.diff(up)))))
+    tot = {}
+    for f, g in zip(up, up[1:]):
+        if g - f != 4:
+            continue
+        rows = [{r[0]: r[1:] for r in nb[j] if r[0]} for j in range(f - 1, g)]
+        for n in rows[0]:
+            if not all(n in r for r in rows):
+                continue
+            p, c = rows[0][n], rows[4][n]
+            step = int(np.abs(c - p).max())
+            e = [int(np.abs(rows[i][n] - (p + (c - p) * i // 4)).max()) for i in (1, 2, 3)]
+            if step or max(e):
+                t = tot.setdefault(n, [0, []])
+                t[0] += 1
+                t[1] += [(f + i - 1, x, step) for i, x in zip((1, 2, 3), e) if x > max(16, step // 16)]
+    for n, (k, w) in tot.items():
+        print(f"  {n:08X}: {k} updates moving, {len(w)} pictures off " + " ".join(f"{f}:{x}/{s}" for f, x, s in w[:show]))
+
+
 def scroll(img):
     """Background shift (dx, dy) of each picture against the one before, by phase correlation without the middle."""
     g = img.astype(np.float32).mean(3)

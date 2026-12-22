@@ -17,11 +17,12 @@ import even120 as E  # noqa: E402
 CASES = {   # name: (state in out/ie123/hz120, game, bench save, script)
     "ie1": ("field_rf.st", "1", "modtest/save", "LEFT+B*60"),
     "ie2": ("field_m2boot.st", "2", "modtest/save_hz120", "LEFT+B*60"),
-    "live1": ("live_rf.st", "1", "modtest/save", "-*4,touch:120:60*4"),
-    "duel1": ("duel_rf.st", "1", "modtest/save", "-*60"),
+    "live1": ("zeus_play_rf.st", "1", "save", "-*4,touch:120:60*4"),     # from states/ with rfstate.py: the original game's memory
+    "duel1": ("duel1_rf.st", "1", "save", "-*60"),
+    "duel2": ("ie2_duel_rf.st", "2", "save_ie2_1212", "-*20,touch:50:220*6"),
     "story02": ("story02.st", "2", "modtest/save_n2", "-*10,A*3,-*30,A*3,-*60"),     # IE2 dialog outdoors (stock state)
     "story03": ("story03.st", "2", "modtest/save_n2", "-*10,A*3,-*30,A*3,-*60"),     # IE2 dialog in the caravan
-    "live2": ("live2_rf.st", "2", "modtest/save_ie2", "-*4,touch:120:60*4"),
+    "live2": ("live2_rf2.st", "2", "save_ie2_1212", "-*4,touch:120:60*4"),
 }
 
 
@@ -58,7 +59,7 @@ def main():
                 os.remove(link)
             os.link(os.path.join(E.DIR, f"even_{c}_ref_1.npz"), link)
             for rep in opt("--report", "pace").split(","):
-                {"pace": E.pace, "ideal": E.ideal, "new": E.news}[rep](f"{c}_{p}")
+                {"pace": E.pace, "ideal": E.ideal, "new": E.news, "quarters": E.quarters}[rep](f"{c}_{p}")
 
 
 if __name__ == "__main__":

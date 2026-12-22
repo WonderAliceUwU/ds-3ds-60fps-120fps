@@ -43,8 +43,11 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
-- **120 Hz taken up again (2026-12-22)**: opt-in build (`IE_HZ120=1 IE_INTERP120=1`), ready for a check on the Retroid;
-  the default 60 fps build is byte-identical. State, measurements and what is unverified: "120 Hz, second round".
+- **120 Hz taken up again (2026-12-22)**: opt-in build (`IE_HZ120=1 IE_INTERP120=1`), tried by the player on
+  the Retroid once (field at 120, but running characters looked double; IE1 goal shot at 30). Both fixed since, one press of A no longer
+  counts twice in dialogs, and matches now
+  run **the original's own logic** (see "120 Hz, third round"); that build has not been on the Retroid yet. The default 60 fps
+  build changed by 6 words (IE1 goal shot).
 - **Where it stands (2026-12-16)**: IE1 and IE2 at a real 60 fps at the original speed (field, story scenes,
   matches, duels, special moves, menus, title screens, game selector), with the Spanish v3.2 translation layered
   as a mod; pre-match/pre-duel dialogs still at 30; IE3 not started. Session log below, newest last.
@@ -1107,7 +1110,94 @@ User data on the Retroid:
   - Not covered (other renderers, TEXTW does not touch them): letter-spaced names in the pause/status menus ("Ma rk",
     "1 3 1 8 8 P") and the DUELO banner's player tags; the translation's -1 mode gaps. A session of its own.
 
+## 120 Hz, third round (2026-12-22, after the player's first try)
+Build as below (`IE_HZ120=1 IE_INTERP120=1 IE_MOD_OUT=mod120 build_mod.py`). Works on a 60 Hz screen too.
+
+**Matches: the original logic, drawn in between (M30)**. LIVE60 runs the match engine at 60 with halved steps. That is close, not
+equal: 42 IE1 matches of 20 s per build, same starts, random numbers and touches (`fidelity.py`), 60 build against the original:
+rivals 3.6 % slower (+-2.1), running 5 % less of the time, 13 % more random rolls (+-8), our side has the ball more often (4.2 against
+1.8 % of the time, +-2.1). All else within the noise. So the 60 build is a little easier, if anything.
+- The 120 build therefore no longer uses it. In live play and duels one update of delta 2 runs per 1/30 s with the original constants, and
+  the passes in between only draw: 1/4, 2/4, 3/4 of the way and the state itself (1/2 and itself on a 60 Hz screen). D2N/D2M place
+  the passes in quarters, KF is the part of what is left that a picture adds, HMID and the H* hooks apply it. Other match
+  states keep the 30 Hz pace.
+- The picture reaches each state up to 25 ms later than the original shows it (first quarter at once, all of it 3 pictures later).
+- Proof, update by update (`exact30.py`: players, ball, random numbers, clock, stamina, phase) and word by word (`memdiff.py`):
+  see "Measured" here.
+- Effects that step in the logic (sprite frames, duel prompts and gauges, clock) are at the original's 30.
+- **Do not load an emulator state made inside a match with an older build**: LIVE60 halves two step sizes in memory and M30 never
+  puts them back (players would move at half speed until the match ends). In-game saves are fine.
+
+**Double characters when running**: every pass scales each field character by its depth from the camera, rounded to 1/176. The draw-only
+pass saw the camera of another instant, so sprite and shadow changed size on every picture (about 1.2 pixels at x4.5). SIZE (IE1
+0xC15378, IE2 0xBF00BC) keeps the size on those passes. Swings (moved and came back in the next picture) over 110 pictures, before ->
+after, `spr120.py`: IE1 down 382 -> 4, down-left 298 -> 2, down-right 281 -> 7, up-right 62 -> 14; IE2 up 917 -> 5, down 558 -> 6,
+up-right 158 -> 7, down-right 60 -> 4. Left, right and straight up in IE1 had none. Up-left keeps 32 (IE1) and 85 (IE2), as at 60.
+
+**IE1 goal shot**: EVENT3D asked for the speed of animation entry 0; the shot plays another entry. It now asks the cutscene camera's
+animation, as IE2 does. In the 60 build too, 6 words: 00B8E16C E5941000, 00B8E170 E5D121EC, 00B8E174 E3520000, 00B8E178 059111E4,
+00B8E17C 13A01000, 00B8E180 E320F000. New top pictures per 20/60 s in the shot: original 10, old 60 build 10, new 60 build 20,
+120 build 39-40.
+
+**What runs at what**, per game, new pictures a second:
+| | 60 build | 120 build |
+|---|---|---|
+| Field: camera, player, followers, others | 60 | 120 (IE1, IE2) |
+| Live play: players, ball, pitch, camera | 60, logic close to the original | 120, original logic (IE1, IE2) |
+| Special moves, ball going in, GOAL lettering | 60 | 120 (IE1, IE2) |
+| Pre-match stadium flight | 60 | 120 (IE2; IE1 not measured) |
+| Celebration after a goal | 60 | 2D parts 30, as the original |
+| Duel prompt, gauges, numbers | 60 | 30, as the original |
+| Pause menu and its screens, titles, selector, fades, dialog text | 60 | 60 |
+| Sprite frames (legs, faces) | the original's rate | the original's rate |
+| Kick-off and other match phases outside play, pre-match and pre-duel dialogs, loads | 30 | 30 |
+| Story 3D scenes | 60 (IE2 checked) | 60 or 120 by scene; IE1 not measured |
+
+**Measured** (bench, nothing on the Retroid):
+- `exact30.py`, 120 build against the original, every update equal: IE1 play from 5 seeds, one duel, one knock-out start; IE2
+  knock-out start 3 seeds; also at 60 Hz (4 runs). Four more runs are equal through play and duels and part only in a 3D scene (state 0xD):
+  match clock +-1-2 ticks, or in IE2 extra random rolls made by scene effects, with the players standing.
+- `memdiff.py` at the same match clock: 1 of 65 536 IE1 words differs (the engine delta), 11 of 89 088 in IE2 (delta and drawing).
+- Pictures between updates are exactly at 1/4, 2/4 and 3/4; jumps are shown at once.
+- Goal shot 38-40 new top pictures per 20/60 s; IE2 goal lettering 40; special move camera 53.5/54.5 VBlanks a segment (original 54/54).
+- Cold boots at 60 Hz: all words present (IE1 11 114, IE2 11 258), an encounter reached and played in both.
+  With the A-press fix (IE1 11 168, IE2 11 317 words, all present) booted again up to the field.
+- Long play at 120 after a cold boot, 30 s with touches: IE1 4 live phases, 2 duels, 4 scenes; IE2 4 live phases, 4 duels, 3 scenes. After
+  loading a state run one VBlank before `nodraw`, or the core may say "unmapped guest address".
+
+**One press of A counted twice in dialogs (120 only, IE1 and IE2)**: the text window keeps its own copy of the keys pressed on the last
+input read (IE1 0xAD0F4C: window 0x86187AC +0x3F68 pressed, +0x3F6A repeat, +0x3F8C touched; IE2 0xA3A554: 0x8575DF0 +0x3F6E, +0x3F70,
++0x3F94) and looks at it on every pass (IE1 0xB45D50). A draw-only pass reads no input, so the old press was still there: a press
+while the text was being written completed it and closed it 1/120 s later. INPUTI now clears those words on draw-only passes.
+Measured with `press.py`: a press every 40/60 s, new boxes opened at (1/60 s after the first press):
+| | IE1 | IE2 |
+|---|---|---|
+| original | 5, 85, 165 | 5, 85 |
+| 60 build | 3, 83, 163 | 3, 83 |
+| 120 before | 2, **42.5**, 82.5 | 1.5, **42**, 82 |
+| 120 now | 2, 82, 162 | 1.5, 81.5 |
+Same for presses of 33, 83 and 200 ms starting at each 1/120 s of a 1/30 s step, and for touch (the original loses touches of
+33 ms; both builds take them). The text comes out at the same speed in all three. Duel command by touch: 66 ms taps
+answer after 5.5-6 (original and 60 build 7-8), 33 ms taps count at every phase (lost in the other two), 16 ms never do. The pause menu has no draw-only passes (delta 1 on each):
+cursor, key repeat and A move it as in the original.
+
+**The 60 build's match difference (open: the player decides)**. The 120 build's files also run on a 60 Hz screen. There its matches
+are the original's update by update, and the field is the 60 build's picture by picture (IE1 and IE2, 80 pictures of running with
+turns: camera, characters and bottom screen 0 off; an IE2 dialog is within 1/60 s). So those files fix the 60 build with no new
+code. The default was left as it is because the change costs something: duel prompt, gauges and celebration step at 30 there (60 in
+the default), and the default was already confirmed on the device. To switch: make `IE_HZ120=1 IE_INTERP120=1` the default.
+IE2's 60 build was not compared over many matches.
+
+**Tools**: `exact30.py` (is the logic the original's, update by update), `memdiff.py` (every data word at the same match clock), `fidelity.py`
+(averages over many matches), `press.py` (answers per press), `spr120.py` (sub-pixel swings of field characters), `ab120.py ... --report quarters`, `ie.nodraw` (no
+drawing, 2-5x faster).
+**Lessons**: the bench draws at x1, so a swing of a quarter of a DS pixel is invisible there and plain on the device: log the
+matrices. Interpolating the original logic beats rescaling it: it can be proved equal, a rescaled one only looks close. Equal
+A pass that skips the input must also hide the last input: screens copy it. Equal
+positions are not enough: IE2's per-player countdowns ran 4 times too fast for 50 updates before anything moved differently.
+
 ## 120 Hz, second round (2026-12-22)
+(Matches were changed again afterwards: third round.)
 Build: `IE_HZ120=1 IE_INTERP120=1 IE_MOD_OUT=mod120 build_mod.py`. Logic at 60, a draw-only pass in between (S), and the
 update passes (L) show the state half an update back. IE1 and IE2 share the sources (`patch60.py`, ported by `ie2_match.py`).
 
