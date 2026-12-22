@@ -1,6 +1,7 @@
 # Pokemon Platinum at 60 fps
 
-Internal ROM name `POKEMON PL`, game ID `CPUE D074D1B3`. Codes in `codes.txt`, tests in `tests/`.
+Internal ROM name `POKEMON PL`, game ID `CPUE D074D1B3`. Codes in `codes.txt` (generated: edit `caves/*.s` and
+`notes/build_codes.py`, then `build_codes.py 2`), tests in `tests/`.
 Source-level names come from the pret decompilation (github.com/pret/pokeplatinum, `src/main.c`,
 `src/system.c`), which matches this ROM (US, CPUE) byte for byte.
 
@@ -89,6 +90,19 @@ Source-level names come from the pret decompilation (github.com/pret/pokeplatinu
   states come from a new game in `play.py games/plat --travel` (F12 travel = 2x speed; undone on save).
 - External projects compared below: ssrecomp is renderer interpolation; the cybervisi0n PC port is real
   60 fps logic with ~10 rescales, and its list of rescales was the starting map for this game.
+
+- **One source, two rates** (2026-12-21): `notes/build_codes.py F` builds this patch (F = 2) and the 120 fps one
+  for WideMelon 120 (F = 4, `games/plat120/`). Found while comparing them with the original in real time
+  (`games/plat120/notes/host_scenes.py`), **not fixed here**, F = 4 already has the fix for each:
+  - Steps made by the game in events (into and out of a door) take twice as long: 0.50 s instead of 0.23. The walk
+    patch is unconditional and events run at 30. Fix: `caves/field120.s`, walk (site 0x020659D2).
+  - Still 2x at 60: NPC waits (they wander twice as often, twice the random rolls), ledge jumps, the map name
+    banner, fades in the free overworld. Fix: `caves/field120.s` and `caves/throttle120.s`.
+  - **The bicycle runs up to twice as fast at 60** (7 tiles ahead after 1 s, and it can end elsewhere), mud slopes
+    behave differently, and a trainer who sees the player walks at half speed. Fix: `caves/field120.s` (uneven walks,
+    walk), `caves/cross120.s`.
+  - In WideMelon 120's core walking and running stop within 0.05 s of the original, so the "1 extra half step per
+    tile" above may be DeSmuME missing steps. Not confirmed.
 
 ## States (clean savestates, saved with cheats OFF)
 | State | What it is |
@@ -187,9 +201,10 @@ More battle addresses (anim script, waits, fades, PokemonAnim): side-session not
 | 0x023DF0F4 | map prop toggle byte (not written by codes) | |
 | 0x023DFB60-0x023DFB7F | battle extra RLIST: sprite managers to redraw on odd steps (not written by codes) | |
 | 0x023DF400-0x023DF41F | battle extra variables: saved presses, snapshot of BFLAG/STEP at step start (not written by codes) | |
-| 0x023DF420-0x023DF937 | `caves/battle.s` (optional extra): fixed entry table 420-44C (444 sdraw, 448 sfree), call30, task, input, pdraw, msprite, WHITE list at the end | see build_battle.py |
+| 0x023DF420-0x023DF937 | `caves/battle.s` (optional extra): fixed entry table 420-44C (444 sdraw, 448 sfree), call30, task, input, pdraw, msprite, WHITE list at the end | see build_codes.py |
 | 0x023DFB00-0x023DFB47 | sprite interpolation variables (not written by codes) | |
 | 0x023DFC00 | overlay patch table of the battle extra (linked from overlay.s, empty for now) | |
+The 120 fps codes use other files at some of these addresses (`games/plat120/GAME.md`).
 Free: the unallocated top of the ARM9 MAIN arena, 0x023B0ECC-0x023E0000 (arena table at 0x023FFDA0, lo/hi),
 zero in states 1, 2, 4 and through a whole battle (`notes/free_ram.py`). **Not** 0x023F8A00-0x023FEFFF:
 it is zero in DeSmuME but belongs to the ARM7 (MAIN_SUBPRIV arena).

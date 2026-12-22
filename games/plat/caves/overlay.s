@@ -1,5 +1,5 @@
 @ Pokemon Platinum (US), 60 fps: patches inside overlay 5 (field map), applied by the gate every step.
-@ Assemble:  tools/asm.py asm 023DF100 -f games/plat/caves/overlay.s   
+@ Built at 0x023DF100 by notes/build_codes.py, which defines F (steps per original step) and SH = log2(F).
 @ AR codes cannot patch overlay code safely (other overlays load at the same addresses), so gate.s
 @ ends with `b ovpatch`: each table entry is patched only while the word at its address is either its
 @ original or its patched value (= overlay 5 is loaded there). Flag-dependent entries are switched back
@@ -16,8 +16,8 @@ tex:
     ldr   r12, litFlag
     ldrb  r12, [r12]
     cmp   r12, #0
-    movne r1, r1, lsl #1
-    orrne r1, r1, #1
+    movne r1, r1, lsl #SH
+    orrne r1, r1, #F-1
     ldrh  r0, [r5, #0x16]
     bx    lr
 
@@ -63,8 +63,8 @@ table:
     .word 0x021D5E0C, 0x7C411808, 0xF2091808, 0
     .word 0x021D5E10, 0x42818AE8, 0x4281E978, 0
     @ ov5_021F17B8 scale-pulse effects: per-step rate movs r0,#0x40 -> #0x20 at 60
-    .word 0x021F18A0, 0x63602040, 0x63602020, 1
-    .word 0x021F1C18, 0x64E02040, 0x64E02020, 1
+    .word 0x021F18A0, 0x63602040, 0x63602000 + 0x40/F, 1
+    .word 0x021F1C18, 0x64E02040, 0x64E02000 + 0x40/F, 1
     @ link to the map prop table (caves/mapprop.s, 0x023DF380), which links on to the optional extra
-    @ "Battles at 60" table at 0x023DFC00 (caves/battle.s, zero when it is off)
+    @ "Battles at 60" table at 0x023DFC00 (caves/battle.s, zero when it is off, caves/table120.s at F = 4)
     .word 1, 0x023DF380, 0, 0

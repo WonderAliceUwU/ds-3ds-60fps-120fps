@@ -1,5 +1,5 @@
 @ Pokemon Platinum (US), 60 fps: map prop animations (src/overlay005/map_prop_animation.c) at the original speed.
-@ Assemble:  tools/asm.py asm 023DF340 -f games/plat/caves/mapprop.s
+@ Built at 0x023DF340 by notes/build_codes.py, which defines F (steps per original step) and SH = log2(F).
 @ The field map advances every looping prop animation by one whole frame per step
 @ (ov5_021D3F10 MapPropAnimationManager update -> ov5_021D3EBC AdvanceFrame, frame += FX32_ONE), so at 60
 @ the lake water of Lake Verity (and doors, etc.) ran at twice the speed. A half frame would count the last
@@ -13,10 +13,17 @@ mapprop:
     cmp   r1, #0
     beq   1f
     ldrb  r1, [r12, #4]
+.if F == 2
     eor   r1, r1, #1
     strb  r1, [r12, #4]
     cmp   r1, #0
     bxeq  lr
+.else
+    add   r1, r1, #1            @ one step in F
+    ands  r1, r1, #F-1
+    strb  r1, [r12, #4]
+    bxne  lr
+.endif
 1:  ldr   r12, litMP
     bx    r12
 litFlag2: .word 0x023DF0F0
@@ -36,7 +43,7 @@ spot:
     ldr   r12, litFlag3
     ldrb  r12, [r12]
     cmp   r12, #0
-    movne r1, r1, lsl #1
+    movne r1, r1, lsl #SH
     strh  r1, [r0, #2]
     bx    lr
 litFlag3: .word 0x023DF0F0
