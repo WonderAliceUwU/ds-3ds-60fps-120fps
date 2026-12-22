@@ -196,7 +196,7 @@ Arena (0x023FFDA0): MAIN 0x023B47F0-0x023E0000, unused (zero in every state and 
 - [x] Gift-box cutscene (bedroom, game start): anim + camera track interpolation (2026-12-14)
 - [ ] Retroid check of the gift-box cutscene; card fade-in alpha / particles still 30 if it shows
 - [ ] Field codes enter the gift-box scene 1 frame late (resyncs): find why if it matters
-- [ ] Surf state and check
+- [x] Surf (2026-12-22, WideMelon 120's core, 60 and 120: `games/black120/GAME.md`; state made with `make_save.py`)
 - [ ] Castelia budget (cheaper draw?) once the Retroid says whether it falls back there too
 
 ## Lessons for this game

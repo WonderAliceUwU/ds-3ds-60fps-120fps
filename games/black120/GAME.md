@@ -10,6 +10,8 @@ White 2 uses the same source (`games/white2120/`).
   on the Retroid yet**: speed there and feel are unknown.
 - `codes.py export` has not been run (README table and `cheats/` pages are shared files): pending the merge.
 
+- 2026-12-22: second round: surfing, bridges, rain, more cities, saving, long session. No fault found, codes unchanged.
+
 ## How it works
 - The 60 fps code never scaled the game: the field's logic stays at 30 steps a second and the pictures in
   between are interpolated. So nothing here is divided by F: no speeds, timers, encounter rolls or NPC decisions.
@@ -81,6 +83,36 @@ Images/s is the average of the scene, pauses included; while moving without a pa
 - Without the register (DeSmuME): the 7 tests of `games/black/tests/` pass (`tests/` here are copies).
 - 0x023DE000-0x023DFFFF is zero without codes in the field, a city and a battle.
 
+## Measured, second round (2026-12-22)
+Places the test games had not reached are entered with `games/white2120/notes/make_save.py`: it edits a save
+(map, position), and the game itself loads it with CONTINUE. All the places in the table
+were reached that way.
+`host_scenes.py black surf skyarrow village tubeline rain driftveil nimbasa`; 120 Hz in 99-100 % of the frames.
+
+| Scene | Original images/s | 60 | 120 | 120, ARM9 x2 | Worst difference (tiles) 60 / 120 / x2 | Same picture 60, 120 |
+|---|---|---|---|---|---|---|
+| surf | 35 | 37 | 47 | 47 | 0.12 / 0.00 / 0.19 | 19 of 20, 38 of 40 |
+| skyarrow | 42 | 58 | 116 | 116 | 0.25 / 0.25 / 0.25 | 10 of 20, 10 of 40 |
+| village | 34 | 44 | 80 | 80 | 0.12 / 0.19 / 0.25 | 14 of 20, 23 of 40 |
+| tubeline | 44 | 54 | 104 | 104 | 0.06 / 0.09 / 0.12 | 10 of 20, 10 of 40 |
+| rain | 47 | 56 | 108 | 108 | 0.00 / 0.00 / 0.09 | 10 of 20, 10 of 40 |
+| driftveil | 30 | 52 | 100 | 100 | 0.12 / 0.25 / 0.25 | 10 of 20, 10 of 40 |
+| nimbasa | 41 | 54 | 105 | 106 | 0.12 / 0.25 / 0.56 | 10 of 20, 10 of 40 |
+
+- Nothing is skipped with the ARM9 at x2 either, so the extra draws have room to spare in the cities tried.
+- nimbasa, x2: a tile further at the end because of the test's keys, not of the codes. When a direction and B change
+  in the same frame, whether the first step still runs depends on that frame being odd or even, in the original too
+  (it alternates with the frame of the release: 0.11 s / 0.26 s for the first tile).
+- No main loop turn is lost after the first one (turn counter 0x020AA1A0: same total as the original).
+- Surf: the prompt, the cut-in, getting on and off match the original's times. The wild battle on the water starts at the
+  same step with the same Pokemon, battle overlay untouched, back in the field at 120.
+- Rain, standing still: every picture is one of the original's. On the water a few of the pictures in between are
+  new ones, since the Pokemon bobs up and down.
+- Saving at 120 Hz: both copies valid; the only different bytes are one second of play time and its checksums.
+- Long session: 7 min 20 s of walking, doors and menu in a city: same final position, 4 warps, no hang.
+
 ## Not checked
-- The Retroid. Surfing. Long sessions, saving with the codes on, wireless.
-- Other cutscenes with their own overlays: they stay at the game's own rate by design.
+- The Retroid. Wireless (nothing to connect to in the test program).
+- Sessions of hours.
+- Other cutscenes with their own overlays: they stay at the game's own rate by design. The ones late in the story need a
+  save just before them.
