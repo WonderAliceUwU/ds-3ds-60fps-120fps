@@ -37,6 +37,7 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 | Spider-Man - Web of Shadows (USA) | **95%**<br>[code](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29.md) · [.xml](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29.xml) | **85%**<br>[code](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29%20for%20WideMelon%20120.xml) | `CS5E 87DEB62E` |
 | Spider-Man 3 (USA) | **85%**<br>[code](cheats/Spider-Man%203%20%28USA%29.md) · [.xml](cheats/Spider-Man%203%20%28USA%29.xml) | **80%**<br>[code](cheats/Spider-Man%203%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%203%20%28USA%29%20for%20WideMelon%20120.xml) | `AQ3E C38FB991` |
 | Spider-Man Friend or Foe (Europe) | **75%**<br>[code](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29.md) · [.xml](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29.xml) | **70%**<br>[code](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29%20for%20WideMelon%20120.xml) | `YSFP 5C5398FC` |
+| Ultimate Spider-Man (USA) for WideMelon 120 | — | **70%**<br>[code](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.xml) | `AUSE 09CD33CA` |
 
 ### 3DS
 
