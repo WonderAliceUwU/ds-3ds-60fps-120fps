@@ -6,7 +6,7 @@ Game ID `ASCE 5DAD0049`. Target: WideMelon 120, whose display refreshes at 120 H
 ## Current status
 - 2026-12-23: acts and bosses of the eight zones draw up to 120 different pictures a second on both screens. Measured on the
   Mac in WideMelon 120's core only: **not tried on a device**.
-- **Use ARM9 x2 or more.** At x1 the DS has no time left for the picture in between in 8-99 % of the steps (zone 8's acts almost
+- **Use ARM9 x2 or more.** At x1 the DS has no time left for the picture in between in 6-99 % of the steps (zone 8's acts almost
   never get it); the game is still right, but it looks like 60 there.
 - The buttons answer sooner than in the original: see "Buttons".
 - The game itself is untouched: 60 steps a second, as the original.
