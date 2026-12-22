@@ -1,0 +1,9 @@
+{
+  "name": "Ultimate Spiderman",
+  "public_name": "Ultimate Spider-Man (USA) for WideMelon 120",
+  "rom": "roms/Ultimate Spiderman.nds",
+  "gameid": "AUSE 09CD33CA",
+  "folder": "120 FPS",
+  "status": "wip",
+  "blocks": true
+}
