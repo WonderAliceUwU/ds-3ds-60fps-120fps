@@ -16,6 +16,13 @@ the 60 fps codes, byte for byte the ones from before it existed (`build_codes.py
   - A jump that crosses a change of rate went on 4 times too slowly (stepping ashore after surfing: 1 s instead
     of 0.25, and 3 tiles behind). Same for uneven walks and walks on the spot (`caves/cross120.s`).
   - Large cities ran at half speed with the ARM9 at x2. Now they fall back to the original 30 (`caves/load120.s`).
+- 2026-12-22, third round (877 codes, 32 parts), with an advanced save (8 badges). Two more things were wrong:
+  - Special moves (walks and jumps along any axis in late places, a small hop, going up and down in the air) ran 4
+    times too fast (`caves/wall120.s`). Now all 156 movement actions last and end as in the original
+    (`notes/host_actions.py`).
+  - One image was lost at the end of every tile where the scene is heavy (5 % slower running in cities with that save,
+    even at ARM9 x4): the game reads the data of the same two items from the card, 5 KB, at every tile. They are
+    kept in RAM now (`caves/itemcache120.s`). Pastoria, Canalave and Oreburgh hold 120 at x2 too since then.
 - Battles, menus, dialogue, events, warps: original 30, at 60 Hz (measured 0 % of the time at 120 Hz there).
 - Without the emulator's register, or with the emulator set to 60 Hz, the game stays exactly like the original
   (same positions and same pixels after booting and walking with the codes on).
@@ -65,6 +72,19 @@ original at the same moment, in tiles (a walking step of the original is 0.12, a
 | falling ash, stairs | same tile | 1.37 / 1.40 / 1.41 | 0.19 / 0.14 | 60 / 60 / 120 |
 | fog | same tile | 2.02 / 2.04 / 2.04 | 0.12 / 0.06 | 42 / 60 / 120 |
 
+| slide on ice | same tile | 4.91 / 4.91 / 4.91 | 0.12 / 0.19 | 30 / 60 / 120 |
+| deep mud: sink, struggle, get out | same tile | 5.78 / 5.78 / 5.78 | 0.06 / 0.12 | 22 / 34 / 66 |
+| bicycle, jump off a ramp | same tile | 3.59 / 3.46 / 3.60 | **4.50** / 0.25 | 30 / 58 / 120 |
+| bicycle, narrow bridge | same tile | 4.15 / 3.99 / 4.14 | **2.50** / 0.38 | 32 / 60 / 120 |
+| very tall grass | same tile | 3.23 / 3.24 / 3.24 | 0.12 / 0.19 | 30 / 60 / 120 |
+| waterfall, up and down | same tile | 13.32 / 13.32 / 13.29 | 0.12 / 0.06 | 56 / 60 / 120 |
+| rock climb | same tile | 11.08 / 11.08 / 11.07 | **1.50** / 0.25 | 48 / 60 / 120 |
+| lifts (gym) | same tile | 2.32 / 2.34 / 2.34 | 0.06 / 0.03 | 30 / 60 / 120 |
+| moving gears (gym) | same tile | 2.71 / 2.71 / 2.71 | 1.00 / 1.00 (a height of 1, one step apart) | 32 / 60 / 120 |
+| button that moves the water (gym) | same tile | 0.84 / 0.84 / 0.84 | 0.06 / 0.09 | 32 / 52 / 92 |
+| arrow floor | still moving at the end | - | **9.06** / 0.12 | 32 / 60 / 120 |
+| Sunyshore | same tile | 4.31 / 4.33 / 4.30 | 0.25 / 0.31 | 30 / 60 / 120 |
+
 The bicycle's steps in the original are up to half a tile long, hence its larger gaps at 120. (Weather
 layers move in the middle of an image, which is probably why the original counts more than 30.)
 
@@ -85,12 +105,12 @@ blocks the way at a different moment):
 
 | City | ARM9 x4 | ARM9 x2 |
 |---|---|---|
-| Jubilife, Hearthome, Veilstone, Eterna | 120 | falls back to 30, original speed |
-| Pastoria, Canalave | 120 | 112 (about 7 % slow, no fallback) |
-| Oreburgh | 120 | 116 |
+| Jubilife, Hearthome, Veilstone, Sunyshore, Eterna | 120 | falls back to 30, original speed |
+| Pastoria, Canalave, Oreburgh | 120 | 120 |
 
 At x4 a city never fell back in these runs. The emulator's automatic speed is x4 at 120 Hz.
-In Sunyshore an event starts on arrival with this save and the player cannot walk: not measured.
+Jubilife, Hearthome, Veilstone and Sunyshore were run with the advanced save too, with the same result at both speeds.
+With the fallback, the tries at 120 can leave the player up to 3 tiles away from the original with the same keys.
 Characters who wander, 25 s in Oreburgh, Jubilife and Pastoria with the player still: 263 tiles walked in the
 original, 389 at 60, 264 at 120. Which way each one goes changes, so they may block the way at other moments.
 
@@ -102,11 +122,13 @@ Calculator used while walking: same. Stopwatch: stops at the same time
 within 1/100 s (while running, its display is up to 0.07 s ahead of the original's, as at 60).
 
 **Fast HP and EXP bars** with these codes, same hit: the bar takes 0.27 s in the original and at 120 without the
-extra, 0.13 s with it. EXP bar not measured.
+extra, 0.13 s with it. EXP bar, 58 pixels: 1.93 s in the original and at 120, two pixels a step instead of one with the extra.
 
 **Long sessions**: three runs of 10 minutes with random keys (walking, running, A, B, menu) at ARM9 x4, from
 Twinleaf, Jubilife (by bicycle, soon in a trainer battle and mostly there) and Veilstone: routes, a lake, buildings, menus and battles. No hang, the picture never stood
 still for more than 2 s. Not compared with the original.
+Three more of 8 minutes with the advanced save, from Hearthome, Victory Road and Sunyshore: buildings, a gym, menus and
+battles, no hang (4 s without a change once, indoors against a wall).
 
 Also checked, one-off:
 - Random rolls: 18 in 4.7 s of walking, as in the original (37 at 60). Wild encounter: at the same roll number
@@ -121,22 +143,28 @@ Also checked, one-off:
 - ARM9 speed in small places: x4 full rate, x2 about 110 images a second and the same timing. x1 is not enough.
 
 ## Scenes reached without a save
-The two battery files only reach the first routes. For the rest (`PLACES` in `notes/host_scenes.py`) the game enters a
+Two of the battery files only reach the first routes. For the rest (`PLACES` in `notes/host_scenes.py`) the game enters a
 house in Twinleaf and, while the screen is black, the door's destination is changed in RAM to any map and tile;
 gear, bicycle or surfing and the Poketch with all its apps are set the same way. The game loads the map itself, but
 the story flags, the party (one Pokemon) and the bag are those of the beginning. All scenes from "stairs" on, the
 trainer, the cities, the Poketch and the weather were reached this way.
 
+The scenes from "ice" on (`LATE`) and the names ending in 2 do the same from the advanced save, leaving Victory Road:
+real flags, party of 6 and bag, but the player is put there. The special moves were not seen in their own places: each
+action was written in the player's object.
+
 ## Not checked
 - On a device: everything (heat, 120 Hz screen, touch).
-- Late-game places with their own movement rules or views, and events of the story: they need a real save.
-- Sunyshore, and cities as they are later in the story: see above.
-- Ice floors, waterfalls, climbing, fishing, bicycle jumps, honey trees, the Underground, link play.
-- The EXP bar with the fast bars extra.
+- The late places that use the special moves, as the story shows them: the maps load, but their platforms only appear
+  during those events. Walking in one of them and the moves themselves were checked. It needs a save from that moment.
+- Events of the story other than those of the first routes.
+- Fishing, honey trees, Strength, Rock Smash, Fly, getting on the bicycle from the bag: not run.
+- The Underground and link play.
 
 ## Tests
 No `tests/*.json`: the bench (DeSmuME) has no 0x04FFFA80, so there the codes leave the game at 30.
-`notes/host_scenes.py` is the test: it needs the host build of WideMelon 120's core and two battery files.
+`notes/host_scenes.py` and `notes/host_actions.py` are the tests: they need the host build of WideMelon 120's core and
+the battery files.
 
 ## Code caves
 | Address | Source | Patched site |
@@ -145,6 +173,9 @@ No `tests/*.json`: the bench (DeSmuME) has no 0x04FFFA80, so there the codes lea
 | 0x023DF100, 0x023DF340 | `overlay.s`, `mapprop.s` (shared) | as at 60 |
 | 0x023DF260, 0x023DFC80 | `gate120.s`, `load120.s` | 0x02000DC4 |
 | 0x023DF6A0 | `cross120.s` | 0x02065C76, 0x02065EA0, 0x02065C98, 0x02066560 |
+| 0x023DFD60 | `wall120.s` | 0x020668EC, 0x02067068, 0x02066764, 0x02066368, 0x020663DC |
+| 0x023DFEA0 | `itemcache120.s` | 0x020069A8 |
+| 0x023DEE00-0x023DEF3F | cache of itemcache120.s (not written by the codes) | |
 | 0x023DF400 | `throttle120.s` | 0x0201CDFC, 0x0207154A, 0x02000D8C, 0x02000DFA, 0x02000DFE, 0x02000E0C |
 | 0x023DF800 | `field120.s` | 0x020659D2, 0x020662D2, 0x02064704, 0x020645F2, 0x02064A42, 0x02065E1C, 0x02065E30, 0x02065F18, 0x02066534, 0x02066574, 0x02020250, ov5 0x021F51F0, 0x021F634A |
 | 0x023DFB00-0x023DFB53 | variables of field120.s and throttle120.s (not written by the codes) | |

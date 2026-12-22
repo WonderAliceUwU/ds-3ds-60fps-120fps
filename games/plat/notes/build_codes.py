@@ -178,6 +178,16 @@ def sections_120(F):
          fmt(words(0x023DF6A0, "cross120.s", F)) + blx(0x02065C76, 0x023DF6AC, "InitWalkOnSpot")
          + entry(0x02065EA0, 0x023DF6A0, 3, "jump: one step") + entry(0x02065C98, 0x023DF6A4, 3, "walk on spot: one step")
          + entry(0x02066560, 0x023DF6A8, 3, "uneven walk: one step")),
+        ("""## Item data kept in RAM: the game reads two items from the card at the end of every tile (cave source:
+## caves/itemcache120.s).""",
+         fmt(words(0x023DFEA0, "itemcache120.s", F))
+         + ["020069A8 46C04778   # Thumb bx pc + nop, ARM ldr pc,[pc,#-4] -> 0x023DFEA0 (read one member of an archive)",
+            "020069AC E51FF004", "020069B0 023DFEA0"]),
+        ("""## Special walks and jumps along any axis, used in late places, a small hop, going up and down (cave source: caves/wall120.s).""",
+         fmt(words(0x023DFD60, "wall120.s", F))
+         + entry(0x020668EC, 0x023DFD60, 3, "special walk: one step") + entry(0x02067068, 0x023DFD64, 3, "special jump: one step")
+         + entry(0x02066764, 0x023DFD68, 3, "small hop: one step")
+         + blx(0x02066368, 0x023DFD6C, "going up: one step") + blx(0x020663DC, 0x023DFD6C, "going down: one step")),
         ("""## Animation clocks / F (cave sources: caves/anim.s, caves/anim3d.s).""",
          fmt(words(0x023DF060, "anim.s", F)) + blx(0x02021E2E, 0x023DF060, "Sprite_UpdateAnim")
          + blx(0x02021806, 0x023DF078, "billboard anim") + blx(0x020171CE, 0x023DF094, "Easy3DAnim_UpdateLooped")

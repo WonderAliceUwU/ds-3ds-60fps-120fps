@@ -3,8 +3,9 @@ original at 30, the 60 fps codes and the 120 fps codes.
 
     HOST=<host binary> ROM=<Platinum (USA) .nds> SAVES=<folder> .venv/bin/python games/plat120/notes/host_scenes.py [scene ...]
 
-SAVES holds twinleaf.sav (Twinleaf Town, free, running shoes) and lake.sav (Lake Verity, by the water and the
-tall grass), both raw 512 KB battery files. States are made from them with cheats off, in out/plat120/.
+SAVES holds twinleaf.sav (Twinleaf Town, free, running shoes), lake.sav (Lake Verity, by the water and the tall
+grass) and, only for the LATE scenes, badges8.sav (8 badges, saved in Victory Road two tiles to the right of its exit to
+the League): raw 512 KB battery files. States are made from them with cheats off, in out/plat120/.
 `moves <scene ...>` prints instead every stretch of movement of the player (or of the character NPC) with its times:
 for warps and events (MOVES), where positions jump.
   original  REFRESH=1 ARM9X=1, no codes
@@ -51,6 +52,19 @@ SCENES = {
     "sand": ("sand", 4, "0.2:80:1,1.4:12:1", "sandstorm"),
     "ash": ("ash", 4, "0.2:80:1,1.4:12:1", "falling ash"),
     "fog": ("fog", 4, "0.2:80:1,1.4:12:1", "fog"),
+    # LATE (made states of an advanced save)
+    "ice": ("ice", 7, "0.2:40:0.2,2:20:0.2,4:80:0.2", "slide on ice"),
+    "deep mud": ("deep mud", 8, "0.2:10:0.4," + ",".join(f"{1 + i * .3:.1f}:{(20, 10)[i % 2]}:0.1" for i in range(14)) + ",5.4:40:1,6.6:10:1", "deep mud: sink, struggle, get out"),
+    "ramp": ("ramp", 5, "0.2:10:2,3:20:1", "bicycle, fast gear, jump off a ramp"),
+    "narrow": ("narrow", 6, "0.2:40:2,3:80:2", "bicycle, over and under a narrow bridge"),
+    "tall grass": ("tall grass", 4, "0.2:40:0.8,1.2:22:1.2,2.6:80:0.6", "very tall grass, walking and running"),
+    "waterfall": ("waterfall", 14, "0.2:40:0.9," + ",".join(f"{2 + i * .8:.1f}:1:0.1" for i in range(5)) + ",10:80:2", "climb a waterfall and fall back down"),
+    "climb": ("climb", 14, "0.2:40:0.2," + ",".join(f"{1 + i * .8:.1f}:1:0.1" for i in range(5)) + ",10:40:1", "climb a rock wall"),
+    "lifts": ("lifts", 6, "0.2:40:1.25,1.7:20:0.45", "step on a lift and ride it"),
+    "gears": ("gears", 5, "0.2:20:1,1.4:80:0.6,2.2:12:0.6", "a hall with moving gears"),
+    "water gym": ("water gym", 7, "0.2:10:0.6", "press a floor button that moves the water"),
+    "slides": ("slides", 6, "0.2:10:1,2:40:0.5,3:20:0.8", "arrow floor that carries the player"),
+    "sunyshore": ("sunyshore2", 6, "0.2:40:0.3,0.8:12:0.88,2:42:1,3.4:22:0.8", "Sunyshore"),
 }
 # States nobody saved: the game itself loads the map (as if a door led there) at a tile we choose, with the
 # twinleaf save's flags. (map header, x, z, facing: 0 up 1 down 2 left 3 right, 0 on foot 1 bicycle 2 surfing, gear)
@@ -65,6 +79,15 @@ PLACES = {
     "oreburgh": (45, 285, 755, 0, 0, 0), "eterna": (65, 326, 532, 0, 0, 0),
     "ash": (403, 750, 300, 0, 0, 0), "fog": (363, 560, 531, 0, 0, 0),
     "trainer": (343, 172, 816, 0, 0, 0), "poketch": (343, 176, 803, 0, 0, 0),
+}
+# The same, with the flags, party and bag of an advanced save (badges8.sav: 8 badges, saved two tiles away from an exit).
+LATE = {
+    "sunyshore2": (150, 850, 770, 1, 0, 0), "jubilife2": (3, 160, 757, 0, 0, 0), "hearthome2": (86, 477, 700, 0, 0, 0),
+    "veilstone2": (132, 712, 605, 0, 0, 0),
+    "ice": (167, 19, 15, 0, 0, 0), "deep mud": (504, 54, 50, 0, 0, 0), "waterfall": (246, 24, 14, 0, 2, 0),
+    "climb": (244, 38, 37, 0, 0, 0), "ramp": (285, 6, 10, 3, 1, 1), "narrow": (383, 350, 409, 0, 1, 1),
+    "tall grass": (362, 564, 576, 0, 0, 0), "lifts": (35, 21, 19, 0, 0, 0), "gears": (155, 14, 16, 0, 0, 0),
+    "water gym": (122, 7, 24, 0, 0, 0), "slides": (205, 15, 22, 0, 0, 0),
 }
 POKETCH = [(0x0227F2D8, 0x01001903)] + [(0x0227F2DC + 4 * i, 0x01010101) for i in range(6)]  # on, with its 25 apps
 WARP, SHOES, AVATAR = 0x022BB8CC, 0x0227F484, 0x0227F488  # door destination being used, gear | shoes, on foot...
@@ -93,8 +116,11 @@ def host(secs, keys, *args, refresh="1", arm9x="1"):
 
 def place(name, path):
     """Enter a house in Twinleaf and change where the door leads while the screen is black."""
-    mapid, x, z, face, avatar, gear = PLACES[name]
-    pre, tmp = os.path.join(OUT, "door.mln"), path[:-4]
+    mapid, x, z, face, avatar, gear = (LATE.get(name) or PLACES[name])
+    late = name in LATE
+    pre, tmp = os.path.join(OUT, "exit.mln" if late else "door.mln"), path[:-4]
+    if late and not os.path.exists(pre):
+        host(0.89, "0.2:20:0.9", "--state-in", state("badges8"), "--state-out", pre)
     if not os.path.exists(pre):
         st, _, keys = ROUTES["house"]
         host(6.3, keys, "--state-in", state(st), "--state-out", pre)
@@ -116,13 +142,14 @@ def place(name, path):
 def state(name):
     path = os.path.join(OUT, name + ".mln")
     if not os.path.exists(path):
-        if name in PLACES:
+        if name in PLACES or name in LATE:
             place(name, path)
         elif name in ROUTES:
             st, secs, keys = ROUTES[name]
             host(secs, keys, "--state-in", state(st), "--state-out", path)
         else:
-            host(25, BOOT, "--save", os.path.join(SAVES, name + ".sav"), "--state-out", path)
+            boot = BOOT + ",19:2:0.1,21:2:0.1" if name == "badges8" else BOOT  # closes the journal
+            host(25, boot, "--save", os.path.join(SAVES, name + ".sav"), "--state-out", path)
     return path
 
 
