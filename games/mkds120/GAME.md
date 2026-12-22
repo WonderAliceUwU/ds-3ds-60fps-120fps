@@ -35,7 +35,7 @@ Time from a key press to the start of the first picture that shows it, 8 phases 
 - `caves/frame.s`, START runs at every turn of every scene's loop: a turn that did not reach RENDER goes back to 60 Hz.
 - `caves/interp.s`: before the half-way picture the drawn values of the camera, karts, course objects, items and particles
   are replaced by the average of the last two steps; after it they are put back. What moved more than CUT (64 units) on an
-  axis (respawn, camera cut) is drawn as it is. Angles are averaged the short way round.
+  axis (respawn) is drawn as it is; when the camera cuts, everything is. Angles are averaged the short way round.
 - Values that drawing itself advances (polygon ids, item box angle, a kart's flicker) are put back too, so they advance
   once per step.
 - Guard: the code sits behind overlay 1 (0x021D0600-0x021DA300). Nintendo WFC loads overlays 0 and 3 there; then the two
@@ -70,9 +70,13 @@ What is left is mostly the characters' poses, which change once a step as in the
 
 | What | Result |
 |---|---|
-| 32 courses, GP 50cc with 8 karts, 45 s each | equal, 2693 of 2693 steps on each |
-| Three 215 s races (player got lost, CPU karts raced) | equal, 12863 steps each |
-| Figure-8 (3 laps, won) and Baby Park (5 laps, 3rd), to the results | equal, 10470 steps; same laps, places and points |
+| 32 courses, GP 50cc with 8 karts, 45 s each (again with the fix) | equal, 2693 of 2693 steps on each |
+| 168 s races with the fix: Figure-8 100cc (player 2nd) and 150cc (8th), both to the results; Baby Park and Yoshi Falls 150cc; Figure-8 150cc with Bowser and 50cc with Toad | equal, 10051 steps each; at x2 every kart's position and the race status equal too |
+| Rivals' mean speed, Figure-8 (units a step, slowest to fastest of the seven) | 100cc 5.43-5.83, 150cc 6.75-7.16, the same in both versions; 59.83 steps a second in both |
+| ARM9 at x1 with 120 Hz, Figure-8 150cc, 60 s | same race (one step of 3590 not comparable: no sample outside the drawing); 13 of 1500 half-way pictures skipped in 25 s, 112 in Bowser Castle |
+| ARM9 at x4 and x2, Figure-8, Bowser, Waluigi, Rainbow Road, 25 s | none skipped (2 repeated pictures on Rainbow Road) |
+| Before the fix: three 215 s races (player got lost, CPU karts raced) | equal, 12863 steps each |
+| Before the fix: Figure-8 (3 laps, won) and Baby Park (5 laps, 3rd), to the results | equal, 10470 steps; same laps, places and points |
 | Time trial, 3 laps, new record | race status and camera equal; one word at the place of a fourth kart, which does not exist in this mode, differs |
 | Time trial against the ghost of that race; its replay | ghost equal; replay as the time trial |
 | VS, balloon battle, mission 1-1, 60 s each | equal |
@@ -84,12 +88,12 @@ What is left is mostly the characters' poses, which change once a step as in the
 | From power-on: menus, fly-over, race, pause, quit, menus | 60 Hz, 60, 120, 120, 60 |
 
 ## Not checked
-- Any real device, and how it feels.
+- The fix for the shake on a real device. (The first version was tried there.)
 - Wireless and Wi-Fi: they are meant to stay as the original, by a condition that was never run. The WFC guard was only tried
   by making its comparison fail.
-- Whole cups, the award ceremony, credits, 100cc/150cc/mirror, shine runners, the other battle stages, missions other
+- Whole cups, the award ceremony, credits, mirror (not unlocked in the save used), shine runners, the other battle stages, missions other
   than 1-1 (bosses included).
-- ARM9 at x1 with 120 Hz. Emulated ghost download, and other regions of the game.
+- Emulated ghost download, and other regions of the game.
 
 ## Memory map (USA)
 | Address | What it is |
@@ -120,4 +124,4 @@ What is left is mostly the characters' poses, which change once a step as in the
    4 pixels at 60 Hz in some places.
 5. A particle's memory is reused at once: average only when its age is exactly one more than last step.
 6. Check pictures, not only state: real ones must be the original's pixels, half-way ones must lie between their neighbours.
-7. `notes/scenes.py` makes the states (needs the core's test host in HOST).
+7. `notes/scenes.py` makes the states (needs the core's test host in HOST): course, class, character and kart.
