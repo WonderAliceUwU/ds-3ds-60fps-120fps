@@ -3,62 +3,47 @@
 Internal ROM name `SPIDERMAN3DS`, game ID `AQ3E C38FB991`. Codes in `codes.txt`, tests in `tests/`.
 
 ## Current status
-- **The game scales physics by the limiter interval itself** (getter 0x02048BA8, 142 callers). The 60 fps
-  code is `02134C70 00000001` (interval = 1 VBlank) instead of turning the limiter off. Run speed and
-  gravity are correct with no other change: `run_right` 3.3 %.
-- Variable-height jump fixed with a cave (first hold boost one substep too early at 60): `jump`,
-  `jump_mid`, `jump_hold`, `run_jump` all OK (<= 9 %).
-- Delivered to `master.xml` and uploaded to the Retroid (2026-12-09, with threat, mover and anim fixes). Not yet checked on the Retroid.
-- **Punches fixed** (cave `caves/gate30.s`, codes "Combat and touch at the original 30 Hz"): `punch` OK
-  (player 13.7 %, thug 9.9 %; the player's rest position after each of 3 punches is identical). The lunge
-  was not ended by a timer: it ends when the character push-apart 0x02087F98 fires (overlap), and that
-  check runs once per step, so at 30 the player penetrated one substep more. The touch gesture manager
-  also runs per step with per-sample thresholds (short swipes passed and slow ones failed at 60). Both
-  now run at 30 Hz during gameplay (details in Engine).
-- **Animations ran at 2x at 60 (fixed)**: the per-step animation update 0x0205BA94 adds 1 frame per
-  step, unscaled. Cave `caves/anim.s` (codes "Animations at the original speed") adds half a frame per
-  step at 60. Every state that ends on an animation event now lasts as at 30 (web-pull wind-up 479,
-  dodge follow-up 229, attack hit windows). This is visible everywhere: check it on the Retroid first.
-- **Game clock at 30 Hz** (cave `caves/clock.s`, codes "Game clock at 30 Hz"): 0x02137224 is a step clock
-  used as "now" for timestamp windows by 70+ functions. The wall double-tap Up jump (vertical walls only,
-  player state 453) needs the second tap within 7 clock ticks: at 60 that was 117 ms instead of 233 ms
-  (user report: hard to trigger). Now `wall_jump` OK and the accepted tap gap is 12 frames at 30 vs 13 at
-  60 (it was 3 at 60). No change in any other test.
-- **Hero animations look like 30 fps (not fixable cheaply)**: the player model uses baked, streamed poses
-  (layer vtable 0x02119814, update 0x0205B2E4; pose offset = (time >> 2) * frame size, 0x200-aligned via
-  0x02058634): one pose per 30-fps frame and no interpolation, so the original also shows 30 poses per
-  second. Thugs (vtable 0x021197B8, 0x0205AFAC -> ITCM sampler 0x01FF8B78) interpolate keyframes with
-  quarter-frame time and do show 60 poses per second. Smoothing the hero would mean blending two baked
-  frames per step (engine-level work).
-- **Mission threat meter fixed** (cave `caves/threat.s`, codes "Mission threat meter at the original
-  speed"): threat sources (update 0x020981D0) tick +5 every 31 steps with an unscaled countdown, so at 60
-  the first mission's meter filled in ~45 s instead of ~90 s. Now ticks only on even steps at 60: `threat`
-  OK (threat value identical every 6 s, 1000 = fail at the same real time).
-- **Mover fixed** (cave `caves/mover.s`, codes "Mover at 60", built by `notes/build_mover.py`): the
-  launched/pulled thug's whole arc (rise, apex slow motion, fall, bounce, slide) matches 30 fps.
-  `web_pull` OK (thug 10.7 %). `launch` and `web_retrieve`: thug OK (launch ex 2.1 % ey 8.1 %,
-  retrieve ex 1.4 % ey 6.2 %), but **px FAILS** in both (51.8 %): the player's lunge moves one 60-fps step
-  earlier relative to the game-time mapping (the attack starts on an odd step and the body integrates on
-  the next 60-fps step instead of the next 30-fps step: transient at the first lunge sample), and the
-  player gets one extra push-apart substep before the (animation-timed, now correct) hit, so it ends
-  116 units further back (launch 357 vs 473, retrieve 233 vs 301, about 2 px). Gate-parity variants were
-  measured and are worse (Lesson 14). The launch attack is random (Lesson 15): both tests now fix the
-  RNG seed with the new test option `"poke_on_exec"`.
-- **Combat still open**:
-  1. `dodge` FAILS (px 39.8 %, was 62.5 % before the animation fix). State 229 now lasts 4 steps as at 30.
-     Remaining: 480 ends 1 step early (10 vs 11) and 448 lasts 3.5 steps vs 2. Durations at 60:
-     176 from step 4.5 (orig 5), 480 10, 229 4, 448 3.5, 449 4. Next: what ends 448.
-  2. `punch` still OK but the thug knockback of punches 2 and 3 is now 80/228 units shorter (final ex
-     1844 vs 2072, 11 %; it was 2080 before the animation fix): hit windows moved to the right anim time
-     relative to the push-apart parity. Re-tune if it shows on the Retroid.
-  3. Player position after launch: see above (one push-apart substep).
-- State 6 only: at 60, touches in the first ~35 frames after loading are ignored (at 30 from frame 1),
-  so the tutorial text is not dismissed. Tests tap at step 20. Not investigated (maybe a load artifact).
+- **Codes are generated** (2026-12): `notes/build_codes.py 2` builds `codes.txt` (965 codes, 35 parts) from the
+  commented caves `caves/*.s` and its patch list; `notes/build_codes.py 4` builds the 120 fps version for
+  WideMelon 120 (`games/sm3120/`). Never edit `codes.txt` by hand. The first commit of the sources
+  generated the previous hand-made codes exactly; the changes below came after.
+- How it works: the limiter interval is 1 VBlank (`02134C70 00000001`) and the game scales its own physics by it
+  (getter 0x02048BA8, 142 calls, all classified: see `caves/interval.s`). `caves/rate.s` decides each step
+  how many game steps make an original one, n = 1 << SH (1 in cutscenes and menus, 2 at 60, 4 at 120). Every
+  other cave reads SH or the phase PH = G & (n - 1); PH 0 is the last of the n steps.
+- **Bugs of the previous 60 fps version fixed at every rate** (found while making the 120 one):
+  - enemy attack waits, cooldowns and hit stun lasted twice as long (durations divided by the interval but
+    compared with the 30 Hz game clock); the double-tap window was 16 steps instead of 8 (`div_clock`);
+  - some 40 counters of +-1 per step ran twice as fast (`caves/once.s`): object stun, health bars, mission
+    countdown seconds, blinking, meters, boss aim, web segments, messages, 2D sprite animation, interface fades,
+    camera shake, zoom ramp;
+  - play time, the mission time on screen and best times counted double (the real limit was right). A best time
+    saved with the previous version is twice what it should be;
+  - an enemy pushed on contact lost part of its first step (`push_start`, `caves/gate30.s`): from 15 start
+    distances, three punches moved the thug 2069 on average in the original, 1746 before, 1989 now (hero 1971 /
+    1553 / 2010);
+  - jump height with a held button (`caves/jump.s`).
+- Measured in `games/sm3120/GAME.md`: original / 60 / 120 in the same scenes, in six boss fights and in real time in
+  WideMelon 120's core. Not yet checked on the Retroid.
+- **Poses (`caves/pose.s`)**: the hero, the thugs and the bosses are baked models with one whole pose per original step,
+  so at 60 the body moved every step and the pose every 2nd (every 4th at 120): that was the jerky animation.
+  Position, camera and animation time advance evenly. The steps between two poses now blend them; the last of the n
+  steps shows the game's own pose, bit for bit, when the original does. Animation time and hit events are not touched.
+- **Found in the boss fights and fixed (both rates)**:
+  - thrown objects burst up to an original step too soon, short of the target, and what they leave (fire, blast)
+    pushed him to the other side (`throw_gate`, `caves/gate30.s`);
+  - the push of a hit on the ground was cut: 1726 units in the original, 1394 at 60, 970 at 120 (`caves/stagger.s`).
+    In one fight the hero then stopped where no enemy reaches him (150344-150492: the same dead zone exists in the
+    original) and was beaten in 4 of 10 fights instead of 10 of 10.
+- Test failures that remain (`tools/test.py`), all understood:
+  - `dodge` px: not a dodge error. State 229 lasts 4 steps and moves ~840 in all versions; the hero runs 1 to 1.5
+    steps more because RIGHT is still held when the (sooner) dodge ends.
+  - `launch`, `web_retrieve` px: the hero ends ~100 units (2 px) further back, one push-apart substep.
+- State 6 only: at 60, touches in the first ~35 frames after loading are ignored (at 30 from frame 1).
 - Tutorial thug is invulnerable; use the tutorial lessons (states 2, 6-9) for combat motion and timing,
   and the mission (state 5) for damage and enemy attacks.
 - Cutscenes: already 60 fps in the original (the game turns the limiter off: interval 0, enable 0) and
-  identical with the patch at the same real times (state 4). Nothing to fix.
-- Web-swing test still pending (see To do).
+  identical with the patch at the same real times (state 4).
 
 ## States (clean savestates, saved with cheats OFF)
 | State | What it is |
@@ -153,7 +138,7 @@ damping 0x0208A428 (-vx/2). Time-factor schedule (thug): launch state 0x26 runs 
 vy > -200 (0x02022D74, velocity based: scales by itself); apex hang 0x02022E88 sets f = 128 (state
 0x28), then 0x02022EB4 per step: countdown [obj+0x310] (from the attack data) and f -= 10 down to 0
 (f = 0 = frozen); when the countdown ends, fall 0x02023048 sets f = 256 (state 0x27).
-Fix (`caves/mover.s`, at 60 only): f/2 in the ramp and position step (F), requests x2 before gravity
+Fix (`caves/mover.s`; numbers for 60): f/2 in the ramp and position step (F), requests x2 before gravity
 (A: one-shots keep their full velocity change), friction and edge damping /2 (H: so they stay x1/2 per
 step), hang countdown + f ramp on even steps only (T), gravity term v + dv_g/2 in the y position step (Y:
 two semi-implicit Euler half steps give 2vh + 3ah^2 instead of 2vh + 4ah^2: the thug rose ~30 higher
@@ -187,7 +172,11 @@ random: 0x0207CC58 -> 0x0207D014 picks player state 83/84/85 = rand % 3 (seed 0 
 | 0x02134C74 | limiter enable (byte), 0 during boot, 1 in gameplay | boot hook, gameplay states |
 | 0x02133CB8 | global step counter (+1 per game step, BSS) | RAM diff: +10/20 frames at 30, +20 with limiter off |
 | 0x02134730 | player X (s32), also at 0x0225B570 (heap object). Running = 460/step | RAM diff while holding Right, state 1 |
-| 0x02134C70 | limiter interval; the 60 fps code sets it to 1 | static + substep loop |
+| 0x02134C70 | limiter interval; the code sets it to 1 | static + substep loop |
+| 0x02136FC0 | stat 0x18, mission time in steps; limit at 0x02136FB4 (stat 0x17); shown as steps / [world+0x20] (30) | 0x0204D52C, 0x020834B0 |
+| 0x02137164 | play time of the save, in steps | 0x0204D5A4 |
+| 0x021A2284 | world object: +0x18 elapsed steps, +0x1C countdown, +0x20 steps per second (30) | 0x0204D52C |
+| 0x02137244 | step counter of 2D sprite animation and script waits | 0x0209CEFC |
 | 0x0225B51C | player object (vtable 0x0211C08C). +0x54/+0x58 = X/Y, +0x134 anim counter (>>2), +0x2C4 jump boost limit, +0x320 boost duration (16), +0x324 boost per interval (48) | write hooks on X, vy |
 | 0x022D1674 | tutorial thug object (state 2), vtable 0x0210A2B0, same layout (+0x54/+0x58 X/Y, +0x134 counter) | RAM search near player |
 | 0x0225B574 | player Y (s32, up is negative). Physics body vy at 0x0226A588 | RAM diff |
@@ -209,7 +198,14 @@ random: 0x0207CC58 -> 0x0207D014 picks player state 83/84/85 = rand % 3 (seed 0 
 | 0x02137224 | game clock: +1 per step in the world update 0x0204D52C (r2 at 0x0204D54C); "now" for timestamp windows (70+ readers) | write hook |
 | 0x020CC620.. | player tuning table (e.g. 0x020CC640 = 7, wall double-tap window in clock ticks, read only by 0x02071980) | refs |
 | 0x02071980 / 0x02071B54 | player wall state 148 update (after the first Up tap) / start wall jump 453 | state write hook |
-| 0x0205B2E4 / 0x02058634 | player baked anim layer update / pose frame offset (time >> 2, no interpolation) | read hook on anim time |
+| 0x0205B2E4 / 0x02058634 | baked model layer update (hero, thugs, bosses; layer vtable 0x02119814) / pose offset in the file (time >> 2) * size, 0x200-aligned, read from the card one step ahead | read hook on anim time |
+| 0x020584E0 | applies a pose: r0 = model, r1 = matrices, r2 = pose, r3 = size (call 0x0205B4AC, r10 = layer) | exec hook |
+| 0x021197B8 / 0x01FF8B78 | layer vtable / ITCM sampler of keyframed models (background objects), which do interpolate | disassembly |
+| 0x02136EA0 | hero health (0 = defeated); stats block: +0xA8 threat, +0x120 mission time, +0x114 its limit | RAM diff in five fights |
+| 0x02137134 / 0x02137140 | stage group / mission to load; forced while a save loads they start any level (0x02137138, 0x0213713C = 0) | RAM, `notes/bosses.py` of sm3120 |
+| 0x020C9E04 | mission table, 0x38 per row, 53 rows | disassembly |
+| 0x02118448 | vtable of thrown objects; created by 0x020510F0; +0x54/+0x58 X/Y, +0x1E4 state, +0x1E8 life; contact check 0x02051A34 | RAM |
+| 0x02070004 / 0x0206EE18 | hit on the ground: start (animation 395, hero logical state +0x38 = 0x32) / update; 0x02070228 starts a fall (animation 31, vertical speed 0) | disassembly |
 | 0x02136F48 | mission threat value (meter, 1000 = mission failed; icon turns red); added by 0x02081EE0 (base 0x02136EA0, type 0xE) | write hook |
 | 0x020981D0 | threat source update (vtable 0x02124FA0): [obj+0x50] countdown, reload [obj+0x4C] (30), add [obj+0x48] (5) | write hook on 0x02136F48 |
 | 0x021270CC | RNG state (LCG 0x0209D9A8) | 0x0207D014 |
@@ -217,16 +213,27 @@ random: 0x0207CC58 -> 0x0207D014 picks player state 83/84/85 = rand % 3 (seed 0 
 | 0x0207C50C | player vs target per step: attack hit check (0x02070A38) | stack trace from the launch |
 
 ## Code caves (free memory in use)
-| Address | Purpose | Patched site |
-|---|---|---|
-| 0x023DFE00-0x023DFE1B | jump boost: also require counter >= limit - [obj+0x320] + 2 | 0x0206E36C `bl` (was `ldr r1,[r7,#0x2c4]`) |
-| 0x023DFE1C-0x023DFED7 | 30 Hz gate (`caves/gate30.s`): A push-apart 0x023DFE1C, B gesture manager 0x023DFE7C, C touch sample 0x023DFEA4 | 0x02087FA0 `bl` A (was `ldrb r0,[r4,#0x21]`), 0x02045708 `b` B (was `push {r3,r4,lr}`), 0x020488A4 `bl` C (was `bl 0x020486EC`) |
-| 0x023DFB00-0x023DFB27 | animation clock at 60 (`caves/anim.s`): 2 quarter frames per step | 0x0205BA98 `b` (was `mov r1,#4`) |
-| 0x023DFB30-0x023DFB6B | threat meter at 60 (`caves/threat.s`): on odd G return from 0x020981D0 before the countdown | 0x0209822C `bl` (was `cmp r0,#0`) |
-| 0x023DFB70-0x023DFBAB | game clock at 30 Hz (`caves/clock.s`): skip the clock increment on odd G | 0x0204D54C `bl` (was `add r2,r2,#1`) |
-| 0x023DFC00-0x023DFD77 | mover at 60 (`caves/mover.s`, fixed offsets): A 0x023DFC00, F 0x023DFC30, H 0x023DFC58, T 0x023DFC80, P 0x023DFCC0, S 0x023DFD00, Y 0x023DFD40 | A 0x02089770, F 0x020897E4/0x020897F0/0x0208980C/0x02089818, H 0x0208A328/0x0208A428, T 0x0202300C, P 0x0207C518, S 0x0208AF78, Y 0x0208981C (all `bl`; originals in `caves/mover.s`) |
-Free area: 0x023AA700-0x023DFF00 is zero in states 1-3 and 0x023DFE00 had no writes in 2700 frames of play.
-Next caves: below 0x023DFB00 (e.g. from 0x023DFA00 down). 0x023DFB28-0x023DFB2F, 0x023DFB6C-0x023DFB6F and 0x023DFBAC-0x023DFBFF are also free.
+One block at 0x023DF000 (END 0x023DFF00) with every cave, assembled together; variables at 0x023DEFE0 (0x20 bytes,
+never written by the codes). The labels and addresses are decided by the build; the patched sites, with their
+original instructions, are in `notes/build_codes.py` and repeated as comments in `codes.txt`.
+| Source | What |
+|---|---|
+| `rate.s` | SH, n - 1 and the phase of each step; WideMelon 120's register (F = 4 build) |
+| `interval.s` | helpers for the 142 users of the interval: durations, clock durations, speeds, accelerations, camera smoothing |
+| `body.s` | physics body at half a tick per step (120) |
+| `jump.s` | jump hold boost: onset, amount and release |
+| `anim.s` | animation time per step |
+| `pose.s` | blend of the baked poses; 12 slots at 0x023D7000 (0xA20 each) and the blended pose at 0x023DE980 (0x500) |
+| `stagger.s` | push of a hit on the ground |
+| `threat.s`, `clock.s` | mission threat meter; game clock 0x02137224 at 30 Hz |
+| `gate30.s` | touch sample, gesture manager and push-apart once per original step; first step of a push; contact of thrown objects |
+| `dodge.s` | dodge wind-up |
+| `mover.s` | launched and pulled characters, floor query box, player hit check |
+| `once.s` | counters of one per original step |
+
+Free area: 0x023AA700-0x023DFF00 is zero in states 1-3; 0x023DEFE0-0x023DFF00 stays zero after 200 frames of play
+without codes in states 1, 4, 5, 7 and 10. 0x023D7000-0x023DFF00 also stays zero in 16 levels, bosses included (highest
+word the game used: 0x023AA6BC).
 
 ## To do
 - [x] Find the frame limiter (static; confirm in gameplay)
@@ -238,24 +245,15 @@ Next caves: below 0x023DFB00 (e.g. from 0x023DFA00 down). 0x023DFB28-0x023DFB2F,
 - [x] Punch lunge and knockback, touch gestures at 30 Hz (gate30 cave, `punch` OK)
 - [x] Mover at 2x (mover cave): `web_pull` OK, thug OK in `launch` / `web_retrieve`
 - [ ] Player end position after the launch hit: one extra push-apart substep (px FAIL in `launch`, `web_retrieve`)
-- [x] Animations at 2x (anim cave)
-- [x] Dodge arc and wind-up (2 codes), state 229; [ ] 448 lasts 3.5 steps vs 2, 480 one step short (`dodge` FAIL)
-- [ ] Re-check on the Retroid: animation speed everywhere, launch arc, web pull
-- [ ] Damage and enemy attacks in the mission (state 5)
+- [x] Animations at 2x, dodge arc and wind-up, web swing (`swing_start`, `swing_mid`: same path at 30, 60 and 120)
+- [ ] On the Retroid: animation speed, launch arc, web pull, enemy attack rhythm
+- [x] Bosses, projectiles and thrown objects against the original (six fights, `games/sm3120/notes/bosses.py`)
+- [ ] Later missions: played to the end by a person
 - [ ] State 6: touches ignored for ~35 frames after load at 60 (check whether it happens in normal play)
-- [ ] Which setter call (0x02052D58 or 0x02053FD4) enables it in gameplay; global step counter
-- [x] Player X and step counter
-- [ ] Web-swing test. User note: if Spider-Man is not high enough when swinging, he drops back to the
-  ground without finishing the swing animation. A height threshold or timer like this must give the same
-  result at 60 (swing from ground, swing after a jump; compare where it ends and whether it completes).
 
 ## To do (climbing)
-- After the wall jump, hanging upside down at the wall/ceiling corner, the player's Y alternates by 1800
-  units on odd steps at 60 (visible few-pixel jitter; stable at 30; present before the clock cave). Probably
-  a wall/ceiling contact that only resolves every other step, like the floor contact (cave S). State 10 +
-  double-tap Up 12 frames apart reproduces it from frame ~70.
-- Other world-update counters in 0x0204D52C are also per step (param+0x18, stat 0x18, +0xB0, countdown
-  param+0x1C): check whether any is a mission timer.
+- Hanging at the wall/ceiling corner, Y seemed to alternate by 1800 units on odd steps at 60. It is a measuring artefact:
+  DeSmuME's frame ends in the middle of a game step there. At the end of every step Y is the same.
 
 ## Lessons for this game
 <!-- Numbered. What was hard to find and must not be repeated. -->
@@ -311,5 +309,24 @@ Next caves: below 0x023DFB00 (e.g. from 0x023DFA00 down). 0x023DFB28-0x023DFB2F,
 17. Look for global step clocks used as "now" (here 0x02137224): one cave on the increment fixes every
     timestamp window at once (input double-taps, AI cooldowns). Measure input windows in real frames: the
     largest gap between two taps that still triggers the move, original vs patch.
-18. Before promising smoother animation, check how the model samples time: baked per-frame poses
-    (offset = (t >> 2) * size) cannot show more poses than the asset has; keyframed ones interpolate.
+18. Baked per-frame poses (offset = (t >> 2) * size) are not a limit: quaternions and positions per bone can be
+    blended where the pose is applied. Reach the new pose in n steps instead of reading ahead, so whole
+    steps stay identical. Check which models are baked: thugs and bosses were too, not only the hero.
+19. "x / interval" is only right for a counter that runs once per game step. When it is added to a clock kept at
+    30 Hz it must stay x / 2: look at what the result is compared with, not at the division.
+20. After fixing the scaled values, list every `ldr / add #1 / str` in the game and classify it: the counters the
+    engine never scaled do not show in any test until the scene that uses them.
+21. Compare from many start positions, not one. A single punch test passed by luck while the average knockback was
+    16 % short; the bias pointed to one lost substep (what a step does after the check that starts a movement).
+22. A check that runs in the last of n steps and starts a movement must also give the movement of the other n - 1
+    steps: at 30 it had the whole step ahead.
+23. Extending a contact box helps characters that rest on the floor and breaks those that graze it (a web swing at
+    its lowest point): limit it to who needs it.
+24. A finer step finds a contact sooner. Same path and speed, but the original looks every 1024 units and overshoots
+    the target's centre, and a push away from the centre changes side. Check the contact at whole original steps.
+25. Contact bits can be one step old: at 30 that is a whole original step. Note them in the step that sees the
+    whole place, or n = 4 differs from n = 2.
+26. An average over fights hides a systematic error behind "the AI is random". List the times of every hit per start:
+    0 of 10 against 6 of 10 was not chance. Then look for the first value that differs, not for the last effect.
+27. A save state made without codes in the middle of a throw is out of phase when the codes start: do not read a
+    rate bug in it. Look at what begins after the load.
