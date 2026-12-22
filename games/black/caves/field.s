@@ -9,13 +9,20 @@
 @ changes every frame. The extra draw is skipped when the frame has no time left for it (VCOUNT check
 @ against the last measured draw), so heavy scenes never slow the game down.
 @ in: r0, r1 = args (r1 = fieldmap). out: r0 = result (the dispatcher does "adds r6,r0,#0" itself).
+@ F = 4 (WideMelon 120): the way between two steps is drawn in 4 parts, one per 120 Hz VBlank. The main loop
+@ still turns 60 times a second (everything else in the game counts its turns), so of the 4 pictures of a
+@ logic step the 1st is drawn on the logic frame, the 3rd is the game's own draw, and the 2nd and 4th are
+@ extra draws in the middle of the main loop's wait (refresh, below). WT = how many quarters of the way the
+@ next draw shows. Without the 120 Hz register it draws as F = 2 does (2/4 and 4/4).
+@ More variables at F = 4: XF 0x023DFC70 (fieldmap that ran in this turn, 0 = none), XA +4 (its arg0), XW +8
+@ (WT of the extra draw in the wait), MODE +C (1 = at 120 Hz), WT +10.
 @ Variables (not written by the codes): PREV 0x023DF400 (64 x 16: x y z inuse), CUR 0x023DF800
 @ (64 x 16: x y z written), CAM 0x023DFC00 (prev eye, prev target, cur eye, cur target, written),
 @ DT 0x023DFC40 (last draw duration in scanlines), DEND 0x023DFC50 (VCOUNT+1 when the dispatcher returned
 @ this frame, 0 = none), TAIL 0x023DFC54 (estimated lines from the dispatcher's return to the VBlank wait),
 @ LOGN 0x023DFC58 (entries in ACT), LOGON 0x023DFC5C (1 while the logic step runs), PRO 0x023DFC60
 @ (fieldmap whose frame prologue the logic step deferred, 0 = none), ANIM 0x023DFC68 (map anim system,
-@ its saved +0x1C), ACT 0x023DE000-0x023DE7FF (64 x 32: render item position pointer, old xyz, saved
+@ its saved +0x1C), EXT 0x023DFC84 (1 while an extra draw runs), ACT 0x023DE000-0x023DE7FF (64 x 32: render item position pointer, old xyz, saved
 @ current xyz, written flag).
 
 @ Main loop hook (arm9 0x020051A0 "blx OS_WaitIrq" -> "blx loopend", same length so a return address
@@ -45,24 +52,57 @@ loopend:
     str r0, [r2, #4]
     pop {r0, r1}
 loopend_go:
-    ldr pc, =0x0208459C
+.if F == 2
+    ldr pc, =OS_WAITIRQ
+.else
+    b refresh
+.endif
 
 entry_logic:
     push {r0, r1, r2, r4, r5, r6, r7, r8, r9, r10, r11, lr}
-    ldr r3, =0x02188759
+    ldr r3, =UPD
     str r3, [sp, #8]
     b logic
 entry_draw:
     push {r0, r1, r2, r4, r5, r6, r7, r8, r9, r10, r11, lr}
-    ldr r3, =0x02188911
+    ldr r3, =DRW
     str r3, [sp, #8]
 @ normal draw frame: time it
     bl vcount
     mov r7, r0
+.if F == 4
+@ at 120 Hz the game's own draw is the 3rd picture of the step, not the last
+    ldr r3, =0x023DFC70
+    ldr r0, [r3, #0xC]
+    cmp r0, #0
+    beq draw_go
+    mov r0, #3
+    str r0, [r3, #0x10]
+    ldr r1, [sp, #4]
+    str r7, [sp, #-4]!
+    bl mid
+    bl mid_act
+    ldr r7, [sp], #4
+draw_go:
+.endif
     bl prologue
     ldmia sp, {r0, r1, r2}
     blx r2
     mov r6, r0
+.if F == 4
+    ldr r3, =0x023DFC70
+    ldr r0, [r3, #0xC]
+    cmp r0, #0
+    beq draw_end
+    ldr r1, [sp, #4]
+    str r7, [sp, #-4]!
+    bl restore
+    bl rs_act
+    ldr r7, [sp], #4
+draw_end:
+    mov r0, #4
+    bl record
+.endif
     bl vcount
     sub r0, r0, r7
     cmp r0, #0
@@ -90,6 +130,10 @@ logic:
     str r0, [r3]
     cmp r6, #0
     bne out
+.if F == 4
+    mov r0, #2
+    bl record
+.endif
 @ time left? elapsed since the VBlank (line 192) + last draw + tail after the field + 8 lines margin
 @ must fit in 263
     bl vcount
@@ -106,7 +150,25 @@ logic:
     sub r0, r0, #256
     cmp r0, #7
     bge out
+.if F == 4
+    ldr r3, =0x023DFC70
+    ldr r2, [r3, #0xC]
+    cmp r2, #0
+    moveq r2, #2
+    movne r2, #1
+    ldmia sp, {r0, r1}
+    bl extra
+    b out
+
+@ one more draw, WT = r2 quarters of the way. r0, r1 = the field's args
+extra:
+    ldr r3, =0x023DFC80
+    str r2, [r3]
+    push {r0, r1, r2, lr}
     ldr r1, [sp, #4]
+.else
+    ldr r1, [sp, #4]
+.endif
     bl mid
     bl mid_act
 @ the per-frame updater at fieldmap+0x28 (tasks, effect anims) already ran in this frame's logic
@@ -119,9 +181,9 @@ logic:
     str r0, [r1, #0x28]
 @ that updater also loaded the camera into the 3D engine: load the interpolated camera instead
 @ (GFL camera switching 0x02048AD0, r0 = G3D camera)
-    ldr r0, [r1, #0xA4]
+    ldr r0, [r1, #FM_CAMERA]
     cmp r0, #0
-    ldrne r3, =0x02048AD0
+    ldrne r3, =CAM_LOAD
     blxne r3
 @ the draw ends by clearing byte +0x1C8 of [arg0+0x1C]: the frame counter that lets game events
 @ (scripts, warps, fades) run only every other frame. Keep it, or events run at 60.
@@ -129,12 +191,12 @@ logic:
     ldr r0, [r0, #0x1C]
     ldr r3, =0x023DFC48
     str r0, [r3]
-    ldrb r2, [r0, #0x1C8]
+    ldrb r2, [r0, #GATE_BYTE]
     str r2, [r3, #4]
 @ map animations (water, flowers...) advance in every draw (ov021 0x0218CC34, skipped while
 @ [[fieldmap+0x48]+0x1C] is 0): hide them from the extra draw, or they run at double speed
     ldr r1, [sp, #4]
-    ldr r0, [r1, #0x48]
+    ldr r0, [r1, #FM_MAPANIM]
     cmp r0, #0
     ldrne r2, [r0, #0x1C]
     movne r3, #0
@@ -144,16 +206,23 @@ logic:
 @ the frame's first part (edge map blocks, map anims) is drawn at the end of the logic step: it was
 @ deferred (pro_hook), draw it now with the interpolated camera
     bl prologue
+@ particles (feathers of Fly...) advance one step every time they are drawn: ptc_hook skips the step now
+    ldr r3, =0x023DFC84
+    mov r0, #1
+    str r0, [r3]
 @ hiding fieldmap+0x28 also hid its draw-only part (ov021 0x0219047C, called at the start of the 3D
 @ draw 0x02189810: talk balloon tail and other immediate polygons): call it here
     ldr r3, =0x023DFC44
     ldr r0, [r3]
     cmp r0, #0
-    ldrne r3, =0x0219047D
+    ldrne r3, =BALLOON_DRAW
     blxne r3
     ldmia sp, {r0, r1}
-    ldr r3, =0x02188911
+    ldr r3, =DRW
     blx r3
+    ldr r3, =0x023DFC84
+    mov r0, #0
+    str r0, [r3]
     ldr r3, =0x023DFC68
     ldmia r3, {r0, r2}
     cmp r0, #0
@@ -161,13 +230,17 @@ logic:
     ldr r3, =0x023DFC48
     ldr r0, [r3]
     ldr r2, [r3, #4]
-    strb r2, [r0, #0x1C8]
+    strb r2, [r0, #GATE_BYTE]
     ldr r1, [sp, #4]
     ldr r3, =0x023DFC44
     ldr r0, [r3]
     str r0, [r1, #0x28]
     bl restore
     bl rs_act
+.if F == 4
+    add sp, sp, #12
+    pop {pc}
+.endif
 out:
     bl vcount
     add r0, r0, #1
@@ -177,6 +250,20 @@ out:
     add sp, sp, #12
     pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 
+.if F == 4
+@ the field ran in this turn of the main loop: the wait may draw it again, r0 quarters of the way.
+@ In: r6 = the field's result (0 = still running), stack as in entry_logic / entry_draw
+record:
+    cmp r6, #0
+    bxne lr
+    ldr r3, =0x023DFC70
+    str r0, [r3, #8]
+    ldmia sp, {r1, r2}
+    str r2, [r3]
+    str r1, [r3, #4]
+    bx lr
+.endif
+
 vcount:
     ldr r0, =0x04000006
     ldrh r0, [r0]
@@ -185,13 +272,13 @@ vcount:
 @ r1 = fieldmap. Sets r8 = first map object, r7 = count (max 64), or r7 = 0.
 objs:
     mov r7, #0
-    ldr r5, [r1, #0x38]
+    ldr r5, [r1, #FM_MMDLSYS]
     cmp r5, #0
     bxeq lr
     ldrh r7, [r5, #4]
     cmp r7, #64
     movgt r7, #64
-    ldr r8, [r5, #0x18]
+    ldr r8, [r5, #MMDLSYS_BUF]
     cmp r8, #0
     moveq r7, #0
     bx lr
@@ -213,7 +300,7 @@ snap_l:
     add r8, r8, #0x100
     b snap_l
 snap_cam:
-    ldr r5, [r1, #0xA4]
+    ldr r5, [r1, #FM_CAMERA]
     ldr r9, =0x023DFC00
     cmp r5, #0
     streq r5, [r9, #0x30]
@@ -246,11 +333,21 @@ mid3_l:
     cmp r11, #3
     blt mid3_l
     mov r11, #0
+.if F == 4
+    ldr r5, =0x023DFC80
+    ldr r5, [r5]
+.endif
 mid3_w:
     ldr r2, [r10, r11, lsl #2]
     ldr r3, [r9, r11, lsl #2]
+.if F == 2
     add r2, r2, r3
     mov r2, r2, asr #1
+.else
+    sub r2, r2, r3
+    mul r4, r2, r5
+    add r2, r3, r4, asr #2
+.endif
     str r2, [r0, r11, lsl #2]
     add r11, r11, #1
     cmp r11, #3
@@ -284,7 +381,7 @@ mid_n:
     add r10, r10, #16
     b mid_l
 mid_cam:
-    ldr r5, [r1, #0xA4]
+    ldr r5, [r1, #FM_CAMERA]
     ldr r9, =0x023DFC00
     ldr r10, =0x023DFC18
     mov r0, #0
@@ -336,7 +433,7 @@ rs_l:
     add r10, r10, #16
     b rs_l
 rs_cam:
-    ldr r5, [r1, #0xA4]
+    ldr r5, [r1, #FM_CAMERA]
     ldr r9, =0x023DFC00
     ldr r0, [r9, #0x30]
     cmp r0, #0
@@ -441,8 +538,10 @@ ra_l:
 @ I-cache line (melonDS / hardware ARM9 caches): Platinum lesson 6.
 @ 0x020051A0 Thumb "blx OS_WaitIrq" (E9FCF07F) -> "blx loopend"
 @ 0x0204F638 ARM "ldr r3, [r0, #8]" (E5903008) -> "b set_hook"
+@ 0x02050BFC ARM "bl" to the particles' step -> "bl ptc_hook" (White 2: Thumb, "blx ptc_hook", not word aligned)
 patch:
     push {r4, lr}
+.if HAS_ANIM
 @ NNS anim format table: joint-animation calc (0x0206EB7C) -> anim.s jnt_wrap (data word, no cache op)
     ldr r0, =0x020A8224
     ldr r1, [r0]
@@ -463,9 +562,10 @@ patch:
     ldr r1, =0x6B011C0A
     ldr r2, =0x023DE80C
     bl thpatch
-    ldr r4, =0x020051A0
+.endif
+    ldr r4, =LOOP_SITE
     ldr r0, [r4]
-    ldr r1, =0xE9FCF07F
+    ldr r1, =LOOP_ORIG
     cmp r0, r1
     bne patch2
     ldr r0, =loopend
@@ -482,11 +582,54 @@ patch:
     str r1, [r4]
     bl flush
 patch2:
-    ldr r4, =0x0204F638
+@ the particle main (draws them all, then moves them all one step): its second call -> ptc_hook
+    ldr r4, =PTC_SITE
+.if PTC_THUMB
+    ldrh r0, [r4, #2]
+    ldr r1, =PTC_ORIG
+    cmp r0, r1
+    bne patch3
+    ldr r0, =ptc_hook
+    sub r0, r0, r4
+    sub r0, r0, #2
+    mov r1, r0, lsr #12
+    ldr r2, =0x7FF
+    and r1, r1, r2
+    orr r1, r1, #0xF000
+    mov r0, r0, lsr #1
+    and r0, r0, r2
+    orr r0, r0, #0xE800
+    strh r1, [r4]
+    strh r0, [r4, #2]
+.else
     ldr r0, [r4]
-    ldr r1, =0xE5903008
+    ldr r1, =PTC_ORIG
+    cmp r0, r1
+    bne patch3
+    ldr r0, =ptc_hook
+    sub r0, r0, r4
+    sub r0, r0, #8
+    mov r0, r0, asr #2
+    bic r0, r0, #0xFF000000
+    orr r0, r0, #0xEB000000
+    str r0, [r4]
+.endif
+    bl flush
+patch3:
+    ldr r4, =SETTER
+    ldr r0, [r4]
+    ldr r1, =SETTER_ORIG
     cmp r0, r1
     popne {r4, pc}
+.if SETTER_THUMB
+@ "bx pc / nop", then ARM "ldr pc, [pc, #-4]" and the word set_hook (12 bytes, one cache line, leaf function)
+    ldr r0, =0x46C04778
+    ldr r1, =0xE51FF004
+    ldr r2, =set_hook
+    stmia r4, {r0, r1, r2}
+    bl flush
+    pop {r4, pc}
+.else
     ldr r0, =set_hook
     sub r0, r0, r4
     sub r0, r0, #8
@@ -496,7 +639,9 @@ patch2:
     str r0, [r4]
     bl flush
     pop {r4, pc}
+.endif
 
+.if HAS_ANIM
 @ r4 = Thumb function (4-aligned), r1 = its original first word, r2 = ARM target. Only while original.
 thpatch:
     ldr r0, [r4]
@@ -510,6 +655,7 @@ thpatch:
     add r4, r4, #8
     bl flush
     pop {pc}
+.endif
 
 @ r4 = patched address: clean D line, drain write buffer, invalidate I line
 flush:
@@ -518,6 +664,16 @@ flush:
     mcr p15, 0, r0, c7, c10, 4
     mcr p15, 0, r4, c7, c5, 1
     bx lr
+
+@ ---- particles ----
+@ The field's draw ends with the particle main: draw every system, then move every system one step. Drawn 2 or
+@ 4 times per logic step, they ran 2 or 4 times too fast. In an extra draw the step is skipped.
+ptc_hook:
+    ldr r12, =0x023DFC84
+    ldr r12, [r12]
+    cmp r12, #0
+    bxne lr
+    ldr pc, =PTC_CALC
 
 @ ---- frame prologue ----
 @ The logic step ends (ov021 0x021888C8 -> 0x02189084) by starting the 3D frame: camera load, edge map
@@ -531,7 +687,7 @@ pro_hook:
     ldr r12, =0x023DFC5C
     ldr r12, [r12]
     cmp r12, #0
-    ldreq r12, =0x021897DD
+    ldreq r12, =PRO_MODE0
     bxeq r12
     ldr r12, =0x023DFC60
     str r0, [r12]
@@ -548,10 +704,100 @@ prologue:
     ldrh r1, [r4]
     bic r1, r1, #0x8000
     strh r1, [r4]
-    ldr r3, =0x02189085
+    ldr r3, =PROLOGUE
     blx r3
     ldrh r1, [r4]
     orr r1, r1, #0x8000
     strh r1, [r4]
     pop {r4, pc}
+
+.if F == 4
+@ ---- the main loop's wait ----
+@ One turn of the main loop lasts one VBlank at 60 Hz. At 120 Hz it lasts two, and between them the field is
+@ drawn once more. The register 0x04FFFA80 is WideMelon 120's: 2 = the emulator can refresh at 120 Hz
+@ (0 elsewhere). Writing 2 asks for it, 1 goes back to 60. It asks only while the field runs: menus, battles
+@ and everything else keep the DS's own 60 Hz.
+@ OS_WaitIrq(clear, mask) waits for the VBlank bit of the IRQ check flags (DTCM 0x02FE3FF8). The bit is
+@ cleared as each turn starts, so here it tells if the turn already ran past its first VBlank (then the
+@ extra draw starts at once, if it still fits).
+refresh:
+    push {r4, r5, r6, r7, r8, r9, r10, r11, lr}
+    ldr r4, =0x023DFC70
+    ldmia r4, {r5, r6, r7}
+    mov r0, #0
+    str r0, [r4]
+    ldr r8, =0x04FFFA80
+    cmp r5, #0
+    beq rf_off
+    ldr r0, [r8]
+    cmp r0, #2
+    beq rf_on
+rf_off:
+    mov r0, #0
+    str r0, [r4, #0xC]
+    mov r0, #1
+    str r0, [r8]
+    mov r1, #1
+    bl waitirq
+    pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+rf_on:
+    str r0, [r8]
+    mov r0, #1
+    str r0, [r4, #0xC]
+    mov r0, #0
+    mov r1, #1
+    bl waitirq
+    bl clrvbl
+@ still the running field? (its overlay in place: the table entry is ours)
+    ldr r0, =TBL_LOGIC
+    ldr r0, [r0]
+    ldr r1, =entry_logic
+    cmp r0, r1
+    bne rf_wait
+@ fits before the next VBlank? elapsed since the last one + last draw + 8 lines
+    bl vcount
+    subs r0, r0, #192
+    addlt r0, r0, #256
+    addlt r0, r0, #7
+    ldr r1, =0x023DFC40
+    ldr r1, [r1]
+    add r0, r0, r1
+    cmp r0, #255
+    bge rf_wait
+    mov r0, r6
+    mov r1, r5
+    mov r2, r7
+    bl extra
+    ldr r12, =SWAP
+    blx r12
+rf_wait:
+    mov r0, #0
+    mov r1, #1
+    bl waitirq
+    bl clrvbl
+@ L+R+START+SELECT resets the game, which would forget to go back to 60 Hz: do it now
+    ldr r0, =0x04000130
+    ldrh r0, [r0]
+    ldr r1, =0x30C
+    tst r0, r1
+    ldreq r8, =0x04FFFA80
+    moveq r0, #1
+    streq r0, [r8]
+    pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+
+waitirq:
+    ldr pc, =OS_WAITIRQ
+
+@ clear the VBlank bit of the IRQ check flags, with IRQs off
+clrvbl:
+    mrs r3, cpsr
+    orr r2, r3, #0x80
+    msr cpsr_c, r2
+    ldr r0, =0x02FE3FF8
+    ldr r1, [r0]
+    bic r1, r1, #1
+    str r1, [r0]
+    msr cpsr_c, r3
+    bx lr
+.endif
     .ltorg
