@@ -26,6 +26,7 @@ SITES = [   # (address, cave, original instruction, note)
     (0x02000D24, "frame", "bl 0x01FFD748", "main loop: a step, then the extra picture"),
     (0x02083414, "send_wait", "bl 0x01FFF214", "3D lists: one moment per picture"),
     (0x02085B34, "pose_note", "bl 0x01FFE38C", "bones of the last step"),
+    (0x0208DE30, "div_ready", "bx lr", "divider restored: wait for its result (ARM9 at x3, x4)"),
 ]
 PER_PART = 30       # words of a group; with its condition it fills one delivered part (18 lines)
 
@@ -71,7 +72,7 @@ def render():
         out += cond + code[i:i + PER_PART] + ["D2000000 00000000"]
     out += ["", "## Where the game calls them"] + cond
     for addr, name, was, note in SITES:
-        w = 0xEB000000 | (labels[name] - addr - 8 >> 2) & 0xFFFFFF
+        w = (0xEB000000 if was.startswith("bl ") else 0xEA000000) | (labels[name] - addr - 8 >> 2) & 0xFFFFFF
         out.append(f"{addr:08X} {w:08X}   # was {was}: {note}")
     return "\n".join(out + ["D2000000 00000000"]) + "\n", len(words)
 

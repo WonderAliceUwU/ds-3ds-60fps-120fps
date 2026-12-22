@@ -44,7 +44,6 @@
 .equ POSE_N,   DATA + 0x30      @ models posed in this step
 .equ POSE_P,   DATA + 0x34      @ next free word of POOL
 .equ CURSOR,   DATA + 0x38      @ where the last node was found in the last step's table
-.equ POSES,    DATA + 0x40      @ 16 x (model, its bones in POOL)
 .equ NODES_A,  DATA + 0xC0      @ 192 x (instance | matrix buffer | pose buffer << 1)
 .equ NODES_B,  NODES_A + 0x300
 .equ NODES_MAX, 192
@@ -54,7 +53,9 @@
 .equ OAM_OLD,  SHAD_B + 12 * 52 @ sprites of the last step, both screens
 .equ SAVE,     OAM_OLD + 0x800  @ what the in-between picture overwrites: (words) (address, count), from the bottom up
 .equ SAVE_END, SAVE + 0x1000
-.equ POOL,     SAVE_END         @ bones of the last step
+.equ POSES,    SAVE_END         @ 32 x (model, its bones in POOL, | 1 while they are blended)
+.equ POSES_MAX, 32
+.equ POOL,     POSES + 8 * POSES_MAX   @ bones of the last step
 .equ POOL_END, 0x020A77C0
 .equ MAGIC,    0x75736D31
 

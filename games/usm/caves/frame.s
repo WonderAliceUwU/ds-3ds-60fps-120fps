@@ -90,13 +90,13 @@ frame:
     mov   r0, r8
     ldr   r12, =START_SEND      @ waits (send_wait)
     blx   r12
+    bl    restore_all
     mov   r0, r6
     ldrb  r1, [r6, #0x53]
     mov   r2, #1
     strb  r2, [r6, #0x53]
     ldr   r12, =STREAM_GO
     blx   r12
-    bl    restore_all
     ldr   r12, =SWAP_3D
     blx   r12
     ldr   r12, =VBLANK_SYNC
@@ -156,5 +156,17 @@ send_wait:
     ldreq r12, =WAIT_SEND
     blxeq r12
     pop   {r4, lr}
+    bx    lr
+
+@ Site 0x0208DE30: `b` instead of `bx lr`, the end of the SDK's restore of the divider when a thread comes back.
+@ The music thread may cut the main one between "the division is done" and reading it. The restore starts the division
+@ again and does not wait: on a DS the way back takes longer, with the ARM9 at x3 or x4 it does not, and the game reads
+@ half a result (seen without codes too: wrong loading areas, it can also crash). Wait here.
+div_ready:                      @ r1 = square root control, 0x040002B0
+    ldrh  r0, [r1, #-0x30]      @ divider control
+    tst   r0, #0x8000
+    ldrheq r0, [r1]
+    tsteq r0, #0x8000
+    bne   div_ready
     bx    lr
     .ltorg

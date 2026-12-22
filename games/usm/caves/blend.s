@@ -60,7 +60,6 @@ blend_all:
 3:  add   r6, r6, #1
     cmp   r6, #7
     blt   1b
-    bl    poses_blend
     pop   {r4-r11, lr}
     bx    lr
 
@@ -71,9 +70,15 @@ instance:
     ldr   r7, [r9, #0x88]
     orr   r0, r9, r6
     orr   r0, r0, r7, lsl #1
-    bl    node_seen             @ r0 = the bits of the buffers that flipped
+    bl    node_seen             @ r0 = the bits of the buffers that flipped, | 4
     movs  r8, r0
     beq   9f
+    ldrb  r0, [r9, #0xDA]       @ 1: the bones are written straight into the model (pose.s)
+    cmp   r0, #0
+    bicne r8, r8, #2
+    ldrne r0, [r9, #0xCC]
+    cmpne r0, #0
+    blne  pose_blend
     tst   r8, #1
     beq   1f
     mov   r2, #0x30
@@ -85,9 +90,6 @@ instance:
     bl    mix_matrix
 1:  tst   r8, #2
     beq   9f
-    ldrb  r0, [r9, #0xDA]       @ 1: the bones are written straight into the model (pose.s)
-    cmp   r0, #0
-    bne   9f
     mov   r2, #0x14
     mul   r1, r7, r2
     ldr   r6, [r9, r1]          @ pose of the last step: (count, array) of rotations, moves, scales
@@ -153,8 +155,8 @@ camera:
     b     1b
 2:  mov   r0, r7
     bl    node_seen
-    cmp   r0, #0
-    beq   9f
+    cmp   r0, #4
+    bls   9f
     mov   r2, #0xE0
     add   r1, r9, #4
     mla   r5, r2, r6, r1        @ last step's
@@ -204,8 +206,8 @@ shadow:
 9:  pop   {r5-r8, lr}
     bx    lr
 
-@ r0 = pointer | buffer bits. Notes it for the next step and returns the bits that differ from the last one (0 when
-@ it was not there). The lists hardly change order: the search goes on from the last hit.
+@ r0 = pointer | buffer bits. Notes it for the next step and returns 4 | the bits that differ from the last one (0
+@ when it was not there). The lists hardly change order: the search goes on from the last hit.
 node_seen:
     push  {r5-r7, lr}
     ldr   r1, [r4, #NODES_N - DATA]
@@ -228,7 +230,7 @@ node_seen:
     eor   r7, r6, r0
     cmp   r7, #4
     bhs   1b
-    mov   r0, r7
+    orr   r0, r7, #4
     str   r3, [r4, #CURSOR - DATA]
 2:  pop   {r5-r7, lr}
     bx    lr
