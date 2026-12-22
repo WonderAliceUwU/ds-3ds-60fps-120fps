@@ -62,6 +62,10 @@ to60:
     str   r0, [r4, #VALID]
     b     run
 on:
+    ldr   r0, [r4, #VALID]
+    cmp   r0, #0
+    moveq r0, #264                 @ after a change of rate: no waiting until PEAK comes down
+    streq r0, [r4, #PEAK]
     ldr   r0, [r4, #SV]            @ VBlank this step should have started at
     ldr   r1, [r4, #FIRST]
     cmp   r1, #0
@@ -80,6 +84,65 @@ run:
     ldr   r12, =0x02037C60
     blx   r12
     pop   {r4-r6, pc}
+
+@ INPUT: site 0x02000B5C, was `bl 0x020105D0` (first call of the loop, just before it reads the buttons).
+@ The step does not need all the time up to the picture in between, so it starts later and its buttons are newer.
+@ PEAK is the most lines that the last steps used; it comes down one line every four steps. MARGIN lines are kept
+@ free: a step that suddenly needs more skips its picture in between and the real one is still on time.
+INPUT:
+    push  {r4, lr}
+    ldr   r4, =DATA
+    mov   r0, #0
+    str   r0, [r4, #BEGIN]
+    ldr   r0, [r4, #REC]
+    cmp   r0, #0
+    ldrne r0, [r4, #VALID]
+    cmpne r0, #0
+    beq   2f
+    ldr   r1, =0x027FFC3C
+    ldr   r1, [r1]
+    ldr   r0, [r4, #SV]
+    cmp   r0, r1                   @ only if the last step ended on time
+    bne   2f
+    ldr   r3, [r4, #PEAK]
+    rsb   r3, r3, #263-MARGIN      @ line to start at, counted from the VBlank
+    mov   r2, #0x04000000
+1:  ldrh  r0, [r2, #6]             @ VCOUNT
+    subs  r0, r0, #192
+    addmi r0, r0, #256
+    addmi r0, r0, #7
+    cmp   r0, r3
+    blt   1b
+    str   r0, [r4, #BEGIN]
+2:  pop   {r4, lr}
+    ldr   r12, =0x020105D0
+    bx    r12
+
+@ After the picture in between is ready: how many lines this step used. r5 = VBlank counter's address.
+USED:
+    ldr   r0, [r5]
+    ldr   r1, [r4, #SV]            @ already the next step's
+    sub   r1, r1, #2
+    cmp   r0, r1
+    mov   r0, #264
+    bne   1f
+    mov   r2, #0x04000000
+    ldrh  r0, [r2, #6]
+    subs  r0, r0, #192
+    addmi r0, r0, #256
+    addmi r0, r0, #7
+1:  ldr   r1, [r4, #BEGIN]
+    sub   r0, r0, r1
+    ldr   r1, [r4, #PEAK]
+    ldr   r2, [r4, #TICK]
+    add   r2, r2, #1
+    str   r2, [r4, #TICK]
+    tst   r2, #3
+    subeq r1, r1, #1
+    cmp   r1, r0
+    movlt r1, r0
+    str   r1, [r4, #PEAK]
+    bx    lr
 
 @ SWAP: site 0x02000C30, was `str r1, [r0]` (SWAP_BUFFERS). While recording, the 3D is sent later.
 SWAP:
@@ -169,6 +232,7 @@ PRESENT:
     bl    PLACES                   @ backgrounds, sprites, water line: half way
     bl    STREAM_HALF
     bl    DOSWAP
+    bl    USED
     bl    WAITVB
     ldr   r1, =0x02087CC4
     ldr   r0, [r1]
@@ -199,6 +263,7 @@ PRESENT:
     bl    WAITVB
     pop   {r4-r11, pc}
 late:                              @ the step used up the time of the picture in between: only the real one
+    bl    USED
     bl    PLACES_KEEP
     ldr   r0, [r4, #SENT]
     cmp   r0, #0

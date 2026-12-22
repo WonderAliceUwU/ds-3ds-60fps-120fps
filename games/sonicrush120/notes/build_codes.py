@@ -21,9 +21,9 @@ BASE, DATA, STREAMA, END = 0x023B0000, 0x023B1800, 0x023B4000, 0x023DF000
 MAIN = (0x02000B24, 0xE92D4FF0)     # first word of the main loop's function
 STAGE = (0x022C5C80, 0xE92D4010)    # first word of the stages' overlay (the menus' is shorter: the end of this one stays)
 FIELDS = """MAGIC HZ REC REC3 FIRST DOWN VALID MIX SV SWAPREQ SWAPV SENT INHALF CUR PREV WP WEND PAR SPRCUR SPRPREV
-BESTX BESTY OLDFLAGS OLDWATER WOBJ WLINE LINEPTR _1 CAMP _2 _3 _4 CAMD _5 _6 _7""".split()
+BESTX BESTY OLDFLAGS OLDWATER WOBJ WLINE LINEPTR _1 CAMP _2 _3 _4 CAMD _5 _6 _7 PEAK BEGIN TICK""".split()
 SYM = {"DATA": DATA, **{n: i * 4 for i, n in enumerate(FIELDS)},
-       "MAXSEG": 120, "MAXDL": 1024, "STRDL": 0x400, "STRWORDS": 0x1400, "MAXWORDS": 0x4000, "MAXSPR": 340,
+       "MARGIN": 48, "MAXSEG": 120, "MAXDL": 1024, "STRDL": 0x400, "STRWORDS": 0x1400, "MAXWORDS": 0x4000, "MAXSPR": 340,
        "DLMARK": 0xFE, "OLD": DATA + 0x100, "SAVE": DATA + 0x140, "ENTRYMOVE": DATA + 0x200, "SLOTS": DATA + 0x400,
        "REALOAM": DATA + 0x900, "LINETAB": DATA + 0x1100, "STREAMA": STREAMA}
 SYM["STREAMB"] = STREAMA + SYM["STRWORDS"] + SYM["MAXWORDS"] * 4
@@ -33,6 +33,7 @@ FILES = [("frame.s", "120 pictures a second in the stages: the picture in betwee
          ("stream.s", "The 3D: written down during the logic, sent half way and then as it is"),
          ("places.s", "Backgrounds, sprites and water line half way")]
 MAINSITES = [
+    (0x02000B5C, "bl {INPUT}", assemble(0x02000B5C, "bl 0x020105D0")[0][1]),
     (0x02000BA4, "bl {STEP}", 0xEB00DC2D), (0x02000BD0, "bl {RESET}", 0xEB00BE58),
     (0x02000BEC, "bl {OAM}", 0xEB00D786), (0x02000BF4, "bl {OAM}", 0xEB00D784),
     (0x02000C30, "bl {SWAP}", 0xE5801000), (0x02000C48, "bl {PRESENT}", 0xFAFFFD0A),

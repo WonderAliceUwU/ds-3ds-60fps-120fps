@@ -8,9 +8,10 @@
   "original_60": true,
   "status_text": "Work in progress: measured on a computer, not yet tried on a device",
   "completion": 85,
-  "summary": "Draws the acts and bosses at 120 pictures a second on both screens in WideMelon 120 instead of 60: level, parallax, sprites, 3D and the water line move half way together. The game's own logic is untouched, so the same buttons give the same run, and no delay is added. Menus stay at 60. In other emulators it plays as the original.",
+  "summary": "Draws the acts and bosses at 120 pictures a second on both screens in WideMelon 120 instead of 60: level, parallax, sprites, 3D and the water line move half way together. The game's own logic is untouched, so the same buttons give the same run, and the buttons answer sooner than in the original (about 14-17 ms instead of 29 on average, ARM9 x4). Menus stay at 60. In other emulators it plays as the original.",
   "known_issues": [
     "Not tried on a device yet.",
+    "Needs ARM9 x2 or more: at x1 many or all of the extra pictures are missing, most of all in zone 8.",
     "Menus, the map, special stages and wireless play stay at 60.",
     "Sprite animation frames, counters and moving textures still change 60 times a second, and Tails' screen in boss fights about 26, as in the original.",
     "Reloading an act after losing a life can take one step (1/60 s) more than in the original.",
