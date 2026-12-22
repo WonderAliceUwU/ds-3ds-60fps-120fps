@@ -206,6 +206,7 @@ INT = 0x42FC00                 # +0 field L marker (FIELDI), +4 restore pending,
                                # +0x24 node count, +0x28 nodes: 24 x (node, x, y, z): the true values of the last L pass
 INT_N = 52                     # nodes, up to DIV (towns can have more than the 24 of the first version)
 INT_MAX = 0x42F604             # limit of this pass's midpoints: INT_LIM, or 0 = only remember the true values
+AN_MARK = 0x5AA5               # ANIM: half a step of this 3D animation is held back
 INT_LIM = 0x4000               # larger moves in 1/60 s (warps, cuts) are not interpolated
 if INTERP120:
     # copy r1 words from [r3] to [r2] (r0, r1, r2, r3 clobbered)
@@ -386,6 +387,65 @@ if INTERP120:
         bxeq lr
         b 0xA8AA78
         .ltorg""")
+
+    # 3D animations (skeletons, cutscene cameras, everything with a player object): every one advances its frame in
+    # 0xC177BC (`frame += speed * steps`, 1/4096 frames). On an L pass half a step is held back, so the pose really is
+    # the one of half an update before, and the S pass adds it: the frame after S is the 60 fps build's. The held half
+    # is marked in the player's padding (+0x42, AN_MARK); at the end or loop point of an animation nothing is held.
+    HOOKS["ANIM"] = (0xC177CC, 0xE0010190, "bl", f"""
+        ldr ip, =0x{D2:X}
+        ldr r3, [ip, #0xC]              @ HALF
+        cmp r3, #0
+        ldrne r3, [ip]                  @ updates this pass
+        ldrh ip, [r4, #0x42]
+        eor ip, ip, #0x{AN_MARK >> 8:X}00
+        eors ip, ip, #0x{AN_MARK & 0xFF:X}             @ eq: half a step is held
+        mov ip, #0
+        streqh ip, [r4, #0x42]
+        addeq r2, r2, r0, asr #1        @ whatever this pass is, first give it back
+        b @@ANIM2@@
+        .ltorg""")
+    HOOKS["ANIM2"] = (None, None, None, f"""
+        mul r1, r0, r1                  @ (speed * steps, as before)
+        subs r3, r3, #1                 @ only on an L pass (HALF, 1 update) that moves
+        bxne lr
+        cmp r1, #0
+        bxle lr
+        ldr r3, [r4, #0x34]             @ end frame
+        add ip, r1, r2
+        cmp ip, r3
+        bxge lr
+        sub r1, r1, r0, asr #1
+        ldr ip, =0x{AN_MARK:X}
+        strh ip, [r4, #0x42]
+        bx lr
+        .ltorg""")
+    # Event3D (special moves): GATE's EVENT3D cave for 120. L: the same FLAG 2/3 count, plus both fine countdowns; S:
+    # FLAG kept through the GATE's step of this pass, no clock tick (Z clear).
+    HOOKS["EV120"] = (None, None, None, f"""
+        cmp r1, #0
+        bxeq lr                         @ loading: 30 Hz, tick the clock
+        ldr ip, =0x{D2:X}
+        ldr r1, [ip]
+        ldr r2, [ip, #0xC]              @ HALF
+        ldr ip, =0x{FLAG:X}
+        cmp r1, #0
+        movne r2, #0
+        cmp r2, #0
+        ldr r1, [ip]
+        addne r1, r1, #1
+        strne r1, [ip]
+        bxne lr
+        b @@EV120B@@
+        .ltorg""")
+    HOOKS["EV120B"] = (None, None, None, f"""
+        mov r2, #4
+        str r2, [ip, #0x{FINE - FLAG:X}]
+        str r2, [ip, #0x{FINE + 8 - FLAG:X}]
+        ands r0, r1, #1
+        add r2, r0, #2
+        str r2, [ip]
+        bx lr""")
 
 # INTERP120 in matches (live play and duels: the match logic 0xB7B3AC runs once per update, not by the delta). The
 # match process 0xB84FCC calls the logic, then b85718, the banners (DEC), b7b0e8, b7bd30, the render pass b79fa4
@@ -1757,7 +1817,7 @@ if INTERP120:
     for _k in ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MLOG2", "MLOGL", "MLOGS", "MLOG", "BLINK", "RIPD", "RIPF"]:
         if _k in HOOKS:
             HOOKS[_k] = HOOKS.pop(_k)
-    for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "EYE", "D2E", "D2C", "D2B", "D2"]:
+    for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "EYE", "ANIM2", "ANIM", "EV120B", "EV120", "D2E", "D2C", "D2B", "D2"]:
         HOOKS[_k] = HOOKS.pop(_k)
 
 OPS = {"bl": 0xEB000000, "b": 0xEA000000}
@@ -1825,6 +1885,8 @@ def layout():
     for name, (addr, orig, how, cave, off) in ENTRIES.items():
         hooks[name] = (addr, orig, branch(OPS[how], addr, start[cave] + off))
     subst = {f"CAVE_{k}": f"0x{start[c] + o:X}" for k, (c, o) in CAVE_OFFSETS.items()}
+    if INTERP120:
+        subst["CAVE_EVENT3D"] = f"0x{start['EV120']:X}"
     for name, (addr, origs, src) in REWRITES.items():
         words = assemble(addr, src.format(**subst))
         assert len(words) == len(origs), f"rewrite {name}: {len(words)} words for {len(origs)}"

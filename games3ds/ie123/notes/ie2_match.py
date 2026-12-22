@@ -450,6 +450,8 @@ _EV3D_CAM = """ldr r1, [r4]
         ldreq r1, [r1, #0x1E4]
         movne r1, #0
         nop"""
+if P.INTERP120:                 # the word's upper half is ANIM's mark (patch60): only the flag's byte
+    _EV3D_CAM = _EV3D_CAM.replace("ldr r2, [r1, #0x1EC]", "ldrb r2, [r1, #0x1EC]")
 # 120 Hz "fine" mode for the IE2 field (patch60 FINE120: the IE1 design and words, here for ina_main2). D2/HALF/MASK
 # are the same bss words as IE1 (one game runs at a time); the IE2 caves compute them from ina_main2's main loop.
 _D2, _HALF, _MASK = P.D2, P.D2 + 0xC, P.D2 + 0x10
@@ -592,10 +594,10 @@ if P.INTERP120:
     # identical readers 0xAEF0DC / 0xAF5F54 = IE1 0xB58C68 / 0xB5E9D8).
     _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"]
     _I2M = _I2M if ON and "MLOG" in P.HOOKS else []
-    _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "EYE"]
+    _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "EYE", "ANIM2", "ANIM", "EV120B", "EV120"]
     _I2 = _I2 + _I2M                      # dependency order
     _I2_SITES = {"MID": (0xBF33F4, 0xEBFBFB40, "bl"), "FIELDI": (0xA4366C, 0xC3A00002, "blgt"),
-                 "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "CALC": (0xBF3628, 0xEBF7E95A, "bl"), "EYE": (0xBF3860, 0xEBF7E8BA, "bl"), "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
+                 "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "CALC": (0xBF3628, 0xEBF7E95A, "bl"), "EYE": (0xBF3860, 0xEBF7E8BA, "bl"), "ANIM": (0xBF28FC, 0xE0010190, "bl"), "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
                  "BLINK": (0xAA5B64, 0xE320F000, "bl"), "RIPD": (0xAA6EC8, 0x12400001, "blne"),
                  "RIPF": (0xAA6EE0, 0xE2801001, "bl"),
                  # the pitch view 0xAC8940 (IE1 0xB383B8) and the setters it places things with
@@ -828,7 +830,7 @@ def _patches():
         p.setdefault(a, v)
     if not only or "WORDS" in only:
         p.update(WORDS)
-    cave = event3d_cave()
+    cave = start["EV120_2"] if P.INTERP120 and "EV120_2" in start else event3d_cave()
     for name, (addr, origs, src) in REWRITES.items():
         if only and name not in only:
             continue
