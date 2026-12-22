@@ -29,6 +29,65 @@ def assemble(addr, src):
     return {addr + i: int.from_bytes(data[i:i + 4], "little") for i in range(0, len(data), 4)}
 
 
+def split(src, blocks):
+    """Place a cave too big for any single free block over several, joined with `b`. blocks: free (lo, hi), consumed
+    largest first. -> ({addr: word}, start, [blocks used]) or None when they are not enough. Labels (numeric ones
+    too) work across parts; no data words (`.word`, `.org`): each part has its own literal pool."""
+    import re
+    lines = [x.split("@")[0].strip() for x in src.replace(";", "\n").split("\n")]
+    items, labels, seen = [], [], {}
+    for x in lines:                              # items: [labels, instruction]
+        while True:
+            m = re.match(r"([A-Za-z_]\w*|\d+):\s*(.*)", x)
+            if not m:
+                break
+            n = m.group(1)
+            if n.isdigit():
+                seen[n] = seen.get(n, 0) + 1
+                n = f"N{n}_{seen[n]}"
+            labels.append(n)
+            x = m.group(2)
+        if not x or x == ".ltorg":
+            continue
+        if x.startswith("."):
+            raise SystemExit(f"split: data in a cave: {x}")
+        refs = dict(seen)
+        x = re.sub(r"\b(\d+)([bf])\b(?!\s*:)", lambda k: f"N{k[1]}_{refs.get(k[1], 0) + (k[2] == 'f')}", x) \
+            if re.match(r"(b|bl)([a-z]{2})?\s+\d+[bf]$", x) else x
+        items.append((labels, x))
+        labels = []
+    if labels:
+        raise SystemExit("split: label at the end of a cave")
+    parts, used, i = [], [], 0
+    for lo, hi in sorted(blocks, key=lambda b: b[0] - b[1]):
+        if i == len(items):
+            break
+        room, lits, j = (hi - lo) // 4 - 1, set(), i     # one word for the joining `b`
+        while j < len(items):
+            m = re.search(r"=(.+)$", items[j][1])
+            new = lits | ({m.group(1).strip()} if m else set())
+            if j - i + 1 + len(new) > room:
+                break
+            lits, j = new, j + 1
+        if j - i < 3 and j < len(items):
+            return None
+        parts.append((lo, i, j))
+        used.append((lo, hi))
+        i = j
+    if i < len(items):
+        return None
+    at = {n: lo + 4 * (k - a) for lo, a, b in parts for k in range(a, b) for n in items[k][0]}
+    words = {}
+    for p, (lo, a, b) in enumerate(parts):
+        body = [re.sub(r"\b[A-Za-z_]\w*\b", lambda k: f"0x{at[k[0]]:X}" if k[0] in at else k[0], x) for _, x in items[a:b]]
+        if p + 1 < len(parts):
+            body.append(f"b 0x{parts[p + 1][0]:X}")
+        w = assemble(lo, "\n".join(body) + "\n.ltorg\n")
+        assert max(w) + 4 <= used[p][1], "split: part too long"
+        words.update(w)
+    return words, parts[0][0], used
+
+
 def branch(op, src, dst):
     return op | (((dst - src - 8) >> 2) & 0xFFFFFF)
 

@@ -1,0 +1,221 @@
+"""Evenness of motion at 120 Hz: the same state and inputs for the same real time at a 60 Hz and a 120 Hz emulated
+VBlank (azahar-rf core), with the current build's words forced; records what the renderer draws from on every VBlank
+(field camera entry, every billboard/sprite node, match ball and camera) plus the bottom-screen image.
+
+    IE_HZ120=1 IE_INTERP120=1 .venv/bin/python games3ds/ie123/notes/even120.py <state> <n60> "<script>" [--game 2]
+        [--tag T] [--mults 1,2] [--from N] [--cpu PCT] [--moves]
+--cpu: emulated CPU clock of the 120 run in %, to make passes miss VBlanks as on a loaded device. (n60 and script in 1/60 s units, as match120.py)
+
+Both runs go in parallel; the data stays in out/ie123/hz120/even_<T>_<m>.npz for other looks (images: `img`).
+Report, per object: a move is "even" when every 1/120 s step is half of the 1/60 s step around it. Counted per object
+over the VBlanks where it moves: held (no move while the neighbours move), back (sign flips against both neighbours),
+jump (step over 1.6x the mean of the neighbours). On-screen error = object minus camera target, same counts.
+"""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+sys.path.insert(0, HERE)
+DIR = os.path.join(ROOT, "out", "ie123", "hz120")
+G = {"1": dict(cam=0x86098A0, nodes=0x86099E0, delta=0x8609B80, mgr=0x862210C, idx=0xC1C, ball=0xEF4, mcam=0x8609BA8),
+     "2": dict(cam=0x8566168, nodes=0x85662A8, delta=0x8566468, mgr=0x857FAF8, idx=0xC70, ball=0xF48, mcam=0x85664BC)}
+MAXN = 64
+
+
+def words(game):
+    """Current build's words, cached by the sources' content and the IE_* environment."""
+    h = hashlib.md5(game.encode())
+    for f in ("patch60.py", "ie2_match.py", "ie2_field.py", "compact.py", "hook.py"):
+        h.update(open(os.path.join(HERE, f), "rb").read())
+    h.update(repr(sorted((k, v) for k, v in os.environ.items() if k.startswith("IE") and k != "IE_SAVEDIR")).encode())
+    c = os.path.join(DIR, f"words_{h.hexdigest()}.json")
+    if not os.path.exists(c):
+        if game == "2":
+            import ie2_match
+            p = ie2_match.bench_patches()
+        else:
+            import patch60
+            p = patch60.patches()
+        json.dump({str(a): v[1] for a, v in p.items()}, open(c + ".tmp", "w"))
+        os.replace(c + ".tmp", c)
+    return {int(a): v for a, v in json.load(open(c)).items()}
+
+
+def child(st, n60, script, m, game, tag):
+    from hz120 import steps
+    from ie import make_emu
+    w, g = words(game), G[game]
+    e = make_emu(st)
+    for a, v in w.items():
+        if e.host(a):
+            e.write(a, v, 4)
+    e.write(0x42F5A0, 0, 4)
+    seq = steps(script)
+    seq += [(None, None)] * max(0, n60 - len(seq))
+    rd = lambda a, t="u32": e.read(a, t) if e.host(a) else 0  # noqa: E731
+    img, meta, cam, nodes, new = [], [], [], [], []
+    for f in range(n60 * m):
+        keys, touch = seq[f // m]
+        e.touch = touch
+        e.step(keys)
+        data, wd, h, pitch = e.fb
+        a = np.frombuffer(data, np.uint8).reshape(h, pitch)[:, :wd * 4].reshape(h, wd, 4)
+        img.append(a[h // 2:, 40:360, 2::-1].copy())
+        idx = rd(g["mgr"] + g["idx"])
+        b = g["mgr"] + g["ball"] + idx * 0x2C if idx < 90 else 0
+        meta.append([rd(g["delta"]), rd(0x42F5A0), rd(0x42FFAC), idx] + [rd(b + 4 * i, "s32") if b else 0 for i in range(3)]
+                    + [rd(g["mcam"], "s32"), rd(g["mcam"] + 4, "s32")])
+        c = rd(g["cam"])
+        c = c + rd(c + 0x5F0) * 0x130 + 0x68 if c and rd(c + 0x5F0) < 8 else 0
+        cam.append([rd(c + 4 * i, "s32") if c else 0 for i in range(6)])
+        row, nd = [], rd(g["nodes"])
+        nd = rd(nd + 0x28) if nd else 0
+        while nd and len(row) < MAXN:
+            row.append([nd] + [rd(nd + 0xC + 4 * i, "s32") for i in range(3)])
+            nd = rd(nd + 0x20)
+        nodes.append(row + [[0] * 4] * (MAXN - len(row)))
+    np.savez(os.path.join(DIR, f"even_{tag}_{m}.npz"), img=np.stack(img), meta=np.array(meta, np.int64),
+             cam=np.array(cam, np.int64), nodes=np.array(nodes, np.int64))
+
+
+def judge(x, thr=1):
+    """x: positions per VBlank -> (moving, held, back, jump) counts."""
+    d = np.diff(x)
+    mv = held = back = jump = 0
+    for i in range(1, len(d) - 1):
+        a, b, c = d[i - 1], d[i], d[i + 1]
+        if max(abs(a), abs(b), abs(c)) <= thr:
+            continue
+        mv += 1
+        n = (a + c) / 2
+        if a * c > 0 and abs(n) > thr:
+            held += abs(b) < 0.25 * abs(n)
+            back += b * n < 0 and abs(b) > thr
+            jump += abs(b) > 1.6 * abs(n) + thr
+    return mv, held, back, jump
+
+
+def ideal(tag, frm=0, show=12):
+    """The 120 run against the 60 run: S pictures must be the 60 Hz update k, L pictures the midpoint of k-1 and k.
+    Prints, per object, the worst distance from that ideal in 1/60 s steps of the camera/object, and where."""
+    a, b = (np.load(os.path.join(DIR, f"even_{tag}_{m}.npz")) for m in (1, 2))
+    na, nb, ca, cb, db = a["nodes"], b["nodes"], a["cam"], b["cam"], b["meta"][:, 0]
+    S = [f for f in range(len(db)) if db[f] == 0 and f + 1 < len(db) and db[f + 1] != 0]
+    best = min(((sum(np.abs(cb[f, 3:] - ca[f // 2 + o, 3:]).max() for f in S if 0 <= f // 2 + o < len(ca)), o)
+                for o in (-2, -1, 0, 1, 2)))
+    o = best[1]
+    print(f"-- against 60 Hz: update offset {o}, passes with delta 0/1/2+: "
+          + "/".join(str(int(v)) for v in ((db == 0).sum(), (db == 1).sum(), (db > 1).sum())))
+    bad = {}
+    for f in range(2 * frm + 4, len(db)):
+        k = (f // 2 if db[f] == 0 else (f + 1) // 2) + o
+        if not 1 <= k < len(ca):
+            continue
+        s = db[f] == 0
+        objs = [("camera", ca[k - 1, 3:], ca[k, 3:], cb[f, 3:])]
+        pa, pp = ({r[0]: r[1:] for r in na[j] if r[0]} for j in (k, k - 1))
+        for r in nb[f]:
+            if r[0] in pa and r[0] in pp:
+                objs.append((f"{r[0]:08X}", pp[r[0]], pa[r[0]], r[1:]))
+        for n, p, c, v in objs:
+            want = c if s else c - (c - p) // 2
+            e = int(np.abs(v - want).max())
+            step = int(np.abs(c - p).max())
+            if step or e:
+                t = bad.setdefault(n, [0, 0, []])
+                t[0] += 1
+                if e > max(16, step // 8):
+                    t[1] += 1
+                    t[2].append((f, "S" if s else "L", e, step))
+    for n, (tot, k, w) in bad.items():
+        print(f"  {n}: {tot} moving pictures, {k} off" + ("" if not k else ": " + " ".join(f"{f}{t}:{e}/{st}" for f, t, e, st in w[:show])))
+
+
+def scroll(img):
+    """Background shift (dx, dy) of each picture against the one before, by phase correlation without the middle."""
+    g = img.astype(np.float32).mean(3)
+    g = np.concatenate([g[:, 130:, :110], g[:, 130:, 210:]], 2)
+    g -= g.mean((1, 2), keepdims=True)
+    g *= np.hanning(g.shape[1])[None, :, None] * np.tile(np.hanning(110), 2)[None, None]
+    F = np.fft.rfft2(g)
+    out = []
+    for a, b in zip(F, F[1:]):
+        c = b * np.conj(a)
+        p = np.fft.irfft2(c / (np.abs(c) + 1e-3), g.shape[1:])
+        y, x = np.unravel_index(np.argmax(p), p.shape)
+        out.append((x - g.shape[2] if x > g.shape[2] // 2 else x, y - g.shape[1] if y > g.shape[1] // 2 else y))
+    return np.array(out)
+
+
+def pace(tag, frm=5):
+    """Straight walk, from the pictures: how far the background is, on every 1/120 s, from an even scroll at the 60 Hz
+    run's speed, in pixels; and the pixels moved per picture."""
+    a, b = (scroll(np.load(os.path.join(DIR, f"even_{tag}_{m}.npz"))["img"][frm * m:]) for m in (1, 2))
+    ax = int(np.argmax(np.abs(a.sum(0))))
+    mv = np.nonzero(a[:, ax])[0]
+    n = mv[-1] - 1                                  # walked until here at 60 Hz
+    d = b[2:2 * n, ax]
+    v = float(a[1:n, ax].mean()) / 2
+    e = np.cumsum(d) - v * np.arange(1, len(d) + 1)
+    e -= np.median(e)
+    print(f"  {tag}: {abs(v):.2f} px per 1/120 s; off even motion: mean {np.abs(e).mean():.2f}, worst {np.abs(e).max():.1f} px;"
+          f" px per picture {' '.join(str(int(x)) for x in d[:70] * int(np.sign(v)))}")
+
+
+def main():
+    a = sys.argv[1:]
+    opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d  # noqa: E731
+    vals = {"--game", "--tag", "--mults", "--from", "--m", "--cpu"}
+    pos = [x for i, x in enumerate(a) if not x.startswith("--") and (i == 0 or a[i - 1] not in vals)]
+    st, n60, script, game, tag = pos[0], int(pos[1]), pos[2], opt("--game", "1"), opt("--tag", "t")
+    os.environ.setdefault("IE_SAVEDIR", "modtest/save" if game == "1" else "modtest/save_hz120")
+    if "--child" in a:
+        return child(st, n60, script, int(opt("--m")), game, tag)
+    ms = [int(x) for x in opt("--mults", "1,2").split(",")]
+    words(game)
+    ps = [subprocess.Popen([sys.executable, __file__] + a + ["--child", "--m", str(m)],
+                           env=dict(os.environ, EMU3DS_CORE="rf", EMU3DS_VBLANK_MULT=str(m),
+                                    BENCH_CPU=opt("--cpu", "") if m > 1 else ""),
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for m in ms]
+    for m, p in zip(ms, ps):
+        out = p.communicate()[0]
+        if p.returncode:
+            print(f"mult {m} failed\n{out[-2000:]}")
+            return
+    if "--moves" in a:
+        for m in ms:
+            report(tag, m, int(opt("--from", "0")))
+    if ms == [1, 2]:
+        for m in ms:
+            im = np.load(os.path.join(DIR, f"even_{tag}_{m}.npz"))["img"]
+            print(f"mult {m}: new pictures {sum(bool((x != y).any()) for x, y in zip(im, im[1:]))}/{len(im) - 1}")
+        ideal(tag, int(opt("--from", "0")))
+
+
+def report(tag, m, frm=0):
+    z = np.load(os.path.join(DIR, f"even_{tag}_{m}.npz"))
+    s = slice(frm * m, None)
+    img, meta, cam, nodes = z["img"][s], z["meta"][s], z["cam"][s], z["nodes"][s]
+    new = [int((img[i] != img[i - 1]).any()) for i in range(1, len(img))]
+    print(f"-- mult {m}: {len(img)} VBlanks, new images {sum(new)}/{len(new)}, delta "
+          + "".join(str(min(int(v), 9)) for v in meta[:60, 0]))
+    print("  camera target x,y,z (moving, held, back, jump):", *[judge(cam[:, 3 + i]) for i in range(3)])
+    ids = [i for i in dict.fromkeys(nodes[:, :, 0].ravel()) if i]
+    for n in ids:
+        at = [np.argmax(nodes[f, :, 0] == n) if (nodes[f, :, 0] == n).any() else -1 for f in range(len(nodes))]
+        ok = [f for f in range(len(nodes)) if at[f] >= 0]
+        p = np.array([nodes[f, at[f], 1:] for f in ok])
+        j = [judge(p[:, i]) for i in range(3)]
+        r = [judge(p[:, i] - cam[ok, 3 + i], 24) for i in range(3)]
+        if any(v[0] for v in j):
+            print(f"  node {n:08X} slot {at[ok[0]]:2d} in {len(ok)} VBlanks: world {j[0]} {j[1]} {j[2]}  minus camera {r[0]} {r[1]} {r[2]}")
+
+
+if __name__ == "__main__":
+    main()

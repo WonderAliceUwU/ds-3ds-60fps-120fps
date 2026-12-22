@@ -14,6 +14,8 @@ def make_emu(state=None, new3ds=True, debug=False):
     opts = dict(OPTIONS)
     if new3ds:
         opts["citra_is_new_3ds"] = "New 3DS"
+    if os.environ.get("BENCH_CPU"):          # emulated CPU clock in % (a slower one = passes that miss a VBlank)
+        opts["citra_cpu_clock_percentage"] = os.environ["BENCH_CPU"]
     # IE_SAVEDIR=<dir under out/ie123> picks another bench save copy (e.g. save_ie2_1212, IE2 with encounters)
     save = os.path.join(OUT, os.environ.get("IE_SAVEDIR", "save"))
     emu = Emu3DS(ROM, options=opts, savedir=save, debug=debug)

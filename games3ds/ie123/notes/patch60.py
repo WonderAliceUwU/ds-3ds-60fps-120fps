@@ -28,7 +28,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from hook import assemble, branch  # noqa: E402
+from hook import assemble, branch, split  # noqa: E402
 
 PAD, PAD_END = 0x258FB0, 0x259000
 POOL, POOL_END = 0x23116C, 0x235B1C   # proven dead code.bin functions (see docstring); 0x231154-0x23116B is the
@@ -204,7 +204,8 @@ D2 = DIV + 0x20                # D2, carry, system tick of the last main-loop pa
 # one (MID*), and the true values go back at the next delta read (RESTI, from D2B): L shows mid(k-1, k), S shows k.
 INT = 0x42FC00                 # +0 field L marker (FIELDI), +4 restore pending, +8 camera entry, +0xC 6 camera words,
                                # +0x24 node count, +0x28 nodes: 24 x (node, x, y, z): the true values of the last L pass
-INT_N = 24
+INT_N = 52                     # nodes, up to DIV (towns can have more than the 24 of the first version)
+INT_MAX = 0x42F608             # limit of this pass's midpoints: INT_LIM, or 0 = only remember the true values
 INT_LIM = 0x4000               # larger moves in 1/60 s (warps, cuts) are not interpolated
 if INTERP120:
     # copy r1 words from [r3] to [r2] (r0, r1, r2, r3 clobbered)
@@ -273,13 +274,15 @@ if INTERP120:
         str r4, [r3], #4
         subs r0, r0, r4
         movne r0, #0
-        moveq r0, #0x{INT_LIM:X}
+        ldreq ip, =0x{INT_MAX:X}
+        ldreq r0, [ip]
         add r2, r4, #0xC
         mov r1, #3
         bl @@LERP@@
         ldr r4, [r4, #0x20]
         add r5, r5, #1
-        b 1b""")
+        b 1b
+        .ltorg""")
     HOOKS["MIDS"] = (None, None, None, f"""
         ldr r4, =0x86099E0
         ldr r4, [r4]
@@ -301,14 +304,15 @@ if INTERP120:
         str r2, [ip, #8]
         subs r0, r3, r2
         movne r0, #0
-        moveq r0, #0x{INT_LIM:X}
+        ldreq r0, =0x{INT_MAX:X}
+        ldreq r0, [r0]
         add r3, ip, #0xC
         mov r1, #6
         bl @@LERP@@
         b @@MIDS@@
         .ltorg""")
     # main loop, render section: `bl 0xB5B5C8` (camera build; r0 = camera manager, r1 = delta). Only on a field L
-    # pass (FIELDI marker) while HALF (the next pass is an S pass).
+    # pass (FIELDI marker) at 120.
     HOOKS["MID"] = (0xC18250, 0xEBFD0CDC, "bl", f"""
         push {{r0, r1, r2, r3, r4, r5, lr}}
         ldr ip, =0x{INT:X}
@@ -316,8 +320,13 @@ if INTERP120:
         mov r3, #0
         str r3, [ip]                    @ marker consumed
         ldr r3, =0x{D2 + 0xC:X}
+        ldr r1, [r3, #4]                @ MASK: 1 = not at 120
         ldr r3, [r3]                    @ HALF
-        ands r2, r2, r3
+        cmp r1, #1
+        cmpne r2, #0
+        and r1, r3, #0x{INT_LIM:X}          @ no midpoint on this pass: still remember the true values, for the next one
+        ldr r3, =0x{INT_MAX:X}
+        str r1, [r3]
         bne @@MIDB@@
         pop {{r0, r1, r2, r3, r4, r5, lr}}
         b 0xB5B5C8
@@ -362,7 +371,7 @@ if INTERP120:
 # players' x/y/height; MATCH60 layout) and the match camera CAM (whole pixels, saved before the logic in MPCAM) are
 # set to the midpoint of this update and the last one. The true values go into SAVE as groups (address, n, n
 # words; address 0 ends) and RESTM (from RESTI, at the next delta read) writes them back. Touch/keys: INPUTI.
-MPCAM = INT + 0x1B0            # match camera before the logic of this L pass (2 words)
+MPCAM = 0x42F600            # match camera before the logic of this L pass (2 words)
 MSTEP = MPCAM + 8              # match: 1 on L passes, 0 on S passes (per-pass counters after the logic)
 if INTERP120 and LIVE60:
     assert not MATCH60, "SAVE is the INTERP120 match restore list"
@@ -530,7 +539,77 @@ if INTERP120 and LIVE60:
         b @@MLOGL@@
         .ltorg""")
 
-if FINE120 or INTERP120:
+# INTERP120's virtual VSync count (both games). A pass is placed in time by the system tick of the last VBlank (DIV
+# keeps it), in halves of 1/60 s, not by assuming that L and S passes alternate: t = halves shown so far, updates run =
+# ceil(t / 2). t odd: an update ran and the picture is the midpoint of the last two (L); t even after 1 half: draw only,
+# the true state (S); t even after 2 halves (a pass that missed a VBlank): an update ran, the true state is shown. So a
+# late pass still shows the right moment, where the first version gave a double step and no midpoint (HALF off).
+#   D2+0 updates this pass (= engine delta), +4 t & 1, +8 tick of the last pass's VBlank, +0xC HALF (-1: midpoint on an
+#   L pass / draw only when delta is 0), +0x10 MASK, +0x14 OFS (virtual - real count), +0x18 updates counted
+# Not fine (both countdowns out) or a 60 Hz display: updates = the real delta, HALF 0, as in the 60 fps build.
+# MASK (30 Hz steps of AFADE / VM30, `tst VBlank count, MASK`, step on zero): 1 where one count is one update; else 0 or
+# -1 from the updates counted, because the VBlank count's parity says nothing then.
+D2T_A = f"""
+        mov r4, r0                      @ real count
+        ldr ip, =0x{D2:X}
+        ldr r0, [ip, #-0x{D2 - DIV:X}]         @ tick of the last VBlank (top screen)
+        ldr r2, [ip, #8]
+        str r0, [ip, #8]
+        sub r0, r0, r2                  @ ticks between the VBlanks of the last pass and this one
+        ldr r3, [ip, #0x14]
+        add r2, r4, r3
+        sub r3, r2, r8                  @ real delta (r8 = the loop's last virtual count)
+        lsl r1, r3, #1
+        ldr r2, [ip, #-0x{D2 - FINE:X}]        @ fine countdown
+        cmp r2, #0
+        ldrne r2, =1917                 @ 2^32 / 2240568 (half a 60 Hz frame)
+        addne r0, r0, #0x110000
+        umullne lr, r1, r0, r2          @ halves, rounded
+        ldrne r2, [ip, #4]              @ t & 1 before (0 when not fine: eq)
+"""
+D2T_B = """
+        add r0, r2, r1                  @ t now
+        add lr, r0, #1
+        rsb r2, r2, lr, lsr #1          @ updates = ceil(t / 2) - ceil(before / 2)
+        str r2, [ip]
+        and r0, r0, #1
+        str r0, [ip, #4]
+        cmp r1, #1
+        moveq r0, #1
+        rsb r0, r0, #0
+        str r0, [ip, #0xC]              @ HALF
+        b @@D2E@@"""
+D2T_C = """
+        ldr r1, [ip, #0x18]
+        add r1, r1, r2
+        str r1, [ip, #0x18]
+        cmp r0, #0
+        cmpeq r2, r3
+        and r1, r1, #1
+        rsbne r1, r1, #0
+        moveq r1, #1
+        str r1, [ip, #0x10]             @ MASK
+        add r0, r8, r2                  @ virtual count
+        sub r3, r0, r4
+        str r3, [ip, #0x14]
+        pop {r4, pc}
+"""
+if INTERP120:
+    HOOKS["D2E"] = (None, None, None, D2T_C)
+    HOOKS["D2C"] = (None, None, None, D2T_B)
+    HOOKS["D2B"] = (None, None, None, "\n        bl @@RESTI@@" + D2T_A + """
+        b @@D2C@@
+        .ltorg""")
+    HOOKS["D2"] = (0xA8A980, 0xE51FF004, "b", """
+        push {r4, lr}
+        bl 0x1BFC84
+        ldr r1, =0xC18B84               @ the main loop's delta read, every other caller gets the real count
+        ldr r2, [sp, #4]
+        cmp r2, r1
+        popne {r4, pc}
+        b @@D2B@@
+        .ltorg""")
+if FINE120:
     # nngxGetVSyncCount thunk 0xA8A980 (`ldr pc, [pc, #-4]` -> `b`): calls the real one (code.bin 0x1BFC84) and, only
     # when it returns to the main loop's delta read (0xC18B84), returns a *virtual* VSync count instead that advances
     # by D2: the loop then stores D2 as the engine delta itself (`delta = count - r8`, r8 = its last count), so every
@@ -547,15 +626,14 @@ if FINE120 or INTERP120:
         str r1, [ip]                    @ D2
         sbc r2, r2, r2                  @ HALF: -1 while the game runs at 120 (fine mode), else 0
         str r2, [ip, #0xC]
-        {"and r2, r2, #1" if INTERP120 else "and r2, r2, #2"}
-        {"add r2, r2, #1" if INTERP120 else "orr r2, r2, #1"}
+        and r2, r2, #2
+        orr r2, r2, #1
         str r2, [ip, #0x10]             @ MASK: VBlank-count mask of the 30 Hz steps (AFADE, VM30): 1, or 3 at 120
         add r0, r8, r1                  @ virtual count = the loop's last one + D2
         sub r3, r0, r4
         str r3, [ip, #0x14]             @ OFS
         pop {{r4, pc}}""")
     HOOKS["D2B"] = (None, None, None, f"""
-        {"bl @@RESTI@@" if INTERP120 else ""}
         mov r4, r0                      @ real count
         svc #0x28                       @ r0 = system tick (low word), r1 clobbered
         ldr ip, =0x{D2:X}
@@ -1658,7 +1736,7 @@ if INTERP120:
     for _k in ["RESTM", "MW", "MMC", "MMP", "MMB", "MMID", "MLOG2", "MLOGL", "MLOGS", "MLOG", "BLINK", "RIPD", "RIPF"]:
         if _k in HOOKS:
             HOOKS[_k] = HOOKS.pop(_k)
-    for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "D2C", "D2B", "D2"]:
+    for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "D2E", "D2C", "D2B", "D2"]:
         HOOKS[_k] = HOOKS.pop(_k)
 
 OPS = {"bl": 0xEB000000, "b": 0xEA000000}
@@ -1673,14 +1751,7 @@ def cro_blocks():
     smallest first. Only caves hooked from ina_main1 go there (the CRO is mapped only while IE1 runs)."""
     if not _BLOCKS:
         import compact as C
-        fs = [f for f in C.funcs() if f < C.THI] + [C.THI]
-        for lo, hi in zip(fs, fs[1:]):
-            try:
-                _, free = C.compact(lo, hi)
-            except Exception:
-                continue
-            _BLOCKS.extend([a, b, lo, hi] for a, b in free if b - a >= 16)
-        _BLOCKS.sort(key=lambda b: b[1] - b[0])
+        _BLOCKS.extend(C.free_blocks())
     return _BLOCKS
 
 
@@ -1702,8 +1773,11 @@ def layout():
                 break
             words = None
         if words is None and (addr is None or M1[0] <= addr < M1[1]):
+            size = len(assemble(cro_blocks()[-1][0], src))      # a cave's size does not depend on its address
             for blk in cro_blocks():
                 if blk[0] in taken or any(blk[2] <= x < blk[3] for x in pinned):
+                    continue
+                if 4 * size > blk[1] - blk[0]:
                     continue
                 words = assemble(blk[0], src)
                 if max(words) + 4 <= blk[1]:
@@ -1712,6 +1786,15 @@ def layout():
                     used.add((blk[2], blk[3]))
                     break
                 words = None
+        if words is None and INTERP120:         # over several blocks (only the 120 build needs it)
+            avail = {(b[0], b[1]): b for b in cro_blocks() if b[1] - b[0] >= 32 and b[0] not in taken
+                     and not any(b[2] <= x < b[3] for x in pinned)}
+            got = split(src, avail)
+            if got:
+                words, at, blks = got
+                for b in blks:
+                    taken.add(b[0])
+                    used.add((avail[b][2], avail[b][3]))
         if words is None:
             raise SystemExit(f"no room for cave {name}")
         caves.update(words)

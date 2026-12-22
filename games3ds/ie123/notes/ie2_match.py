@@ -17,7 +17,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import patch60 as P  # noqa: E402
-from hook import assemble, branch  # noqa: E402
+from hook import assemble, branch, split  # noqa: E402
 
 M2 = (0x009EC000, 0x00C8B000)
 MGR = 0x0857FAF8                # IE2 match manager
@@ -457,7 +457,20 @@ _D2, _HALF, _MASK = P.D2, P.D2 + 0xC, P.D2 + 0x10
 
 def _d2_2():
     """nngxGetVSyncCount thunk of ina_main2 (0x9ED648); the main loop's call returns to 0xBF3D80 (r8 = its last
-    count): virtual count, as patch60's D2/D2B/D2C (one cave here). INTERP120: RESTI_2 first, MASK 2 at 120."""
+    count): virtual count, as patch60's D2/D2B/D2C. INTERP120: patch60's D2T source, in two caves."""
+    if P.INTERP120:
+        HOOKS["D2E_2"] = (None, None, None, P.D2T_C)
+        HOOKS["D2C_2"] = (None, None, None, P.D2T_B.replace("@@D2E@@", "@@D2E_2@@"))
+        HOOKS["D2B_2"] = (None, None, None, "\n        bl @@RESTI_2@@" + P.D2T_A + "\n        b @@D2C_2@@\n        .ltorg")
+        return (0x9ED648, 0xE51FF004, "b", """
+        push {r4, lr}
+        bl 0x1BFC84
+        ldr r1, =0xBF3D80
+        ldr r2, [sp, #4]
+        cmp r2, r1
+        popne {r4, pc}
+        b @@D2B_2@@
+        .ltorg""")
     return (0x9ED648, 0xE51FF004, "b", f"""
         push {{r4, lr}}
         bl 0x1BFC84
@@ -465,7 +478,6 @@ def _d2_2():
         ldr r2, [sp, #4]
         cmp r2, r1
         popne {{r4, pc}}
-        {"bl @@RESTI_2@@" if P.INTERP120 else ""}
         mov r4, r0
         svc #0x28
         ldr ip, =0x{_D2:X}
@@ -485,8 +497,8 @@ def _d2_2():
         str r1, [ip]
         sbc r2, r2, r2
         str r2, [ip, #0xC]
-        {"and r2, r2, #1" if P.INTERP120 else "and r2, r2, #2"}
-        {"add r2, r2, #1" if P.INTERP120 else "orr r2, r2, #1"}
+        and r2, r2, #2
+        orr r2, r2, #1
         str r2, [ip, #0x10]
         add r0, r8, r1
         sub r3, r0, r4
@@ -705,14 +717,7 @@ _BLOCKS = []
 def cro_blocks():
     if not _BLOCKS:
         C = _compact()
-        fs = [f for f in C.funcs() if f < C.THI] + [C.THI]
-        for lo, hi in zip(fs, fs[1:]):
-            try:
-                _, free = C.compact(lo, hi)
-            except Exception:
-                continue
-            _BLOCKS.extend([a, b, lo, hi] for a, b in free if b - a >= 16)
-        _BLOCKS.sort(key=lambda b: b[1] - b[0])
+        _BLOCKS.extend(C.free_blocks())
     return _BLOCKS
 
 
@@ -777,8 +782,11 @@ def _patches():
     for name, (addr, orig, how, src) in hooks.items():
         for k, v in start.items():              # caves reached from other caves (@@name@@, placed earlier)
             src = src.replace(f"@@{k}@@", f"0x{v:X}")
+        size = len(assemble(cro_blocks()[-1][0], src))          # a cave's size does not depend on its address
         for blk in cro_blocks():
             if blk[0] in taken or (blk[2], blk[3]) in used or any(blk[2] <= x < blk[3] for x in pinned):
+                continue
+            if 4 * size > blk[1] - blk[0]:
                 continue
             words = assemble(blk[0], src)
             if max(words) + 4 <= blk[1]:
@@ -786,7 +794,20 @@ def _patches():
                 used.add((blk[2], blk[3]))
                 break
         else:
-            raise SystemExit(f"no room for IE2 cave {name}")
+            avail = {}                          # over several blocks, one per packed function (120 build only)
+            for b in cro_blocks():
+                if b[1] - b[0] >= 32 and b[0] not in taken and (b[2], b[3]) not in used \
+                        and not any(b[2] <= x < b[3] for x in pinned):
+                    avail = {k: v for k, v in avail.items() if v[2] != b[2]}
+                    avail[b[0], b[1]] = b
+            got = split(src, avail) if P.INTERP120 else None
+            if not got:
+                raise SystemExit(f"no room for IE2 cave {name}")
+            words, at, blks = got
+            for b in blks:
+                taken.add(b[0])
+                used.add((avail[b][2], avail[b][3]))
+            blk = [at]
         start[name] = blk[0]
         for a, w in words.items():
             p[a] = (None, w)
