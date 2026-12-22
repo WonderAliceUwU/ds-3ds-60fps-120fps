@@ -20,6 +20,7 @@
     once inc_r0_r2, add, r0, r2
     once inc_r1_r0, add, r1, r0
     once inc_r2_r1, add, r2, r1
+    once inc_r2, add, r2, r2
     once dec_r0, sub, r0, r0
     once dec_r1, sub, r1, r1
 
@@ -36,6 +37,12 @@ dec_r1_flags:
     sub   r1, r1, r12, lsr #31
     cmp   r1, #0
     bx    lr
+
+@ --- Site 0x0204D584 (was `mov r2, #1`): what the world adds to the mission time each step. The time on the
+@ screen, the save's play time and the best times are steps / [world+0x20] (30): original steps.
+step_r2:
+    mov   r2, #0
+    b     inc_r2
 
 @ --- Site 0x0204F65C (was `subeq r0, lr, #1`, called with bleq): mission countdown, one second less when
 @ its step counter [r4+0x1568] is a multiple of 30. The counter stands still for n steps: count one.
