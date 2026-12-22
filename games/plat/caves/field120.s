@@ -106,6 +106,7 @@ jumph:
     cmp   r12, #0
     movne r1, r1, lsr #SH
     strh  r1, [r0, #8]
+    strb  r12, [r0, #0xE]       @ started at 120 (cross120.s)
     msr   cpsr_f, r3
     bx    lr
 @ Height itself, site 0x02065F18 (was lsrs r0,r0,#0xe + ldr r0,[r2,r0], r2 table, r0 = index << 16, r4 data,

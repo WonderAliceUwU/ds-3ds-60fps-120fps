@@ -36,11 +36,44 @@ SCENES = {
     "turns": ("twinleaf", 5, "0.2:20:0.05,0.8:80:0.05,1.4:10:0.05,2:40:0.05,2.6:80:0.3,3.2:40:0.6", "short taps: turn in place, then one step"),
     "ledge": ("ledge", 3, "0.3:80:0.55", "hop down a ledge"),
     "lake": ("lake", 5, "0.2:10:1,1.5:80:1,2.8:20:1", "walk through the lake's grass"),
+    # from here on, PLACES (made states)
+    "stairs": ("r213", 4, "0.2:80:1.6,2:40:1.6", "outdoor stairs down and up"),
+    "stairs run": ("r213", 4, "0.2:82:1.2,1.8:42:1.2", "the same stairs, running"),
+    "bike": ("jubbike", 5, "0.2:10:0.8,1.2:20:0.8,2.2:80:0.3,2.8:40:0.3", "bicycle, slow gear, with turns"),
+    "bike fast": ("jubbike4", 5, "0.2:10:0.8,1.2:20:0.8,2.2:80:0.3,2.8:40:0.3", "bicycle, fast gear, with turns"),
+    "cycling road": ("r206", 5, "0.2:80:1.5,2.4:40:2", "bicycle down a long slope and back up"),
+    "mud up slow": ("mud", 4, "0.2:40:1.5", "bicycle, slow gear, against a mud slope: slides back"),
+    "mud up fast": ("mud4", 4, "0.2:40:1.5", "bicycle, fast gear, up a mud slope"),
+    "surf": ("surf", 5, "0.2:80:0.8,1.3:40:0.4,2:80:0.05,2.4:40:0.5", "surf with turns"),
+    "surf end": ("surf", 5, "0.2:40:2.5", "surf to the beach and step ashore"),
+    "snow": ("snow", 5, "0.2:20:2,2.4:80:1,3.6:12:1", "deep snow in a blizzard, last part running"),
+    "rain": ("rain", 4, "0.2:80:1,1.4:12:1", "rain"),
+    "sand": ("sand", 4, "0.2:80:1,1.4:12:1", "sandstorm"),
+    "ash": ("ash", 4, "0.2:80:1,1.4:12:1", "falling ash"),
+    "fog": ("fog", 4, "0.2:80:1,1.4:12:1", "fog"),
 }
+# States nobody saved: the game itself loads the map (as if a door led there) at a tile we choose, with the
+# twinleaf save's flags. (map header, x, z, facing: 0 up 1 down 2 left 3 right, 0 on foot 1 bicycle 2 surfing, gear)
+PLACES = {
+    "r213": (373, 690, 804, 0, 0, 0), 
+    "jubbike": (3, 160, 758, 0, 1, 0), "jubbike4": (3, 160, 758, 0, 1, 1), "r206": (350, 305, 584, 0, 1, 1),
+    "mud": (406, 780, 342, 0, 1, 0), "mud4": (406, 780, 342, 0, 1, 1), "surf": (391, 176, 878, 0, 2, 0),
+    "snow": (385, 310, 299, 0, 0, 0), "rain": (382, 612, 594, 0, 0, 0), "sand": (406, 776, 354, 0, 0, 0),
+    # large cities
+    "hearthome": (86, 477, 700, 0, 0, 0), "veilstone": (132, 712, 605, 0, 0, 0), "sunyshore": (150, 850, 770, 0, 0, 0),
+    "canalave": (33, 56, 742, 0, 0, 0), "jubilife": (3, 160, 757, 0, 0, 0), "pastoria": (120, 603, 830, 0, 0, 0),
+    "oreburgh": (45, 285, 755, 0, 0, 0), "eterna": (65, 326, 532, 0, 0, 0),
+    "ash": (403, 750, 300, 0, 0, 0), "fog": (363, 560, 531, 0, 0, 0),
+    "trainer": (343, 172, 816, 0, 0, 0), "poketch": (343, 176, 803, 0, 0, 0),
+}
+POKETCH = [(0x0227F2D8, 0x01001903)] + [(0x0227F2DC + 4 * i, 0x01010101) for i in range(6)]  # on, with its 25 apps
+WARP, SHOES, AVATAR = 0x022BB8CC, 0x0227F484, 0x0227F488  # door destination being used, gear | shoes, on foot...
 MOVES = {
     "door": ("twinleaf", 9, "0.2:20:1.6,2.2:80:1.95,4.4:10:0.75,5.5:40:1.0", 0, "walk to a house and enter"),
     "exit": ("house", 5, "0.3:80:0.4", 0, "leave the house (the step out is the game's)"),
     "talk": ("twinleaf", 3, "0.2:20:0.3,0.70:1:0.1", 1, "read the sign while a wandering character is half way through a step"),
+    "trainer": ("trainer", 14, "0.2:20:2", 0, "walk into a trainer's line of sight: he comes, talks, battle"),
+    "trainer (he)": ("trainer", 14, "0.2:20:2", 1, "the same, the trainer"),
 }
 # states reached by walking from another one: (from, seconds, keys)
 ROUTES = {
@@ -58,10 +91,34 @@ def host(secs, keys, *args, refresh="1", arm9x="1"):
                           env=env, capture_output=True, text=True).stdout
 
 
+def place(name, path):
+    """Enter a house in Twinleaf and change where the door leads while the screen is black."""
+    mapid, x, z, face, avatar, gear = PLACES[name]
+    pre, tmp = os.path.join(OUT, "door.mln"), path[:-4]
+    if not os.path.exists(pre):
+        st, _, keys = ROUTES["house"]
+        host(6.3, keys, "--state-in", state(st), "--state-out", pre)
+
+    def step(secs, src, dst, pokes):
+        with open(tmp + ".poke", "w") as f:
+            f.writelines(f"{a:08X} {v:08X}\n" for a, v in pokes)
+        host(secs, "99:1:1", "--state-in", src, "--state-out", dst, "--codes", tmp + ".poke")
+
+    step(0.63, pre, tmp + ".1", [(WARP + 4 * i, v) for i, v in enumerate((mapid, 0xFFFFFFFF, x, z, face))]
+         + [(SHOES, 0x10000 | gear), (AVATAR, avatar)])
+    step(0.3, tmp + ".1", tmp + ".2", [(AVATAR, avatar)] + POKETCH * (name == "poketch"))
+    # (the map change turns surfing into walking, and the Poketch must not appear before the old map is gone)
+    host(8, "99:1:1", "--state-in", tmp + ".2", "--state-out", path)
+    for ext in (".1", ".2", ".poke"):
+        os.remove(tmp + ext)
+
+
 def state(name):
     path = os.path.join(OUT, name + ".mln")
     if not os.path.exists(path):
-        if name in ROUTES:
+        if name in PLACES:
+            place(name, path)
+        elif name in ROUTES:
             st, secs, keys = ROUTES[name]
             host(secs, keys, "--state-in", state(st), "--state-out", path)
         else:
@@ -144,6 +201,8 @@ def main():
     print("| Scene | Version | Route (tiles: x, y, z) | Stops at (s) | Worst gap (tiles) | Same, delay removed | Images/s | At 120 Hz |")
     print("|---|---|---|---|---|---|---|---|")
     names = sys.argv[1:] or list(SCENES)
+    state("twinleaf")
+    list(concurrent.futures.ThreadPoolExecutor(4).map(state, sorted({SCENES[n][0] for n in names} - {"ledge", "door"})))
     for st in {SCENES[n][0] for n in names}:
         state(st)
     for game in ("plat", "plat120"):

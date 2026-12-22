@@ -98,6 +98,9 @@ Source-level names come from the pret decompilation (github.com/pret/pokeplatinu
     patch is unconditional and events run at 30. Fix: `caves/field120.s`, walk (site 0x020659D2).
   - Still 2x at 60: NPC waits (they wander twice as often, twice the random rolls), ledge jumps, the map name
     banner, fades in the free overworld. Fix: `caves/field120.s` and `caves/throttle120.s`.
+  - **The bicycle runs up to twice as fast at 60** (7 tiles ahead after 1 s, and it can end elsewhere), mud slopes
+    behave differently, and a trainer who sees the player walks at half speed. Fix: `caves/field120.s` (uneven walks,
+    walk), `caves/cross120.s`.
   - In WideMelon 120's core walking and running stop within 0.05 s of the original, so the "1 extra half step per
     tile" above may be DeSmuME missing steps. Not confirmed.
 

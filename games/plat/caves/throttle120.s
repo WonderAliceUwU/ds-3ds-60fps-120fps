@@ -9,6 +9,7 @@
     b     fade                  @ 40C
     b     sound                 @ 410
     b     bright                @ 414
+    b     pktick                @ 418
 
 @ once(r12 = function, Thumb + 1, r0-r3 its arguments): plain call at 30, else as above.
 once:
@@ -154,6 +155,22 @@ bright:
     ldr   r12, litBright
     b     once
 
+@ Poketch (overlay 25): its sprites must be sent to the sprite list every step (the list is emptied every
+@ step), but their animation clock ticks at the original rate. Site 0x02255636 in the update of all its sprites
+@ (was adds r0,#8 + lsls r1,r1,#0xc, r1 = 2: two ticks).
+pktick:
+    add   r0, r0, #8
+    mov   r1, #0x2000
+    ldr   r12, litFlag
+    ldrb  r12, [r12]
+    cmp   r12, #0
+    bxeq  lr
+    ldr   r12, litFlag
+    ldrb  r12, [r12, #3]
+    tst   r12, #F-1
+    movne r1, #0
+    bx    lr
+
 litFlag:   .word 0x023DF0F0
 litSys:    .word 0x021BF67C
 litAcc:    .word 0x023DFB40     @ 5 words (not written by the codes)
@@ -169,6 +186,7 @@ white:
     .word 0x021D6285            @ field sprite list: draws (its animation is scaled by FLAG)
     .word 0x021EE031, 0x021EE1E9, 0x021EE2C5, 0x021EE2D1    @ characters' textures and frames
     .word 0x021E964D, 0x021EF05D    @ map loading while walking
+    .word 0x02254655            @ Poketch sprites (see pktick)
     .word 0
 thr:
     .word 0x021F1FE5            @ waits 16 steps, then fades out 2 levels a step

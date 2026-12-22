@@ -29,18 +29,7 @@ gate:
     ldr   r2, [r2]
     cmp   r2, #2                @ 120 Hz available
     moveq r0, #1
-1:  ldr   r2, litReg
-    add   r1, r0, #1
-    str   r1, [r2]              @ ask for 120 Hz (2) or 60 Hz (1)
-    ldr   r12, litFlag
-    strb  r0, [r12]
-    ldrb  r1, [r12, #3]
-    add   r1, r1, #1
-    strb  r1, [r12, #3]
-    ldr   r1, [r4, #0x30]       @ gSystem.frameCounter
-    orr   r0, r0, r1
-    b     0x023DF120            @ ovpatch (caves/overlay.s): returns cmp r0,#0 + bx lr
+1:  b     0x023DFC80            @ caves/load120.s: load fallback, register, FLAG, STEP, overlay patches
 litApp:  .word 0x02101D20
 litMain: .word 0x0203CCCD
-litFlag: .word 0x023DF0F0
 litReg:  .word 0x04FFFA80

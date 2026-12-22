@@ -155,14 +155,16 @@ def sections_120(F):
     def thumb(site, target):
         return assemble(site, f".thumb\nblx 0x{target:X}")[0][1]
     fx, mat = thumb(0x021F51F0, 0x023DF824), thumb(0x021F634A, 0x023DF828)
-    table = {"BLX_FXWAIT": fx, "BLX_MATAW_LO": (mat & 0xFFFF) << 16 | 0x69E8, "BLX_MATAW_HI": 0x280F << 16 | mat >> 16}
+    pk = thumb(0x02255636, 0x023DF418)
+    table = {"BLX_PKTICK_LO": (pk & 0xFFFF) << 16 | 0x2102, "BLX_PKTICK_HI": 0xF653 << 16 | pk >> 16,
+             "BLX_FXWAIT": fx, "BLX_MATAW_LO": (mat & 0xFFFF) << 16 | 0x69E8, "BLX_MATAW_HI": 0x280F << 16 | mat >> 16}
     f = 0x023DF800  # caves/field120.s
     t = 0x023DF400  # caves/throttle120.s
     return [
-        ("""## 120 fps in the free overworld (cave source: caves/gate120.s): one step per VBlank at 120 Hz while the field
+        ("""## 120 fps in the free overworld (cave sources: caves/gate120.s, load120.s): one step per VBlank at 120 Hz while the field
 ## map runs and no script, dialogue, warp or menu does. Asks WideMelon 120 for 120 Hz there and 60 Hz elsewhere,
 ## where the game keeps its own 30. Without that emulator's register nothing changes.""",
-         fmt(words(0x023DF260, "gate120.s", F)) + blx(0x02000DC4, 0x023DF260, "was ldr r0,[r4,#0x30] + cmp r0,#0")),
+         fmt(words(0x023DF260, "gate120.s", F)) + fmt(words(0x023DFC80, "load120.s", F)) + blx(0x02000DC4, 0x023DF260, "was ldr r0,[r4,#0x30] + cmp r0,#0")),
         ("""## Motion and waits of characters, jumps, uneven walks, camera height (cave source: caves/field120.s).""",
          fmt(words(f, "field120.s", F))
          + halves(0x020659D2, f, "walk: one step") + blx(0x020662D2, f + 4, "movement action Delay")
@@ -171,8 +173,11 @@ def sections_120(F):
          + blx(0x02065E30, f + 0x14, "InitJump: height clock") + blx(0x02065F18, f + 0x18, "jump: height")
          + blx(0x02066534, f + 0x1C, "uneven walk: steps") + blx(0x02066574, f + 0x20, "uneven walk: distance")
          + entry(0x02020250, f + 0x2C, 3, "camera follow")),
-        ("""## Walk on spot (wall bump, turning in place): F times as many steps (cave source: caves/mapprop.s, spot).""",
-         fmt(words(0x023DF340, "mapprop.s", F, 0x023DF3B0)) + blx(0x02065C76, 0x023DF3B0, "InitWalkOnSpot")),
+        ("""## Walk on spot (wall bump, turning in place): F times as many steps, and jumps, uneven walks and walks on spot
+## that cross a change of rate (cave source: caves/cross120.s).""",
+         fmt(words(0x023DF6A0, "cross120.s", F)) + blx(0x02065C76, 0x023DF6AC, "InitWalkOnSpot")
+         + entry(0x02065EA0, 0x023DF6A0, 3, "jump: one step") + entry(0x02065C98, 0x023DF6A4, 3, "walk on spot: one step")
+         + entry(0x02066560, 0x023DF6A8, 3, "uneven walk: one step")),
         ("""## Animation clocks / F (cave sources: caves/anim.s, caves/anim3d.s).""",
          fmt(words(0x023DF060, "anim.s", F)) + blx(0x02021E2E, 0x023DF060, "Sprite_UpdateAnim")
          + blx(0x02021806, 0x023DF078, "billboard anim") + blx(0x020171CE, 0x023DF094, "Easy3DAnim_UpdateLooped")
