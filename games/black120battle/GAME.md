@@ -55,8 +55,15 @@ jumps into that cave.
 | White 2: trainer double and triple, start to first menu | 0.1-0.2 s earlier in 17 s (loading loses fewer pictures) |
 
 Black: wild battle from the field, two turns, run away, field again; a whole trainer double up to losing two
-Pokemon (sent out again from the menu). White 2 is in its GAME.md.
+Pokemon (sent out again from the menu). Also, against the run at 60: switching, a ball from the bag, a rotation
+battle with level up, and a triple battle up to choosing its orders (no whole turn). White 2 is in its GAME.md.
+
+- Triple battle, as its order menu opens: the game itself drops for a moment to 41-44 turns a second at 60; at 120 it is
+  48-50, with about 16 second pictures a second. Never more than 60 turns.
+- How those were reached, in Route 7 (zone 337, stored as 348, at 117, 0, 259): story flags (save block 0x20100,
+  from +0x27C) cleared so the trainer fights again, experience one point below the next level. Black puts a
+  rotation trainer there; for the triple, a temporary ROM copy with byte 2 of trainer 607 (a/0/9/2) set to 2.
 
 ## Not verified
-- The Retroid. Wireless, online and Battle Subway battles. In Black: triple and rotation battles, switching by choice, bag
-  and level up (all tried in White 2 with the same source). Sound was not compared sample by sample.
+- The Retroid. Wireless, online and Battle Subway battles. A triple battle's turns in Black (a whole one was played in
+  White 2, same source). Sound was not compared sample by sample.
