@@ -122,8 +122,7 @@ front:
     ldr   r2, [r1]
     mov   r0, #1
     cmp   r2, #2
-    cmpeq r7, #0x10000
-    bhs   3f
+    bne   3f
     cmp   r7, #16
     movlo r0, #2
 3:  cmp   r2, #0

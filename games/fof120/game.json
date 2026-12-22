@@ -1,0 +1,24 @@
+{
+ "name": "Spider-Man Friend or Foe",
+ "public_name": "Spider-Man Friend or Foe for WideMelon 120",
+ "rom": "roms/Spider-Man Friend or Foe.nds",
+ "gameid": "YSFP 5C5398FC",
+ "folder": "120 FPS",
+ "status": "wip",
+ "status_text": "Work in progress: measured on a computer, not tried on a device yet",
+ "completion": 70,
+ "summary": "120 fps in WideMelon 120 with the logic at its original 20 steps a second: movement, animation and camera are spread over every frame. Built from the same sources as the 60 fps code.",
+ "known_issues": [
+  "120 fps only in WideMelon 120. In other emulators the same codes give 60 fps at the right speed.",
+  "Set the emulator's ARM9 clock to x2 or more: at x1 the images drop to 70-100 a second.",
+  "Levels with 3D on both screens (the city streets, some bosses): the DS draws one 3D screen at a time, so each screen gets half of the images (60 a second). Levels with 3D on one screen get the full 120.",
+  "Menus and videos stay at the original rate, with the display at 60 Hz.",
+  "Fights are not identical move by move: hits land at the same moment within 1/20 s, but enemies then choose differently.",
+  "Not tested: most of the levels past their start, web attacks, minigames and multiplayer. It has not been tried on a device yet."
+ ],
+ "guard": [
+  "020935A4",
+  "E92D47F0"
+ ],
+ "blocks": true
+}
