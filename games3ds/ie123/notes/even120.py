@@ -59,7 +59,7 @@ def child(st, n60, script, m, game, tag):
     seq = steps(script)
     seq += [(None, None)] * max(0, n60 - len(seq))
     rd = lambda a, t="u32": e.read(a, t) if e.host(a) else 0  # noqa: E731
-    img, meta, cam, nodes, new = [], [], [], [], []
+    img, top, meta, cam, nodes = [], [], [], [], []
     for f in range(n60 * m):
         keys, touch = seq[f // m]
         e.touch = touch
@@ -67,6 +67,7 @@ def child(st, n60, script, m, game, tag):
         data, wd, h, pitch = e.fb
         a = np.frombuffer(data, np.uint8).reshape(h, pitch)[:, :wd * 4].reshape(h, wd, 4)
         img.append(a[h // 2:, 40:360, 2::-1].copy())
+        top.append(a[:h // 2, :, 2::-1].copy())
         idx = rd(g["mgr"] + g["idx"])
         b = g["mgr"] + g["ball"] + idx * 0x2C if idx < 90 else 0
         meta.append([rd(g["delta"]), rd(0x42F5A0), rd(0x42FFAC), idx] + [rd(b + 4 * i, "s32") if b else 0 for i in range(3)]
@@ -80,7 +81,7 @@ def child(st, n60, script, m, game, tag):
             row.append([nd] + [rd(nd + 0xC + 4 * i, "s32") for i in range(3)])
             nd = rd(nd + 0x20)
         nodes.append(row + [[0] * 4] * (MAXN - len(row)))
-    np.savez(os.path.join(DIR, f"even_{tag}_{m}.npz"), img=np.stack(img), meta=np.array(meta, np.int64),
+    np.savez(os.path.join(DIR, f"even_{tag}_{m}.npz"), img=np.stack(img), top=np.stack(top), meta=np.array(meta, np.int64),
              cam=np.array(cam, np.int64), nodes=np.array(nodes, np.int64))
 
 
@@ -106,15 +107,15 @@ def ideal(tag, frm=0, show=12):
     Prints, per object, the worst distance from that ideal in 1/60 s steps of the camera/object, and where."""
     a, b = (np.load(os.path.join(DIR, f"even_{tag}_{m}.npz")) for m in (1, 2))
     na, nb, ca, cb, db = a["nodes"], b["nodes"], a["cam"], b["cam"], b["meta"][:, 0]
-    S = [f for f in range(len(db)) if db[f] == 0 and f + 1 < len(db) and db[f + 1] != 0]
-    best = min(((sum(np.abs(cb[f, 3:] - ca[f // 2 + o, 3:]).max() for f in S if 0 <= f // 2 + o < len(ca)), o)
-                for o in (-2, -1, 0, 1, 2)))
-    o = best[1]
-    print(f"-- against 60 Hz: update offset {o}, passes with delta 0/1/2+: "
-          + "/".join(str(int(v)) for v in ((db == 0).sum(), (db == 1).sum(), (db > 1).sum())))
+    da = a["meta"][:, 0]
+    ta, tb = np.cumsum(da), np.cumsum(db)               # updates run so far: the same number = the same moment
+    at = {int(t): i for i, t in reversed(list(enumerate(ta)))}
+    lag = [f - 2 * at[int(t)] for f, t in enumerate(tb) if db[f] and int(t) in at]
+    print(f"-- against 60 Hz: passes with delta 0/1/2+: {(db == 0).sum()}/{(db == 1).sum()}/{(db > 1).sum()}; "
+          f"an update is shown {min(lag)}..{max(lag)} VBlanks after the 60 Hz run's")
     bad = {}
     for f in range(2 * frm + 4, len(db)):
-        k = (f // 2 if db[f] == 0 else (f + 1) // 2) + o
+        k = at.get(int(tb[f]), 0)
         if not 1 <= k < len(ca):
             continue
         s = db[f] == 0
@@ -161,11 +162,18 @@ def pace(tag, frm=5):
     mv = np.nonzero(a[:, ax])[0]
     n = mv[-1] - 1                                  # walked until here at 60 Hz
     d = b[2:2 * n, ax]
-    v = float(a[1:n, ax].mean()) / 2
+    v = float(np.sign(d.sum()) * abs(a[1:n, ax].mean())) / 2
     e = np.cumsum(d) - v * np.arange(1, len(d) + 1)
     e -= np.median(e)
     print(f"  {tag}: {abs(v):.2f} px per 1/120 s; off even motion: mean {np.abs(e).mean():.2f}, worst {np.abs(e).max():.1f} px;"
           f" px per picture {' '.join(str(int(x)) for x in d[:70] * int(np.sign(v)))}")
+
+
+def news(tag):
+    b = np.load(os.path.join(DIR, f"even_{tag}_2.npz"))
+    im, d = b["img"], b["meta"][:, 0]
+    s = "".join("." if (x == y).all() else "#" for x, y in zip(im, im[1:]))
+    print(f"  {tag}: new pictures {s.count('#')}/{len(s)} {s}\n    delta " + "".join(str(min(int(v), 9)) for v in d))
 
 
 def main():

@@ -592,10 +592,10 @@ if P.INTERP120:
     # identical readers 0xAEF0DC / 0xAF5F54 = IE1 0xB58C68 / 0xB5E9D8).
     _I2M = ["RESTM", "MW", "MMC", "MMP", "MMB", "MMID", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"]
     _I2M = _I2M if ON and "MLOG" in P.HOOKS else []
-    _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI"]
+    _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "EYE"]
     _I2 = _I2M[:7] + _I2 + _I2M[7:]       # dependency order (RESTI chains to RESTM)
     _I2_SITES = {"MID": (0xBF33F4, 0xEBFBFB40, "bl"), "FIELDI": (0xA4366C, 0xC3A00002, "blgt"),
-                 "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
+                 "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "CALC": (0xBF3628, 0xEBF7E95A, "bl"), "EYE": (0xBF3860, 0xEBF7E8BA, "bl"), "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
                  "BLINK": (0xAA5B64, 0xE320F000, "bl"), "RIPD": (0xAA6EC8, 0x12400001, "blne"),
                  "RIPF": (0xAA6EE0, 0xE2801001, "bl")}
     _MGR1 = f"=0x{P.MGR:X}"
@@ -603,6 +603,8 @@ if P.INTERP120:
     _I2_SUBS = {
         "MID": [("b 0xB5B5C8", "b 0xAF20FC", 1)], "MIDE": [("b 0xB5B5C8", "b 0xAF20FC", 1)],
         "MIDS": [("=0x86099E0", "=0x85662A8", 1)],
+        "EYE": [("b 0xA8AA78", "b 0x9EDB50", 1)],
+        "CALC": [("b 0xA8AAC0", "b 0x9EDB98", 1)],
         "RESTI": [] if _I2M else [("beq @@RESTM@@", "bxeq lr", 1)],
         "MMC": [(f"=0x{P.CAM:X}", "=0x85664BC", 1)],
         "MMP": [("add r4, r4, #0x6C", "add r4, r4, #0xC0", 1), ("mov r1, #0x370", "mov r1, #0x2C0", 1),

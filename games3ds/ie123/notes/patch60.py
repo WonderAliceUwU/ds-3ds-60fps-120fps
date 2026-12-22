@@ -360,6 +360,33 @@ if INTERP120:
         bx lr
         .ltorg""")
 
+    # The first layout manager's per-pass calculation (0x162EC0) is a fifth of a pass, and S passes skip it: with delta 0
+    # their pictures are identical without it. Its only trace is on the next L picture, where some characters keep their
+    # sprite frame one picture (1/120 s) longer, still with S and L together 1/60 s (notes/cmpimg.py). A pass has to fit
+    # in 1/120 s of emulated CPU time: the field took 84-90 % of it before this, so any load made it miss VBlanks
+    # (notes/prof120.py). The second call (0xC18450) costs nothing and stays.
+    HOOKS["CALC"] = (0xC18438, 0xEBF9C9A0, "bl", f"""
+        ldr ip, =0x{D2:X}
+        ldr r1, [ip]
+        ldr ip, [ip, #0xC]              @ HALF
+        cmp r1, #0
+        movne ip, #0
+        cmp ip, #0
+        bxne lr
+        b 0xA8AAC0
+        .ltorg""")
+
+    # The game draws the top screen twice, once per eye, also with the 3D slider at 0. At 120 the right eye is left out
+    # then (6 % of a pass, and its GPU work): 0xC1866C reads a "no drawing" flag before the right eye's block.
+    HOOKS["EYE"] = (0xC1866C, 0xEBF9C901, "bl", """
+        ldr r0, =0x1FF81080             @ shared page: 3D slider (float)
+        ldr r0, [r0]
+        cmp r0, #0
+        moveq r0, #1
+        bxeq lr
+        b 0xA8AA78
+        .ltorg""")
+
 # INTERP120 in matches (live play and duels: the match logic 0xB7B3AC runs once per update, not by the delta). The
 # match process 0xB84FCC calls the logic, then b85718, the banners (DEC), b7b0e8, b7bd30, the render pass b79fa4
 # (r1 = "logic ran": sprite anims step by the delta and positions refresh) and the per-player countdowns (DEC).
@@ -1736,7 +1763,7 @@ if INTERP120:
     for _k in ["RESTM", "MW", "MMC", "MMP", "MMB", "MMID", "MLOG2", "MLOGL", "MLOGS", "MLOG", "BLINK", "RIPD", "RIPF"]:
         if _k in HOOKS:
             HOOKS[_k] = HOOKS.pop(_k)
-    for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "D2E", "D2C", "D2B", "D2"]:
+    for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "EYE", "D2E", "D2C", "D2B", "D2"]:
         HOOKS[_k] = HOOKS.pop(_k)
 
 OPS = {"bl": 0xEB000000, "b": 0xEA000000}
