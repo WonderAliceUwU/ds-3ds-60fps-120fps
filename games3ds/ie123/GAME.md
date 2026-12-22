@@ -1161,6 +1161,9 @@ animation, as IE2 does. In the 60 build too, 6 words: 00B8E16C E5941000, 00B8E17
 - Pictures between updates are exactly at 1/4, 2/4 and 3/4; jumps are shown at once.
 - Goal shot 38-40 new top pictures per 20/60 s; IE2 goal lettering 40; special move camera 53.5/54.5 VBlanks a segment (original 54/54).
 - Cold boots at 60 Hz: all words present (IE1 11 114, IE2 11 258), an encounter reached and played in both.
+  With the A-press fix (IE1 11 168, IE2 11 317 words, all present) booted again up to the field.
+- Long play at 120 after a cold boot, 30 s with touches: IE1 4 live phases, 2 duels, 4 scenes; IE2 4 live phases, 4 duels, 3 scenes. After
+  loading a state run one VBlank before `nodraw`, or the core may say "unmapped guest address".
 
 **One press of A counted twice in dialogs (120 only, IE1 and IE2)**: the text window keeps its own copy of the keys pressed on the last
 input read (IE1 0xAD0F4C: window 0x86187AC +0x3F68 pressed, +0x3F6A repeat, +0x3F8C touched; IE2 0xA3A554: 0x8575DF0 +0x3F6E, +0x3F70,
