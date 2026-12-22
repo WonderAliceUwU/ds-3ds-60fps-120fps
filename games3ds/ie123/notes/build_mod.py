@@ -30,7 +30,7 @@ import patch60 as P  # noqa: E402
 
 TID = "00040000000BB800"
 ROM = os.path.join(ROOT, "roms", "Inazuma Eleven 1-2-3.3ds")
-OUT = os.path.join(ROOT, "out", "ie123", "mod")
+OUT = os.path.join(ROOT, "out", "ie123", os.environ.get("IE_MOD_OUT", "mod"))   # IE_MOD_OUT: other folder under out/ie123
 # The player's Spanish translation layer (translation.py): when present, its CROs are the base.
 TRANSLATION = os.path.join(ROOT, "out", "ie123", "translation", "romfs")
 CODE_BASE = 0x00100000
@@ -127,6 +127,10 @@ def build():
     os.remove(patched)
     for name, buf in cros.items():
         open(os.path.join(mod, "romfs", "cro", name), "wb").write(buf)
+    if P.HZ120:
+        # azahar-rf fork (docs/3DS.md "azahar-rf fork (external refresh)"): 120 emulated VBlanks/s. Stock azahar-rf
+        # ignores it and runs at 60, where the VSync divider is a no-op: the build is right on both.
+        open(os.path.join(mod, "refresh"), "w").write("2\n")
     return report
 
 

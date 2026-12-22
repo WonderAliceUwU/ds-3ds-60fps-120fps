@@ -7,22 +7,25 @@ sys.path.insert(0, os.path.dirname(__file__))
 import sm, patch60, real60
 
 
-def words():
-    w = dict(patch60.build("real"))
+def words(K=None):
+    K = K or patch60.default_k()
+    w = dict(patch60.build("real", K))
     code = open(sm.CODE, "rb").read()
     rd = lambda a: struct.unpack_from("<I", code, a - 0x100000)[0]
     rf = lambda a: struct.unpack_from("<f", code, a - 0x100000)[0]
     fw = lambda x: struct.unpack("<I", struct.pack("<f", x))[0]
     for a in real60.VEL:
-        w[a] = fw(rf(a) * 0.5)
+        w[a] = fw(rf(a) / K)
+    for a, g in real60.LAUNCH.items():
+        w[a] = fw(real60.launch(rf(a), g, K))
     for a in real60.ACC:
-        w[a] = fw(rf(a) * 0.25)
+        w[a] = fw(rf(a) / (K * K))
     for a in real60.SQRT:
-        w[a] = fw(rf(a) ** 0.5)
+        w[a] = fw(rf(a) ** (1.0 / K))
     for a in real60.FRM:
-        w[a] = rd(a) * 2
+        w[a] = rd(a) * K
     for a, k in real60.INTMUL:
-        w[a] = rd(a) * k
+        w[a] = rd(a) * k * K // 2   # k = factor at K=2 (step counts: x K/2 more)
     return w
 
 

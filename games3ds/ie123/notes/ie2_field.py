@@ -45,7 +45,8 @@ FIELD_ORIG = 0xC3A00002
 
 
 def field_cave():
-    """Address of patch60's FIELD cave in code.bin (from the IE1 hook word)."""
+    """Address of patch60's FIELD cave in code.bin (from the IE1 hook word). Not used in FINE120 / INTERP120 builds
+    (ie2_match's FIELD120_2 / FIELDI_2 caves take the hook)."""
     _, hooks, _ = P.layout()
     a, _, w = hooks["FIELD"]
     off = w & 0xFFFFFF
@@ -56,7 +57,8 @@ def field_cave():
 def cro_patches():
     """-> {addr: (orig, new)} inside ina_main2."""
     p = dict(WORDS)
-    p[FIELD_HOOK] = (FIELD_ORIG, P.branch(P.OPS["blgt"], FIELD_HOOK, field_cave()))
+    if not (P.FINE120 or P.INTERP120):   # ie2_match's FIELD120_2 / FIELDI_2 cave takes this hook then
+        p[FIELD_HOOK] = (FIELD_ORIG, P.branch(P.OPS["blgt"], FIELD_HOOK, field_cave()))
     return p
 
 

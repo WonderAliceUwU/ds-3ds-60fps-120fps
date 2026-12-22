@@ -7,7 +7,7 @@
   "known_issues": [
     "Only the title, World 1 map and World 1-1 checked so far",
     "Climbing onto the tightrope plays twice as fast; Goombas charge a little early",
-    "Particles and Mario's other moves (long jump, ground pound, wall jump, Tanooki) not checked yet"
+    "Particles and Mario's ground pound, wall jump and Tanooki moves not checked yet (crouch jump, backflip, long jump, crawl and slide checked)"
   ],
   "cheats": "games3ds/sm3dl/release/README.md",
   "cheats_label": "Azahar mod",

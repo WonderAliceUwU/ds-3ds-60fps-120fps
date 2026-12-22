@@ -74,7 +74,7 @@ if __name__ == "__main__":
             live[1] += emu.read(CLOCK) != live[3]
         live[2:] = [c, emu.read(CLOCK)]
         if n[0] % 300 == 0:
-            emu.screenshot(os.path.join(T, f"boot_{n[0]:05d}.png"))
+            emu.screenshot(os.path.join(T, f"boot_{SRC + '_' if SRC else ''}{n[0]:05d}.png"))
     import random
     import numpy as np
     random.seed(1)

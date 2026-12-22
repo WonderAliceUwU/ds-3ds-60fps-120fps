@@ -6,7 +6,7 @@ versions) and IE3 (three versions), picked from a hexagon menu on the bottom scr
 
 Emulator: Azahar on the Retroid Pocket Duo, **New 3DS mode**. ROM: `roms/Inazuma Eleven 1-2-3.3ds`
 (temporary copy, 2.2 GB). `code.bin` (extracted with `games3ds/tools/ctr.py code`) loads at
-0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there).
+0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, match SAVE 0x42FA10+, INTERP120 INT 0x42FC00-0x42FDA8, DIV/FINE/D2 0x42FF80-0x42FFB8).
 Ghidra export in `out/ie123/ghidra/` (`-processor ARM:LE:32:v6 -loader-baseAddr 0x00100000`, ~5 min,
 only 4379 functions found and `refs.tsv` empty: disassemble with capstone when needed).
 
@@ -43,7 +43,11 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
-- **Where it stands (2026-12-11, end of session 2)**: patch v0 = IE1 field at 60 fps at the
+- **120 Hz abandoned (2026-12-19)**: after the player's device check the game stays at 60 fps; the Retroid has the 60 fps mod again (see "120 Hz").
+- **Where it stands (2026-12-16)**: IE1 and IE2 at a real 60 fps at the original speed (field, story scenes,
+  matches, duels, special moves, menus, title screens, game selector), with the Spanish v3.2 translation layered
+  as a mod; pre-match/pre-duel dialogs still at 30; IE3 not started. Session log below, newest last.
+  Session 2 (2026-12-11): patch v0 = IE1 field at 60 fps at the
   original speed (walking, followers, idle, dialogs, random encounters), gated: matches, menus,
   IE2 and IE3 stay at the original 30. Built as an Azahar mod (`notes/build_mod.py`), verified on
   the bench by booting with the mod (`notes/modboot.py`: all words load, 59/60 new images in the
@@ -85,7 +89,7 @@ User data on the Retroid:
   play with the clock, per-player timers and movement (players, ball) rescaled; bench: clock identical,
   ball path identical for ~85 VBlanks, players' distance per second within 1 % over 4 s. RNG rolls and a
   few counters still per update (2x). Cold boot reaches a random-encounter match. **LIVE60 tested on
-  device 2026-12-12 (build 00:51): boots and plays well** ("que gusto es jugar así"). Fallback build
+  device 2026-12-12 (build 00:51): boots and plays well**. Fallback build
   without LIVE60: `out/ie123/mod_safe`.
   Details under "sixth session".
   Session 7 (2026-12-12): **IE1 duels at real 60 Hz** (DUEL, R_B4DD38) and **AI decision rate fixed** (THINK,
@@ -154,6 +158,32 @@ User data on the Retroid:
   (`btn_font` texture in `inazuma2/data_iz/a_title/title_b.arc`), identical in v3.1. Redrawn smooth outside the repo
   (`../ie123-traduccion-fixes/`, README "Sesión 4", `tools/titlemenu.py`). Details in "duel text", "Player
   report 2026-12-15 22:00".
+  **120 Hz study (2026-12-19, side session)**: bench core with a 120 Hz emulated VBlank (azahar-rf libretro, docs/3DS.md
+  "120 Hz bench", `notes/hz120.py`). With the 60 fps mod at 120 Hz everything runs exactly 2x (the game never reads
+  real time; heap byte-identical per VBlank), the emulated CPU keeps up in the field and live play; loads/boot/movies
+  follow real time. Plan per system and the device route in "120 Hz".
+  **120 Hz build (night of 2026-12-19)**: opt-in flags `IE_HZ120=1 IE_FINE120=1`, `IE_MOD_OUT=mod120 build_mod.py`
+  -> `out/ie123/mod120/` (default build byte-identical to before: patch60 listing and IE2 words checked against
+  HEAD). Whole game at its normal speed on a 120 Hz display (VSync divider, auto-detects 60/120); the IE1 and IE2
+  field at a true 120 fps (1 px every 1/120 s, game state = 60 Hz after the same real time). Cold-booted on the
+  bench at mult 1 and 2: all 6701 IE2 words applied from the built files, same walk as the forced-word runs.
+  Device: needs the azahar-rf fork APK (`out/azahar/azahar-rf120.apk`, reads `load/mods/<tid>/refresh`), not tried
+  on the Retroid, nothing pushed or committed. Matches, special moves, menus stay 60 fps logic.
+  **Interpolated 120 (2026-12-19, replaces fine mode after the player saw broken followers and a too-fast walk
+  cycle)**: `IE_HZ120=1 IE_INTERP120=1` keeps the 60 fps logic and adds a draw-only pass with midpoint camera and
+  sprite positions (details in "120 Hz", "60 Hz logic + interpolated render"). IE1 field measured on the bench
+  (1 px every 1/120 s, walk cycle at 60 Hz speed, logic = 60 Hz run). **IE2 field ported the same evening**
+  (ie2_match `*_2` caves, same measurements, cold boot into the IE2 field with the fork core OK), **then IE2 live
+  play** (IE1's MLOG caves ported: 120/120 new images, ball/camera/sprites every VBlank, logic = 60 Hz run).
+  IE2 duels untested; special moves, cutscenes and menus not interpolated yet (60 shown twice). Not pushed, not
+  committed.
+  **IE1 matches interpolated (2026-12-19, side session)**: live play and duels (MLOG: S passes skip the match logic,
+  midpoints of the newest replay-ring entry + match camera on L passes, MSTEP for per-pass draw counters; "120 Hz",
+  "IE1 matches"). Bench (rf core, `live_rf.st` / `duel_rf.st`): bottom screen new image every VBlank, ball/camera/
+  sprite nodes move every 1/120 s, logic after the same real time = the 60 Hz run (one-update load offset). Rebuilt
+  `IE_HZ120=1 IE_INTERP120=1 IE_MOD_OUT=mod120` and cold-booted with the fork core: 9114/9114 words, encounter after
+  3257 VBlanks, 1748 match updates at 60, back on the field at 60 swaps / 60 VBlanks. Special-move cutscenes, story 3D
+  scenes, menus, title, hexagon menu stay 60 shown twice (plan for Event3D in "120 Hz"). Not pushed, not committed.
 - **Next steps** (one per session):
   0. **User test on the Retroid, 2026-12-13** (mod pushed 2026-12-13 09:51: IE1 complete + IE2 matches):
      - IE2 matches look and play fine (live play, duels, special moves).
@@ -1076,6 +1106,343 @@ User data on the Retroid:
   - Not covered (other renderers, TEXTW does not touch them): letter-spaced names in the pause/status menus ("Ma rk",
     "1 3 1 8 8 P") and the DUELO banner's player tags; the translation's -1 mode gaps. A session of its own.
 
+## 120 Hz (2026-12-19: study, then a bench build of step 0 + the field at 120; the shipped 60 fps build unchanged)
+- **Abandoned (2026-12-19, evening).** The player tried the interpolated build (`IE_INTERP120`) on the Retroid:
+  it looked almost the same as 60, and some sprites showed a doubled, dragging image. Decision: the game stays at
+  60 fps. The default 60 fps build was pushed back to the Retroid, the `refresh` file was removed and md5s were
+  checked. The 120 Hz code stays in the notes behind opt-in flags (default build byte-identical), for reference only.
+  Device measurement afterwards (IE2 field, RF 120 app): the emulator presented 120 frames/s, all 8.3 ms apart
+  (`dumpsys SurfaceFlinger --latency` on the SurfaceView layer), display mode 120 Hz, so the chain works; the
+  limit is the method (walk cycles stay 60, followers sometimes not interpolated: the 24/15 node cap and the
+  0x4000 jump limit are the likely causes). Draw cost is that of a real 120 (the whole scene is redrawn on S
+  passes). If revisited: lift the node cap, check the followers' catch-up moves.
+- **On the Retroid (2026-12-19 08:55)**: "Azahar RF 120" APK installed next to azahar-rf; `out/ie123/mod120` (code.ips + ina_main1/2.cro, auto-detects 60/120) pushed to the shared `/sdcard/Azahar/load/mods/00040000000BB800/` with a `refresh` file (`2`), md5 checked. Previous device files backed up in `out/retroid_backup_20261219/`. **Player check 2026-12-19: field at 120 Hz, but animations broken: Mark's walk cycle
+  plays too fast, followers broken** (sent to the 120 Hz session to fix).
+**Built (night of 2026-12-19), opt-in flags, default off** (`IE_HZ120=1`, `IE_FINE120=1`; `build_mod.py` with
+`IE_MOD_OUT=mod120` writes it to `out/ie123/mod120/` so the normal `out/ie123/mod/` stays the 60 fps build):
+- **Step 0, VSync divider (`IE_HZ120`, `patch60.REWRITES["DIV120"]`)**: code.bin's two GSP VBlank handlers
+  (0x10EE24 top, 0x10EE68 bottom) bump the VSync counters [0x2B39A8+0x154/0x158] that every nngxWaitVSync /
+  nngxGetVSyncCount is built on (watchpoint: the only writers). Rewritten in place as one routine (35 words, no cave):
+  svcGetSystemTick per VBlank; when the previous VBlank of that screen was < 0.76 of a 60 Hz frame ago (= a 120 Hz
+  display) every other VBlank is hidden from the game (no counter bump, no user callback). At 60 Hz nothing changes.
+  Auto-detecting, so the same build is right on a 60 Hz and a 120 Hz emulated display. State in the bss tail: DIV
+  0x42FF80 (per screen: last tick, parity), FINE 0x42FF90/98 (fine-mode countdowns).
+  Measured (azahar-rf core, `field_rf.st`, walk RIGHT/UP): mult 2 = field screen 30 new images per 60 VBlanks
+  (= 60/s), engine delta 1, heap after 480 VBlanks = the mult 1 heap after 240 except 3 words. So the whole
+  current mod runs at its normal speed on a 120 Hz display (each image shown twice).
+- **Fine mode (`IE_FINE120`, needs `IE_HZ120`)**: a converted scene sets FINE (4) on each update; while it is
+  set the divider hides nothing, so on a 120 Hz display the scene updates 120 times a second (the gate is already
+  open: FLAG = 2). To keep every delta consumer (timers, sprite anims, 3D anim players, tweens, encounter timers,
+  play time) right without touching ~50 sites (out/ie123/hz120/delta_sites.md), the nngxGetVSyncCount thunk
+  (IE1 0xA8A980, IE2 0x9ED648) returns a *virtual* count to the main loop's delta read (lr 0xC18B84 / 0xBF3D80): it
+  advances by D2 = the real delta halved with carry when the game sees 120 VBlanks/s (0,1,0,1..., HALF), else the
+  real delta, so the loop itself stores D2 as the engine delta (1/60 s units; D2 words at 0x42FFA0: D2, carry,
+  last tick, HALF, MASK, OFS = virtual - real count). (First tried: repointing the 46/61 literal pools of the delta
+  to a D2 word. Works on the bench, impossible in the mod: the CRO file's pools are 0 and filled by relocation at
+  load.) What should move every 1/120 s is done with HALF: the field steps are 1 on every update (FIELD120, `bl`
+  instead of `movgt r0,#2`), the walk step and cap are halved again (WALK120 at 0xAD87FC; IE2 0xA432B4 and the
+  second walk path 0xA42A50), the actor stuck check doubles again (STUCK120 0xB4D5C8, IE2 0xAE34D8); AFADE/VM30 step
+  once per 4 VBlank counts (MASK) instead of 2, and take the count rule on delta 0 as well as 1 (`bhi` instead of
+  `bne`): D2's 1s fall on counts of one parity, so with `bne` the VM never passed `tst` and the 0 updates ran it
+  with no time: a story scene (IE1 clubhouse, "Silvia: Mark!") stood still at 120. TDT (sub-screen layout dt) is
+  0.25 per update while HALF. IE2 in `ie2_match.py` (`D2_2`, `FIELD120_2`, ...). Only the field (IE1 and IE2)
+  sets FINE today: menus, matches, cutscenes, title stay at 60 through the divider.
+  **Readers of the field steps word** ([field+0x1888], literal pools `=0x1888`; 2 at 30, 1 in the 60 fps mod, would
+  be 0.5 at 120 so it stays 1 and each reader is handled): the player's walk 0xAD87D4 (WALK120, halved), the second
+  walk path 0xAD8A0C (speed * steps capped by distance: the party followers) MOVE2 0xAD8A24 halved while HALF (IE2:
+  WALK120_2B 0xA42A50 already), and the per-actor countdown `[obj+0x2E] -= steps` 0xAD934C CDOWN = D2 while HALF
+  (IE2 CDOWN_2 0xA43908, `ldr r2, [sb]`). Retroid report 2026-12-19 (build without MOVE2/CDOWN): free roam at 120 but
+  followers broken and Mark's walk cycle too fast. Bench (`field_rf.st` RIGHT, D-pad, circle pad and RIGHT+B; each
+  120 Hz image matched to the 60 Hz run's poses, `notes/frames120.py` + `notes/pose120.py`): followers were out of step before
+  MOVE2/CDOWN (match error 14-18, jumping) and follow the 60 Hz pose sequence after (10-13, monotonic); Mark's walk
+  cycle advances one 60 Hz pose per 1/60 s in both builds, so the "too fast" leg animation is not reproduced on the
+  bench yet (next: retest on the Retroid with this build; if it remains, record it there).
+  Cave space: ina_main1 blocks are nearly full; `layout()` now takes cave-only HOOKS entries (addr None) chained with
+  `@@name@@` (the D2 cave is 3 parts).
+  Measured (`notes/scroll120.py`, field scroll per VBlank by phase correlation): IE1 walk at mult 1 = 2 px every
+  1/60 s, fine at mult 2 = 1 px every 1/120 s on all 240 VBlanks (smooth, same speed); heap after the same real
+  time = the 60 Hz heap except a 4bpp icon's anim phase (0x813Cxxx) and 4 words. IE2 (`field_m2boot.st`, LEFT): 1 px
+  every 1/120 s, same place at the same real time as at 60. At mult 1 the build gives the same game state as the
+  divider-only build (only the CRO code mirror in the heap differs) and the same IE2 scroll as the shipped mod.
+  Cold boot of the built files (`modboot.py`, own save copies): IE2 at mult 1 and 2 and IE1 at mult 2, every word
+  applied (6701 / 5507), same walk as the forced-word runs; IE1 again with the fork's libretro core and the
+  `refresh` file only (no env var: the device path): all words, field reached, FLAG 2; rebuilt after the scene fix
+  (5624 IE1 words) and booted the same way: field after the clubhouse scene, HALF -1, MASK 3 (fine mode found 120). Story scene from that boot
+  (IE1 clubhouse, idle): at 120 the camera, Silvia's walk and the dialog follow the 60 Hz run; text reveal at the
+  same speed; the scene runs ~0.3 s ahead after 3 s (probably the start-of-walk ramp, below).
+- **Device**: the azahar-rf fork (docs/3DS.md "azahar-rf fork (external refresh)", APK `out/azahar/azahar-rf120.apk`,
+  "Azahar RF 120", installs next to azahar-rf) reads `load/mods/<tid>/refresh` (`2`). Install = `out/ie123/mod120/
+  00040000000BB800` + a `refresh` file with `2` next to `exefs/`. On the stock azahar-rf (60 Hz) the same build
+  behaves as the 60 fps mod (auto-detect). `build_mod.py` writes that `refresh` file in IE_HZ120 builds. Not tried on
+  the Retroid.
+- **Not converted (60 Hz logic on a 120 Hz display, correct speed)**: matches (LIVE60/DUEL/THINK), special moves
+  (EVENT3D), story 3D scenes, menus, title, hexagon menu. Small gaps in fine mode: the start-of-walk ramp
+  (+100..320 per update; already 2x in the 60 fps mod, 4x here; writer not found: 0xAD8630 only sets the speed)
+  for a few frames; IE2 story events at 120 not tried (same VM30/AFADE edits as IE1).
+
+- **60 Hz logic + interpolated render (2026-12-19, side session; IE1 field done on the bench, replaces fine mode)**.
+  **Built as `IE_HZ120=1 IE_INTERP120=1`** (patch60 `INTERP` block; IE_FINE120 still selects the old fine mode and wins).
+  Design: D2 virtual count as in fine mode (engine delta 0, 1, 0, 1 at 120; MASK = 2 at 120, 1 at 60). L pass (delta
+  1) = the normal 60 fps update; S pass (delta 0 while HALF) = INPUTI skips input (0xC17E68) and the whole loop runs
+  with delta 0 (field mover 0 steps; the field update still rebuilds the picture). FIELDI (the FIELD entry 0xAD90FC)
+  also sets both FINE countdowns (divider shows every VBlank) and a marker; MID (0xC18250, `bl 0xB5B5C8`) on a marked
+  L pass while HALF writes the midpoint of the last two updates into the camera entry (+0x68 eye, +0x74 target) and
+  the billboard node positions ([[0x86099E0]+0x28] list, +0xC/+0x10/+0x14, up to 24 nodes), saving the true values
+  in INT (0x42FC00); RESTI (called first thing in D2B, the main-loop delta read) puts them back. Moves over 0x4000
+  per 1/60 s are not interpolated. So L shows mid(k-1, k), S shows k (1/120 s of display lag). AF0/VM0 (delta != 1
+  paths of AFADE/VM30) and TDT do not step on S passes; on L the 30 Hz count rule tests bit 1 (MASK 2).
+  Measured (rf core mult 2, `field_rf.st`, `--force-words`, walk RIGHT): bottom screen shifts 1 px on all 120 of
+  120 VBlanks (60 Hz run: 2 px per VBlank with a few 0s); the player crop stays put on screen (characters move with
+  the camera: nodes interpolated); walk cycle at 60 Hz speed (pose120: matched 60 Hz frame +1 per 1/60 s). Heap
+  after the same real time (120 VBlanks at mult 1 vs 240 at mult 2): 342 words differ vs 3215 for the plain 120
+  build (game sees 60): the only interp-specific ones are 126 words of 4bpp sprite graphics at 0x0813C000-0x0813FFFF
+  (written by 0x1B6700 from 0xB71FA4, a locked copy/decode of sprite frames): after stopping, the player sprite
+  shows a standing frame where the 60 Hz run still shows a walk frame and the NPC idle bob is one frame apart.
+  Actor/logic words are identical. Built: `IE_HZ120=1 IE_INTERP120=1 IE_MOD_OUT=mod120 build_mod.py`. Cold boot with the fork core
+  (`EMU3DS_CORE=<repo>/out/azahar/azahar_rf_ext_libretro.dylib`, `refresh` = 2, `modboot.py "mash:A:3600,RIGHT*240"`):
+  IE1 field reached, 7097/7097 words "mod", 60 buffer swaps in 60 VBlanks, FLAG 2. Not tested yet: NPC talk / story
+  scripts (VM0) and fades at 120 (IE1 and IE2), matches and cutscenes (60 shown twice).
+  **IE2 field (2026-12-19, side session)**: `ie2_match.py` INTERP120 block, the IE1 caves rebuilt from
+  `patch60.HOOKS` sources (names + `_2`, `@@name@@` chains now handled by ie2_match `_patches`, cave-only entries
+  with addr None) with ina_main2's addresses. Sites (main-loop call sequence matched against IE1, helpers
+  byte-identical, positions checked in RAM on `field_m2boot.st`): INPUTI_2 0xBF2FBC (`cmp r4, #0`), MID_2 0xBF33F4
+  (`bl 0xAF20FC` = IE1's 0xB5B5C8 camera build, same code), camera manager [0x8566168] (same entry layout),
+  billboard/sprite nodes [[0x85662A8]+0x28] (+0x20 next, +0xC position; node setter 0xA2303C = IE1 0xABB770, 15
+  nodes in the state), FIELDI_2 on FIELD_HOOK 0xA4366C (ie2_field no longer hooks it in FINE/INTERP builds), D2_2
+  (one cave, `bl RESTI_2` first, MASK = 2 at 120), AF0_2 (fader 0xAEA7E0) / VM0_2 (VM exit 0xA50018, returns 1)
+  with AFADE/VM30 edited as in IE1 (MASK). IE2 has no TDT. RESTI_2 does not chain to IE1's match RESTM. Same INT /
+  D2 bss words as IE1. Measured (rf core, `field_m2boot.st`, LEFT, `--force-words --ie2`; the player walks
+  VBlanks 2-44 at mult 1 and stops on an obstacle, so measure there): camera eye and the player node move 156
+  units on every VBlank at mult 2 (312 per 1/60 s at mult 1), bottom screen 1 px on 57 of the first 58 walking
+  VBlanks (then the stop ramp); mult 1 scroll identical to the shipped words (`IE_HZ120=0`; its 0s are the phase
+  correlation, not the mod); player position at VBlank 2k (mult 2) = VBlank k (mult 1) all the way. Walk cycle
+  (frames120 `--ie2`, crop on the party): the S images (odd VBlanks) match 60 Hz frames 6, 7, ... 45, +1 per 1/60
+  s (err 7.0); L images (midpoint positions) mostly +1 (err 11.4). Heap 0x08000000+0x800000 after the same real
+  time (120 VBlanks mult 1 vs 240 mult 2): 4 words differ, all pass-phase values (0x856654C, 0x8577D78, two
+  counters off by 1); no actor/logic word, and unlike IE1 no sprite-graphics words. Rebuilt mod120 (IE2 7960
+  words); cold boot with the fork core (`modboot.py --ie2`, its docstring script up to the field, then
+  `LEFT*240`): IE2 field reached (Entrada del Raimon), 7960/7960 IE2 words "mod", 60 buffer swaps in 60 VBlanks,
+  FLAG 2. Default build unchanged: `IE_HZ120=0 patch60.py | md5` = c7f11da6..., IE2 default words identical to
+  the pre-change files (5031 words).
+  **IE2 matches (2026-12-19, same side session; IE1 MLOG design ported)**: ie2_match INTERP120 block, caves
+  RESTM_2 MW_2 MMC_2 MMP_2 MMB_2 MMID_2 MLOG2_2 MLOGL_2 MLOGS_2 BLINK_2 RIPD_2 RIPF_2 MLOG_2 from patch60's sources
+  with per-cave substitutions that must each match (`_I2_SUBS`, asserts: patch60 is edited by the IE1 session).
+  IE2 sites: match process 0xB25F64 (IE1 0xB84FCC, same shape) calls the logic 0xAA6200 at **0xB25F8C** (MLOG),
+  then the banners 0xAE4ED0, 0xAA5B14 (duel command blink, **BLINK 0xAA5B64** nop, counter [0x8567880+8]),
+  0xAA6D60 (touch ripples, **RIPD 0xAA6EC8**, **RIPF 0xAA6EE0**), render pass 0xAA467C(proc, result), TAIL. Replay
+  ring recorder 0xAFBB08 (IE1 0xB63894): newest index **mgr+0xC70** (IE1 +0xC1C), count +0xC6C, ball records 0x2C
+  at **mgr+0xF48** (same fields), players **22 x 0x20 per entry at mgr+0x1EC0** (copy of the first 0x20 bytes of
+  [player+0xE8]; IE1 22 x 0x28 at +0x1E6C, entry stride 0x2C0 vs 0x370). Match camera **0x085664BC** (x, y px; IE1
+  0x08609BA8; readers 0xAEF0DC / 0xAF5F54 identical to IE1 0xB58C68 / 0xB5E9D8; 0x8566488 is a pointer, not it).
+  States (rf core, booted with the mod120 build at mult 1, `IE_SAVEDIR=modtest/save_ie2`):
+  `out/ie123/hz120/match2_rf.st` (IE2 encounter Raimon vs Los Plantaplanchas, formation screen before "Empezar";
+  `modboot.py --ie2` script up to `enc:20000,mash:A:2400`, encounter after 1436 VBlanks) and `live2_rf.st` (live
+  play: "touch:160:217*8,-*420" from it). Tool: an IE2 copy of `notes/match120.py` (constants MGR/CAM/DELTA, ring
+  +0xC70/+0xF48, nodes [0x85662A8], words from ie2_match.bench_patches; kept in the session scratchpad, not in
+  the repo). Measured (`live2_rf.st`, 150/60 s, "-*4,touch:120:60*4" = kick): mult 2 delta 1010..., FLAG 2,
+  bottom screen new image on 120/120 VBlanks; ball -1,-1 px on every VBlank (60 Hz: -1,-2 per 1/60 s), camera
+  and the 10 sprite nodes move on alternate-or-every VBlank by half the 60 Hz step. The state loads with one extra
+  update at mult 2 (delta 2 at VBlank 1, as IE1's live_rf.st): ring index 17 vs 16 after 30/60 s idle. Logic
+  compared with that update aligned (mult 1 one step longer, the touch one step later): idle 31 vs 30 steps = 1
+  word differs (the engine delta); kick 151 vs 150 = 78 words: 75 of 4bpp sprite graphics at 0x08136xxx (one anim
+  phase apart, as IE1's 0x0813Cxxx), the delta and 2 words at 0x085A2xxx; ring, players and ball identical.
+  Rebuilt mod120 with them: cold boot with the fork core into the IE2 field, 10400/10400 IE2 words "mod", 60
+  buffer swaps in 60 VBlanks, FLAG 2; default md5 and default IE2 words unchanged.
+  Not measured: duels (same MLOG path: the duel runs inside 0xAA6200 state 11), special-move cutscenes (EVENT3D,
+  60 shown twice), menus (60 shown twice), IE2 story events at 120 (AF0_2/VM0_2 untested).
+  **IE1 matches (2026-12-19, side session "interp120 IE1 scenes")**: live play and duels (the match logic 0xB7B3AC
+  runs once per update, not by the delta). patch60 caves (INTERP block, `IE_HZ120=1 IE_INTERP120=1`, with LIVE60):
+  MLOG on the match process's `bl 0xB7B3AC` (0xB84FF4). **S pass** (delta 0 while HALF, MLOGS): logic skipped, DEC 0
+  (banners R_B4DD38 and TAIL skipped), FLAG re-armed to 2 (the next L still counts as a 60 Hz update: DEC = LPAR),
+  result **0**: the render pass b79fa4 then calls the sprite manager b383b8 with "ran" 0, which only sets a pause bit
+  ([0x86099E0]+0x40) and skips the player anim step 0xAC2CF8; sprite node positions still refresh (measured). With
+  result 1 the player anims stepped on S too: 0xAC2CF8 steps by ([+0xFC] = delta) << 12 + 0.5, or a default step
+  when [+0xFC] is 0 (= delta 0), so player anim timer/frame (+0xCC/+0xD0, ring record +0xC/+0x10) ran ahead (found
+  by a watchpoint on player 0 +0xCC: writers 0xAC2D9C and 0xB6DB88). **L pass** (MLOGL/MLOG2): match camera CAM
+  saved (MPCAM 0x42FDB0) and the logic run; after a 60 Hz match update (FLAG 2) both FINE countdowns are set; while
+  HALF and a new replay-ring entry was recorded, MMID/MMB/MMP/MMC write the midpoint of this update and the last one
+  into the newest ring entry (ball x/y/height and the sprites' height copy +0x14; the 22 players' x/y/height; ball
+  jumps of 64+ px not interpolated) and CAM (whole pixels; limit 64 px), using helper MW (header + true values into
+  SAVE 0x42FA10 as groups `address, n, values`, 0 ends; 492 of 496 bytes). RESTM (called from RESTI when no field
+  restore is pending) writes them back at the next delta read. Input: INPUTI (S passes skip input, also touch).
+  Measured (`notes/match120.py`, rf core, `out/ie123/hz120/live_rf.st` = live play from `match_rf.st` after "Empezar"
+  at mult 1, script "-*4,touch:120:60*4" = kick, 150/60 s): mult 2 = delta 0101..., FLAG 2 throughout, **bottom screen
+  new image on 120/120 VBlanks**; ball (ring), camera and the 10 sprite nodes move on every VBlank by half the 60 Hz
+  step (ball -1,-3 px per 1/60 s -> -1,-2 / -1,-1 per 1/120 s). Heap after the same real time: 133 words differ: one
+  extra logic update at mult 2 (ring entry 75 vs 74, the 22 player objects 0x0863ADC0 + i*0x188, a counter: the
+  state loads with a delta-2 pass at mult 2, a load transient), and 42 words of 4bpp sprite graphics at 0x0813Cxxx
+  (as in the field). Ring entries 0-74 identical (positions, anims). With the S result 1: 1512 words (anims).
+  **Duels** (state 11: DUEL sets FLAG 2, so the same MLOG path; `out/ie123/hz120/duel_rf.st` = live play 48 VBlanks
+  before the AI starts a duel, no input: intro sub 10/11, then the command prompt sub 12 waits): at mult 2 FLAG 2
+  throughout, bottom 117-118/120 new images (the duel intro load is real-time paced: delta 0000310 there vs one 2 at
+  mult 1). Two more per-pass counters ran 2x on S passes because their functions run every pass and also draw:
+  the command blink in 0xB7B0E8 ([0x0860AE28+8] += 1, effect 0xAC2C14 every 16 counts; watchpoint on the stock core
+  `duel1.st`: writer 0xB7B170, one +1 per update) and the touch ripples in 0xB7BD30 (4 entries at proc+0xA4, delay
+  +0xC, frame +0xE). MSTEP (0x42FDB8: 1 on L, 0 on S, written by MLOGL/MLOGS) feeds BLINK (on the nop at 0xB7B138:
+  skip the blink block on S; a step of 0 would call 0xAC2C14 twice when the count wraps), RIPD (0xB7BE44 `subne`) and
+  RIPF (0xB7BE5C `add`). After that the heap after the same real time differs only by the ~2-update phase of the
+  duel intro load (blink count 0xD vs 0xF, was 0xE vs 0x3 = 2x before the fix; the prompt palette flash it drives;
+  tick-stamped words at 0x08CDxxxx; one counter 0x0863A144).
+  **Not interpolated (shown at 60, each image twice, through the divider)**: special-move cutscenes (Event3D), story
+  3D scenes, menus, title, hexagon menu. Menus/title/hexagon step by the delta or a constant dt per update, so a
+  draw-only pass at delta 0 only redraws the same image: no visible gain without a fine (half-dt) step, which is
+  120 Hz logic, not this design. Event3D (plan, not built): its managers step by the delta, so a delta-0 S pass
+  keeps the logic; the anim frame of the bound anim object ([[0x86098C0]+0xC]+0x10, player at +0x910) is **+0x934,
+  fx32, +0x400 per 1/60 s** (stock core `out/ie123/auto/00300.st`, left command tap every 90 VBlanks, speed
+  nonzero from VBlank 168). An S pass would set every bound anim's frame to frame + step/2 before the update
+  (pose evaluated at the midpoint, S shows k + 1/2) and RESTI puts it back; the EVENT3D cave's clock parity (FLAG
+  2/3) and tick must not run on S passes, and Event3D must set FINE while playing. Needs an rf state in a cutscene
+  (from `duel_rf.st`: pick a special move in the prompt).
+  Earlier notes of this task: Goal: on a 120 Hz
+  display the logic stays exactly the shipped 60 fps mod (one update per 1/60 s) and the pass in between only draws, with
+  positions/camera at the midpoint of the last two updates (MATCH60 idea; the player asked for everything except match
+  touch input). Planned pass type from the existing D2 virtual count: D2 = 1 -> logic pass (L), D2 = 0 while HALF ->
+  draw-only pass (S). Findings so far (bench: stock core, `states/walk.st` Old 3DS, 60 fps words forced, a bench cave
+  skipping input + screen dispatch on alternate VBlanks; probes in the session scratchpad, not kept):
+  - **IE1 main-loop pass** (0xC17B14): input block 0xC17E40-0xC1808C (keys, then each phase manager's vt+0x14 at 0xC18040
+    -> 0xAC6270 -> the screen's vt+0xC: the field's input handler 0xB96C0C, which already writes actor state = logic);
+    screen dispatch loop 0xC18150-0xC181F0 (`blx` at **0xC1816C / 0xC181D4**: manager vt+0x1C 0xB926BC -> screen vt+0x1C;
+    the field screen update is **0xB953D8**, which calls the actor mover 0xAD90E4); two more managers at 0xC18224 /
+    0xC1823C ([0x8609C20+0x2C/+0x28], not the field: skipping them changes nothing on the field); render section
+    0xC18240-0xC18300 (0xB5B5C8 camera build + lookAt every pass, then the draw managers 0xA8CAC8, 0xAD3880, 0xA91F20,
+    0xAB9B38, 0xAB6418, 0xABBB8C, camera 4 switch 0xB38144, 0xAD3774, ... 0xB380DC); DS-2D compose (0x17A948 per screen
+    and layer), nngxWaitVSync, then the delta read 0xC18B80. INPUT skip = the MATCH60 site 0xC17E68 (`orrs ip, flag, r4`).
+  - Skipping input + screen dispatch on alternate passes gives a valid picture, nothing moves, and the logic is untouched;
+    the skipped pass does the same GPU work as a logic pass (watchpoints on the linear-heap command/uniform area: same
+    writers; nngx calls 0x1BE000-0x1C3000 counted: identical), **but its image is identical to the previous one**, even
+    after moving the field camera, model nodes or DS display registers in that pass. So what the field picture shows is
+    fixed by something the logic pass writes, still to be found (last probe: words that change on logic passes only).
+  - What it is NOT: the camera manager [0x86098A0] (walk.st 0x149BDD80; entry = +[+0x5F0]*0x130, +0x68 eye, +0x74
+    target fx32; 0xB5B5C8 copies it to +0x40, to 0x3AC240 and through lookAt 0x148B3C into the native camera floats, e.g.
+    0x1400C810): writing it in a draw-only pass changes those floats but not the image. The DS BG scroll registers
+    (emulated IO at 0x2DE6E0 engine A, DISPCNT 0x10F0D = mode 5 with 3D BG0; 0x2DF6E0 engine B) never move while
+    walking. The DS G3 command entry 0x14993C (and 0x149AA0) is an empty stub: the port draws natively. Model list
+    [0x8609920] (+0xC count, +0x14 entries of 0x1C, entry +0x10 node, node +0x54/+0x58/+0x5C position fx32, copied by
+    0xC122B0 into the native node at [node+0x44]+0x130 floats): 10 static nodes in walk.st, not the characters. The field
+    actors (field +0x30 + i*0xD0, 24, +0xA0 bit 0 = used, +0x80/+0x84/+0x88 position) are not read at all in a draw-only
+    pass. The 16-bit words that move while walking at 0x14F6CBxx are the sound sequencer ("msqe"), not graphics.
+  - **What works: the S pass = input skipped + the field screen update 0xB953D8 run with delta 0** (r1 = 0, so the mover
+    does 0 steps). The picture is rebuilt by the field update itself (a "swap" inside it, never found as a separate
+    function), so skipping the dispatch freezes the image. With delta 0 nothing moves on S and the logic after the L
+    passes is unchanged (scroll per pass S0 L2). Proof the image follows state: adding 0x130 to the actors' +0x80 before
+    S gives S2 L0; adding 0x130 to camera entry +0x68 (eye) and +0x74 (target) AFTER the dispatch (hook `bl` at
+    0xC18250, then `b 0xB5B5C8`) shifts the S image by 2 px. So the midpoint can be written after the field update.
+  - Render-facing state and writers (debug-core write watch): camera entry above, written in the field update at
+    0xB96454 (camera follow, lr 0xB96488) and recomputed by 0xB5B5C8/0xB5B908/0xC13154. Billboard/sprite nodes (the
+    characters): linked list [[0x86099E0]+0x28], node +0xC/+0x10/+0x14 position, +0x20 next (walk.st: 13 nodes at
+    0x149F2500, stride 0x24), written by 0xC152D4 inside 0xC14EB8 (called at 0xB964FC as c14eb8([0x8609A20], delta)),
+    read at draw by 0xABBD24 (from 0xABBB8C/0xABBB94). Field update tail order: 0xB96454 camera, b55ac4(cam, player
+    pos), b335e0, b330f4, b38168, b56cf4, b55fd8, c14eb8, b07d30, b33060, b32e90, b94354, b976c0, then b38144 -> G3
+    stubs -> ab1994([0x860ABA0+0x18]) -> b380dc.
+  - Delta-0 risks on S: AFADE (`cmp r1,#1; bne fade`) steps the fader at delta 0; VM30 stores VMD = 0 and runs the VM
+    with no time; TFADE/TDT and smoothing (b55ac4) still to check; compare the heap against the 60 Hz run.
+  - Display order planned: L shows mid(k-1, k), S shows k (1/120 s lag): on L, after the dispatch (0xC18250) save the
+    true camera entry + node positions, write the midpoint, and restore before the next pass.
+
+Question: can the 60 fps mod become a real 120 Hz one (logic stepping 120 times a second at the original speed) on
+azahar-rf, whose built-in mods can run the emulated display at 2x60 Hz (`refresh = 2`, as its Ocarina of Time 3D
+"120 FPS" mod does)?
+- **Bench**: azahar-rf's libretro core with the multiplier forced by env (docs/3DS.md, "120 Hz bench";
+  `EMU3DS_CORE=rf EMU3DS_VBLANK_MULT=2` for any tool). States from the stock core do not load in it; states made by
+  cold boot with the mod (`modboot.py` under those env vars): `out/ie123/hz120/field_rf.st` (IE1 field, clubhouse area,
+  booted at 60), `match_rf.st` (IE1 encounter vs "Ídolos del béisbol", formation screen before "Empezar", booted at 60),
+  `field_m2boot.st` (IE2 field, Raimon's entrance, booted at 120; the A mashing picked IE2 because the hexagon menu ran
+  2x). They load only in a boot with the mod installed (`IE_SAVEDIR=modtest/save` / `modtest/save_hz120`; the rf
+  core puts the boot's own code back after a state load). Tool: `notes/hz120.py <state> <frames> "<script>"
+  [--ram START:LEN]`: same state and inputs at mult 1 and 2, new images per 60 VBlanks, engine delta histogram, and
+  guest RAM compared at the end.
+- **Measured with the current mod at 120 Hz VBlank** (x axis = VBlanks; one VBlank = 1/120 s at mult 2):
+
+  | Scene | mult 1 (60 Hz) | mult 2 (120 Hz) | Meaning |
+  |---|---|---|---|
+  | IE1 field, walk RIGHT then UP, 240 VBlanks | field screen 59-60/60 new images, delta 1 on 239/240 | identical | the update fits in 1/120 s; **heap (16 MB) byte-identical after 240 VBlanks**: the game never reads real time here, so everything runs exactly 2x per second |
+  | IE1 match, kick-off then live play (LIVE60), 900 VBlanks | after the kick-off: 60/60 images, delta 1 | same from VBlank ~66 | live play fits in 1/120 s on the emulated CPU; the kick-off load (gated 30, delta 4-5 at 60) takes 7-10 VBlanks at 120 = real-time paced, so the 120 run is ~6 VBlanks behind (593 heap words differ, all from that offset) |
+  | Cold boot, no input, 2400 VBlanks | Level-5 logo, loading | every image reached at ~1.97x the VBlank count | boot/logo/loading/opening video follow real time: already right at 120 |
+  | Cold boot, mashing A, 3600 / 7200 VBlanks | IE1 field at 3600 | IE2 field at 7200 (hexagon menu 2x, other choice) | menus 2x per second |
+  | IE2 field (`field_m2boot.st`), LEFT then UP, 300 VBlanks | top 20/12/10/3/4 per 60, field screen 60/60, delta 1 on all 300 | images identical per VBlank | same as IE1; the mult 2 delta/RAM reads failed on the bench (emu3ds's page-table scan picked a stale table after the load, see `hz120.py` `mapped()`), so for IE2 only the images are compared |
+
+  So with the 60 fps mod on a 120 Hz display **everything the mod made 60 Hz, and everything that steps by the engine
+  delta, runs exactly twice as fast in real time** (field, followers, menus, title, hexagon menu, FADE60, VM30,
+  LIVE60/DUEL/THINK/TICK/DEC, Event3D 3D anims, encounter timers), and the still-30 scenes (pre-match dialogs) too: the
+  original limiter waits 2 VBlanks per update, now 1/60 s. Loads, the boot and the movies (moflex) follow real time.
+  Audio is DSP-driven (real time): music at normal speed, so voice/effect cues fire 2x as often. Emulated CPU: no
+  missed VBlank in field or live play (268 MHz tick accounting, same on the device with CPU clock 100 %); heavier
+  scenes (special-move Event3D, 11-a-side story matches) not measured yet. The device must also emulate 120 VBlanks/s.
+- **Why it is not "halve again"**: the game's time unit is the VBlank: the engine delta `[0x08609B80]` is an integer
+  count of VBlanks, and the 60 fps work relied on "delta 1 = 1/60 s". At 120 Hz the smallest delta, 1, is 1/120 s, but
+  every consumer still reads it as 1/60 s. So the systems that were free at 60 (stepped by the delta) now need work
+  too, not only the per-update ones.
+- **Plan, step 0 (needed before anything at 120)**: a *VSync divider*. Hook the main loop's VSync count (thunk
+  0xA8A980 = `nngxGetVSyncCount`, IE2's twin, and code.bin's own VBlank count 0x2B3AFC readers: FADE60/VM30 parity)
+  so the game sees count/2, and make the GATE wait 2 real VSyncs per wait (4 per update for 30 Hz scenes, 2 for 60).
+  Then a 120 Hz display runs the current mod exactly as today (60 Hz logic, each image shown twice). Small: GATE cave
+  + 2 thunks (IE1/IE2) + code.bin; same caves. This is also the safe fallback for every system not done yet.
+- **Plan, per system** (opt-in "fine" mode: the gate opens every real VSync and the delta is 1 = 1/120 s only while a
+  converted scene runs; everything else keeps the divider):
+
+  | System (hook) | At 120 it needs | Effort |
+  |---|---|---|
+  | GATE / FLAG | 3 levels: wait 4 (30 Hz scene), 2 (60), 1 (120) real VSyncs; FLAG per scene = level | small |
+  | Engine delta consumers (3D anim players 0xB3F598/0xA8EB3C/0xC177BC `frame += speed*steps`, Event3D managers, sprite anims [obj+0xFC], menu anims) | fx32 frame counters: `speed*steps` then `asr #1` while fine (the delta stays 1). Integer counters (sprite anim timers, menu anim frames, encounter timers [+0xE0]/[+0xE4]) cannot take 1/2: subtract on every other VBlank (a parity like DEC), i.e. 60 Hz steps for those | medium: ~50 sites read the delta in ina_main1, same in ina_main2; each one classified (fx32 or integer) |
+  | FIELD (steps 0xAD90FC, cap 0xAD87FC, IE2 twin) | walking speed `[obj+0x9C]*steps` halved (`asr #1` after the multiply), cap `asr #2`, start ramp (+100..320 per update) halved; followers are distance-based (free) | small, but useless alone: the player's sprite anim, camera, NPC scripts, fades and the encounter timers must follow (see "Field at 120" below) |
+  | FADE60 (TFADE/AFADE) | fader steps on 1 VBlank of 4 (or fader step halved) | small |
+  | VM30 (script VM, both games) | VM on 1 VBlank of 4 with delta 4 (waits stay real time) | small (same cave, other mask) |
+  | Auto-repeat (0xC17EC8) | already "+ engine delta": thresholds 33/26 -> 67/52 VBlanks while fine | small |
+  | Actor "stuck" step check (IE2 0xAE34D8, IE1 0xB4D5C8) | step length doubled at 60 -> x4 | small |
+  | LIVE60 / DUEL / THINK (match logic every VBlank) | DEC becomes "1 update in 4"; LOGIC_MOVE_STEP and ball dt `asr #2` instead of `#1`; STEP2 words again (accel /4 -> /8 or by sqrt, braking, sharp-turn factors 0.875 -> ~0.935, heading step /2, rolling ball 0x400 -> 0x200, spin >>6 -> >>7, AI cycle 62 -> 124); all DEC_SITES/DEC_CALLS keep working with the new DEC; RNG rolls per update and the integer counters already found are the risk: each one re-validated with `matchab.py`/`live.py` (axis: VBlanks x2) | large (a session per game, like sessions 6 and 8) |
+  | TICK (match clock) | ticks on 1 update of 4 | small (part of LIVE) |
+  | EVENT3D / CAM3D (special-move cutscenes, IE2 flyover) | managers step by delta (see consumers row); match clock 1 in 4; the event-script exit drift seen at 60 grows | medium |
+  | MENU60, TITLE60, HEX60 | menu anims by delta (consumers row); HEX60's script-VM parity (HPAR) 1 in 4; title timelines re-checked with `menucmp.py` | medium |
+  | TEXTW / NAMEK / CELL / FLOOR (layout) | none (not time-based) | none |
+  | Dialog text speed (field, 5 chars per 10 VBlanks) | not located; per-update or per-delta, to find | unknown |
+  | Pre-match/pre-duel scenes (30 today) | divider keeps them at 30 | none |
+
+  Where an integer counter cannot be halved and the 60 Hz step would show (an anim that visibly steps every other
+  image), the fallback is 60 Hz logic + render interpolation (drawn position = midpoint of the last two updates), the
+  MATCH60 idea of session 4; it needs the renderer's source of positions per system and caves for the saved values.
+  Expect the whole conversion to cost about what the 60 fps work did (sessions 2-13), with less discovery (the sites
+  are known) but more classification (the delta consumers).
+- **Field at 120, first win?** Not cheap: on the field the player and NPCs are sprites whose anim timers step by the
+  integer delta, the encounter timers count VBlanks, the fader and the script VM run per update; making only the
+  walking speed 120 would give a smooth glide with 2x-speed leg animation, 2x encounters and 2x fades. The real first
+  win is step 0 (the divider), which only makes the current mod correct on a 120 Hz display; then the field as one
+  session (FIELD + sprite anims + encounter + FADE + VM + text speed), measured with `hz120.py` against the divider
+  build (same picture every 2 VBlanks = right speed).
+- **Device route** (azahar-rf applies `refresh = 2` only to built-in mods, i.e. folders in its APK under
+  `src/android/app/src/main/assets/bundled_mods/<tid>/<mod>/` with a `mod.ini`; the Mods screen ticks them per game):
+  1. **APK with an IE entry and no code** (smallest): `bundled_mods/00040000000BB800/fps120/mod.ini` with `refresh = 2`,
+     `exheader = <sha256 of the game's extended header>` (and optionally `code_hash`), no `code.ips`. The loader
+     (`src/core/loader/ncch.cpp`) applies the external code patch from `load/mods/00040000000BB800/exefs/code.ips`
+     first and a built-in one on top, and a built-in mod with no IPS still counts as active (`mod.active`), so its
+     refresh is used. Our mod stays where it is today (exefs/code.ips + romfs CROs + the translation layer). Needs our
+     own APK build of azahar-rf (Android SDK/NDK, the fork's gradle build, signing with our own key = installed as
+     a separate app or replacing the player's after uninstalling, settings/states kept only if the package id is the
+     same) and re-doing it on every azahar-rf update. The `exheader` hash must be computed from the player's ROM (the
+     Spanish translation does not touch exefs, so the cartridge's header).
+  (Note: azahar-rf's Mods screen lists only built-in mods and *imported* external mods, i.e. folders in
+  `load/mods/<tid>/external/<id>/` added with its import button and ticked per game (setting `external_mods`). Ours
+  sits "loose" in `load/mods/<tid>/` (classic Azahar layout): always applied, not listed (the screen only says
+  unmanaged files were found). Neither kind has a `refresh` field.)
+  2. **Frontend change: honour `refresh` for external mods** (e.g. a `mod.ini` or a `refresh` file in
+     `load/mods/<tid>/`): a small patch in `FileSys::BundledMods::Begin` / the loader, proposed upstream to
+     rfandango; then the stock azahar-rf APK runs our external mod at 120 with no APK of ours. Best long-term route,
+     depends on the fork's author.
+  3. **Profiling build of azahar-rf** (`-DENABLE_PROFILING=ON`, gradle's profiling build type): only there the
+     `debug.azahar.vblank_mult` property is read (`Common::TraceMarkers::RefreshMultiplier`, clamped 1-4), and
+     `adb shell setprop debug.azahar.vblank_mult 2` sets it without root, for any game, our external mod included.
+     Quickest device test if such an APK is at hand; slower (trace markers), not for playing. Not published:
+     each release (checked up to 9fa3232b1-rc / b4888ba34-rc, 2026-12-17) ships one release APK only. Built with
+     the fork's `tools/android-profiling/build-install.sh` (`vanillaProfile` variant, same package id as release,
+     documented in `tools/android-profiling/README.md` as installing over release with its data kept, but that
+     assumes the author's signing key: ours would need the release uninstalled first; the data folder /sdcard/Azahar
+     with saves, states and load/mods is outside the app and stays). The fork re-reads its `debug.azahar.*`
+     switches while running (`Common::TraceMarkers::RefreshSettings`), so `setprop` takes effect without a restart. The release APK
+     ignores the property (checked in the source: the only other source of the multiplier is the built-in mods,
+     unpacked from the APK into the app's private `filesDir`, out of reach without root).
+  4. Moving our whole mod into the APK as a built-in mod is not possible as is: built-in mods carry a code patch only
+     (and .bss), not romfs, and ours replaces CROs (romfs) and the translation layer.
+  Testing on the Retroid needs step 0 at least (without it the game runs 2x).
+
 ## States (`states/`, not in git, cheats off)
 | State | Where |
 |---|---|
@@ -1132,6 +1499,16 @@ writes them right after load_state (before the JIT compiles them).
   [reg]` LR/register logger with the cave assembled before the core starts. `IE_MENU60=0` = build without menus.
 - Session 12: `cst2st.py <in.cst> <out.st>` clean bench state from a Retroid state saved with any mod build;
   `abshot.py` original | patched screenshots at the same VBlanks; `abdump.py` per-VBlank memory dumps of both builds.
+- 120 Hz (2026-12-19): `hz120.py <state> <frames> "<script>" [--game 2] [--ram START:LEN]` same state at a 60 and a
+  120 Hz emulated VBlank on the azahar-rf core (images, engine delta, RAM diff); states in `out/ie123/hz120/`.
+  `scroll120.py <state> <vblanks> <key> [--from N] [--force-words] [--ie2]` field scroll per VBlank (bottom screen,
+  phase correlation) while holding a key; `--force-words` writes the current build's words after the load.
+- 120 Hz interp, matches and any scene (2026-12-19): `match120.py <state> <n60> "<script>" [--mults 1,2] [--save st]
+  [--ram START:LEN] [--show N] [--from N] [--shots DIR]` with `IE_HZ120=1 IE_INTERP120=1`: same real time at mult 1
+  and 2 (script and length in 1/60 s units, each step held m VBlanks), patch60 words forced; new images per 1/60 s,
+  delta/FLAG patterns, per-VBlank moves of the newest replay-ring ball, the match camera and the sprite nodes
+  ([[0x86099E0]+0x28]), heap compare. rf states: `out/ie123/hz120/live_rf.st` (IE1 live play, "touch where to kick"
+  prompt; "-*4,touch:120:60*4" kicks), `duel_rf.st` (AI starts a duel 48 VBlanks in, no input).
 - `pace.py <state> <n>` per-frame change pattern of both screens; `force.py` same with a word
   forced; `diff12.py dump|cmp` snapshots of bss + heap + linear heap; `watch.py` debug-core
   watchpoint; `fpsobj.py` cSysFPS dump.
@@ -1251,3 +1628,44 @@ writes them right after load_state (before the JIT compiles them).
 - Translated text over an untouched video: diff the whole archive.fa against the Japanese dump (sizes + bytes,
   ~1 s with the B123 parser) instead of guessing names. Here the video and its .dat were Japanese and the text
   was a separate bottom-screen picture (`title_movie_bg`) drawn under the movie.
+- 120 Hz (azahar-rf core): its state loads put the code of the current boot back (`Loader::BootCode`), so a state from
+  a modded boot only works in a modded boot, and the page table can be empty for the first VBlank after a load (read
+  through `emu.host()` first). Python's `hash()` of bytes differs between processes: compare images across runs with
+  `zlib.crc32`. The game's time unit is the integer VBlank: at a 120 Hz display every delta-driven system runs 2x,
+  so 120 Hz is not a re-halving of the 60 fps patch but needs every delta consumer classified as well.
+- 120 Hz interp: a function that runs every pass, steps something per call AND draws cannot simply be skipped on
+  draw-only passes. Find them by comparing the heap after the same real time (match120.py --ram --show), watch the
+  word that runs ahead (debug core, stock state), then gate only the step (MSTEP: 1 on logic passes, 0 on draw-only
+  ones). Beware a 0 step before a "== 0 every N" check: skip the whole block instead (BLINK). A "logic ran" flag
+  that also selects a default step when the delta is 0 (0xAC2CF8) must be 0 on draw-only passes.
+- rf-core state loaded at mult 2 runs its first pass with delta 2: the 120 run ends one logic update ahead of the
+  mult 1 run after the same real time. Compare ring entries / logic words with that one-update offset in mind.
+- 120 Hz fine mode: every cave that decides on "engine delta == 1" (AFADE, VM30, TDT) breaks when the delta runs
+  0, 1, 0, 1: its 1s land on one VBlank parity. Test any new delta gate with D2 (a story scene, idle, at mult 2).
+- 120 Hz fine mode: never repoint the literal pools of a CRO global (the engine delta) in a mod: the CRO file holds 0
+  there and the loader fills them by relocation (the bench, writing words into RAM, hides this; the build fails with
+  "expected 08609B80 ... found 00000000"). Change the value at its single writer instead (here: a virtual
+  nngxGetVSyncCount for the main loop's delta read).
+- A `bl` in a cave clobbers lr: read the caller's return address from the stack (`push {r4, lr}` ... `ldr r2, [sp,
+  #4]`). A thunk hook (`ldr pc, [pc, #-4]` CRO import stub) is a cheap place to filter by caller.
+- emu3ds after an rf-core state load can pick a stale page table that lacks the heap: `_find_page_table` now prefers
+  the table mapping the most heap pages (0x08000000-0x0FFFFFFF). Write bench words before the first `step()` after a
+  load, or the JIT keeps the old blocks.
+- ina_main1's freed cave blocks are nearly full; split big caves into cave-only HOOKS entries (addr None) chained
+  with `@@name@@`, and keep state in the bss tail (0x42FF80+), not in caves.
+- To find what a port draws from, first check whether the screen update itself rebuilds the picture: here a pass
+  that skipped the field update re-showed the old image whatever was changed (camera, nodes, DS registers), while
+  running the same update with delta 0 rebuilt it from the current state. A draw-only pass = the normal update with
+  delta 0 (nothing steps) plus input skipped; then edit the render-facing state after the update (midpoints).
+- Greedy cave placement takes the smallest block that fits in HOOKS order: new big caves placed first can starve the
+  shipped ones ("no room for cave TITLE"). Put new caves last (reorder HOOKS), keep each under ~60 bytes, and move a
+  rare path of a full cave into its own cave (`bne @@AF0@@`) instead of growing it.
+- IE2 reaches IE1's FIELD cave through the IE1 hook word (ie2_field.field_cave): a hook moved into an ina_main1
+  block is not mapped while IE2 runs. In INTERP120 IE2 has its own FIELDI_2 cave in ina_main2 instead.
+- Porting an IE1 cave set to IE2: same DS engine, many helpers are byte-identical. Find the IE2 sites by matching
+  IE1's main-loop call sequence (literal globals + `bl` order) and searching IE1 helper bytes in
+  `out/ie123/ina_main2.mem`, then check in RAM; rebuild the IE2 caves from `patch60.HOOKS` sources with an address
+  substitution (`ie2_match._i2_src`) so later IE1 edits follow, but strip IE1-only chains (RESTM): other sessions
+  edit patch60 at the same time.
+- A bench walk must stay inside the walkable stretch: field_m2boot.st LEFT stops on an obstacle at VBlank 44
+  (mult 1), and the stop looked like a 120 Hz freeze until the mult 1 run showed the same positions.

@@ -37,6 +37,10 @@ OUT = os.path.join(ROOT, "out", "azahar")
 CORE = os.path.join(OUT, "azahar_libretro.dylib")
 # Same release (2127.1) built from source with the emu3ds watchpoint API (docs/3DS.md).
 CORE_DEBUG = os.path.join(OUT, "azahar_debug_libretro.dylib")
+# Fork rfandango/azahar-rf (branch experimental) with a local patch: the emulated display can refresh
+# 2x (120 Hz VBlank) and every VBlank is presented (docs/3DS.md, "120 Hz bench"). Picked with
+# EMU3DS_CORE=rf or core="rf"; EMU3DS_VBLANK_MULT=2 / vblank_mult=2 sets the refresh multiplier.
+CORE_RF = os.path.join(OUT, "azahar_rf_libretro.dylib")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ENV_CB = C.CFUNCTYPE(C.c_bool, C.c_uint, C.c_void_p)
@@ -98,14 +102,26 @@ class Emu3DS:
     _alive = False
 
     def __init__(self, rom: str, options: Optional[Dict[str, str]] = None, quiet: bool = True,
-                 savedir: Optional[str] = None, debug: bool = False):
+                 savedir: Optional[str] = None, debug: bool = False, core: Optional[str] = None,
+                 vblank_mult: Optional[int] = None):
         """savedir: the core's save directory (its Azahar user dir is <savedir>/Azahar: nand, sdmc,
         cheats, load/mods). Default out/azahar/save. Use a separate one to test mods without
         affecting other bench runs; its azahar.log / stderr.log go next to it.
-        debug: load CORE_DEBUG (needed for watch()). Its savestates are compatible with CORE's."""
+        debug: load CORE_DEBUG (needed for watch()). Its savestates are compatible with CORE's.
+        core: "rf" loads CORE_RF (default: env EMU3DS_CORE, else the stock core); any other value is a
+        path. vblank_mult (rf core only; default env EMU3DS_VBLANK_MULT, else 1): emulated VBlanks per
+        1/60 s. One frame (run/step) is still one emulated VBlank, so at 2 a frame is 1/120 s."""
         if Emu3DS._alive:
             raise RuntimeError("one Emu3DS per process (libretro cores are singletons)")
-        self.core = CORE_DEBUG if debug else CORE
+        core = core or os.environ.get("EMU3DS_CORE")
+        self.core = CORE_DEBUG if debug else CORE_RF if core == "rf" else (core or CORE)
+        self.vblank_mult = int(vblank_mult or os.environ.get("EMU3DS_VBLANK_MULT") or 1)
+        if self.core != CORE_RF and self.vblank_mult != 1:
+            raise ValueError("vblank_mult needs the rf core (core='rf' or EMU3DS_CORE=rf)")
+        if self.core == CORE_RF:
+            # read once by the core's patched GPU::VBlankCallback
+            os.environ["AZAHAR_VBLANK_MULT"] = str(self.vblank_mult)
+            os.environ["AZAHAR_PRESENT_ALL"] = "1"
         if not os.path.exists(self.core):
             raise FileNotFoundError(f"{self.core} missing: see docs/3DS.md (Azahar libretro core)")
         self.rom = os.path.abspath(rom)
@@ -531,8 +547,19 @@ def _find_page_table(rom: str) -> int:
     if not found:
         raise RuntimeError("page table not found (is the game booted?)")
     # After load_state the boot-time table can still be in memory (same code pages, but no CROs
-    # and little heap): take the candidate with the most mapped pages.
-    return max(found, key=_mapped_pages)
+    # and little heap): take the candidate that maps the most of the application heap (0x08000000-0x0FFFFFFF),
+    # then the most mapped pages. (Most pages alone picked a stale table without the heap on an IE2 state
+    # of the azahar-rf core.)
+    return max(found, key=lambda pt: (_heap_pages(pt), _mapped_pages(pt)))
+
+
+def _heap_pages(pt: int) -> int:
+    import array
+    raw = _safe_read(pt + 8 * 0x8000, 8 * 0x8000)
+    if raw is None:
+        return -1
+    a = array.array("Q", raw)
+    return len(a) - a.count(0)
 
 
 def _mapped_pages(pt: int) -> int:

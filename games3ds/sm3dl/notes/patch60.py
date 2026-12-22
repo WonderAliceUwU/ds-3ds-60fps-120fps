@@ -1,6 +1,8 @@
 """60 fps patches for Super Mario 3D Land EUR v1.0 (single source).
 build("v0")   : frame interval 1 (logic every VBlank, 2x speed). Reference only.
 build("real") : v0 + "real 60" rescale hooks (logic every VBlank at the original speed).
+                K = VBlanks per original 30 Hz step: 2 = 60 fps (default), 4 = 120 fps on a 120 Hz
+                emulated display (azahar-rf `refresh` 2). Env SM3DL_K overrides the default.
 Caves live in the text padding after 0x3A1784 (zeros up to 0x3A2000); variables in the free tail
 of the last bss page (bss ends 0x431058; VARS 0x431800..0x432000)."""
 import os, sys, struct, math
@@ -10,6 +12,14 @@ import sm
 CAVE0, CAVE_END = 0x3A1790, 0x3A2000
 VARS = 0x431800
 HALF = 0x3F000000  # 0.5f
+
+
+def default_k():
+    return int(os.environ.get("SM3DL_K", "2"))
+
+
+def fw(x):
+    return f"0x{struct.unpack('<I', struct.pack('<f', x))[0]:X}"
 
 
 class Builder:
@@ -33,7 +43,11 @@ class Builder:
         return c
 
 
-def build(variant="v0"):
+def build(variant="v0", K=None):
+    K = K or default_k()
+    assert K in (2, 4)
+    SH = K.bit_length() - 1          # log2 K
+    inv = f"0x{struct.unpack('<I', struct.pack('<f', 1.0 / K))[0]:X}"   # 1/K
     b = Builder()
     # Frame wait (0x1CEE50, object r4): present when VBlanks since last present >= [r4+0x5C] (2).
     b.put(0x1CEEB4, "mov r1, #1")
@@ -41,88 +55,118 @@ def build(variant="v0"):
     if variant == "v0":
         return b.w
     # ANIM: nw4c-style frame controller update 0x2A36E8: frame(+0x38) + step(+0x40) at 0x2A370C
-    # (`vadd.f32 s2, s1, s0`). Every skeletal/material anim, Mario's run rate included: step x0.5.
+    # (`vadd.f32 s2, s1, s0`). Every skeletal/material anim, Mario's run rate included: step x1/K.
     b.hook(0x2A370C, "vldr s2, half\nvmul.f32 s2, s0, s2\nvadd.f32 s2, s1, s2",
-           pool="half: .word 0x3F000000")
-    # ANIM2: second frame controller 0x1D0A38 (frame +0xC, rate +0x10, vadd at 0x1D0AAC): rate x0.5.
+           pool=f"half: .word {inv}")
+    # ANIM2: second frame controller 0x1D0A38 (frame +0xC, rate +0x10, vadd at 0x1D0AAC): rate x1/K.
     b.hook(0x1D0AAC, "vldr s2, half\nvmul.f32 s1, s1, s2\nvadd.f32 s0, s0, s1",
-           pool="half: .word 0x3F000000")
+           pool=f"half: .word {inv}")
     # ROOT: root update 0x3187BC (once per VBlank): VARS[0] += 1 -> parity for ODD gates.
     vars_ = f"vars: .word 0x{VARS:X}"
     b.hook(0x3187BC, "ldr ip, vars\npush {r0}\nldr r0, [ip]\nadd r0, r0, #1\nstr r0, [ip]\npop {r0}\n"
                      "push {r4, r5, r6, lr}", pool=vars_)
     # CLOCK: level clock (object +0x18 = frames left, 22 per displayed unit) is stepped by
-    # bl 0x176AA0 at 0x3647C4: only on even VBlanks (ODD gate).
-    b.hook(0x3647C4, "ldr ip, vars\nldr ip, [ip]\ntst ip, #1\nbleq 0x176AA0", pool=vars_)
+    # bl 0x176AA0 at 0x3647C4: only on one VBlank in K (ODD gate).
+    b.hook(0x3647C4, f"ldr ip, vars\nldr ip, [ip]\ntst ip, #{K - 1}\nbleq 0x176AA0", pool=vars_)
     # MOVE: shared actor integrator 0x1EBCEC (trans += velocity, directly or through the collision
     # move 0x1EAF34). Velocities keep their per-30Hz-step units; each VBlank moves by half of it:
     # r5 = velocity -> pass a halved copy (VARS+0x10) at the three uses.
     hv = (f"ldr ip, hvbuf\nvldmia r5, {{s0, s1, s2}}\nvldr s3, half\nvmul.f32 s0, s0, s3\n"
           f"vmul.f32 s1, s1, s3\nvmul.f32 s2, s2, s3\nvstmia ip, {{s0, s1, s2}}\n")
-    hpool = f"hvbuf: .word 0x{VARS + 0x10:X}\nhalf: .word 0x3F000000"
+    hpool = f"hvbuf: .word 0x{VARS + 0x10:X}\nhalf: .word {inv}"
     b.hook(0x1EBD30, hv + "mov r2, ip", pool=hpool)
     b.hook(0x1EBD54, hv + "mov r2, ip", pool=hpool)
     b.hook(0x1EBD70, hv + "mov r1, ip", pool=hpool)
-    # VADDG: helper 0x279E8C (velocity += gravity-dir * f, 92 callers): f x0.5 (per VBlank).
-    b.hook(0x279EB8, "vldr s0, half\nvmul.f32 s0, s16, s0", pool="half: .word 0x3F000000")
-    # VSCALE: helper 0x279E5C (velocity *= f, 66 callers): per-step friction 0<f<1 -> sqrt(f).
+    # VADDG: helper 0x279E8C (velocity += gravity-dir * f, 92 callers): f x1/K (per VBlank).
+    b.hook(0x279EB8, "vldr s0, half\nvmul.f32 s0, s16, s0", pool=f"half: .word {inv}")
+    # VSCALE: helper 0x279E5C (velocity *= f, 66 callers): per-step friction 0<f<1 -> f^(1/K).
     b.hook(0x279E64, "vcmpe.f32 s0, #0\nvmrs APSR_nzcv, fpscr\nble 1f\nvldr s1, one\n"
-                     "vcmpe.f32 s0, s1\nvmrs APSR_nzcv, fpscr\nvsqrtlt.f32 s0, s0\n1:\nvmov.f32 s16, s0",
+                     "vcmpe.f32 s0, s1\nvmrs APSR_nzcv, fpscr\n" + "vsqrtlt.f32 s0, s0\n" * SH +
+                     "1:\nvmov.f32 s16, s0",
            pool="one: .word 0x3F800000")
     # ADDV: addVelocity(vec) 0x279AC0 (vel += vec, shared): vec x0.5 (copy in VARS+0x20).
     b.hook(0x279AD8, "ldr ip, avbuf\nvldmia r4, {s0, s1, s2}\nvldr s3, half\nvmul.f32 s0, s0, s3\n"
                      "vmul.f32 s1, s1, s3\nvmul.f32 s2, s2, s3\nvstmia ip, {s0, s1, s2}\nmov r2, ip",
-           pool=f"avbuf: .word 0x{VARS + 0x20:X}\nhalf: .word 0x3F000000")
+           pool=f"avbuf: .word 0x{VARS + 0x20:X}\nhalf: .word {inv}")
     # WALK: shared ground-walk helper 0x18627C accelerates with vmla (0x27CCA0) at 0x186334:
     # accel x0.5 (Goomba and other walkers).
-    b.hook(0x186334, "vldr s1, half\nvmul.f32 s0, s0, s1\nbl 0x27CCA0", pool="half: .word 0x3F000000")
+    b.hook(0x186334, "vldr s1, half\nvmul.f32 s0, s0, s1\nbl 0x27CCA0", pool=f"half: .word {inv}")
     # JHOLD: Mario's jump hold (object [r4+8]: limit 5, count; 0x18FD44(o, held) counts while A is
     # held, release ends it). Count only on even VBlanks: the hold lasts 10 VBlanks as on 30 fps.
-    b.hook(0x18E23C, "ldr ip, vars\nldr ip, [ip]\nand ip, ip, r1\ntst ip, #1\nbleq 0x18FD44", pool=vars_)
+    if K == 2:
+        b.hook(0x18E23C, "ldr ip, vars\nldr ip, [ip]\nand ip, ip, r1\ntst ip, #1\nbleq 0x18FD44", pool=vars_)
+    else:                            # held (r1 != 0): count on one VBlank in K only
+        b.hook(0x18E23C, f"ldr ip, vars\nldr ip, [ip]\ncmp r1, #0\ntstne ip, #{K - 1}\nbleq 0x18FD44", pool=vars_)
     # JCUT: releasing A early: while vy > 20.0 (literal at 0x18E280), vy *= [0x3EFB68]=0.88 per
     # step (0x18E29C). Threshold in Mario's halved units -> 10.0; 0.88 -> sqrt in real60.SQRT.
-    b.hook(0x18E280, "ldr r1, ten", pool="ten: .word 0x41200000")
+    b.hook(0x18E280, "ldr r1, ten", pool=f"ten: .word {fw(20.0 / K)}")
     # AIR: Mario's air control 0x18E3A8. Ramp f += (1-f)*t/[0x3EFB64](30), t = VBlanks in the air
     # now -> divisor x4; accel terms (max speed 14 * f / [0x3EFB60](4) at 0x18E4AC, second term at
     # 0x18E52C) are per-VBlank in half units with 14 already halved by the table -> divisor x2.
     # Measured: air X speed ramp within 2% of the original (ab60 w11, standing jump + stick).
-    k1 = float(os.environ.get("AIR1", "2")); k2 = float(os.environ.get("AIR2", "2"))
-    kr = float(os.environ.get("AIRR", "4"))
-    fw = lambda x: f"0x{struct.unpack('<I', struct.pack('<f', x))[0]:X}"
+    k1 = float(os.environ.get("AIR1", K)); k2 = float(os.environ.get("AIR2", K))
+    kr = float(os.environ.get("AIRR", K * K))
     b.hook(0x18E3CC, "vldr s4, kr\nvmul.f32 s0, s0, s4\nvdiv.f32 s2, s3, s0", pool=f"kr: .word {fw(kr)}")
     b.hook(0x18E4AC, "vldr s4, k1\nvmul.f32 s0, s0, s4\nvdiv.f32 s20, s19, s0", pool=f"k1: .word {fw(k1)}")
     b.hook(0x18E52C, "vldr s4, k2\nvmul.f32 s0, s0, s4\nvdiv.f32 s19, s22, s0", pool=f"k2: .word {fw(k2)}")
     # RAIL: rail advance 0x260FC4 (coord [+0x1C] += +-speed [+0x20]; 6 callers incl. the rail
     # mover 0x2694A4 and the coin-chain mover 0x260E68): step x0.5 at 0x260FE0. The rail mover
     # 0x2694A4(actor, speed s0) also uses the speed for its end-of-rail correction: s16 x0.5 too.
-    b.hook(0x260FE0, "vldr s2, half\nvmul.f32 s0, s0, s2\nvadd.f32 s0, s1, s0", pool="half: .word 0x3F000000")
-    b.hook(0x2694B0, "vldr s16, half\nvmul.f32 s16, s0, s16", pool="half: .word 0x3F000000")
+    b.hook(0x260FE0, "vldr s2, half\nvmul.f32 s0, s0, s2\nvadd.f32 s0, s1, s0", pool=f"half: .word {inv}")
+    b.hook(0x2694B0, "vldr s16, half\nvmul.f32 s16, s0, s16", pool=f"half: .word {inv}")
+    # TIMER: transition-condition "n steps in this state" (vtable 0x3D108C, ctor 0x251F54: limit
+    # +8, count +0xC; 0x1B89E8 counts +1 per evaluation = per VBlank now): limit x K at the ctor.
+    # Built at level load (Mario's table 0x3EFC74 = 10, 0x3EFC84 = 20, and literals).
+    b.hook(0x251F5C, f"lsl r1, r1, #{SH}\nstr r1, [r0, #8]")
     # TREE: jump off a tree/pole 0x1779F8: velocity = normalize(away + 3*up) * 45.0 (literal
     # 0x177B58), in Mario's halved units -> 22.5.
-    b.put(0x177B58, ".float 22.5")
+    b.put(0x177B58, ".float %r" % (45.0 / K))
     # Climbing a tree/pole 0x177BE8: height [+0x18] += 10.5 or 7.0 per step (literals 0x177D70/74,
     # picked by 0x26DB98; negated going down) -> x0.5.
-    b.put(0x177D70, ".float 5.25\n.float 3.5")
+    b.put(0x177D70, ".float %r\n.float %r" % (10.5 / K, 7.0 / K))
     # Sliding down it 0x177370: speed [+0x20] = 17.0 (0x177508), then *0.99 per step (0x177514),
     # height -= speed -> 8.5 and sqrt(0.99).
-    b.put(0x177508, ".float 8.5")
-    b.put(0x177514, ".float %r" % math.sqrt(0.99))
+    b.put(0x177508, ".float %r" % (17.0 / K))
+    b.put(0x177514, ".float %r" % 0.99 ** (1.0 / K))
     # Tightrope sway [+0x134] *= 0.85 per step (0x224478, literal 0x2244FC) -> sqrt(0.85).
-    b.put(0x2244FC, ".float %r" % math.sqrt(0.85))
+    b.put(0x2244FC, ".float %r" % 0.85 ** (1.0 / K))
     # ROPE: Mario's launch off the tightrope 0x224500: velocity = side*5 + up*48 (+ dir*18 when
     # fast), literals 0x224850/54/58 in Mario's (halved) velocity units -> x0.5.
-    b.put(0x224850, ".float 2.5\n.float 24.0\n.float 9.0")
+    b.put(0x224850, ".float %r\n.float %r\n.float %r" % (5.0 / K, 48.0 / K, 18.0 / K))
+    # CAMERA LEAD: the camera shifts ahead of Mario (director +0x9C in 1-1, 0..100) through
+    # 0x2522A8(lead*, vel*, max): if |vel . axis| >= 0.1 (0x2523C0) lead += 4.0 (0x2523C4) towards
+    # the motion, else it decays by 4.0 (snap under 4.0, 0x2523C8); its callers 0x1A66B0/0x1A6860
+    # only call it while |vel| > 5.0 (0x1A67CC, 0x1A68EC). vel is in Mario's 1/K units, so at K=4
+    # walking (3.5) never passed the gate and the lead stayed 0; at K=2 it grew 2x fast.
+    b.put(0x1A67CC, ".float %r" % (5.0 / K))
+    b.put(0x1A68EC, ".float %r" % (5.0 / K))
+    b.put(0x2523C0, ".float %r\n.float %r\n.float %r" % (0.1 / K, 4.0 / K, 4.0 / K))
+    # CAMERA BLEND: switching camera (e.g. a camera area in 1-1) blends from the old pose over
+    # `total` steps (blender {total +0, count +4, ..., from-pose +0xC}: start 0x158C?? stores
+    # total r8 at 0x158D54, 0x158D70 steps count+1 per update with t = count/total eased).
+    # Count runs per VBlank now -> total x K.
+    b.hook(0x158D54, f"lsl r8, r8, #{SH}\nstr r8, [r5]")
+    # CAMERA VERTICAL FOLLOW (director +0xB4, vtable 0x3D02E0; nerves 0x3F0EE0 ground,
+    # 0x3F0ED8 jump, 0x3F0EDC follow, 0x3F0EE4): the camera holds its height during a jump
+    # until 0x2529BC says "follow": air-step counter [+0x24] (++ per update at 0x25BF68) > 25
+    # (`cmp r0,#0x19` 0x252A7C) or |Mario vy| > 44.0 (0x252AB0). The offset then shrinks by
+    # (10 + 40*0.002*|off|) per update (0x1A29D0/0x1A29CC), x(1 + 2*ease(vy*-0.02273)) when
+    # falling (0x1A29D4). At K=4 the counter hit 25 at the apex of a plain jump and the camera
+    # rose with Mario. Counter limit x K, vy limit /K, shrink /K, vy factor x K.
+    b.put(0x252A7C, f"cmp r0, #{25 * K}")
+    b.put(0x252AB0, ".float %r" % (44.0 / K))
+    b.put(0x1A29CC, ".float %r\n.float %r\n.float %r" % (40.0 / K, 10.0 / K, -0.022727273404598236 * K))
     # NERVE: actor state machines (NerveKeeper, step at +0xC, ++ at 0x2506B4 after each execute)
     # now step every VBlank, so the raw step counts VBlanks. The 11 accessors (all `blx r1;
     # ldr r0,[r0,#0xC]` after getNerveKeeper) see the logical step raw>>1; equality tests
     # (isFirstStep, isStep, isIntervalStep) only match on even raw, so they fire once.
     c_div = b.cave
-    b.w.update(sm.assemble(c_div, "ldr r0, [r0, #0xC]\nasr r0, r0, #1\nbx lr"))
+    b.w.update(sm.assemble(c_div, f"ldr r0, [r0, #0xC]\nasr r0, r0, #{SH}\nbx lr"))
     c_eq = c_div + 12
-    b.w.update(sm.assemble(c_eq, "ldr r0, [r0, #0xC]\ntst r0, #1\nasreq r0, r0, #1\n"
+    b.w.update(sm.assemble(c_eq, f"ldr r0, [r0, #0xC]\ntst r0, #{K - 1}\nasreq r0, r0, #{SH}\n"
                                  "mvnne r0, #0x80000000\nbx lr"))
     c_iv = c_eq + 20       # isIntervalStep 0x256B5C: odd raw -> return false
-    b.w.update(sm.assemble(c_iv, "ldr r0, [r0, #0xC]\ntst r0, #1\nasreq r0, r0, #1\n"
+    b.w.update(sm.assemble(c_iv, f"ldr r0, [r0, #0xC]\ntst r0, #{K - 1}\nasreq r0, r0, #{SH}\n"
                                  f"ldrne lr, ivf\nbx lr\nivf: .word 0x{c_iv + 24:X}\n"
                                  "mov r0, #0\npop {r4, pc}"))
     b.cave = c_iv + 32

@@ -4,7 +4,16 @@ EUR v1.0, product CTR-P-AREP, title `0004000000053F00`, no update. ROM `roms/Sup
 (fetched from the Retroid). The bench runs Azahar in New 3DS mode, as on the Retroid.
 
 ## Current status
-- **2026-12-16: public release** `release/` (player page + `0004000000053F00/exefs/code.ips`, the real-60 build on the Retroid, sha256 76d22dce...). Refresh it with `notes/build_real.py release/0004000000053F00` after each verified fix, then `tools/codes.py export`. The interpolated port is not published.
+- **2026-12-20, frame generation instead of real 120** ([azahar-rf-framegen](https://github.com/WonderAliceUwU/azahar-rf-framegen), `docs/LSFG-azahar.md`, section 6): on the Retroid,
+  `load/mods/0004000000053F00/` now holds the real-60 release build (no `refresh` file; the real-120 mod is
+  backed up in `/sdcard/Azahar/lsfg/sm3dl-120-backup/`) and the LSFG prototype APK shows 119.6 images/s
+  (2x) at 60 VBlanks/s. The real-60 build's latest fixes are now being played on the device.
+- **2026-12-20, azahar-rf's bundled "120 FPS" mod** (EUR `bundled_mods/0004000000053F00/fps120`): its code.ips is
+  byte-identical to the bundled "60 FPS" one (5134 bytes, bss 0x9C684, only `refresh` differs), so the code adapts
+  to the VBlank rate. Bench (rf core, `EMU3DS_VBLANK_MULT=2`, save dir `out/sm3dl/rf120` with an exheader of bss
+  0x9C684 and `refresh` 2): title 480/480 new top images. Levels and logic rate not measured; it is an interpolated
+  design by its size and bss (like the community 60 mod), not the real-60 build shipped here.
+- **2026-12-16: public release** `release/` (player page + `0004000000053F00/exefs/code.ips`, the real-60 build, sha256 4c3c21ef... since 2026-12-20 with the crouch-move, camera and slow-long-jump fixes; not yet on the Retroid). Refresh it with `notes/build_real.py release/0004000000053F00` after each verified fix, then `tools/codes.py export`. The interpolated port is not published.
 - **2026-12-15, first pass.** The original runs at 30 fps everywhere measured (title 150/300 new
   top-screen images, 1-1 451/900). Game logic is fixed-step, one step per presented frame: forcing
   the frame interval to 1 gives 60 fps at **2x speed** (`patch60.py` v0, kept as a reference only).
@@ -167,10 +176,122 @@ EUR v1.0, product CTR-P-AREP, title `0004000000053F00`, no update. ROM `roms/Sup
     over 300 VBlanks idle; the touch sequence itself was not exercised.
   - Still open: getting onto the tightrope (~2x; Mario's position comes from the rope's matrix,
     0x2244A0), Goomba charge 8 VBlanks early.
-- Next: the player tries `out/sm3dl/mod_real` (copy the folder to `Azahar/load/mods/`, replacing
-  the interpolated one) on the Retroid in 1-1; then per-actor fixes for what drifts (Goomba
-  charge delay, getting onto the tightrope, particles), Mario's other moves (long jump, crouch, ground
-  pound, wall jump, Tanooki) and 1-2..1-5 + castle, each A/B'd with `ab60.py`.
+- **2026-12-20, crouch moves (player: the crouched jumps, forward and backward, were off).** A/B with
+  `ab60.py w11` (`REAL_STATE=w11_r2`), all fixed in Mario's table (`real60.py`):
+  - Backflip (crouch >= 13 steps, then A) launched with the unscaled 55 (0x3EFC20): apex ~1200
+    units too high. Crouch jump (shorter crouch) 37 (0x3EFC1C). Both set in 0x19D980 (getters
+    +0x13C / +0x138). The crouch charge 10 (0x3EFC14, int, read at 0x253170 every crouched step)
+    counted VBlanks: x2 (INTMUL), otherwise a 16-VBlank crouch already gave a backflip.
+  - Long jump (run + L + A, 0x196480): up 26 (0x3EFC8C), forward 27 (0x3EFC90, was 27 per VBlank =
+    2x distance), air steering 0x1733D4: min speed 5 (0x3EFC78) VEL, forward accel 2 (0x3EFC7C),
+    side steer 0.5 (0x3EFC80) and gravity 2 (0x3EFC88) ACC.
+  - Vertical launches that are ADDED to the grounded vy (`real60.LAUNCH`, addr -> gravity of the
+    move): the grounded vy is the gravity 0x3EFAF4 (-3.8 per step), scaled as an acceleration
+    (1/K^2), not as a velocity (1/K), and the half-step semi-implicit Euler apex is u^2/2g + u/2.
+    `real60.launch()` compensates both: K=2 value v/2 - 0.95 + g/8.
+  - Crawl (crouch + stick, 0x2532E0): speed 7 (0x3EFC0C) VEL, direction blend 0.8 per step
+    (0x3EFC10) -> sqrt. Crouch slide from a run (0x181AEC, velocity object 0x2D3xxx): frictions
+    0.93 (0x3EFBFC, 0x3EFC04) -> sqrt.
+  Measured: backflip apex -629.4 vs -629.0, crouch jump -838.0 vs -838.0, long jump -865.5 vs
+  -865.6 and the same distance (X -990.2 both), same air time (+-1 VBlank: input is read every
+  VBlank); crouch jump/backflip switch at 26 vs 28 VBlanks of crouch; long jump with a diagonal
+  stick within 5 units; crawl identical.
+  - Crouch slide end: the slide -> crawl transition is a condition object built ONCE at level load
+    (ctor 0x1BAC1C via 0x1AF3A4: stores thr^2; predicate 0x1BABC8: |per-step displacement|^2 <
+    [cond+8]) from table 0x3EFBEC = 7.0 (VEL). Runtime table edits in a level state can't reach
+    it: test with a state whose 1-1 was loaded with the patch (`states/w11_r3`, from `w1map`).
+  - Level-load table reads (`notes/loadreads.py w1map "<route to 1-1>"`): besides 0x3EFBEC, the
+    transition TIMER condition (vtable 0x3D108C, ctor 0x251F54 {limit +8, count +0xC}; 0x1B89E8
+    counts +1 per evaluation = per VBlank now) gets 10 (0x3EFC74), 20 (0x3EFC84) and literals:
+    patch60 TIMER hook (0x251F5C) multiplies every limit by K. Counter 0x175918 ([+0x20] +1 per
+    update up to 0x3EFDD0 = 7): INTMUL x2. Not time: 0x3EFAE0 = 8.0 (a buffer of 8 entries,
+    0x1B4758), 0x3EFB5C / 0x3EFDC0 = 5 (jump hold limit, 0x18E1A0; JHOLD gates its count),
+    0x3EFC5C = 5 (0x2D26E8: an "== 5" condition).
+  Regression from `w11_r3` (`ab60.py w11`, `REAL_STATE=w11_r3`): slide from a run and from a walk
+  end at the same moment (final X -1277.7 vs -1282.5 with the 1-VBlank-early start), backflip
+  -629.5 vs -629.0, crouch jump -838.9 vs -839.0, diagonal long jump, walk (X -990.198 both),
+  standing jump -731.0 vs -723.8 (the known 1%). IPS rebuilt: `out/sm3dl/mod_real` sha256
+  3b97bdb1....
+- **2026-12-20, 120 fps study (real 120: logic every VBlank of a 120 Hz emulated display).**
+  `patch60.build("real", K)` / `build_real.words(K)`: K = VBlanks per original step (2 = the 60
+  fps mod, byte-identical to before; 4 = 120). Every factor derives from K: x1/K (anim, move,
+  add-gravity, addVelocity, walk accel, rails, Mario velocities, literals), 1/K^2 (Mario
+  accelerations), f^(1/K) (frictions, `vsqrt` x log2 K), step counts x K (nerve accessors >>
+  log2 K and "== n" on raw % K == 0, clock / jump-hold gates every K VBlanks, INTMUL), AIR ramp
+  K^2 / accel K, `real60.launch(v, g, K)`. Env `SM3DL_K=4 build_real.py <dir>` writes the K=4
+  IPS. Bench: `notes/k4state.py` (rf core, `vblank_mult=2`, save dir `out/sm3dl/rfmod4` with the
+  K=4 IPS) made `states/w11_k4` from `w1map_rf` (cold boot with the K=2 IPS on the rf core,
+  `route.py rfmod _rf`); `notes/ab120.py <st> "<steps>" <every> addr...` = original vs K=4 at the
+  same real time (each script VBlank = 2 at 120).
+  - CPU budget: the current 60 mod on the rf core at 120 VBlanks/s keeps up in 1-1 (240 root
+    updates and 240 new images in 240 VBlanks while running), so the emulated 3DS finishes a
+    full update in 1/120 s there.
+  - K=4 in 1-1 (after the slide/timer fixes, `states/w11_k4` remade): **~120 new top images per
+    second**; walk and run identical to the original, level clock identical (timer 473 on both
+    after 960 original VBlanks), slide end, backflip -630.1 vs -629.0, crouch jump -838.3 vs
+    -839.0, long jump -866.2 vs -867.4 (it did not trigger before the 0x3EFBEC fix: run speed is
+    5.5 per VBlank at K=4), standing jump -720.3 vs -723.8. Camera: see "camera" below.
+    K=4 IPS: `out/sm3dl/rfmod4/Azahar/load/mods/0004000000053F00/exefs/code.ips` (sha256 93a5e514...).
+  - Device: the Retroid's "Azahar RF 120" app + a `refresh` file (`2`) next to `exefs/` gives 120
+    emulated VBlanks/s (docs/3DS.md). In stock Azahar a K=4 build runs at half speed. Real-time
+    speed of a 120 Hz SM3DL on the Retroid is not known yet: a quick check is the current 60 mod
+    in the RF 120 app with `refresh` 2 (the game then runs 2x fast; only the smoothness/fps
+    matters).
+- **2026-12-20, camera (player: fix the camera at 120).** `notes/cam120.py` A/Bs the
+  active LookAtCamera (vtable 0x3D9628 via [[[[0x3E23C4]+0x54]+0x20]], +0x34 position/target/up)
+  minus Mario's position, original vs K=4 (side `k`) or K=2 (side `2`). Three causes, all fixed in
+  `patch60.py` for any K (no level-load objects: existing states stay valid):
+  - **Lead** (camera shifts ahead of Mario's walking direction, director +0x9C, 0..100):
+    0x2522A8 adds 4.0 per update, gated by |vel| > 5.0 in its callers. Walking at K=4 is 3.5 per
+    VBlank, so the lead never started (camera "behind" Mario); at K=2 it grew 2x fast. Gate,
+    step, snap and the 0.1 dot test scaled 1/K. Walk right in 1-1: lead 100 at the same time as
+    the original; the camera now trails Mario by one VBlank instead of one 30 Hz step (14 -> 3.5
+    units at K=4), which is the expected gain.
+  - **Camera blends** (camera areas, e.g. the 1-1 height change at X ~-1500): blend total (30
+    steps there) counted per VBlank, 4x fast at K=4. Total x K at 0x158D54. Now Y 600 reached at
+    the same time (+1-2 VBlanks from Mario's 1-step-early start).
+  - **Vertical follow** (director +0xB4): the camera holds its height during a jump until an
+    air-step counter passes 25 or |vy| > 44; the counter counted VBlanks, so at K=4 the camera
+    rose with Mario at the apex of a plain running jump. Limit x K, vy / K, shrink rate / K,
+    falling factor x K. Running jump: camera height identical to the original throughout.
+  - Residual (not fixed): backflip takeoff lifts the camera ~30 units at K=2/K=4 vs 14 in the
+    original: the "|vy| > 44 keeps the ground nerve" test samples the original once per step
+    (47.4 then 43.6) while K samples a continuous vy that crosses 44 about 1.5 steps later. A
+    bias on the threshold would fix rising but worsen falling; left as is (a few units at the apex).
+  - Rebuilt with the long-jump fix below.
+- **2026-12-20, slow long jump (player: crouch + jump forward was far too fast).** The long jump
+  0x196480 has a second parameter object for a jump from a walk or a roll (not full run):
+  forward 21 (0x3EFC9C), up 31 (0x3EFC98), gravity 3 (0x3EFC94), all unscaled (4x speed at K=4;
+  the earlier tests only did the run version, 27/26/2). Added to VEL / LAUNCH (G 3) / ACC. After
+  landing the over-walk speed decays by walk/[0x3EFB28]=60 per step (0x1A4350 -> 0x252864):
+  INTMUL x K. A/B (walk + L + A, and roll + A): speed, apex (-862.8 vs -863.2), air time and the
+  landing slowdown match at K=2 and K=4; stop point within one step.
+  - Side somersault: see the next entry.
+  - Rebuilt: release IPS (K=2) sha256 4c3c21ef..., `out/sm3dl/mod_real120` (K=4) sha256
+    f56c44cd.... Not on the Retroid yet (unplugged; the 93a5e514 K=4 build is there).
+- **2026-12-20, turn skid and side somersault** (run, reverse the stick; A in the skid = side
+  somersault). `notes/transhits.py <o|2> "<steps>"` logs every fired state transition (hook on
+  the 0x181454 walker's hit path, debug core; the rf core has no debug build, so K=4 is checked
+  with `ab120.py`). The skid entry is condition 0x2D3D60 (vtable 0x3D1C6C): |stick| > 0.9 and
+  Mario's per-step displacement >= [0x3EFDA8] = 15.0, then a latch of [0x3EFDA4] = 15 evaluations.
+  With 1/K velocities the displacement never reached 15 at K=4 (no skid, no somersault; at K=2 it
+  passed only near top speed). The skid brake 0x1812FC is v0*(1-(t/[0x3EFDA0])^2), t +1 per
+  update up to 4: 4x short at K=4. Fixed in real60: VEL 0x3EFDA8, 0x3EFCA8 (somersault speed 9);
+  LAUNCH 0x3EFCA4 (up 51, G 3.2); ACC 0x3EFCA0 (3.2); INTMUL 0x3EFDA0, 0x3EFDA4.
+  A/B (`w11`, "w:30 S=1,0+Y:40 S=-1,0+Y:3 S=-1,0+Y+A:10 S=-1,0:50"): K=4 vx -2.25, apex -628.3
+  vs -628.8, lands the same VBlank; K=2 the whole arc identical. Skid without A: brake curve
+  matches, 1-2 VBlanks earlier (input read every VBlank); Mario turns back at VBlank 92 (K=4) /
+  94 (K=2) vs 96. Not scaled (unclear use): 0x3EFCB0 1.0, 0x3EFCB4 0.3, skid 0.96s 0x3EFBB0/B4
+  (read in the somersault; the arc matches without scaling them).
+- Next (2026-12-20): push the rebuilt 60 mod (`release/0004000000053F00`, = `out/sm3dl/mod_real`)
+  to the Retroid and let the player check the crouch jumps there. 120: the device check of
+  `out/sm3dl/mod_real120/0004000000053F00` (K=4 IPS + `refresh` = 2) in the "Azahar RF 120" app.
+  **Pushed 2026-12-20** to the Retroid's `Azahar/load/mods/0004000000053F00` (replacing the
+  2026-12-16 60 build, kept in `out/sm3dl/device_backup_20261220`), so the normal app now runs the
+  game at half speed: swap folders per session or add a 60/120 auto-detect (IE 1-2-3's VSync-divider idea,
+  K picked at run time). Side somersault (see above). Push the K=4 build (f56c44cd) and check it on the
+  Retroid. Then per-actor drift (Goomba charge,
+  tightrope mount, particles), ground pound, wall jump, Tanooki, 1-2..1-5 + castle.
 
 ## Memory map (EUR v1.0)
 | Address | What |
@@ -185,6 +306,11 @@ EUR v1.0, product CTR-P-AREP, title `0004000000053F00`, no update. ROM `roms/Sup
 | 0x432000.. / 0x433000.. | reference work area / pose cache (needs the exheader bss change) |
 | 0x431800 | real-60 VARS: +0 VBlank parity counter (ROOT), +0x10 / +0x20 halved-vector buffers |
 | 0x1311BC | Mario's own integrator (pos += vel); pos 0x17066458, vel 0x1706647C in `w11` |
+| 0x1BAC1C / 0x1BABC8 | squared-distance transition condition (ctor / predicate); slide end uses it with 0x3EFBEC |
+| 0x2522A8 / 0x1A66B0, 0x1A6860 | camera lead step (literals 0x2523C0..C8) / callers gated on |vel| > 5.0 (0x1A67CC, 0x1A68EC) |
+| 0x158D54 / 0x158D70 | camera blend start (total in r8) / per-update blend step (count +4, t = count/total) |
+| 0x25BED4, 0x1A2790, 0x2529BC | camera vertical follow update / offset shrink (literals 0x1A29C4..DC) / "follow now" test (air counter +0x24 > 25 at 0x252A7C, vy 44.0 at 0x252AB0) |
+| 0x251F54 / 0x1B89E8 | step TIMER transition condition (ctor / evaluate, +1 per evaluation); TIMER hook x K |
 | 0x1EBCEC | shared actor integrator (pose +4 trans, +0x28 velocity; collision move 0x1EAF34) |
 | 0x2506B4 | NerveKeeper step++ (`[nk+0xC]`), after `blx` of the current nerve |
 | 0x18E23C / 0x18FD44 | Mario jump hold: object `[r4+8]` {limit 5, count, flag}; 0x32C7B0 = still holding |
@@ -200,7 +326,7 @@ Mod (`*_ref`, cold boot with the ported mod, save dir `out/sm3dl/refmod`): `titl
 Real-60: `w11_r2` (from `w1map` with `real60.py` and the full `patch60.build("real")`, Mario's
 table scaled before 1-1 loaded; `ab60.py`/`frames60.py` don't rescale `*_r2`); `w11g` (original,
 `w11` + 300 VBlanks walking right, Goomba area). `w11_real` is the older v0-code prototype state
-(obsolete). Cold boot with the real-60 IPS: `*_rm` (save dir `out/sm3dl/realmod`). **`*_ref` states only load with the mod** (bss is larger), and the original
+(obsolete). Cold boot with the real-60 IPS: `*_rm` (save dir `out/sm3dl/realmod`). `w11_r3`: `w1map` + the current `build_real.words(2)`, 1-1 entered with the patch (use it as `REAL_STATE`: level-load conditions are built with the patch). `w11_rm2`: cold boot with the 2026-12-20 IPS (save dir `out/sm3dl/realmod2`). rf core (not loadable by the stock core): `w1map_rf` (cold boot, K=2 IPS, save dir `out/sm3dl/rfmod`), `w11_k4` (`k4state.py`, K=4, save dir `out/sm3dl/rfmod4`). **`*_ref` states only load with the mod** (bss is larger), and the original
 states don't run the mod (code pages come from the state; use `sm.make_patched` for plain code
 patches like v0).
 
@@ -257,3 +383,16 @@ patches like v0).
   pattern search found all 11.
 - The counter scan (`counters.py`: u32 in data/bss growing +1 per VBlank) + a read watchpoint on
   it found the frame wait in two runs.
+- Mario's state transitions are condition objects built at level load from his table (thresholds
+  squared, step limits): a table entry read only during the load is invisible to `tabreads.py` on
+  a level state. List them with `loadreads.py` (read watch while entering the level) and test with
+  a state whose level was loaded with the patch.
+- To find what ends a state, walk its transition list (0x181454 loop) with a hook at the exit
+  VBlank instead of bisecting constants (the explorer found the slide end that way after literal
+  sweeps and heap diffs failed).
+- Generalize the rescale with K (VBlanks per original step) from the start: 120 fps then is a
+  rebuild plus a few K-specific checks, not a second port.
+- Camera state lives in heap objects with no table: find it by heap-diffing floats against a
+  measured camera-minus-Mario curve (the lead was the one float going 0, 24, 52, 84, 100), then
+  watch its writer. Gates on Mario's velocity (|vel| > 5, |vy| > 44) silently break at higher K
+  because Mario's velocities are 1/K: grep every literal compared against a velocity.

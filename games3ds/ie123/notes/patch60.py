@@ -123,6 +123,529 @@ REWRITES = {
 }
 CAVE_OFFSETS = {"EVENT3D": ("GATE", 0x2C)}
 
+# 120 Hz display (azahar-rf `refresh = 2`): VSync divider, "step 0" of GAME.md "120 Hz". code.bin's two GSP VBlank
+# handlers (top 0x10EE24, bottom 0x10EE68) bump the VSync counters [0x2B39A8+0x154/0x158] that every
+# nngxWaitVSync / nngxGetVSyncCount (and so the engine delta, the GATE, FADE60/VM30 parity) is built on. Both
+# are rewritten in place as one routine: it reads the system tick and, when the previous VBlank of that screen was
+# less than 0.76 of a 60 Hz frame ago (the display runs at 120), it hides every other VBlank from the game
+# (no counter bump, no user callback). At 60 Hz nothing changes (only the modulo-0x7FFFFFFF wrap is gone). So the
+# whole game sees 60 VBlanks/s on a 120 Hz display: the current mod runs at its normal speed, each image shown twice.
+# State: DIV (last tick, parity) per screen, in the unused bss tail. `IE_HZ120=1` puts it in.
+HZ120 = os.environ.get("IE_HZ120", "0") == "1"   # off in the shipped 60 fps build until tested on the Retroid
+DIV = 0x42FF80
+FINE = DIV + 0x10              # per screen (top +0x10, bottom +0x18): VBlanks left in "fine" mode (a scene made right
+                               # for 120 Hz sets both to 4 on each update; while > 0 no VBlank is hidden)
+DIV_SRC = f"""
+        mov r2, #0                      @ top screen handler (0x10EE24)
+    common:
+        push {{{{r4, r5, r6, lr}}}}
+        ldr r4, lit_gsp
+        ldr r5, lit_div
+        add r5, r5, r2, lsl #1          @ per screen: last tick, parity, (+0x10) fine countdown
+        svc #0x28                       @ GetSystemTick: r0 = low word
+        ldr r1, [r5]
+        str r0, [r5]
+        sub r1, r0, r1
+        ldr r3, [r5, #4]
+        cmp r1, #0x340000               @ less than 0.76 of a 60 Hz frame (4481136 ticks): 120 Hz display
+        movhs r3, #0
+        eorlo r3, r3, #1
+        ldr r0, [r5, #0x10]
+        subs r0, r0, #1
+        b cont
+        .org 0x40
+    lit_gsp: .word 0x2B39A8             @ (the original literal, same place)
+        mov r2, #4                      @ bottom screen handler (0x10EE68)
+        b common
+    cont:
+        strge r0, [r5, #0x10]
+        movge r3, #0                    @ fine mode: the game sees every VBlank
+        str r3, [r5, #4]
+        cmp r3, #0
+        popne {{{{r4, r5, r6, pc}}}}    @ hidden VBlank
+        add r6, r4, r2
+        ldr r1, [r6, #0x15C]            @ user VBlank callback of this screen
+        cmp r1, #0
+        movne r0, #0x400
+        addne r0, r0, r2, lsr #2        @ 0x400 top, 0x401 bottom
+        blxne r1
+        ldr r0, [r6, #0x154]            @ VSync counter of this screen
+        add r0, r0, #1
+        str r0, [r6, #0x154]
+        pop {{{{r4, r5, r6, pc}}}}
+    lit_div: .word 0x{DIV:X}"""
+if HZ120:
+    REWRITES["DIV120"] = (0x10EE24, [
+        0xE92D4010, 0xE59F4034, 0xE594115C, 0xE3510000, 0x13A00B01, 0x112FFF31, 0xE5940154, 0xE3A01105,
+        0xE2800001, 0xE0C12091, 0xE1A02EC1, 0xE0421FC1, 0xE0811F81, 0xE0800001, 0xE5840154, 0xE8BD8010,
+        0x002B39A8, 0xE92D4010, 0xE59F4034, 0xE5941160, 0xE3510000, 0x159F002C, 0x112FFF31, 0xE5940158,
+        0xE3A01105, 0xE2800001, 0xE0C12091, 0xE1A02EC1, 0xE0421FC1, 0xE0811F81, 0xE0800001, 0xE5840158, 0xE8BD8010,
+        0x002B39A8, 0x00000401], DIV_SRC)
+
+# "Fine" mode (IE_FINE120=1, needs IE_HZ120=1): a converted scene sets FINE on each update, so on a 120 Hz display
+# the divider shows it every VBlank and the scene updates at 120. The engine delta [0x08609B80] stays in 1/60 s units
+# (D2, from the VSync-count thunk below: 0, 1, 0, 1 ... at 120): timers, sprite anims, 3D anim players, tweens and the
+# play-time counter keep their speed, in 1/60 s steps. What should move every 1/120 s is done per system with HALF
+# (field walk: FIELD120 gives steps = 1 on every update, WALK120 halves the step and cap, STUCK120). AFADE/VM30 step
+# once per 4 VBlank counts (MASK). IE2: the same in ie2_match.py. Measured on the bench (azahar-rf core, mult 2):
+# field scroll 1 px every 1/120 s (2 px every 1/60 s at 60), game state after the same real time = the 60 Hz one.
+FINE120 = HZ120 and os.environ.get("IE_FINE120", "0") == "1"
+# Interpolated 120 (IE_INTERP120=1, needs IE_HZ120=1, replaces fine mode): the logic stays the 60 fps mod and the
+# pass in between only draws (see INTERP below). Uses the same D2 virtual count; MASK is 2 at 120 (see AFADE).
+INTERP120 = HZ120 and not FINE120 and os.environ.get("IE_INTERP120", "0") == "1"
+D2 = DIV + 0x20                # D2, carry, system tick of the last main-loop pass, HALF, MASK, OFS (virtual - real)
+
+
+# INTERP (INTERP120): at 120 the D2 virtual count gives the engine delta 0, 1, 0, 1: on a delta-1 pass (L) the field
+# runs its normal 60 fps update; on a delta-0 pass (S, while HALF) input is skipped (INPUTI) and everything runs with
+# delta 0, so the field mover does 0 steps and nothing moves, but the field update still rebuilds the picture (it
+# never changes without that update). On L, after the dispatch, the render-facing state (field camera entry eye and
+# target, the billboard/sprite nodes the characters are drawn from) is set to the midpoint of this update and the last
+# one (MID*), and the true values go back at the next delta read (RESTI, from D2B): L shows mid(k-1, k), S shows k.
+INT = 0x42FC00                 # +0 field L marker (FIELDI), +4 restore pending, +8 camera entry, +0xC 6 camera words,
+                               # +0x24 node count, +0x28 nodes: 24 x (node, x, y, z): the true values of the last L pass
+INT_N = 24
+INT_LIM = 0x4000               # larger moves in 1/60 s (warps, cuts) are not interpolated
+if INTERP120:
+    # copy r1 words from [r3] to [r2] (r0, r1, r2, r3 clobbered)
+    HOOKS["ICOPY"] = (None, None, None, f"""
+    1:  ldr r0, [r3], #4
+        str r0, [r2], #4
+        subs r1, r1, #1
+        bne 1b
+        bx lr""")
+    # restore the true values after an L pass showed midpoints (D2B, main-loop delta read; keeps r0, r8)
+    HOOKS["RESTI"] = (None, None, None, f"""
+        ldr ip, =0x{INT:X}
+        ldr r1, [ip, #4]
+        cmp r1, #0
+        {"beq @@RESTM@@" if LIVE60 else "bxeq lr"}
+        push {{r0, r4, r5, lr}}
+        mov r1, #0
+        str r1, [ip, #4]
+        ldr r2, [ip, #8]
+        add r3, ip, #0xC
+        mov r1, #6
+        bl @@ICOPY@@
+        b @@RESTN@@
+        .ltorg""")
+    HOOKS["RESTN"] = (None, None, None, f"""
+        ldr r5, [ip, #0x24]             @ node count
+        add r3, ip, #0x28
+    2:  subs r5, r5, #1
+        popmi {{r0, r4, r5, pc}}
+        ldr r2, [r3], #4
+        add r2, r2, #0xC
+        mov r1, #3
+        bl @@ICOPY@@
+        b 2b
+        .ltorg""")
+    # r2 = live words, r3 = saved words (advanced), r1 = count, r0 = limit (0: only save): saved = live,
+    # live = midpoint of the saved and live values when they differ by less than the limit. Keeps r4, r5.
+    HOOKS["LERP"] = (None, None, None, f"""
+    1:  ldr ip, [r2]
+        str r4, [sp, #-4]!
+        ldr r4, [r3]
+        str ip, [r3], #4
+        sub r4, ip, r4                  @ live - saved
+        add ip, r4, r0
+        cmp ip, r0, lsl #1
+        ldrlo ip, [r2]
+        sublo ip, ip, r4, asr #1
+        strlo ip, [r2]
+        ldr r4, [sp], #4
+        add r2, r2, #4
+        subs r1, r1, #1
+        bne 1b
+        bx lr""")
+    # nodes: [[0x86099E0]+0x28] list (+0x20 next), position +0xC/+0x10/+0x14 (r4 = node, r5 = count)
+    HOOKS["MIDE"] = (None, None, None, f"""
+        ldr ip, =0x{INT:X}
+        str r5, [ip, #0x24]
+        pop {{r0, r1, r2, r3, r4, r5, lr}}
+        b 0xB5B5C8
+        .ltorg""")
+    HOOKS["MIDC"] = (None, None, None, f"""
+    1:  cmp r4, #0
+        cmpne r5, #{INT_N}
+        beq @@MIDE@@
+        ldr r0, [r3]
+        str r4, [r3], #4
+        subs r0, r0, r4
+        movne r0, #0
+        moveq r0, #0x{INT_LIM:X}
+        add r2, r4, #0xC
+        mov r1, #3
+        bl @@LERP@@
+        ldr r4, [r4, #0x20]
+        add r5, r5, #1
+        b 1b""")
+    HOOKS["MIDS"] = (None, None, None, f"""
+        ldr r4, =0x86099E0
+        ldr r4, [r4]
+        cmp r4, #0
+        ldrne r4, [r4, #0x28]
+        ldr r3, =0x{INT + 0x28:X}
+        mov r5, #0
+        b @@MIDC@@
+        .ltorg""")
+    # camera entry: [mgr+0x5F0] * 0x130 + mgr, eye +0x68, target +0x74 (r0 = camera manager)
+    HOOKS["MIDB"] = (None, None, None, f"""
+        mov r1, #1
+        str r1, [ip, #4]                @ restore pending
+        ldr r3, [r0, #0x5F0]
+        mov r2, #0x130
+        mla r2, r3, r2, r0
+        add r2, r2, #0x68
+        ldr r3, [ip, #8]
+        str r2, [ip, #8]
+        subs r0, r3, r2
+        movne r0, #0
+        moveq r0, #0x{INT_LIM:X}
+        add r3, ip, #0xC
+        mov r1, #6
+        bl @@LERP@@
+        b @@MIDS@@
+        .ltorg""")
+    # main loop, render section: `bl 0xB5B5C8` (camera build; r0 = camera manager, r1 = delta). Only on a field L
+    # pass (FIELDI marker) while HALF (the next pass is an S pass).
+    HOOKS["MID"] = (0xC18250, 0xEBFD0CDC, "bl", f"""
+        push {{r0, r1, r2, r3, r4, r5, lr}}
+        ldr ip, =0x{INT:X}
+        ldr r2, [ip]
+        mov r3, #0
+        str r3, [ip]                    @ marker consumed
+        ldr r3, =0x{D2 + 0xC:X}
+        ldr r3, [r3]                    @ HALF
+        ands r2, r2, r3
+        bne @@MIDB@@
+        pop {{r0, r1, r2, r3, r4, r5, lr}}
+        b 0xB5B5C8
+        .ltorg""")
+    # field update 0xAD90E4: delta > 0 -> steps 1, 60 fps scene, both fine countdowns (every VBlank shown), marker
+    del ENTRIES["FIELD"]
+    HOOKS["FIELDI"] = (0xAD90FC, 0xC3A00002, "blgt", f"""
+        ldr ip, =0x{FLAG:X}
+        mov r0, #2
+        str r0, [ip]
+        mov r0, #4
+        str r0, [ip, #0x{FINE - FLAG:X}]
+        str r0, [ip, #0x{FINE + 8 - FLAG:X}]
+        ldr ip, =0x{INT:X}
+        mov r0, #1
+        str r0, [ip]
+        bx lr
+        .ltorg""")
+    # main loop input block (the MATCH60 site 0xC17E68, `cmp r4, #0`): Z clear = skip input. Skipped on S passes.
+    HOOKS["INPUTI"] = (0xC17E68, 0xE3540000, "bl", f"""
+        cmp r4, #0
+        bxne lr
+        push {{r0}}
+        ldr ip, =0x{D2:X}
+        ldr r0, [ip]                    @ D2 (this pass's delta)
+        ldr ip, [ip, #0xC]              @ HALF
+        cmp r0, #0
+        movne ip, #0
+        cmp ip, #0
+        pop {{r0}}
+        bx lr
+        .ltorg""")
+
+# INTERP120 in matches (live play and duels: the match logic 0xB7B3AC runs once per update, not by the delta). The
+# match process 0xB84FCC calls the logic, then b85718, the banners (DEC), b7b0e8, b7bd30, the render pass b79fa4
+# (r1 = "logic ran": sprite anims step by the delta and positions refresh) and the per-player countdowns (DEC).
+# MLOG on its `bl 0xB7B3AC`: an S pass (delta 0 while HALF) skips the logic and returns 1 with DEC 0 (banners and
+# countdowns skipped, the sprites redrawn from the true positions with 0 anim steps) and re-arms FLAG (2), so the
+# next L pass still counts as a 60 Hz update (DEC = LPAR). An L pass runs the logic; after a 60 Hz match update
+# (FLAG 2) both fine countdowns are set (divider shows every VBlank), and while HALF, when the logic recorded a new
+# replay-ring entry, the renderer's source (newest ring entry: ball x/y/height + the sprites' height copy, the 22
+# players' x/y/height; MATCH60 layout) and the match camera CAM (whole pixels, saved before the logic in MPCAM) are
+# set to the midpoint of this update and the last one. The true values go into SAVE as groups (address, n, n
+# words; address 0 ends) and RESTM (from RESTI, at the next delta read) writes them back. Touch/keys: INPUTI.
+MPCAM = INT + 0x1B0            # match camera before the logic of this L pass (2 words)
+MSTEP = MPCAM + 8              # match: 1 on L passes, 0 on S passes (per-pass counters after the logic)
+if INTERP120 and LIVE60:
+    assert not MATCH60, "SAVE is the INTERP120 match restore list"
+    HOOKS["RESTM"] = (None, None, None, f"""
+        ldr ip, =0x{SAVE:X}
+        ldr r2, [ip]
+        cmp r2, #0
+        bxeq lr
+        mov r1, #0
+        str r1, [ip], #4
+    1:  ldr r1, [ip], #4
+    2:  ldr r3, [ip], #4
+        str r3, [r2], #4
+        subs r1, r1, #1
+        bne 2b
+        ldr r2, [ip], #4
+        cmp r2, #0
+        bne 1b
+        bx lr
+        .ltorg""")
+    # r2 = live words, r3 = previous values, r1 = count, r0 = limit, ip = SAVE cursor (advanced): group header and
+    # true values saved, live = midpoint when |live - previous| < limit. Keeps r0, r4-r7.
+    HOOKS["MW"] = (None, None, None, """
+        push {r4, r5, r6}
+        str r2, [ip], #4
+        str r1, [ip], #4
+    1:  ldr r4, [r2]
+        str r4, [ip], #4
+        ldr r5, [r3], #4
+        sub r5, r4, r5
+        add r6, r5, r0
+        cmp r6, r0, lsl #1
+        sublo r4, r4, r5, asr #1
+        strlo r4, [r2]
+        add r2, r2, #4
+        subs r1, r1, #1
+        bne 1b
+        pop {r4, r5, r6}
+        bx lr""")
+    HOOKS["MMC"] = (None, None, None, f"""
+        ldr r2, =0x{CAM:X}
+        ldr r3, =0x{MPCAM:X}
+        mov r0, #64                     @ camera: whole pixels
+        mov r1, #2
+        bl @@MW@@
+        mov r1, #0
+        str r1, [ip]                    @ end of the list
+        pop {{r0, r5, r6, r7}}
+        pop {{r4, pc}}
+        .ltorg""")
+    # players: 22 records of 0x28 per ring entry at mgr+0x1E6C (r5/r6 = new/previous ring index, r7 = mgr)
+    HOOKS["MMP"] = (None, None, None, """
+        add r4, r7, #0x1E00
+        add r4, r4, #0x6C
+        mov r1, #0x370
+        mla r5, r1, r5, r4
+        mla r6, r1, r6, r4
+        mov r4, #22
+    1:  mov r2, r5
+        mov r3, r6
+        mov r1, #3
+        bl @@MW@@                       @ x, y, height
+        add r5, r5, #0x28
+        add r6, r6, #0x28
+        subs r4, r4, #1
+        bne 1b
+        b @@MMC@@""")
+    HOOKS["MMB"] = (None, None, None, """
+        mov r1, #3
+        bl @@MW@@                       @ x, y, height
+        add r2, r2, #8
+        add r3, r3, #8
+        mov r1, #1
+        bl @@MW@@                       @ +0x14: height copy used by the sprites
+        b @@MMP@@""")
+    # ball: ring of 90 records of 0x2C at mgr+0xEF4 (r2 = mgr, r3 = new ring index; r0 = logic's result kept)
+    HOOKS["MMID"] = (None, None, None, f"""
+        push {{r0, r5, r6, r7}}
+        mov r7, r2
+        mov r5, r3
+        subs r6, r3, #1
+        addlt r6, r6, #90
+        add r4, r7, #0xE00
+        add r4, r4, #0xF4
+        mov r1, #0x2C
+        mla r2, r5, r1, r4
+        mla r3, r6, r1, r4
+        ldr ip, =0x{SAVE:X}
+        mov r0, #0x40000                @ a jump of 64+ px (repositioning): no midpoint
+        b @@MMB@@
+        .ltorg""")
+    # after the logic (r0 = its result, r4 = ring index before it, {{r4, lr}} pushed)
+    HOOKS["MLOG2"] = (None, None, None, f"""
+        ldr ip, =0x{FLAG:X}
+        ldr r1, [ip]
+        cmp r1, #2                      @ a 60 Hz match update (LIVE / DUEL)
+        popne {{r4, pc}}
+        mov r1, #4
+        str r1, [ip, #0x{FINE - FLAG:X}]
+        str r1, [ip, #0x{FINE + 8 - FLAG:X}]
+        ldr r1, [ip, #0x{D2 + 0xC - FLAG:X}]   @ HALF
+        ldr r2, =0x{MGR:X}
+        ldr r3, [r2, #0xC1C]            @ newest ring entry
+        cmp r1, #0
+        cmpne r3, r4
+        popeq {{r4, pc}}
+        b @@MMID@@
+        .ltorg""")
+    HOOKS["MLOGL"] = (None, None, None, f"""
+        push {{r4, lr}}
+        ldr r2, =0x{CAM:X}
+        ldm r2, {{r2, r3}}
+        ldr ip, =0x{MPCAM:X}
+        stm ip, {{r2, r3}}
+        mov r2, #1
+        str r2, [ip, #8]                @ MSTEP 1
+        ldr r4, =0x{MGR:X}
+        ldr r4, [r4, #0xC1C]
+        bl 0xB7B3AC
+        b @@MLOG2@@
+        .ltorg""")
+    HOOKS["MLOGS"] = (None, None, None, f"""
+        ldr ip, =0x{FLAG:X}
+        ldr r2, [ip]
+        cmp r2, #0
+        movne r2, #2
+        strne r2, [ip]                  @ still a 60 Hz scene at the next L pass (DEC = LPAR)
+        mov r0, #0
+        str r0, [ip, #8]                @ DEC 0, result 0
+        str r0, [ip, #0x{MSTEP - FLAG:X}]  @ MSTEP 0
+        bx lr
+        .ltorg""")
+    # Per-pass counters after the logic, in calls that also draw (so they run on S passes): the duel command
+    # blink in 0xB7B0E8 ([0x0860AE28+8] += 1, an effect 0xAC2C14 every 16) is skipped on S (BLINK, on the nop at
+    # 0xB7B138, Z set = skip); the touch ripples in 0xB7BD30 (4 entries at proc+0xA4: delay +0xC, frame +0xE) step
+    # by MSTEP (RIPD, RIPF).
+    HOOKS["BLINK"] = (0xB7B138, 0xE320F000, "bl", f"""
+        ldr ip, =0x{MSTEP:X}
+        ldr ip, [ip]
+        cmp ip, #0
+        moveq r0, #0
+        cmp r0, #0
+        bx lr
+        .ltorg""")
+    HOOKS["RIPD"] = (0xB7BE44, 0x12400001, "blne", f"""
+        ldr ip, =0x{MSTEP:X}
+        ldr ip, [ip]
+        sub r0, r0, ip
+        bx lr
+        .ltorg""")
+    HOOKS["RIPF"] = (0xB7BE5C, 0xE2801001, "bl", f"""
+        ldr ip, =0x{MSTEP:X}
+        ldr ip, [ip]
+        add r1, r0, ip
+        bx lr
+        .ltorg""")
+    HOOKS["MLOG"] = (0xB84FF4, 0xEBFFD8EC, "bl", f"""
+        ldr ip, =0x{D2:X}
+        ldr r2, [ip]                    @ D2
+        ldr r3, [ip, #0xC]              @ HALF
+        cmp r2, #0
+        movne r3, #0
+        cmp r3, #0
+        bne @@MLOGS@@
+        b @@MLOGL@@
+        .ltorg""")
+
+if FINE120 or INTERP120:
+    # nngxGetVSyncCount thunk 0xA8A980 (`ldr pc, [pc, #-4]` -> `b`): calls the real one (code.bin 0x1BFC84) and, only
+    # when it returns to the main loop's delta read (0xC18B84), returns a *virtual* VSync count instead that advances
+    # by D2: the loop then stores D2 as the engine delta itself (`delta = count - r8`, r8 = its last count), so every
+    # reader of [0x08609B80] sees 1/60 s units with no other change (the CRO file cannot repoint them: its literal
+    # pools are filled by relocation at load). OFS = virtual - real count (0 at first: the virtual count starts as
+    # the real one). D2B/D2C: HALF (fine mode at 120 = the real delta is 1 in less than 0.76 of a 60 Hz frame), D2
+    # = (real delta + carry) >> 1 then, else the real delta; MASK for AFADE/VM30.
+    HOOKS["D2C"] = (None, None, None, f"""
+        ldrlo r2, [ip, #4]              @ the game sees 120 VBlanks/s: halve with carry
+        addlo r1, r1, r2
+        andlo r2, r1, #1
+        strlo r2, [ip, #4]
+        asrlo r1, r1, #1
+        str r1, [ip]                    @ D2
+        sbc r2, r2, r2                  @ HALF: -1 while the game runs at 120 (fine mode), else 0
+        str r2, [ip, #0xC]
+        {"and r2, r2, #1" if INTERP120 else "and r2, r2, #2"}
+        {"add r2, r2, #1" if INTERP120 else "orr r2, r2, #1"}
+        str r2, [ip, #0x10]             @ MASK: VBlank-count mask of the 30 Hz steps (AFADE, VM30): 1, or 3 at 120
+        add r0, r8, r1                  @ virtual count = the loop's last one + D2
+        sub r3, r0, r4
+        str r3, [ip, #0x14]             @ OFS
+        pop {{r4, pc}}""")
+    HOOKS["D2B"] = (None, None, None, f"""
+        {"bl @@RESTI@@" if INTERP120 else ""}
+        mov r4, r0                      @ real count
+        svc #0x28                       @ r0 = system tick (low word), r1 clobbered
+        ldr ip, =0x{D2:X}
+        ldr r2, [ip, #8]
+        str r0, [ip, #8]
+        sub r0, r0, r2                  @ ticks since the last main-loop pass
+        ldr r3, [ip, #0x14]             @ OFS
+        add r2, r4, r3
+        sub r1, r2, r8                  @ real delta (r8 = last virtual count = last real + OFS)
+        cmp r1, #1
+        cmpeq r0, #0x340000             @ delta 1 in less than 0.76 of a 60 Hz frame: lo = fine mode at 120
+        b @@D2C@@
+        .ltorg""")
+    HOOKS["D2"] = (0xA8A980, 0xE51FF004, "b", f"""
+        push {{r4, lr}}
+        bl 0x1BFC84
+        ldr r1, =0xC18B84
+        ldr r2, [sp, #4]                @ the caller's lr
+        cmp r2, r1
+        popne {{r4, pc}}
+        b @@D2B@@
+        .ltorg""")
+if FINE120:
+    del ENTRIES["FIELD"]
+    # field update 0xAD90E4 (r1 = its delta, now D2): `movgt r0, #2` -> `bl`: steps = 1 when D2 > 0, and also on the
+    # D2 = 0 updates while HALF (fine at 120): the walk then moves every update by half a step (WALK120).
+    HOOKS["FIELD120"] = (0xAD90FC, 0xC3A00002, "bl", f"""
+        ldr ip, =0x{D2 + 0xC:X}
+        ldr r0, [ip]                    @ HALF
+        cmp r1, #0
+        movgt r0, #1
+        cmp r0, #0
+        bxeq lr                         @ steps 0 (eq: the next `movle r0, #0` keeps it)
+        ldr ip, =0x{FLAG:X}
+        mov r0, #2
+        str r0, [ip]                    @ 60 fps scene (gate open)
+        mov r0, #4
+        str r0, [ip, #0x{FINE - FLAG:X}]              @ and converted for 120: both screens' fine countdowns
+        str r0, [ip, #0x{FINE + 8 - FLAG:X}]
+        mov r0, #1                      @ steps = 1 (gt: `movle` skipped)
+        cmp r0, #0
+        bx lr
+        .ltorg""")
+    # actor "stuck" check (WORDS 0xB4D5C8, step length doubled at 60): x4 while HALF (half steps again).
+    HOOKS["STUCK120"] = (0xB4D5C8, 0xE35B0000, "bl", f"""
+        ldr ip, =0x{D2 + 0xC:X}
+        ldr ip, [ip]                    @ HALF
+        lsl r0, r0, #1
+        cmp ip, #0
+        lslne r0, r0, #1
+        cmp fp, #0                      @ the moved compare (0xB4D5CC is a nop again)
+        bx lr
+        .ltorg""")
+    # walk step cap 0xAD87FC: r6 = speed * steps, r0 = distance to the look-ahead target - 0x11. 60 fps: cap halved
+    # (WORDS); fine at 120: step and cap halved again. The `movgt` at 0xAD8800 moves into the cave.
+    HOOKS["WALK120"] = (0xAD87FC, 0xE1560000, "bl", f"""
+        ldr ip, =0x{D2 + 0xC:X}
+        ldr ip, [ip]                    @ HALF
+        asr r0, r0, #1
+        cmp ip, #0
+        asrne r6, r6, #1
+        asrne r0, r0, #1
+        cmp r6, r0
+        movgt r6, r0
+        bx lr
+        .ltorg""")
+
+if FINE120:
+    # The field's other readers of steps ([field+0x1888], 1 per update in the 60 fps mod: the 120 Hz rule of three
+    # would be 0.5, so steps stays 1 for the player's walk and these two follow D2 / halve instead):
+    # MOVE2 0xAD8A24: second walk path (speed * steps, capped by distance; the party followers) halved while HALF.
+    HOOKS["MOVE2"] = (0xAD8A24, 0xE1570005, "bl", f"""
+        ldr ip, =0x{D2 + 0xC:X}
+        ldr ip, [ip]                    @ HALF
+        cmp ip, #0
+        asrne r7, r7, #1
+        cmp r7, r5
+        movgt r7, r5
+        bx lr
+        .ltorg""")
+    # CDOWN 0xAD934C: per-actor countdown [obj+0x2E] -= steps: D2 while HALF.
+    HOOKS["CDOWN"] = (0xAD934C, 0xE5981000, "bl", f"""
+        ldr r1, [r8]
+        ldr ip, =0x{D2:X}
+        ldr r2, [ip, #0xC]              @ HALF (r2 is loaded next by the caller)
+        cmp r2, #0
+        ldrne r1, [ip]                  @ D2
+        bx lr
+        .ltorg""")
+
 # IE1 match (only with MATCH60): live-play branch of the match process 0xB7B3AC
 MATCH_HOOKS = {
     # end of the live-play branch (after manager/ball/player updates): this is a 60 fps scene
@@ -1028,6 +1551,116 @@ if TEXTW:
     # HOOKS["LIGW"] = (0xAB8430, 0xE51F3250, "b", ligw_src(0xAB8360, 0xC20ED8))   # tried in IE2, off (see there)
 
 
+# Fine mode (FINE120): the VBlank count 0x2B3AFC counts 120 Hz VBlanks while HALF, so the fader (AFADE) and the
+# script VM (VM30), which skip odd counts to step once per 2 VBlanks at 60, step once per 4 counts instead (MASK).
+if FINE120:
+    # VM30: ip still points at ADVVB there, so MASK is one load away (no literal: the cave must fit its 0x60 block)
+    for _name, _load in (("AFADE", f"        ldr ip, =0x{D2 + 0x10:X}\n        ldr ip, [ip]\n        tst r1, ip\n"),
+                         ("VM30", f"        ldr r2, [ip, #0x{D2 + 0x10 - ADVVB:X}]\n        tst r1, r2\n")):
+        _a, _o, _how, _src = HOOKS[_name]
+        assert _src.count("        tst r1, #1\n") == 1
+        _src = _src.replace("        tst r1, #1\n", _load)
+        # D2 is 0, 1, 0, 1 while HALF and its 1s fall on counts of one parity: the 30 Hz step must not need delta 1
+        # (it never passed `tst`, the 0 updates stepped with no time and story scripts stalled). Delta 0 or 1 -> the
+        # count rule. (At 60 the only 0 is the one after a load.)
+        _cmp = {"AFADE": ("        cmp r1, #1\n        bne fade\n", "        cmp r1, #1\n        bhi fade\n"),
+                "VM30": ("        cmp r0, #1\n        bne store\n", "        cmp r0, #1\n        bhi store\n")}[_name]
+        assert _src.count(_cmp[0]) == 1
+        _src = _src.replace(*_cmp)
+        HOOKS[_name] = (_a, _o, _how, _src)
+    # TDT (sub-screen layout dt, 0.5 per update at 60): 0.25 per update while HALF (it saw 1.0/0.5 alternately)
+    if "TDT" in HOOKS:
+        _a, _o, _how, _src = HOOKS["TDT"]
+        _old = "        ldr ip, =0x{:X}\n        ldr ip, [ip]\n        cmp ip, #1\n".format(DELTA)
+        assert _src.count(_old) == 1
+        _src = _src.replace(_old, f"""        ldr ip, =0x{D2 + 0xC:X}
+        ldr ip, [ip]
+        cmp ip, #0
+        vldrne s16, quarter
+        bne out
+""" + _old).replace("        movs ip, #1", "    out:\n        movs ip, #1").replace(
+            "    half:\n", "    quarter:\n        .word 0x3E800000\n    half:\n")
+        HOOKS["TDT"] = (_a, _o, _how, _src)
+
+
+# INTERP120: on S passes (delta 0 while HALF) the fader (AFADE), the script VM (VM30) and the layout dt (TDT) do not
+# step. On L passes (delta 1) the VBlank count 0x2B3AFC has one parity at 120 (it counts 120 Hz VBlanks, L is every
+# other one), so the 30 Hz step tests bit 1 instead of bit 0 (MASK 2; 1 at 60). At 60 nothing changes.
+if INTERP120:
+    def _before(name, new_name, new):
+        items = list(HOOKS.items())
+        HOOKS.clear()
+        for k, v in items:
+            if k == name:
+                HOOKS[new_name] = new
+            HOOKS[k] = v
+    if "AFADE" in HOOKS:
+        _a, _o, _how, _src = HOOKS["AFADE"]
+        _old = "        cmp r1, #1\n        bne fade\n"
+        assert _src.count(_old) == 1
+        _src = _src.replace(_old, "        cmp r1, #1\n        bne @@AF0@@\n")
+        _old = "        tst r1, #1\n"
+        assert _src.count(_old) == 1
+        _src = _src.replace(_old, f"        ldr ip, =0x{D2 + 0x10:X}\n        ldr ip, [ip]                    @ MASK\n        tst r1, ip\n")
+        HOOKS["AFADE"] = (_a, _o, _how, _src)
+        # delta != 1 (AFADE has no room): delta 0 on an S pass (HALF) does not step, else the fader steps as before
+        _before("AFADE", "AF0", (None, None, None, f"""
+        cmp r1, #0
+        bne 0xB53B74
+        ldr ip, =0x{D2 + 0xC:X}
+        ldr ip, [ip]                    @ HALF
+        cmp ip, #0
+        bxne lr
+        b 0xB53B74
+        .ltorg"""))
+    if "VM30" in HOOKS:
+        _a, _o, _how, _src = HOOKS["VM30"]
+        _old = "        cmp r0, #1\n        bne store\n"
+        assert _src.count(_old) == 1
+        _src = _src.replace(_old, "        cmp r0, #1\n        bne @@VM0@@\n")
+        _old = "        tst r1, #1\n"
+        assert _src.count(_old) == 1
+        _src = _src.replace(_old, f"        ldr r2, [ip, #0x{D2 + 0x10 - ADVVB:X}]  @ MASK\n        tst r1, r2\n")
+        # delta != 1 (VM30 has no room): delta 0 on an S pass (HALF) returns "still running" without a step,
+        # else VM30's `store` as before
+        _vm0 = (None, None, None, f"""
+        cmp r0, #0
+        bne store
+        ldr ip, =0x{D2 + 0xC:X}
+        ldr ip, [ip]                    @ HALF
+        cmp ip, #0
+        movne r0, #1
+        bne 0xB4B368
+    store:
+        ldr ip, =0x{VMD:X}
+        str r0, [ip]
+        mov r0, ip
+        bx lr
+        .ltorg""")
+        HOOKS["VM30"] = (_a, _o, _how, _src)
+        _before("VM30", "VM0", _vm0)
+    if "TDT" in HOOKS:
+        _a, _o, _how, _src = HOOKS["TDT"]
+        _old = "        ldr ip, =0x{:X}\n        ldr ip, [ip]\n        cmp ip, #1\n".format(DELTA)
+        assert _src.count(_old) == 1
+        _src = _src.replace(_old, _old + f"""        bhs 1f
+        ldr ip, =0x{D2 + 0xC:X}
+        ldr ip, [ip]                    @ HALF: S pass, dt 0
+        cmp ip, #0
+        vldrne s16, zero
+        bne out
+        cmp ip, #1                      @ (ip = 0: NE, dt 1.0 as before)
+    1:
+""").replace("        movs ip, #1", "    out:\n        movs ip, #1").replace(
+            "    half:\n", "    zero:\n        .word 0\n    half:\n")
+        HOOKS["TDT"] = (_a, _o, _how, _src)
+    # the caves above take the blocks the 60 fps caves need when placed first: place these last (in dependency order)
+    for _k in ["RESTM", "MW", "MMC", "MMP", "MMB", "MMID", "MLOG2", "MLOGL", "MLOGS", "MLOG", "BLINK", "RIPD", "RIPF"]:
+        if _k in HOOKS:
+            HOOKS[_k] = HOOKS.pop(_k)
+    for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "D2C", "D2B", "D2"]:
+        HOOKS[_k] = HOOKS.pop(_k)
+
 OPS = {"bl": 0xEB000000, "b": 0xEA000000}
 OPS.update({"bl" + c: (i << 28) | 0x0B000000 for i, c in enumerate("eq ne cs cc mi pl vs vc hi ls ge lt gt le".split())})
 
@@ -1055,7 +1688,7 @@ def layout():
     """-> (cave words {addr: word}, hooks {name: (addr, orig, new)}, compacted functions {(lo, hi)})"""
     caves, hooks, free, start = {}, {}, [[PAD, PAD_END]], {}
     used, taken = set(), set()
-    pinned = ([a for a, *_ in HOOKS.values()] + [a for a, *_ in ENTRIES.values()] + list(WORDS) + list(LIVE_WORDS)
+    pinned = ([a for a, *_ in HOOKS.values() if a is not None] + [a for a, *_ in ENTRIES.values()] + list(WORDS) + list(LIVE_WORDS)
               + [a + 4 * i for a, o, _ in REWRITES.values() for i in range(len(o))])
     for name, (addr, orig, how, src) in HOOKS.items():
         for k, v in start.items():
@@ -1068,7 +1701,7 @@ def layout():
                 area[0] = max(words) + 4
                 break
             words = None
-        if words is None and M1[0] <= addr < M1[1]:
+        if words is None and (addr is None or M1[0] <= addr < M1[1]):
             for blk in cro_blocks():
                 if blk[0] in taken or any(blk[2] <= x < blk[3] for x in pinned):
                     continue
@@ -1082,7 +1715,8 @@ def layout():
         if words is None:
             raise SystemExit(f"no room for cave {name}")
         caves.update(words)
-        hooks[name] = (addr, orig, branch(OPS[how], addr, at))
+        if addr is not None:                    # addr None: a cave reached only from other caves (@@name@@)
+            hooks[name] = (addr, orig, branch(OPS[how], addr, at))
         start[name] = at
     for name, (addr, orig, how, cave, off) in ENTRIES.items():
         hooks[name] = (addr, orig, branch(OPS[how], addr, start[cave] + off))
@@ -1114,6 +1748,12 @@ def patches():
         p.update(LIVE_WORDS)
     if MATCH60:
         p.update(MATCH_WORDS)
+    if FINE120:
+        p[0xAD87FC] = (WORDS[0xAD87FC][0], hooks["WALK120"][2])
+        p[0xAD8800] = (WORDS[0xAD8800][0], 0xE320F000)       # nop: the cave does the movgt
+        p[0xB4D5C8] = (WORDS[0xB4D5C8][0], hooks["STUCK120"][2])
+        p[0xB4D5CC] = (WORDS[0xB4D5CC][0], 0xE320F000)       # nop: the cave does the compare
+        p[0xAD8A28] = (0xC1A07005, 0xE320F000)                # nop: MOVE2 does the movgt
     return p
 
 

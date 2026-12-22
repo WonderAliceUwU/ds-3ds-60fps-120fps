@@ -450,6 +450,213 @@ _EV3D_CAM = """ldr r1, [r4]
         ldreq r1, [r1, #0x1E4]
         movne r1, #0
         nop"""
+# 120 Hz "fine" mode for the IE2 field (patch60 FINE120: the IE1 design and words, here for ina_main2). D2/HALF/MASK
+# are the same bss words as IE1 (one game runs at a time); the IE2 caves compute them from ina_main2's main loop.
+_D2, _HALF, _MASK = P.D2, P.D2 + 0xC, P.D2 + 0x10
+
+
+def _d2_2():
+    """nngxGetVSyncCount thunk of ina_main2 (0x9ED648); the main loop's call returns to 0xBF3D80 (r8 = its last
+    count): virtual count, as patch60's D2/D2B/D2C (one cave here). INTERP120: RESTI_2 first, MASK 2 at 120."""
+    return (0x9ED648, 0xE51FF004, "b", f"""
+        push {{r4, lr}}
+        bl 0x1BFC84
+        ldr r1, =0xBF3D80
+        ldr r2, [sp, #4]
+        cmp r2, r1
+        popne {{r4, pc}}
+        {"bl @@RESTI_2@@" if P.INTERP120 else ""}
+        mov r4, r0
+        svc #0x28
+        ldr ip, =0x{_D2:X}
+        ldr r2, [ip, #8]
+        str r0, [ip, #8]
+        sub r0, r0, r2
+        ldr r3, [ip, #0x14]
+        add r2, r4, r3
+        sub r1, r2, r8
+        cmp r1, #1
+        cmpeq r0, #0x340000
+        ldrlo r2, [ip, #4]
+        addlo r1, r1, r2
+        andlo r2, r1, #1
+        strlo r2, [ip, #4]
+        asrlo r1, r1, #1
+        str r1, [ip]
+        sbc r2, r2, r2
+        str r2, [ip, #0xC]
+        {"and r2, r2, #1" if P.INTERP120 else "and r2, r2, #2"}
+        {"add r2, r2, #1" if P.INTERP120 else "orr r2, r2, #1"}
+        str r2, [ip, #0x10]
+        add r0, r8, r1
+        sub r3, r0, r4
+        str r3, [ip, #0x14]
+        pop {{r4, pc}}
+        .ltorg""")
+
+
+if P.FINE120:
+    HOOKS["D2_2"] = _d2_2()
+    HOOKS["FIELD120_2"] = (0xA4366C, 0xC3A00002, "bl", f"""
+        ldr ip, =0x{_HALF:X}
+        ldr r0, [ip]
+        cmp r1, #0
+        movgt r0, #1
+        cmp r0, #0
+        bxeq lr
+        ldr ip, =0x{FLAG:X}
+        mov r0, #2
+        str r0, [ip]
+        mov r0, #4
+        str r0, [ip, #0x{P.FINE - FLAG:X}]
+        str r0, [ip, #0x{P.FINE + 8 - FLAG:X}]
+        mov r0, #1
+        cmp r0, #0
+        bx lr
+        .ltorg""")
+    for _n, _a in (("WALK120_2A", 0xA432B4), ("WALK120_2B", 0xA42A50)):
+        HOOKS[_n] = (_a, 0xE1560000, "bl", f"""
+        ldr ip, =0x{_HALF:X}
+        ldr ip, [ip]
+        asr r0, r0, #1
+        cmp ip, #0
+        asrne r6, r6, #1
+        asrne r0, r0, #1
+        cmp r6, r0
+        movgt r6, r0
+        bx lr
+        .ltorg""")
+        WORDS[_a + 4] = (0xC1A06000, 0xE320F000)
+    HOOKS["STUCK120_2"] = (0xAE34D8, 0xE35B0000, "bl", f"""
+        ldr ip, =0x{_HALF:X}
+        ldr ip, [ip]
+        lsl r0, r0, #1
+        cmp ip, #0
+        lslne r0, r0, #1
+        cmp fp, #0
+        bx lr
+        .ltorg""")
+    WORDS[0xAE34DC] = (0xE320F000, 0xE320F000)
+    # per-actor countdown [obj+0x2E] -= steps (patch60 CDOWN): D2 while HALF
+    HOOKS["CDOWN_2"] = (0xA43908, 0xE5992000, "bl", f"""
+        ldr r2, [sb]
+        ldr ip, =0x{_D2:X}
+        ldr r1, [ip, #0xC]              @ HALF (r1 is loaded next by the caller)
+        cmp r1, #0
+        ldrne r2, [ip]                  @ D2
+        bx lr
+        .ltorg""")
+    for _name, _load in (("AFADE", f"        ldr ip, =0x{_MASK:X}\n        ldr ip, [ip]\n        tst r1, ip\n"),
+                         ("VM30", f"        ldr r2, [ip, #0x{_MASK - ADVVB:X}]\n        tst r1, r2\n")):
+        if _name in HOOKS:
+            _a, _o, _how, _src = HOOKS[_name]
+            assert _src.count("        tst r1, #1\n") == 1
+            _src = _src.replace("        tst r1, #1\n", _load)
+            _cmp = {"AFADE": ("        cmp r1, #1\n        bne go\n", "        cmp r1, #1\n        bhi go\n"),
+                    "VM30": ("        cmp r0, #1\n        bne store\n", "        cmp r0, #1\n        bhi store\n")}[_name]
+            assert _src.count(_cmp[0]) == 1      # delta 0 or 1 -> the count rule (patch60 FINE120)
+            HOOKS[_name] = (_a, _o, _how, _src.replace(*_cmp))
+
+
+# 120 Hz "interpolated" mode for the IE2 field (patch60 INTERP: 60 Hz logic, every other VBlank a draw-only pass
+# with delta 0, camera and billboard nodes at the midpoint of the last two updates on the L pass). Same caves as
+# IE1 (patch60.HOOKS sources, names + "_2"), with ina_main2's sites (2026-12-19, by code shape + RAM check on
+# field_m2boot.st):  IE1 -> IE2
+#   main-loop input skip `cmp r4, #0`        0xC17E68 -> 0xBF2FBC
+#   camera build after the screen dispatch   0xC18250 `bl 0xB5B5C8` -> 0xBF33F4 `bl 0xAF20FC` (same function)
+#   camera manager                           [0x86098A0] -> [0x8566168] (entry +[+0x5F0]*0x130, eye +0x68, target +0x74)
+#   billboard/sprite node manager            [0x86099E0] -> [0x85662A8] (list +0x28, next +0x20, position +0xC;
+#                                            node setter 0xABB770 -> 0xA2303C, identical code)
+#   field update steps `movgt r0, #2`        0xAD90FC -> 0xA4366C (FIELDI: FLAG, both FINE countdowns, marker)
+#   fader step / VM exit (AF0, VM0)          0xB53B74 -> 0xAEA7E0, 0xB4B368 -> 0xA50018 (returns 1 itself)
+# The INT words (0x42FC00) and D2/HALF/MASK are the same bss words as IE1 (one game runs at a time).
+if P.INTERP120:
+    # Matches (patch60 "INTERP120 in matches", IE1 MLOG design; IE2 sites 2026-12-19): match process 0xB25F64 calls
+    # the logic 0xAA6200 at 0xB25F8C (IE1 0xB84FF4 -> 0xB7B3AC), then the banners, 0xAA5B14 (duel command blink,
+    # BLINK on its nop 0xAA5B64), 0xAA6D60 (touch ripples: RIPD 0xAA6EC8, RIPF 0xAA6EE0) and the render pass
+    # 0xAA467C(proc, result). Replay ring (recorder 0xAFBB08, IE1 0xB63894): newest index mgr+0xC70 (IE1 +0xC1C),
+    # ball records 0x2C at mgr+0xF48 (IE1 +0xEF4), players 22 x 0x20 per entry at mgr+0x1EC0 (copy of the first 0x20
+    # bytes of [player+0xE8]; IE1 22 x 0x28 at +0x1E6C). Match camera 0x085664BC (IE1 0x08609BA8, found by the
+    # identical readers 0xAEF0DC / 0xAF5F54 = IE1 0xB58C68 / 0xB5E9D8).
+    _I2M = ["RESTM", "MW", "MMC", "MMP", "MMB", "MMID", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"]
+    _I2M = _I2M if ON and "MLOG" in P.HOOKS else []
+    _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI"]
+    _I2 = _I2M[:7] + _I2 + _I2M[7:]       # dependency order (RESTI chains to RESTM)
+    _I2_SITES = {"MID": (0xBF33F4, 0xEBFBFB40, "bl"), "FIELDI": (0xA4366C, 0xC3A00002, "blgt"),
+                 "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
+                 "BLINK": (0xAA5B64, 0xE320F000, "bl"), "RIPD": (0xAA6EC8, 0x12400001, "blne"),
+                 "RIPF": (0xAA6EE0, 0xE2801001, "bl")}
+    _MGR1 = f"=0x{P.MGR:X}"
+    # per cave: (IE1 text, IE2 text, expected count); every one must be found (patch60 is edited by other sessions)
+    _I2_SUBS = {
+        "MID": [("b 0xB5B5C8", "b 0xAF20FC", 1)], "MIDE": [("b 0xB5B5C8", "b 0xAF20FC", 1)],
+        "MIDS": [("=0x86099E0", "=0x85662A8", 1)],
+        "RESTI": [] if _I2M else [("beq @@RESTM@@", "bxeq lr", 1)],
+        "MMC": [(f"=0x{P.CAM:X}", "=0x85664BC", 1)],
+        "MMP": [("add r4, r4, #0x6C", "add r4, r4, #0xC0", 1), ("mov r1, #0x370", "mov r1, #0x2C0", 1),
+                ("add r5, r5, #0x28", "add r5, r5, #0x20", 1), ("add r6, r6, #0x28", "add r6, r6, #0x20", 1)],
+        "MMID": [("add r4, r7, #0xE00\n        add r4, r4, #0xF4", "add r4, r7, #0xF00\n        add r4, r4, #0x48", 1)],
+        "MLOG2": [(_MGR1, "=0x857FAF8", 1), ("#0xC1C]", "#0xC70]", 1)],
+        "MLOGL": [(_MGR1, "=0x857FAF8", 1), ("#0xC1C]", "#0xC70]", 1), ("bl 0xB7B3AC", "bl 0xAA6200", 1),
+                  (f"=0x{P.CAM:X}", "=0x85664BC", 1)],
+    }
+
+    def _i2_src(name, src):
+        for a, b, n in _I2_SUBS.get(name, []):
+            assert src.count(a) == n, (name, a, src.count(a))
+            src = src.replace(a, b)
+        for k in _I2:
+            src = src.replace(f"@@{k}@@", f"@@{k}_2@@")
+        import re
+        assert all(n.endswith("_2") and n[:-2] in _I2 for n in re.findall(r"@@(\w+)@@", src)), src
+        # no IE1 address left (code.bin addresses and the bss words are shared)
+        for x in ("B5B5C8", "86099E0", f"{P.CAM:X}", f"{P.MGR:X}", "B7B3AC", "C1C]"):
+            assert x not in src.upper(), (name, x)
+        return src
+    for _k in _I2:
+        _a, _o, _how, _src = P.HOOKS[_k]
+        HOOKS[_k + "_2"] = _I2_SITES.get(_k, (None, None, None)) + (_i2_src(_k, _src),)
+    HOOKS["D2_2"] = _d2_2()
+    # delta != 1 paths of AFADE / VM30: delta 0 on an S pass (HALF) does not step; on L passes the 30 Hz count rule
+    # tests MASK (2 at 120, 1 at 60). Placed before AFADE / VM30 (they branch to these).
+    if "AFADE" in HOOKS:
+        _a, _o, _how, _src = HOOKS.pop("AFADE")
+        for _old, _new in (("        cmp r1, #1\n        bne go\n", "        cmp r1, #1\n        bne @@AF0_2@@\n"),
+                           ("        tst r1, #1\n", f"        ldr ip, =0x{_MASK:X}\n        ldr ip, [ip]\n        tst r1, ip\n")):
+            assert _src.count(_old) == 1
+            _src = _src.replace(_old, _new)
+        HOOKS["AF0_2"] = (None, None, None, f"""
+        cmp r1, #0
+        bne 0xAEA7E0
+        ldr ip, =0x{_HALF:X}
+        ldr ip, [ip]                    @ HALF
+        cmp ip, #0
+        bxne lr
+        b 0xAEA7E0
+        .ltorg""")
+        HOOKS["AFADE"] = (_a, _o, _how, _src)
+    if "VM30" in HOOKS:
+        _a, _o, _how, _src = HOOKS.pop("VM30")
+        for _old, _new in (("        cmp r0, #1\n        bne store\n", "        cmp r0, #1\n        bne @@VM0_2@@\n"),
+                           ("        tst r1, #1\n", f"        ldr r2, [ip, #0x{_MASK - ADVVB:X}]  @ MASK\n        tst r1, r2\n")):
+            assert _src.count(_old) == 1
+            _src = _src.replace(_old, _new)
+        HOOKS["VM0_2"] = (None, None, None, f"""
+        cmp r0, #0
+        bne store
+        ldr ip, =0x{_HALF:X}
+        ldr ip, [ip]                    @ HALF
+        cmp ip, #0
+        bne 0xA50018                    @ the VM function's exit (returns 1: still running), no step
+    store:
+        ldr ip, =0x{VMD:X}
+        str r0, [ip]
+        mov r0, ip
+        bx lr
+        .ltorg""")
+        HOOKS["VM30"] = (_a, _o, _how, _src)
+
+
 REWRITES = {
     "EVENT3D": (0xB2F8E0, [0xE320F000, 0xEBFE4313, 0xE59F0068, 0xE320F000, 0xEBFF6762, 0xE3500000, 0xE320F000,
                            0x1A00000C, 0xE59F0038, 0xEBFF92A5, 0xE2401A01, 0xE2511011, 0x1A000003, 0xE8BD4070,
@@ -528,7 +735,7 @@ def _cached(name, fn):
     here = os.path.dirname(os.path.abspath(__file__))
     key = "|".join(f"{os.path.getmtime(os.path.join(here, f))}" for f in
                    ("ie2_match.py", "ie2_field.py", "compact.py", "patch60.py", "hook.py"))
-    key += "|" + os.environ.get("IE2_ONLY", "") + "|" + str(ON) + "|" + str(P.LIVE60) + "|" + str(FADE60) + "|" + str(CAM3D) + "|" + str(VM30) + "|" + str(P.TEXTW)
+    key += "|" + os.environ.get("IE2_ONLY", "") + "|" + str(ON) + "|" + str(P.LIVE60) + "|" + str(FADE60) + "|" + str(CAM3D) + "|" + str(VM30) + "|" + str(P.TEXTW) + "|" + str(P.FINE120) + "|" + str(P.INTERP120) + "|" + str(P.HZ120)
     cache = os.path.join(here, "..", "..", "..", "out", "ie123", f"ie2_match.{name}.json")
     try:
         c = json.load(open(cache))
@@ -564,10 +771,12 @@ def _patches():
     if only:
         hooks = {k: v for k, v in hooks.items() if k in only}
         globals()["ENTRIES"] = {k: v for k, v in ENTRIES.items() if v[3] in hooks}
-    pinned = ([a for a, *_ in hooks.values()] + [a for a, *_ in ENTRIES.values()] + list(WORDS)
+    pinned = ([a for a, *_ in hooks.values() if a is not None] + [a for a, *_ in ENTRIES.values()] + list(WORDS)
               + [a + 4 * i for a, o, _ in REWRITES.values() for i in range(len(o))])
     taken, used, start, p = set(), set(), {}, {}
     for name, (addr, orig, how, src) in hooks.items():
+        for k, v in start.items():              # caves reached from other caves (@@name@@, placed earlier)
+            src = src.replace(f"@@{k}@@", f"0x{v:X}")
         for blk in cro_blocks():
             if blk[0] in taken or (blk[2], blk[3]) in used or any(blk[2] <= x < blk[3] for x in pinned):
                 continue
@@ -581,7 +790,8 @@ def _patches():
         start[name] = blk[0]
         for a, w in words.items():
             p[a] = (None, w)
-        p[addr] = (orig, branch(P.OPS[how], addr, blk[0]))
+        if addr is not None:                    # addr None: reached only from other caves
+            p[addr] = (orig, branch(P.OPS[how], addr, blk[0]))
     for name, (addr, orig, how, cave, off) in ENTRIES.items():
         p[addr] = (orig, branch(P.OPS[how], addr, start[cave] + off))
     comp = {}
