@@ -19,10 +19,10 @@ from asm import assemble  # noqa: E402
 BASE, DATA, END = 0x021D0600, 0x021D1400, 0x021DA300
 GUARD = (0x021804C0, 0xB089B530)
 SYM = {"DATA": DATA, "STEP": 0, "SV": 4, "HZ": 8, "RACING": 12, "KEEP": 0x10, "CAMMODE": 0x24C,
-       "BUF": DATA + 0x100, "CAMSZ": 8 + 34 * 4, "DRVSZ": 8 + 45 * 4, "MOBJSZ": 8 + 27 * 4, "ITEMSZ": 8 + 24 * 4,
-       "MAXMOBJ": 112, "NPART": 256, "PARTSZ": 12 + 8 * 4, "CUT": 0x100000}
+       "BUF": DATA + 0x100, "CAMSZ": 8 + 34 * 4, "DRVSZ": 8 + 58 * 4, "MOBJMAX": 8 + 65 * 4, "ITEMSZ": 8 + 24 * 4,
+       "MOBJROOM": 0x3000, "NPART": 256, "PARTSZ": 12 + 8 * 4, "CUT": 0x100000}
 SYM["BUFMOBJ"] = SYM["BUF"] + SYM["CAMSZ"] + 8 * SYM["DRVSZ"]
-SYM["BUFITEM"] = SYM["BUFMOBJ"] + SYM["MAXMOBJ"] * SYM["MOBJSZ"]
+SYM["BUFITEM"] = SYM["BUFMOBJ"] + SYM["MOBJROOM"]
 SYM["BUFPART"] = SYM["BUFITEM"] + 80 * SYM["ITEMSZ"]
 SYM["BUFEND"] = SYM["BUFPART"] + SYM["NPART"] * SYM["PARTSZ"]
 FILES = [("frame.s", "120 pictures a second in races: the picture in between, and the display's rate"),

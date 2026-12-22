@@ -36,10 +36,11 @@ WALK:
     beq   4f
     ldr   r6, [r0]
     ldrh  r7, [r0, #4]
-    cmp   r7, #MAXMOBJ
-    movhi r7, #MAXMOBJ
 3:  subs  r7, r7, #1
     blt   4f
+    ldr   r0, =BUFITEM - MOBJMAX  @ (room for the longest)
+    cmp   r5, r0
+    bhi   4f
     ldr   r0, [r6], #4
     ldrh  r2, [r0]                @ its type: some draw more than the common values
     ldr   r3, =TYPES
@@ -52,8 +53,8 @@ WALK:
     ldrh  r4, [r3, #-2]
     add   r1, r1, r4
 6:  mov   r2, r5
-    bl    OBJ
-    add   r5, r5, #MOBJSZ
+    bl    OBJ                     @ leaves r2 after the values
+    mov   r5, r2
     b     3b
 4:  ldr   r5, =BUFITEM            @ items: 14 sets
     ldr   r0, =0x027E00CC
@@ -162,7 +163,8 @@ PARTS:
     b     6b
 
 @ OBJ: r0 object, r1 its ranges (byte offset, words; the first is the position), r2 its buffer: address, step,
-@ values. A count with bit 15 is one word whose low half is an angle (16 bits, a full turn). A new object, or one that moved more than CUT on an axis (respawn, camera cut), is drawn as it is.
+@ values. A count with bit 15 is one word whose low half is an angle (16 bits, a full turn);
+@ with bit 14, one word that is only put back (drawing changes it). A new object, or one that moved more than CUT on an axis (respawn, camera cut), is drawn as it is.
 OBJ:
     push  {r4-r8, r11, lr}
     cmp   r9, #2
@@ -196,7 +198,7 @@ OBJ:
     cmp   r4, #0
     popeq {r4-r8, r11, pc}
     add   r3, r0, r3
-    tst   r4, #0x8000
+    tst   r4, #0xC000
     bne   8f
 4:  ldr   r5, [r3]
     ldr   r6, [r2]
@@ -214,6 +216,8 @@ OBJ:
     str   r5, [r2], #4
     cmp   r11, #0
     beq   3b
+    tst   r4, #0x4000
+    bne   3b
     sub   r7, r5, r6              @ the short way round, halved
     mov   r7, r7, lsl #16
     mov   r7, r7, asr #17
@@ -227,7 +231,7 @@ back:
     cmp   r4, #0
     popeq {r4-r8, r11, pc}
     add   r3, r0, r3
-    bic   r4, r4, #0x8000
+    bic   r4, r4, #0xC000
 6:  ldr   r5, [r2], #4
     str   r5, [r3], #4
     subs  r4, r4, #1
@@ -248,7 +252,7 @@ SAVE:
     ldr   r3, [r2, #8]
     str   r3, [r0]
     push  {r3, lr}
-    ldr   r12, =0x020B2EC0        @ paused?
+    ldr   r12, =0x020B2EC1        @ paused? (a Thumb function)
     blx   r12
     cmp   r0, #0
     ldreq r2, =0x0217B6DC         @ drawing turns the boxes 0xCA: half of it for each picture
@@ -278,16 +282,20 @@ PARTSETS:
 D_PART: .byte 0x08, 0x0C, 0x10, 0x38, 0x3C, 0x40, 0x30, 0x20, 0, 0, 0, 0    @ position, origin, size, rotation
 
 D_CAM:  .hword 0x24, 3, 0x00, 9, 0x30, 12, 0x78, 4, 0x90, 6, 0, 0
-D_DRV:  .hword 0x80, 9, 0xBC, 3, 0x120, 24, 0x3A4, 0x8001, 0x404, 2, 0x414, 2, 0x4CC, 1, 0x4F0, 3, 0, 0
+D_DRV:  .hword 0x80, 9, 0xBC, 3, 0x120, 24, 0x184, 12, 0x384, 0x4001, 0x3A4, 0x8001, 0x404, 2, 0x414, 2, 0x4CC, 1, 0x4F0, 3, 0, 0
 D_MOBJ: .hword 0x04, 21, 0, 0
 D_WATER: .hword 0x04, 21, 0xB0, 6, 0, 0             @ two sheets of water, each at its place
 D_CAR:  .hword 0x04, 21, 0x10C, 0x8001, 0, 0        @ wheels
 D_SPIN: .hword 0x04, 21, 0xA0, 0x8001, 0, 0
 D_BALL: .hword 0x04, 21, 0xD4, 4, 0, 0              @ quaternion
-D_HANG: .hword 0x04, 21, 0xAC, 1, 0, 0
+D_HANG: .hword 0x04, 21, 0x7C, 1, 0xAC, 1, 0, 0
 D_RISE: .hword 0x04, 21, 0xA4, 1, 0, 0
+D_TURN: .hword 0x04, 21, 0xA4, 0x8001, 0, 0
+D_LEAN: .hword 0x04, 21, 0x7C, 1, 0, 0              @ the angle is the high half: a plain word wraps right
+D_FIRE: .hword 0x04, 21, 0xB4, 12, 0x204, 8, 0x344, 8, 0x484, 8, 0x5C4, 8, 0, 0     @ up to 5 bars of 2 balls
 TYPES:  .hword 0x001, D_WATER - D_MOBJ, 0x003, D_WATER - D_MOBJ, 0x006, D_WATER - D_MOBJ, 0x009, D_WATER - D_MOBJ
         .hword 0x195, D_CAR - D_MOBJ, 0x19A, D_CAR - D_MOBJ, 0x19C, D_CAR - D_MOBJ, 0x1B0, D_SPIN - D_MOBJ
-        .hword 0x1A5, D_BALL - D_MOBJ, 0x158, D_HANG - D_MOBJ, 0x157, D_RISE - D_MOBJ, 0, 0
+        .hword 0x1A5, D_BALL - D_MOBJ, 0x158, D_HANG - D_MOBJ, 0x157, D_RISE - D_MOBJ
+        .hword 0x19D, D_TURN - D_MOBJ, 0x154, D_LEAN - D_MOBJ, 0x1AF, D_FIRE - D_MOBJ, 0, 0
 D_ITEM: .hword 0x50, 9, 0x94, 12, 0xF0, 3, 0, 0
     .ltorg
