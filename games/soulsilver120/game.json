@@ -1,0 +1,21 @@
+{
+  "name": "Pokemon SoulSilver",
+  "public_name": "Pokemon SoulSilver (USA) for WideMelon 120",
+  "rom": "roms/Pokemon SoulSilver.nds",
+  "gameid": "IPGE 2D5118CA",
+  "folder": "120 FPS",
+  "status": "wip",
+  "status_text": "Work in progress: overworld only, measured on a Retroid Pocket Duo in its high performance mode",
+  "completion": 40,
+  "summary": "Walks the overworld at 120 fps in WideMelon 120 instead of 30, at the original speed. Battles, menus and events keep the original 30.",
+  "known_issues": [
+    "Only for WideMelon 120: use the 60 FPS code elsewhere, and never both at once.",
+    "Leave the emulator's DS processor speed on automatic (or x4). At x2 outdoor steps do not fit and the game goes back to 30 most of the time.",
+    "Not checked: jumps and ledges, the bicycle, surfing, emotes, saving and long sessions."
+  ],
+  "guard": [
+    "020041C8",
+    "30941C20"
+  ],
+  "blocks": true
+}

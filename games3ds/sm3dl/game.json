@@ -2,7 +2,7 @@
   "name": "Super Mario 3D Land (EUR)",
   "gameid": "0004000000053F00",
   "status": "wip",
-  "completion": 30,
+  "completion": 35,
   "summary": "Real 60 fps (game logic every VBlank at the original speed) as an Azahar mod for the European version: World 1-1 checked on the Retroid and the bench; the rest of the game not checked yet.",
   "known_issues": [
     "Only the title, World 1 map and World 1-1 checked so far",

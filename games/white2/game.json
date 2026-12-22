@@ -5,5 +5,9 @@
   "folder": "60 FPS",
   "status": "wip",
   "summary": "Smooth 60 fps overworld (camera and characters interpolated; game speed unchanged). Port of the Pokemon Black patch.",
-  "completion": 35
+  "completion": 75,
+  "known_issues": [
+    "Story scenes between the second town and the League have not been tried.",
+    "The scene where you pick your first partner is not smoothed (it is in Pokemon Black)."
+  ]
 }

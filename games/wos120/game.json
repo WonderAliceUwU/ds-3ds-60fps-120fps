@@ -5,8 +5,8 @@
   "gameid": "CS5E 87DEB62E",
   "folder": "120 FPS",
   "status": "wip",
-  "status_text": "Work in progress: being tested on a device",
-  "completion": 80,
+  "status_text": "Work in progress: played on a Retroid Pocket Duo; standing still it holds 120 in its normal performance mode",
+  "completion": 85,
   "summary": "Runs the game at 120 fps in WideMelon 120 instead of 30, with physics, enemies and timers rescaled so it plays at the original speed. Built from the same sources as the 60 fps code. Only for WideMelon 120: in other emulators use the 60 FPS code.",
   "known_issues": [
     "Only for WideMelon 120: in other emulators the game would run at half speed. Use the 60 FPS code there.",

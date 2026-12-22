@@ -17,6 +17,8 @@ the step factor F = 4. Never edit `codes.txt` by hand. The 60 fps code (`games/w
   input buffer).
 - 2026-12-21, second round (773 codes): uppercut, combat timers, projectiles, orbs, lobby button and
   the revive minigame at 120. Measured in WideMelon 120's core. Pending the player's check.
+- 2026-12-22: on a Retroid Pocket Duo in its normal performance mode, standing still, the counter reads 120 with
+  WideMelon 120's 2D on another core (113 without). Busier scenes are not measured there.
 
 ## How it works
 - Same patch as the 60 fps one with F = 4 instead of 2: speeds / 4, accelerations / 16, step

@@ -350,7 +350,7 @@ def render_md(short: str, g: dict, groups) -> str:
     for name, cs in extras:
         ch = chunked(cs, g.get("guard"), g.get("blocks", False))
         out += [f"## Optional: {name}", "",
-                "Not needed for 60 fps: add it as its own cheat only if you want it"
+                f"Not needed for {g.get('folder', '60 FPS').lower()}: add it as its own cheat only if you want it"
                 + (f" (all {len(ch)} parts)." if len(ch) > 1 else "."), ""]
         for k, chunk in enumerate(ch, 1):
             if len(ch) > 1:
@@ -424,24 +424,26 @@ def export() -> None:
 
     def completion(g):
         c = g.get("completion")
-        return "—" if c is None else f"{c}%"
+        return "" if c is None else f"**{c}%**<br>"
 
-    table = [TABLE_START, "| Game | System | Status | Completion | Game ID | Cheat |",
-             "|---|---|---|---|---|---|"]
+    # One table per system. A DS game's 60 and 120 fps code sets (same game ID) share a row.
+    ds, n3ds = {}, []
     for title, base, g in sorted(rows, key=lambda r: r[0].lower()):
         if base is None:
             link = (f"[{g.get('cheats_label', 'Azahar cheats')}]({quote(g['cheats'])})" if "cheats" in g
                     else "not public yet")   # e.g. a mod made of patched game files
-            system = "3DS"
+            # optional "status_note" (markdown): shown in the Status cell, e.g. a better community patch
+            status = STATUS_SHORT[g["status"]] + (f"<br>{g['status_note']}" if g.get("status_note") else "")
+            n3ds.append(f"| {title} | {status} | {completion(g)}{link} | `{g['gameid']}` |")
         else:
             q = quote(base)
-            link = f"[code](cheats/{q}.md) · [melonDS .xml](cheats/{q}.xml)"
-            system = "DS"
-        # optional "status_note" (markdown): shown in the Status cell, e.g. a better community patch
-        status = STATUS_SHORT[g['status']] + (f"<br>{g['status_note']}" if g.get("status_note") else "")
-        table.append(f"| {title} | {system} | {status} | {completion(g)} | "
-                     f"`{g['gameid']}` | {link} |")
-    table.append(TABLE_END)
+            row = ds.setdefault(g["gameid"], {"title": title})
+            row[g.get("folder", "60 FPS")] = f"{completion(g)}[code](cheats/{q}.md) · [.xml](cheats/{q}.xml)"
+            if g.get("folder") != "120 FPS":
+                row["title"] = title
+    table = [TABLE_START, "### DS", "", "| Game | 60 fps (any melonDS) | 120 fps (WideMelon 120) | Game ID |", "|---|---|---|---|"]
+    table += [f"| {r['title']} | {r.get('60 FPS', '—')} | {r.get('120 FPS', '—')} | `{gid}` |" for gid, r in ds.items()]
+    table += ["", "### 3DS", "", "| Game | Status | 60 fps (Azahar) | Game ID |", "|---|---|---|---|", *n3ds, TABLE_END]
     readme = open(README, encoding="utf-8").read()
     if TABLE_START not in readme:
         raise SystemExit(f"README.md has no {TABLE_START!r} marker")

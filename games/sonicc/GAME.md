@@ -8,7 +8,7 @@ Target: WideMelon 120 (`widemelon-120`, `docs/refresh-120hz.md`), not plain melo
 - Walking in the Green Hill field: 110-120 different images a second at 120 Hz (ARM9 x4, chosen by the
   emulator), against 30 on a DS. Same route and end position as at 30 and 60: game speed unchanged.
 - Not checked: battles, POW moves, menus, later zones, long sessions, the Retroid's real performance.
-- Not in git and not on the Retroid yet.
+- Not measured on the Retroid yet.
 
 ## Engine
 - No frame limiter: the main loop waits one VBlank per step (`OS_WaitVBlankIntr`, Thumb, 0x020D96FC).

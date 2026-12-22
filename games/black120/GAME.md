@@ -8,7 +8,6 @@ White 2 uses the same source (`games/white2120/`).
 ## Current status
 - 2026-12-21: first version (724 codes, 25 parts). Measured on the Mac only, in WideMelon 120's core. **Not
   on the Retroid yet**: speed there and feel are unknown.
-- `codes.py export` has not been run (README table and `cheats/` pages are shared files): pending the merge.
 
 - 2026-12-22: second round: surfing, bridges, rain, more cities, saving, long session.
 - 2026-12-22, later: Fly's feathers ran too fast (60 and 120): fixed (`games/black/GAME.md`, end). Fly now takes the

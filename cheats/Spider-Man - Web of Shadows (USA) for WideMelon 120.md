@@ -3,8 +3,8 @@
 
 Runs the game at 120 fps in WideMelon 120 instead of 30, with physics, enemies and timers rescaled so it plays at the original speed. Built from the same sources as the 60 fps code. Only for WideMelon 120: in other emulators use the 60 FPS code.
 
-- **Status:** Work in progress: being tested on a device
-- **Completion:** 80%
+- **Status:** Work in progress: played on a Retroid Pocket Duo; standing still it holds 120 in its normal performance mode
+- **Completion:** 85%
 - **Game ID:** `CS5E 87DEB62E`
 - **Codes:** 773 lines in 36 parts
 - **melonDS import file:** [Spider-Man - Web of Shadows (USA) for WideMelon 120.xml](Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29%20for%20WideMelon%20120.xml)
