@@ -29,7 +29,7 @@ BASE = 0x023DF000   # caves; free area 0x023AA700-0x023DFF00
 VARS = 0x023DEFE0   # their variables (0x20 bytes), never written by the codes
 END = 0x023DFF00
 FILES = ["rate.s", "interval.s", "body.s", "jump.s", "anim.s", "threat.s", "clock.s", "gate30.s", "dodge.s", "stagger.s",
-         "mover.s", "once.s", "pose.s"]
+         "mover.s", "once.s", "pose.s", "web.s"]
 GETTER = "bl 0x02048BA8"
 DIV, UDIV = "bl 0x0200D81C", "bl 0x0200DA28"
 
@@ -131,6 +131,22 @@ sample and the character push-apart per step.""", [
     ("""Smooth poses of the hero, the enemies and the bosses (cave source: caves/pose.s): their animations hold
 30 poses a second, the steps between two of them blend both.""", [
         (0x0205B4AC, "bl {pose_blend}", "bl 0x020584E0", None),
+    ]),
+    ("""Web lines and held things follow the hand every step (cave source: caves/web.s).""", [
+        (0x0207B044, "bl {web_point}", "bl 0x01FFC37C", "lines of an attack: other hand, near and far end"),
+        (0x0207B09C, "bl {web_point}", "bl 0x01FFC37C", None),
+        (0x0207B110, "bl {web_start}", "cmp r4, #0", "a new line waits for its far point"),
+        (0x0207B178, "bl {web_point}", "bl 0x01FFC37C", "swing and one-hand lines: hand, far end"),
+        (0x0207B1D0, "bl {web_point}", "bl 0x01FFC37C", None),
+        (0x0207B300, "bl {web_point}", "bl 0x01FFC37C", "lines to an enemy: hands, points of the enemy"),
+        (0x0207B368, "bl {web_point}", "bl 0x01FFC37C", None),
+        (0x0207B3F0, "bl {web_point}", "bl 0x01FFC37C", None),
+        (0x0207B490, "bl {web_point}", "bl 0x01FFC37C", None),
+        (0x0207B4F8, "bl {web_point}", "bl 0x01FFC37C", None),
+        (0x0207B58C, "bl {web_point}", "bl 0x01FFC37C", None),
+        (0x02078B5C, "bl {hand_point}", "bl 0x01FFC37C", "the hero hanging from a line"),
+        (0x0207332C, "bl {hand_point}", "bl 0x01FFC37C", "web pull hand, enemy held in the hands"),
+        (0x020895F0, "bl {web_wave}", "mul r0, r2, r0", "wave of a flying line"),
     ]),
     ("""Mission threat meter at the original speed (cave source: caves/threat.s).""", [
         (0x0209822C, "bl {threat_gate}", "cmp r0, #0", None),

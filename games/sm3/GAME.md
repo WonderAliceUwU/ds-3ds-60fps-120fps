@@ -3,7 +3,7 @@
 Internal ROM name `SPIDERMAN3DS`, game ID `AQ3E C38FB991`. Codes in `codes.txt`, tests in `tests/`.
 
 ## Current status
-- **Codes are generated** (2026-12): `notes/build_codes.py 2` builds `codes.txt` (965 codes, 35 parts) from the
+- **Codes are generated** (2026-12): `notes/build_codes.py 2` builds `codes.txt` (1075 codes, 38 parts) from the
   commented caves `caves/*.s` and its patch list; `notes/build_codes.py 4` builds the 120 fps version for
   WideMelon 120 (`games/sm3120/`). Never edit `codes.txt` by hand. The first commit of the sources
   generated the previous hand-made codes exactly; the changes below came after.
@@ -24,11 +24,18 @@ Internal ROM name `SPIDERMAN3DS`, game ID `AQ3E C38FB991`. Codes in `codes.txt`,
     1553 / 2010);
   - jump height with a held button (`caves/jump.s`).
 - Measured in `games/sm3120/GAME.md`: original / 60 / 120 in the same scenes, in six boss fights and in real time in
-  WideMelon 120's core. Not yet checked on the Retroid.
+  WideMelon 120's core. The player tried it on the Retroid: right except the held web line, fixed after that (next
+  point but one) and not yet tried there.
 - **Poses (`caves/pose.s`)**: the hero, the thugs and the bosses are baked models with one whole pose per original step,
   so at 60 the body moved every step and the pose every 2nd (every 4th at 120): that was the jerky animation.
   Position, camera and animation time advance evenly. The steps between two poses now blend them; the last of the n
   steps shows the game's own pose, bit for bit, when the original does. Animation time and hit events are not touched.
+- **Web lines (`caves/web.s`)**: the ends of a line held in the hand are points of the hero's animation, one entry per
+  original step, added to a position that moves every step. The line went along with him and was put back at each
+  entry (x of the far end at 120: 21274, 21405, 21544, then 20766): the jagged line of the swing. The points are now taken between two
+  entries, by the quarters of the animation time. Also: a new line waits for its far point (at 60 and 120 a stub from the
+  hand to the body was drawn for one original step), and the wave of a flying line moves every step.
+  Not seen in a test: two-hand lines and lines to a held enemy (0x0207B044-0x0207B09C, 0x0207B260); same code.
 - **Found in the boss fights and fixed (both rates)**:
   - thrown objects burst up to an original step too soon, short of the target, and what they leave (fire, blast)
     pushed him to the other side (`throw_gate`, `caves/gate30.s`);
@@ -200,6 +207,10 @@ random: 0x0207CC58 -> 0x0207D014 picks player state 83/84/85 = rand % 3 (seed 0 
 | 0x02071980 / 0x02071B54 | player wall state 148 update (after the first Up tap) / start wall jump 453 | state write hook |
 | 0x0205B2E4 / 0x02058634 | baked model layer update (hero, thugs, bosses; layer vtable 0x02119814) / pose offset in the file (time >> 2) * size, 0x200-aligned, read from the card one step ahead | read hook on anim time |
 | 0x020584E0 | applies a pose: r0 = model, r1 = matrices, r2 = pose, r3 = size (call 0x0205B4AC, r10 = layer) | exec hook |
+| 0x02088B64 / 0x02088D18 | web line: constructor / update. End A (hand) +0x1E4/+0x1E8, end B +0x1FC/+0x200, set by 0x02088F8C / 0x02088FE0; +0x214 wave counter, +0x224 shape (0 straight, 1 wave), +0x22C kind (1 held, 2 flying, 6 pull, 8 released); 0x02089304 builds its bones | exec hooks |
+| player+0x44C / +0x450 | line of the first / second hand; made and moved by 0x0207AFA0 (swing: point 4 = hand, 5 = far end) and 0x0207B260 (held enemy) | exec hook |
+| player+0x480 | also the line object of pulls and wall zips, which hold the hero (0x02078B08) | exec hook |
+| 0x01FFC37C | attachment point (out, object, point, index) = position + matrix +0x154 * entry of the frame (time >> 2); table lookup 0x0205A2F4 (first word = how many). The swing's hand is bone 6 | fit of 40 steps, error < 1 unit |
 | 0x021197B8 / 0x01FF8B78 | layer vtable / ITCM sampler of keyframed models (background objects), which do interpolate | disassembly |
 | 0x02136EA0 | hero health (0 = defeated); stats block: +0xA8 threat, +0x120 mission time, +0x114 its limit | RAM diff in five fights |
 | 0x02137134 / 0x02137140 | stage group / mission to load; forced while a save loads they start any level (0x02137138, 0x0213713C = 0) | RAM, `notes/bosses.py` of sm3120 |
@@ -224,6 +235,7 @@ original instructions, are in `notes/build_codes.py` and repeated as comments in
 | `jump.s` | jump hold boost: onset, amount and release |
 | `anim.s` | animation time per step |
 | `pose.s` | blend of the baked poses; 12 slots at 0x023D7000 (0xA20 each) and the blended pose at 0x023DE980 (0x500) |
+| `web.s` | ends of the web lines and the enemy held in the hands between two animation frames; start of a line; its wave |
 | `stagger.s` | push of a hit on the ground |
 | `threat.s`, `clock.s` | mission threat meter; game clock 0x02137224 at 30 Hz |
 | `gate30.s` | touch sample, gesture manager and push-apart once per original step; first step of a push; contact of thrown objects |
@@ -330,3 +342,9 @@ word the game used: 0x023AA6BC).
     0 of 10 against 6 of 10 was not chance. Then look for the first value that differs, not for the last effect.
 27. A save state made without codes in the middle of a throw is out of phase when the codes start: do not read a
     rate bug in it. Look at what begins after the load.
+28. A position that moves every step plus an offset that changes every nth step gives a saw, worse than a value held for n
+    steps. Look for tables read by animation frame (time >> 2) and take the point between two entries.
+29. The steps between two original ones show moments the original never draws (a line whose far end does not exist
+    yet). Look at the first and last steps of whatever appears, not only at the middle.
+30. A value that is drawn and also moves somebody: going on past its last entry moved the end of the web pull by 1100
+    units. Extrapolate only what is just drawn.

@@ -6,8 +6,9 @@ while the game asks for it (ARM9 register 0x04FFFA80). The codes are **generated
 the 60 fps code (`games/sm3/caves/*.s`), with the step factor F = 4. Never edit `codes.txt` by hand.
 
 ## Current status
-- 2026-12-22: 986 codes, 35 parts. Measured on the Mac only: per original step in DeSmuME and in real time in
-  WideMelon 120's core. **Not tried on the Retroid.**
+- 2026-12-22: 1096 codes, 39 parts. Measured per original step in DeSmuME and in real time in WideMelon 120's core. The player
+  tried the version before the web lines on the Retroid: it runs well, only the held web line looked jagged. The
+  fix of the line is **not tried on the Retroid yet**.
 - Walking, jumps, web swing, punches, launch, web pull and retrieve, wall jump, the threat meter and six boss fights
   compared with the original. The poses of the hero, the enemies and the bosses are blended between two original steps.
 - Later missions load and run (16 levels opened), but nobody has played them to the end.
@@ -71,6 +72,24 @@ at any moment in % of its range, after removing a constant delay of up to 0.15 s
   the blend and the others are new.
 - Camera, position and animation time already advanced evenly (0-1 uneven steps in five scenes): the held poses were
   the only cause of the jerks.
+
+## Web lines (DeSmuME)
+`.venv/bin/python games/sm3120/notes/weblines.py` (~10 s, after the two bench builds): mean change of speed of each end from one
+step to the next, in units per original step squared. Equal numbers = as even as the original.
+
+| Test, line | Hand end: original / 60 / 120 | before | Far end: original / 60 / 120 | before |
+|---|---|---|---|---|
+| swing_start, held | 34 / 34 / 36 | 206 / 472 | 42 / 40 / 40 | 4625 / 8855 |
+| swing_mid, held | 18 / 20 / 23 | 234 / 454 | 36 / 36 / 36 | 2483 / 4787 |
+| web_pull, line to the thug | 81 / 110 / 165 | 394 / 778 | 67 / 101 / 162 | same |
+
+- On the screen, x of the line at the top of the picture during the swing at 120: 196 198 200 | 195.5 197 198 200 | 194 before,
+  195.0 195.4 195.7 196.0 195.9 195.5 195.1 194.5 now.
+- Hand end against the hand of the drawn (blended) pose, bone 6: the line is ahead of it by a constant time, 2 frames
+  in the original (183 units, some 4 pixels, on average), 1.5 at 60 and 1.25 at 120. Taking that time out, the largest
+  distance in any step is 26 and 38 units (under 1 pixel). Left as it is: nearer than in the original.
+- The hero's path is the same as before the change, step by step, in the swings and in a wall zip; so are the
+  results of the test suite and of the real-time scenes.
 
 ## Boss fights
 `HOST=... SAVE=<512-byte save> .venv/bin/python games/sm3120/notes/bosses.py` (~3 min): six fights, hero standing still, from
