@@ -60,6 +60,32 @@ stun_ramp:
     cmp   r0, #0
     bx    lr
 
+@ --- Site 0x02078D44 (was `add r1, r0, #0x2d`): the end step of an action, on the object's step counter
+@ [obj+0x134] >> 2. That one keeps counting game steps (its other users divide by the interval).
+action_end:
+    push  {r2, r3}
+    getsh r2
+    mov   r3, #0x2d
+    add   r1, r0, r3, lsl r2
+    pop   {r2, r3}
+    bx    lr
+
+@ --- Site 0x0203F994 (was `sub r1, r1, r0`): camera zoom ramp, r0 per original step. r0 >> SH per step,
+@ and what that leaves in phase 0.
+zoom_ramp:
+    push  {r2, r3}
+    getsh r2
+    ldr   r12, =MASKV
+    ldr   r12, [r12]
+    getph r3
+    cmp   r3, #0
+    asr   r2, r0, r2
+    subne r1, r1, r2
+    mlaeq r1, r2, r12, r1
+    subeq r1, r1, r0
+    pop   {r2, r3}
+    bx    lr
+
 @ --- Site 0x0209CEFC (whole function: +1 to 0x02137244): the step count of 2D sprite animations and
 @ script waits.
 sprite_clock:
