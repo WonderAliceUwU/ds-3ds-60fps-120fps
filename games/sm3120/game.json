@@ -6,15 +6,14 @@
   "folder": "120 FPS",
   "status": "wip",
   "status_text": "Work in progress: measured on a computer, not yet tried on a device",
-  "completion": 70,
-  "summary": "Runs the game at 120 fps in WideMelon 120 instead of 30, with movement, combat, enemies and timers rescaled so it plays at the original speed. Menus and videos stay at 60. Built from the same sources as the 60 fps code. In other emulators it runs at 60.",
+  "completion": 80,
+  "summary": "Runs the game at 120 fps in WideMelon 120 instead of 30, with movement, combat, enemies and timers rescaled so it plays at the original speed. The characters' animations, stored at 30 poses a second, are smoothed. Menus and videos stay at 60. Built from the same sources as the 60 fps code. In other emulators it runs at 60.",
   "known_issues": [
     "Not tried on a device yet.",
     "Set the emulator's ARM9 clock to x2 or more: at x1 busy fights lose a few frames.",
-    "Spider-Man's own animation still has 30 poses a second, as in the original (it is stored that way); his movement, the camera and the enemies are smooth.",
     "Moves answer about 1/60 to 1/30 s sooner than in the original, and short swipes the original ignores are accepted.",
     "After some attacks characters end up slightly closer or further than in the original.",
-    "Bosses, thrown objects, projectiles and later missions were adjusted by reading the code only, not played."
+    "Six boss fights were compared with the original on a computer; the later missions have not been played to the end."
   ],
   "blocks": true
 }

@@ -100,3 +100,37 @@ input_gate:
     strb  r12, [r1, #0xB]
     bx    lr
     .ltorg
+
+@ --- thrown objects and projectiles: contact check 0x02051A34(self r0), its first instruction (push {r3, r4, r5, lr})
+@ becomes `b throw_gate`. They fly the same path at every rate, but up to 1024 units (a third of a character) per
+@ original step, and what is left where they burst (fire, blast) pushes the target away from it. With a check
+@ in every step they burst up to an original step sooner, always short of the target's centre, and pushed it to the
+@ other side. They are thrown by an animation, so in phase 0, and are at the original's places in phase 0.
+@ The floor and the walls (objects touched, [+0x18] and [+0x1C]) are seen at once, but a character (bit 0x10 of
+@ [+0x20]) one step after the place where it is touched. At 30 that place is a whole one, and the check sees it one
+@ original step later. So the bit counts only if it was there in phase 2, which sees the place of phase 0. A free byte
+@ keeps it until the next phase 0. At 60 both are the same phase.
+.equ TOUCHED, 0x1D9             @ padding after the byte flag +0x1D8 of the object
+throw_gate:
+    push  {r2, r3, r4, r5}
+    ldr   r5, =SHV
+    ldr   r2, [r5, #MASKV - SHV]
+    ldr   r3, [r5, #PHV - SHV]
+    ldrb  r4, [r0, #0x20]
+    and   r4, r4, #0x10
+    and   r5, r2, #2
+    cmp   r3, r5
+    strbeq r4, [r0, #TOUCHED]
+    cmp   r3, #0
+    bne   2f
+    cmp   r4, #0
+    beq   1f
+    ldrb  r5, [r0, #TOUCHED]
+    cmp   r5, #0
+    beq   2f
+1:  pop   {r2, r3, r4, r5}
+    push  {r3, r4, r5, lr}
+    b     0x02051A38
+2:  pop   {r2, r3, r4, r5}
+    bx    lr
+    .ltorg

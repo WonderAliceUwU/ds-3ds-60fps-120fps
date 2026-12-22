@@ -1,5 +1,5 @@
 {
-  "description": "on a vertical wall (state 10), double-tap Up 12 frames apart (inside the 30 fps window of 7 game-clock steps, outside it at 60 without the clock cave): wall jump (player state 453), same height (player state at 02296FA4). Ends at f64: afterwards the patch jitters 1800 units on odd steps at the ceiling corner (separate bug)",
+  "description": "on a vertical wall (state 10), double-tap Up 12 frames apart (inside the 30 fps window of 7 game-clock steps, outside it at 60 without the clock cave): wall jump (player state 453), same height (player state at 02296FA4). Ends at f64: at the ceiling corner DeSmuME's frame ends in the middle of a game step and Y reads up to 1800 units off (artefact, equal at the end of every step)",
   "state": "states/10.dst",
   "frames": 63,
   "inputs": [

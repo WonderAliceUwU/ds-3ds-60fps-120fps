@@ -28,8 +28,8 @@ ROM = os.path.join(ROOT, "roms", "Spider-Man 3.nds")
 BASE = 0x023DF000   # caves; free area 0x023AA700-0x023DFF00
 VARS = 0x023DEFE0   # their variables (0x20 bytes), never written by the codes
 END = 0x023DFF00
-FILES = ["rate.s", "interval.s", "body.s", "jump.s", "anim.s", "threat.s", "clock.s", "gate30.s", "dodge.s",
-         "mover.s", "once.s"]
+FILES = ["rate.s", "interval.s", "body.s", "jump.s", "anim.s", "threat.s", "clock.s", "gate30.s", "dodge.s", "stagger.s",
+         "mover.s", "once.s", "pose.s"]
 GETTER = "bl 0x02048BA8"
 DIV, UDIV = "bl 0x0200D81C", "bl 0x0200DA28"
 
@@ -110,6 +110,9 @@ sample and the character push-apart per step.""", [
         (0x02045708, "b {gest_gate}", "push {r3, r4, lr}", "gesture manager"),
         (0x020488A4, "bl {input_gate}", "bl 0x020486EC", "touch sample"),
     ]),
+    ("""Thrown objects and projectiles burst where they do in the original (cave source: caves/gate30.s).""", [
+        (0x02051A34, "b {throw_gate}", "push {r3, r4, r5, lr}", "contact check"),
+    ]),
     ("""Dodge (cave sources: caves/dodge.s, caves/interval.s): wind-up and acceleration.""", [
         (0x02076F50, "bl {dodge_windup}", "cmp r0, #3", "wind-up steps"),
         (0x0207FDAC, "bl {accel_r1_r2_r3}", "mul r1, r2, r3", "acceleration of the move object"),
@@ -118,8 +121,16 @@ sample and the character push-apart per step.""", [
         (0x02080AA4, "bl {accel_r1_r2_r3}", "mul r1, r2, r3", None),
         (0x02080DA8, "bl {accel_r1_r2_r3}", "mul r1, r2, r3", None),
     ]),
+    ("""Push of a hit on the ground (cave source: caves/stagger.s): the fall starts one original step after it.""", [
+        (0x020701FC, "bl {stagger_start}", "mov r0, r6", None),
+        (0x0206EF2C, "bl {stagger_air}", "cmp r0, #0", None),
+    ]),
     ("""Animations at the original speed (cave source: caves/anim.s).""", [
         (0x0205BA98, "b {anim_step}", "mov r1, #4", None),
+    ]),
+    ("""Smooth poses of the hero, the enemies and the bosses (cave source: caves/pose.s): their animations hold
+30 poses a second, the steps between two of them blend both.""", [
+        (0x0205B4AC, "bl {pose_blend}", "bl 0x020584E0", None),
     ]),
     ("""Mission threat meter at the original speed (cave source: caves/threat.s).""", [
         (0x0209822C, "bl {threat_gate}", "cmp r0, #0", None),
