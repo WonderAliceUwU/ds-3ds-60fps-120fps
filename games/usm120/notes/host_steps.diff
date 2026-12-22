@@ -1,0 +1,25 @@
+--- a/host.cpp
++++ b/host.cpp
+@@ -76,17 +76,21 @@
+  if(o.count("--state-in")){std::ifstream q(o["--state-in"],std::ios::binary);std::vector<u8> d((std::istreambuf_iterator<char>(q)),{});Savestate st(d.data(),(u32)d.size(),false);printf("state in: %d\n",(int)nds->DoSavestate(&st));}
+  double R=Env("REFRESH",0),secs=atof(o["--secs"].c_str()); auto shots=Nums(o["--shot"]); size_t si=0,di=0; auto dumps=Nums(o["--dump"]);
+  struct K{double t;u32 m;double d;}; std::vector<K> ks; {std::stringstream q(o["--keys"]);std::string x;while(getline(q,x,',')){K k;sscanf(x.c_str(),"%lf:%x:%lf",&k.t,&k.m,&k.d);ks.push_back(k);}}
++ struct GK{int t;u32 m;int d;}; std::vector<GK> gk; {std::stringstream q(o["--gkeys"]);std::string x;while(getline(q,x,',')){GK k;sscanf(x.c_str(),"%d:%x:%d",&k.t,&k.m,&k.d);gk.push_back(k);}} std::vector<int> gd; for(double v:Nums(o["--gdump"]))gd.push_back((int)v); size_t gi=0; const u32 GA=getenv("GA")?strtoul(getenv("GA"),0,16):0x213CF4C; const u32 G0=getenv("G0")?strtoul(getenv("G0"),0,16):nds->ARM9Read32(GA); FILE*gl=o.count("--glog")?fopen(o["--glog"].c_str(),"wb"):nullptr; u32 gprev=G0;
+  std::vector<u32> w;{std::stringstream q(o["--watch"]);std::string x;while(getline(q,x,','))w.push_back(strtoul(x.c_str(),0,16));}
+  long samples=0,lag=0; double energy=0; std::vector<u32> prev(256*192*2); long same=0,frames=0,wsame=0,wn=0; auto t0=std::chrono::steady_clock::now();
+  FILE*wav=o.count("--wav")?fopen(o["--wav"].c_str(),"wb"):nullptr;
+  double rep=atof(getenv("REP")?getenv("REP"):"5"),nextrep=rep,clock_=0; long fast=0,fr0=0,fa0=0;
+  for(;;){ double t=clock_;if(t>=secs)break; u32 m=0xFFF; bool touch=false; for(auto&k:ks)if(t>=k.t&&t<k.t+k.d){ if(k.m&0x80000000u){nds->TouchScreen((k.m>>8)&0xFF,k.m&0xFF);touch=true;} else m&=~k.m; }
++  {int g=(int)(nds->ARM9Read32(GA)-G0);for(auto&k:gk)if(g>=k.t&&g<k.t+k.d){if(k.m&0x80000000u){nds->TouchScreen((k.m>>8)&0xFF,k.m&0xFF);touch=true;}else m&=~k.m;}}
+   if(!touch)nds->ReleaseScreen(); nds->SetKeyMask(m); nds->RunFrame(); frames++; clock_+=1/(59.8260982880808*Platform::Now); if(Platform::Now==2)fast++; lag=nds->NumLagFrames;
+   s16 b[8192]; int n; while((n=nds->SPU.ReadOutput(b,4096))>0){samples+=n; if(sum)Mix(b,4*n); if(wav)fwrite(b,4,n,wav);}
+   int fb=nds->GPU.FrontBuffer; auto*A=nds->GPU.Framebuffer[fb][0].get(),*B=nds->GPU.Framebuffer[fb][1].get();
+   bool eq=!memcmp(prev.data(),A,256*192*4)&&!memcmp(prev.data()+256*192,B,256*192*4); same+=eq; wsame+=eq; wn++; if(sum){Mix(A,256*192*4);Mix(B,256*192*4);if(frames%600==0)printf("S %ld %016llx\n",frames,(unsigned long long)hash);} memcpy(prev.data(),A,256*192*4);memcpy(prev.data()+256*192,B,256*192*4);
++  {u32 g=nds->ARM9Read32(GA)-G0;while(gi<gd.size()&&(int)g>=gd[gi]){char p[300];snprintf(p,300,"%s_g%d.ram",o["--out"].c_str(),gd[gi]);FILE*f=fopen(p,"wb");fwrite(nds->MainRAM,1,0x400000,f);fwrite(nds->ARM9.DTCM,1,0x4000,f);fwrite(nds->ARM9.R,4,16,f);fclose(f);printf("dump g %u at %d t %.3f\n",g,gd[gi],t);gi++;}}
++  if(o.count("--raw")){static FILE*rf=fopen(o["--raw"].c_str(),"wb");static double r0=atof(o["--raw0"].c_str()),r1=atof(o["--raw1"].c_str());if(t>=r0&&t<r1){fwrite(&t,8,1,rf);u32 k=nds->ARM9Read32(0x2145C24);fwrite(&k,4,1,rf);fwrite(A,4,256*192,rf);fwrite(B,4,256*192,rf);fflush(rf);}}
+   for(auto x:w)printf("W %.4f %08X %d\n",t,x,(int)nds->ARM9Read32(x));
+-  for(;di<dumps.size()&&t>=dumps[di];di++){char p[300];snprintf(p,300,"%s_%05.1f.ram",o["--out"].c_str(),dumps[di]);FILE*g=fopen(p,"wb");fwrite(nds->MainRAM,1,0x400000,g);fclose(g);}
++  for(;di<dumps.size()&&t>=dumps[di];di++){char p[300];snprintf(p,300,"%s_%05.1f.ram",o["--out"].c_str(),dumps[di]);FILE*g=fopen(p,"wb");fwrite(nds->MainRAM,1,0x400000,g);fwrite(nds->ARM9.DTCM,1,0x4000,g);fwrite(nds->ARM9.R,4,16,g);fclose(g);}
+   if(si<shots.size()&&t>=shots[si]){char p[300];snprintf(p,300,"%s_%05.1f.ppm",o["--out"].c_str(),shots[si]);FILE*g=fopen(p,"wb");fprintf(g,"P6 256 384 255\n");for(u32 x:prev){u8 q[3]={u8(x>>16),u8(x>>8),u8(x)};fwrite(q,3,1,g);}fclose(g);si++;}
+   if(clock_>=nextrep){printf("t %5.2f  images %.1f a second, that change %.1f, at 120 Hz %.0f%%\n",nextrep,(frames-fr0)/rep,(wn-wsame)/rep,100.0*(fast-fa0)/(frames-fr0));wsame=wn=0;nextrep+=rep;fr0=frames;fa0=fast;}
+  }
