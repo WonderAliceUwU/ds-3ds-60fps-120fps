@@ -26,6 +26,7 @@ def child(st, n, seed, patched, game, m):
     if patched:
         import even120
         w = even120.words(game)
+    from patch60 import FINE
     e = make_emu(st)
     for a, v in w.items():
         if e.host(a):
@@ -38,8 +39,11 @@ def child(st, n, seed, patched, game, m):
     tch = fidelity.script(int(seed), 4 * n) if seed != "-" else [None] * (4 * n)
     out, last, off = [], None, int(os.environ.get("OFF", "0"))
     for f in range(n * m):
-        e.touch = tch[(f + off) // (2 * m) * 2]
+        e.touch = tch[max(0, f + off) // (2 * m) * 2]
         e.step(None)
+        if w and f < 1:                         # no VBlank tick kept yet: the first fine pass would count far too much
+            e.write(FINE, 0, 4)
+            e.write(FINE + 8, 0, 4)
         x = [e.read_bytes(p + g["pos"], 8) if g["pos"] else e.read_bytes(e.read(p + 0xE8), 0x14) for p in ps]
         x += [e.read_bytes(g["ball"] or e.read(g["mgr"] + 0xB7C), 0x5C), e.read_bytes(g["rng"], 8), e.read_bytes(g["clk"], 4), e.read_bytes(g["proc"] + 0xC, 2)]
         k = [hashlib.md5(b"".join(x[:-4])).hexdigest()[:8], hashlib.md5(x[-4]).hexdigest()[:8], x[-3].hex(), x[-2].hex(), x[-1].hex()]
@@ -74,7 +78,7 @@ def main():
             print("  retry", p, off, j.returncode, j.stderr[-300:])
         sys.exit("failed")
 
-    offs = [0] if a[2] == "-" else range(0, 2 * int(mult))
+    offs = [0] if a[2] == "-" else range(int(os.environ.get("OFF0", "-1")), int(os.environ.get("OFF1", str(2 * int(mult) + 1))))
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(3) as ex:
         u, *vs = ex.map(lambda j: go(*j), [(0, "1", 0)] + [(1, mult, o) for o in offs])

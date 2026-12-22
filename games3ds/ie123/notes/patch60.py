@@ -483,7 +483,6 @@ if INTERP120:
 # the S pass stores the true value again, so nothing has to be put back and the logic never sees a midpoint.
 # (The first version averaged the replay ring and the camera, in whole pixels: slow players stood still on half of the
 # pictures and moved up to 1 px against the pitch.) Touch/keys: INPUTI.
-DEC_W = FLAG + 8                 # = DEC, defined below
 MARM = 0x42F600                # HM_LIM on an L pass that shows midpoints, else 0
 MSTEP = MARM + 8               # match: 1 on L passes, 0 on S passes (per-pass counters after the logic)
 HGATE = SAVE                   # MARM while the pitch view draws, 0 outside
@@ -605,10 +604,15 @@ if INTERP120 and LIVE60:
         bx lr
         .ltorg""")
     if M30:
+        # M30N (counted down by every pass) = 3 in live play and duels, 2 in the other states of the match process: those
+        # stay at 30 as in the 60 fps build, but when something else opens the gate there (a fade), their updates must
+        # not come at 60 either (seen: 2-3 updates 1/60 s apart after a duel).
         HOOKS["MLOG2"] = (None, None, None, f"""
         ldr ip, =0x{FLAG:X}
         ldr r1, [ip]
-        cmp r1, #2                      @ live play or a duel
+        cmp r1, #2                      @ live play or a duel (LIVE, DUEL)
+        movne r1, #2
+        strne r1, [ip, #0x{M30N - FLAG:X}]
         popne {{r4, pc}}
         ldr r1, [ip, #0x{D2 + 0xC - FLAG:X}]   @ HALF: 0 on the first such update (30 Hz until now)
         ldr r2, =0x{MGR:X}
@@ -625,17 +629,21 @@ if INTERP120 and LIVE60:
         mov r1, #4
         str r1, [ip, #0x{FINE - FLAG:X}]
         str r1, [ip, #0x{FINE + 8 - FLAG:X}]
-        mov r1, #2
+        mov r1, #3
         str r1, [ip, #0x{M30N - FLAG:X}]
         pop {{r4, pc}}""")
         HOOKS["MLOGL"] = (None, None, None, f"""
         push {{r4, lr}}
-        ldr ip, =0x{MARM:X}
+        ldr ip, =0x{FLAG:X}
         mov r2, #0
-        str r2, [ip]
+        str r2, [ip, #0x{MARM - FLAG:X}]
+        ldr r4, [ip]
+        cmp r4, #2
+        moveq r4, #1
+        streq r4, [ip]                  @ only LIVE / DUEL make it 2 during the logic
         mov r2, #1
-        str r2, [ip, #8]                @ MSTEP 1
-        str r2, [ip, #-0x{MARM - DEC_W:X}]       @ DEC 1
+        str r2, [ip, #0x{MSTEP - FLAG:X}]  @ MSTEP 1
+        str r2, [ip, #8]                @ DEC 1
         ldr r4, =0x{MGR:X}
         ldr r4, [r4, #0xC1C]
         bl 0xB7B3AC
@@ -644,11 +652,16 @@ if INTERP120 and LIVE60:
         HOOKS["MLOGS"] = (None, None, None, f"""
         push {{r4, lr}}
         ldr ip, =0x{FLAG:X}
-        mov r0, #2
-        str r0, [ip]                    @ the gate stays open
-        movs r0, #0                     @ result 0: no update
+        mov r0, #0                      @ result 0: no update
         str r0, [ip, #8]                @ DEC 0
         str r0, [ip, #0x{MSTEP - FLAG:X}]  @ MSTEP 0
+        ldr r1, [ip, #0x{M30N - FLAG:X}]
+        cmp r1, #2
+        movlt r1, #2
+        strlt r1, [ip, #0x{M30N - FLAG:X}]
+        poplt {{r4, pc}}
+        mov r1, #2
+        str r1, [ip]                    @ the gate stays open
         ldr r1, [ip, #0x{KF - FLAG:X}]
         cmp r1, #0                      @ ne
         b @@MARK@@

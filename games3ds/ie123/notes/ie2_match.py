@@ -135,8 +135,10 @@ WORDS = {
     0xBF4A94: (0xE08002C2, 0xE0800342),  # ball spin += speed>>5 -> >>6
     0xA07190: (0xE351001E, 0xE351003D),  # AI cycle of 31 updates -> 62
 }
-if P.M30:   # original match logic (patch60 M30): only the marks of live play and duels and the banner layer stay
-    for _n in ("DEC", "TICK", "TAIL", "THINK"):
+if P.M30:   # original match logic (patch60 M30): only the marks of live play and duels and what the match process also
+    # calls on draw-only passes stay: the banner layer and TAIL (the per-player countdowns; IE1 only calls them after an
+    # update, here they ran 4 times too fast). DEC is 1 on updates and 0 on those passes.
+    for _n in ("DEC", "TICK", "THINK"):
         del HOOKS[_n]
     DEC_SITES.clear()
     WORDS.clear()

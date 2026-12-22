@@ -23,7 +23,7 @@ OUT = os.path.join(HERE, "..", "..", "..", "out", "ie123", "fidelity")
 MUL, INC = 0x5D588B656C078965, 0x269EC3
 A = {"1": dict(mgr=0x862210C, tab=0xB40, ball=0x863AD60, clk=0x8639EE0, rng=0x860C468, proc=0x15647F58, delta=0x8609B80, pos=0xC0),
      # IE2: players [[p+0xE8]] (x, y, ...), ball controller [[mgr+0xB7C]]
-     "2": dict(mgr=0x857FAF8, tab=0xB80, ball=None, clk=0x8593A88, rng=0x860C468, proc=0x15656858, delta=0x8566468, pos=None)}
+     "2": dict(mgr=0x857FAF8, tab=0xB80, ball=None, clk=0x8593A88, rng=0x85696F0, proc=0x15656858, delta=0x8566468, pos=None)}
 
 
 def script(seed, n):
