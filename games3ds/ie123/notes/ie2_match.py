@@ -135,6 +135,11 @@ WORDS = {
     0xBF4A94: (0xE08002C2, 0xE0800342),  # ball spin += speed>>5 -> >>6
     0xA07190: (0xE351001E, 0xE351003D),  # AI cycle of 31 updates -> 62
 }
+if P.M30:   # original match logic (patch60 M30): only the marks of live play and duels and the banner layer stay
+    for _n in ("DEC", "TICK", "TAIL", "THINK"):
+        del HOOKS[_n]
+    DEC_SITES.clear()
+    WORDS.clear()
 if P.MENU60:
     WORDS.update({    # auto-repeat in the main loop 0xBF3034 made real-time (see patch60 MENU60 WORDS)
         0xBF3028: (0xE3A0900E, 0xE5156008),  # mov sb, #0xe   -> ldr r6, [r5, #-8] (delta 0x8566468)
@@ -462,7 +467,10 @@ def _d2_2():
     count): virtual count, as patch60's D2/D2B/D2C. INTERP120: patch60's D2T source, in two caves."""
     if P.INTERP120:
         HOOKS["D2E_2"] = (None, None, None, P.D2T_C)
-        HOOKS["D2C_2"] = (None, None, None, P.D2T_B.replace("@@D2E@@", "@@D2E_2@@"))
+        if P.M30:
+            for _k in ("D2N", "D2M"):
+                HOOKS[_k + "_2"] = (None, None, None, P.HOOKS[_k][3].replace("@@D2E@@", "@@D2E_2@@").replace("@@D2N@@", "@@D2N_2@@"))
+        HOOKS["D2C_2"] = (None, None, None, P.D2T_B.replace("@@D2E@@", "@@D2E_2@@").replace("@@D2M@@", "@@D2M_2@@"))
         HOOKS["D2B_2"] = (None, None, None, "\n        bl @@RESTI_2@@" + P.D2T_A + "\n        b @@D2C_2@@\n        .ltorg")
         return (0x9ED648, 0xE51FF004, "b", """
         push {r4, lr}
@@ -592,12 +600,13 @@ if P.INTERP120:
     # ball records 0x2C at mgr+0xF48 (IE1 +0xEF4), players 22 x 0x20 per entry at mgr+0x1EC0 (copy of the first 0x20
     # bytes of [player+0xE8]; IE1 22 x 0x28 at +0x1E6C). Match camera 0x085664BC (IE1 0x08609BA8, found by the
     # identical readers 0xAEF0DC / 0xAF5F54 = IE1 0xB58C68 / 0xB5E9D8).
-    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"]
+    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"]
+    _I2M = [_k for _k in _I2M if _k in P.HOOKS]
     _I2M = _I2M if ON and "MLOG" in P.HOOKS else []
-    _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "EYE", "ANIM2", "ANIM", "EV120B", "EV120"]
+    _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "SIZE", "EYE", "ANIM2", "ANIM", "EV120B", "EV120"]
     _I2 = _I2 + _I2M                      # dependency order
     _I2_SITES = {"MID": (0xBF33F4, 0xEBFBFB40, "bl"), "FIELDI": (0xA4366C, 0xC3A00002, "blgt"),
-                 "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "CALC": (0xBF3628, 0xEBF7E95A, "bl"), "EYE": (0xBF3860, 0xEBF7E8BA, "bl"), "ANIM": (0xBF28FC, 0xE0010190, "bl"), "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
+                 "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "CALC": (0xBF3628, 0xEBF7E95A, "bl"), "SIZE": (0xBF00BC, 0xEBF8C7E7, "bl"), "EYE": (0xBF3860, 0xEBF7E8BA, "bl"), "ANIM": (0xBF28FC, 0xE0010190, "bl"), "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
                  "BLINK": (0xAA5B64, 0xE320F000, "bl"), "RIPD": (0xAA6EC8, 0x12400001, "blne"),
                  "RIPF": (0xAA6EE0, 0xE2801001, "bl"),
                  # the pitch view 0xAC8940 (IE1 0xB383B8) and the setters it places things with
@@ -610,7 +619,7 @@ if P.INTERP120:
         "MID": [("b 0xB5B5C8", "b 0xAF20FC", 1)], "MIDE": [("b 0xB5B5C8", "b 0xAF20FC", 1)],
         "MIDS": [("=0x86099E0", "=0x85662A8", 1)],
         "EYE": [("b 0xA8AA78", "b 0x9EDB50", 1)],
-        "CALC": [("b 0xA8AAC0", "b 0x9EDB98", 1)],
+        "CALC": [("b 0xA8AAC0", "b 0x9EDB98", 1)], "SIZE": [("b 0xABA82C", "b 0xA22060", 1)],
         "HPIT": [("bl 0xB383B8", "bl 0xAC8940", 1)],
         "HBB": [("ble 0xB59FEC", "ble 0xAF04A8", 1), ("bl 0xB59FEC", "bl 0xAF04A8", 1)],
         "MLOG2": [(_MGR1, "=0x857FAF8", 1), ("#0xC1C]", "#0xC70]", 1)],
@@ -744,7 +753,7 @@ def _cached(name, fn):
     here = os.path.dirname(os.path.abspath(__file__))
     key = "|".join(f"{os.path.getmtime(os.path.join(here, f))}" for f in
                    ("ie2_match.py", "ie2_field.py", "compact.py", "patch60.py", "hook.py"))
-    key += "|" + os.environ.get("IE2_ONLY", "") + "|" + str(ON) + "|" + str(P.LIVE60) + "|" + str(FADE60) + "|" + str(CAM3D) + "|" + str(VM30) + "|" + str(P.TEXTW) + "|" + str(P.FINE120) + "|" + str(P.INTERP120) + "|" + str(P.HZ120)
+    key += "|" + os.environ.get("IE2_ONLY", "") + "|" + str(ON) + "|" + str(P.LIVE60) + "|" + str(FADE60) + "|" + str(CAM3D) + "|" + str(VM30) + "|" + str(P.TEXTW) + "|" + str(P.FINE120) + "|" + str(P.INTERP120) + "|" + str(P.HZ120) + "|" + str(P.M30)
     cache = os.path.join(here, "..", "..", "..", "out", "ie123", f"ie2_match.{name}.json")
     try:
         c = json.load(open(cache))
