@@ -55,7 +55,7 @@ SCENES = {  # name: (state, seconds, keys, actor, watched HP addresses, what)
     "climb": ("wall", 5, "0.2:2:0.17,0.2:40:5,1.9:2:0.17,3.5:2:0.17", HERO_PARK, (), "jump on a wall, climb it"),
     "level5": ("Lf", 3, "0.2:80:1.5,2:2:0.12", HERO_LF, (), "another level: walk down against a car, jump"),
     "city": ("fp", 5, "0.3:20:2,2.6:2:0.12", HERO_CITY, (), "3D in both screens: walk left, stop, jump"),
-    "fight": ("street", 4.5, PUNCH, HERO_CITY, (0x022438FC, 0x02215CC4), "punch every 0.4 s, two enemies"),
+    "fight": ("street", 5, PUNCH, HERO_CITY, (0x022438FC, 0x02215CC4), "punch every 0.4 s, two enemies"),
     "fall": ("boss", 2, "0.2:80:1.2", 0x0218796C, (), "boss level (3D in both screens): run off the edge and fall"),
 }
 RUNS = {"original": ("1", "1", None), "60": ("1", "2", "games/fof/codes.txt"),

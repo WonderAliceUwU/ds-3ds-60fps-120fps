@@ -29,10 +29,13 @@
     .equ CARRY,   0x40          @ steps moved to the next pass, so that LAST never misses (signed)
     .equ ACTORS,  0x44          @ 44 words: actors with physics that ran on the last tick, in order
     .equ MAXACT,  44
+    .equ REST,    0xF4          @ on ticks: how much of the current actor's y displacement is still to come
     .equ DIRS,    0x100         @ 4 x {actor, STAMP, x, y, z, -, -, -}: movement directions (CR)
     .equ MOVES,   0x180         @ 14 x {actor, STAMP, last xyz, target xyz, delta xyz}: see ACT
     .equ MOVESZ,  44
     .equ MAXMOVE, 14
+    .equ PUSH,    0x0237EC00    @ 24 x {actor, STAMP, x, y, z}: contact pushes since the last LAST pass (PU, IP)
+    .equ MAXPUSH, 24            @ (up to 0x0237EDDF, zero and free like the block above)
 @ Game
     .equ VBLANKS,   0x0210E1D8  @ VBlank counter
     .equ FRAMEUS,   0x021096B4  @ main loop period in us (16667)

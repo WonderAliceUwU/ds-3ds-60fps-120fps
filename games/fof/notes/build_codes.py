@@ -19,7 +19,7 @@ from asm import assemble  # noqa: E402
 F = int(sys.argv[1])
 P = 3 * F // 2                                   # steps per logic tick (original step)
 FPS = 30 * F
-BASE, DATA, END = 0x0237F000, 0x0237FC00, 0x02380000   # code, then data (never emitted): see GAME.md
+BASE, DATA, END = 0x0237EE00, 0x0237FC00, 0x02380000   # code, then data (never emitted): see GAME.md
 SYMBOLS = {"F": F, "P": P, "SHARE": 65536 // P + 1}
 EYE = 0xA4 // (P * P)                            # camera: squared distance per step that moves the eye
 
@@ -50,6 +50,7 @@ def sites(c):
                      (0x02040DB6, f".thumb; blx {c['SPIN']}"), (0x02044612, f".thumb; blx {c['SPIN']}")],
         "physics.s": [(0x0208181C, f"bl {c['EV5']}"), (0x02081878, f"bl {c['EV6']}"),
                       (0x02013D16, f".thumb; blx {c['EVD']}"), (0x02014296, f".thumb; blx {c['IP']}"),
+                      (0x02013C94, f".thumb; blx {c['PU']}"),
                       (0x0201422E, f".thumb; blx {c['IK']}"), (0x020141BC, f".thumb; blx {c['KT']}"),
                       (0x020141C2, ".thumb; adds r6, r1, #0; str r6, [sp, #0x18]"),
                       (0x02014302, f".thumb; blx {c['DY']}")],
