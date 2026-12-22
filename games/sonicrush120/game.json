@@ -1,0 +1,20 @@
+{
+  "name": "Sonic Rush (USA)",
+  "public_name": "Sonic Rush (USA) for WideMelon 120",
+  "rom": "roms/Sonic Rush.nds",
+  "gameid": "ASCE 5DAD0049",
+  "folder": "120 FPS",
+  "status": "wip",
+  "original_60": true,
+  "status_text": "Work in progress: measured on a computer, not yet tried on a device",
+  "completion": 85,
+  "summary": "Draws the acts and bosses at 120 pictures a second on both screens in WideMelon 120 instead of 60: level, parallax, sprites, 3D and the water line move half way together. The game's own logic is untouched, so the same buttons give the same run, and no delay is added. Menus stay at 60. In other emulators it plays as the original.",
+  "known_issues": [
+    "Not tried on a device yet.",
+    "Menus, the map, special stages and wireless play stay at 60.",
+    "Sprite animation frames, counters and moving textures still change 60 times a second, and Tails' screen in boss fights about 26, as in the original.",
+    "Reloading an act after losing a life can take one step (1/60 s) more than in the original.",
+    "The ends of the acts and of the boss fights, Blaze's story and the final battle have not been played."
+  ],
+  "blocks": true
+}
