@@ -5,8 +5,15 @@
   "gameid": "AMCE 59604513",
   "folder": "120 FPS",
   "status": "wip",
-  "status_text": "Work in progress: measured on a computer, not tried on a device yet",
-  "completion": 50,
-  "summary": "Draws races at 120 pictures a second in WideMelon 120. The game's logic is untouched (60 steps a second).",
+  "status_text": "Work in progress: measured on a computer, not yet tried on a device",
+  "completion": 85,
+  "summary": "Draws races at 120 pictures a second in WideMelon 120 instead of 60: grand prix, time trials, VS, battles, missions and replays. The game's own logic is untouched, so the same buttons give the same race, lap times and ghosts, and no delay is added. Menus stay at 60. In other emulators it plays as the original.",
+  "known_issues": [
+    "Not tried on a device yet.",
+    "The map on the lower screen, the fly-over before a race, and wireless and Wi-Fi play stay at 60.",
+    "Characters' animations and moving textures still change 60 times a second.",
+    "Set the emulator's ARM9 clock to x2 or more.",
+    "Compared with the original in 50cc on all 32 courses, one battle and one mission; whole cups, 100cc, 150cc and boss missions have not been played."
+  ],
   "blocks": true
 }

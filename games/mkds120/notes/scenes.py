@@ -37,7 +37,7 @@ def host(version, secs, *opts, k="", binary=None, codes=None, env=None):
         cmd += ["--keys", keys(k)]
     if on or codes:
         cmd += ["--codes", codes or CODES]
-    e = dict(os.environ, REFRESH=refresh, ARM9X=arm9, REP=f"{secs - .02:.4f}", **(env or {}))
+    e = {**os.environ, "REFRESH": refresh, "ARM9X": arm9, "REP": f"{secs - .02:.4f}", **(env or {})}
     r = subprocess.run(cmd, env=e, capture_output=True, text=True)
     if r.returncode:
         raise SystemExit(f"host failed: {r.stderr[-300:]}")
@@ -58,6 +58,9 @@ def poke(name, *words):
 MENU = "8 START .1, 10 A .1, 13 A .1, 16 A .1, 19 A .1"     # to the choice of cup, 50cc, Mario
 
 
+MODES = {"ta": (1, 40), "vs": (2, 55), "battle": (3, 54), "mission": (4, 31)}  # place in the menu, seconds to the race
+
+
 def state(name):
     """menu, then "gp <course>": that course as the first race of the Mushroom Cup, after its random seed (taken from the clock when
     the race is built, so before that every run is another race) and about 3 s before the start"""
@@ -71,6 +74,11 @@ def state(name):
         c = COURSE[name[3:]]
         host("original x1", 24, "--state-in", state("menu"), "--state-out", path, k=".5 A .1, 2.5 A .1, 7.5 A .1, 10.5 A .1",
              codes=poke(name.replace(" ", "_"), (0x023CDEC0, c)))
+    elif name in MODES:
+        down, secs = MODES[name]
+        k = ["8 START .1", "10 A .1"] + [f"{13 + .5 * i} DOWN .1" for i in range(down)]
+        k += [f"{16 + 3 * i} A .1" for i in range(12) if 16 + 3 * i < secs - 1]
+        host("original x1", secs, "--save", SAVE, "--state-out", path, k=", ".join(k))
     return path
 
 

@@ -20,7 +20,7 @@ BASE, DATA, END = 0x021D0600, 0x021D1400, 0x021DA300
 GUARD = (0x021804C0, 0xB089B530)
 SYM = {"DATA": DATA, "STEP": 0, "SV": 4, "HZ": 8, "RACING": 12, "KEEP": 0x10, "CAMMODE": 0x24C,
        "BUF": DATA + 0x100, "CAMSZ": 8 + 34 * 4, "DRVSZ": 8 + 58 * 4, "MOBJMAX": 8 + 65 * 4, "ITEMSZ": 8 + 24 * 4,
-       "MOBJROOM": 0x3000, "NPART": 256, "PARTSZ": 12 + 8 * 4, "CUT": 0x100000}
+       "MOBJROOM": 0x3000, "NPART": 256, "PARTSZ": 12 + 8 * 4, "CUT": 0x40000}
 SYM["BUFMOBJ"] = SYM["BUF"] + SYM["CAMSZ"] + 8 * SYM["DRVSZ"]
 SYM["BUFITEM"] = SYM["BUFMOBJ"] + SYM["MOBJROOM"]
 SYM["BUFPART"] = SYM["BUFITEM"] + 80 * SYM["ITEMSZ"]
@@ -50,11 +50,11 @@ def build():
     for (n, title), a, b in zip(FILES, marks, marks[1:]):
         code = [f"{k:08X} {v:08X}" for k, v in words if a <= k < b]
         out += ["", f"## {title} (caves/{n})"]
-        for i in range(0, len(code), 30):
-            out += [g(5)] + code[i:i + 30] + ["D2000000 00000000"]
+        for i in range(0, len(code), 16):                      # 18 lines with the guard: one part of the XML
+            out += [g(5)] + code[i:i + 16] + ["D2000000 00000000"]
     out += ["", "## Calls to the code above (and the game's own instructions back in Nintendo WFC)"]
     on = [f"{a:08X} {assemble(a, t.format(**{k: hex(v) for k, v in c.items()}))[0][1]:08X}" for a, t, _ in SITES]
-    out += [g(5)] + on + ["D2000000 00000000", g(6)] + [f"{a:08X} {o:08X}" for a, _, o in SITES] + ["D2000000 00000000"]
+    out += [g(5)] + on + ["D2000000 00000000", g(6)] + [f"{0x10000000 | a + 2 * h:08X} {o >> 16 * h & 0xFFFF:08X}" for a, _, o in SITES for h in (0, 1)] + ["D2000000 00000000"]
     return "\n".join(out) + "\n", c
 
 

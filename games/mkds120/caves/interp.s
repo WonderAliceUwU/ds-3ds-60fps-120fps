@@ -123,8 +123,9 @@ PARTS:
     cmp   r0, r6
     cmpeq r1, r10
     bne   2f
-    cmp   r3, r2                  @ younger: a new one in the same memory
-    movhs r11, #1
+    add   r2, r2, #1
+    cmp   r3, r2                  @ not one step older: a new one in the same memory
+    moveq r11, #1
 2:  str   r6, [r7]
     str   r10, [r7, #4]
     str   r3, [r7, #8]
