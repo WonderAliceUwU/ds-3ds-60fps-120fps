@@ -11,6 +11,9 @@
 .equ RESET_3D,    0x0207D8A4
 .equ SWAP_3D,     0x0207D890
 .equ VBLANK_SYNC, 0x0205CA8C
+.equ STREAM,      0x021475C0    @ pointer to the cartridge streamer: +0x53 it may start reads, +0x54 how many are left
+.equ STREAM_STOP, 0x020867D4    @ (streamer): forbids reads and waits for the one on its way
+.equ STREAM_GO,   0x02086810    @ (streamer, the old +0x53): starts the next read
 .equ WIRELESS_ON, 0x0208B6F8    @ 0 without wireless
 .equ RENDER,      0x021475C8    @ pointer to the render manager: +0 the 7 lists (+4 array, +0xC count)
 .equ SYNC_FLAGS,  0x02145C18    @ +4: the last sync came late, +8: the one before too (both: the game runs a step undrawn)

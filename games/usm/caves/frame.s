@@ -80,8 +80,21 @@ frame:
     ldr   r12, =RESET_3D
     blx   r12
     bl    blend_all
+    @ A cartridge read and the 3D sending cannot overlap (the SDK stops the machine): the game holds its reads while
+    @ it sends, and so does this. The reads left for the step stay the same.
+    ldr   r6, =STREAM
+    ldr   r6, [r6]
+    mov   r0, r6
+    ldr   r12, =STREAM_STOP
+    blx   r12
     mov   r0, r8
     ldr   r12, =START_SEND      @ waits (send_wait)
+    blx   r12
+    mov   r0, r6
+    ldrb  r1, [r6, #0x53]
+    mov   r2, #1
+    strb  r2, [r6, #0x53]
+    ldr   r12, =STREAM_GO
     blx   r12
     bl    restore_all
     ldr   r12, =SWAP_3D
