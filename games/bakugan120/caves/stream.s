@@ -2,7 +2,7 @@
 @ three words: DLMARK, address, length in words. Matrix commands are also sent at once, because the game reads
 @ matrices back during its logic. Marks (key, position) say which model each part belongs to.
 @
-@ A stream: +0 words, +4 marks, +8 display lists, +0x10 marks (key, first word), +MAXSEG*8 positions of the
+@ A stream: +0 words, +4 marks, +8 display lists, +12 projections (their places at +STRPROJ), +0x10 marks (key, first word), +MAXSEG*8 positions of the
 @ display lists, then the words.
 STREAM_NEW:
     push  {r4, lr}
@@ -16,6 +16,7 @@ STREAM_NEW:
     mov   r2, #0
     str   r2, [r1, #4]
     str   r2, [r1, #8]
+    str   r2, [r1, #12]
     str   r2, [r4, #SENT]
     add   r0, r1, #STRWORDS
     str   r0, [r4, #WP]
@@ -98,6 +99,18 @@ opn_game:
     bcs   opn_over
     push  {r1, r2}
     str   r0, [r3], #4
+    ldr   r4, =0x17101610          @ the scene's matrices: mode, projection, ...
+    cmp   r0, r4
+    bne   2f
+    ldr   r4, [r12, #CUR]
+    ldr   r5, [r4, #12]
+    cmp   r5, #16
+    bcs   2f
+    add   r5, r5, #1
+    str   r5, [r4, #12]
+    add   r4, r4, r5, lsl #2
+    add   r5, r3, #4
+    str   r5, [r4, #STRPROJ-4]
 2:  subs  r2, r2, #1
     ldrpl r5, [r1], #4
     strpl r5, [r3], #4

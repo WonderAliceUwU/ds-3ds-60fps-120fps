@@ -7,13 +7,15 @@
 
 @ Fills HALFOAM. r4 = DATA.
 OAMHALF:
+    ldr   r3, =OLDOAM
+OAMMIX:                            @ r3 = the last step's
     push  {r5-r11, lr}
     ldr   r5, =0x020C26C4
-    ldr   r6, =OLDOAM
+    mov   r6, r3
     ldr   r7, =HALFOAM
     bl    oamscreen
     ldr   r5, =0x020C2ACC
-    ldr   r6, =OLDOAM+0x400
+    add   r6, r6, #0x400
     ldr   r7, =HALFOAM+0x400
     bl    oamscreen
     pop   {r5-r11, pc}
@@ -135,9 +137,11 @@ try:
 
 @ This step's entries are the last ones of the next. Before the game's VBlank work clears them.
 OAMKEEP:
+    ldr   r3, =OLDOAM
+OAMSAVE:                           @ r3 = where to
     push  {r5-r11, lr}
     ldr   r5, =0x020C26C4
-    ldr   r6, =OLDOAM
+    mov   r6, r3
     mov   r7, #2
 1:  mov   r12, #0x400
 2:  ldmia r5!, {r0-r3, r8-r11}
@@ -148,4 +152,55 @@ OAMKEEP:
     subs  r7, r7, #1
     bne   1b
     pop   {r5-r11, pc}
+
+@ 3D on both screens: the game makes the list of sprites of one screen in each step, the one that has the live 3D
+@ (the other shows a captured picture, sprites included). OLDOAM + 0x800 * screen keeps the last list of each.
+@ DUALOAM fills HALFOAM for the screen r0: half way from its last list to this step's, or its last list. r4 = DATA.
+DUALOAM:
+    push  {r5, lr}
+    ldr   r3, =OLDOAM
+    add   r3, r3, r0, lsl #11
+    ldr   r1, =0x020C1AFC
+    ldr   r1, [r1, #8]
+    cmp   r0, r1
+    bne   1f
+    bl    OAMMIX
+    pop   {r5, pc}
+1:  ldr   r2, =HALFOAM
+    mov   r1, #0x800
+2:  ldr   r0, [r3], #4
+    str   r0, [r2], #4
+    subs  r1, r1, #4
+    bne   2b
+    pop   {r5, pc}
+
+@ The end of the step: keep its list, and leave the one for the screen r0 to the game's VBlank work.
+DUALSHOW:
+    push  {r5, r6, lr}
+    mov   r6, r0
+    bl    DUALOAM
+    ldr   r3, =0x020C1AFC
+    ldr   r0, [r3, #8]
+    ldr   r3, =OLDOAM
+    add   r3, r3, r0, lsl #11
+    bl    OAMSAVE
+    ldr   r3, =HALFOAM
+    ldr   r2, =0x020C26C4
+    mov   r5, #2
+1:  mov   r1, #0x400
+2:  ldr   r0, [r3], #4
+    str   r0, [r2], #4
+    subs  r1, r1, #4
+    bne   2b
+    add   r2, r2, #8
+    subs  r5, r5, #1
+    bne   1b
+    pop   {r5, r6, pc}
+DUALKEEP:                          @ the first step: there is nothing before it
+    push  {lr}
+    ldr   r3, =OLDOAM
+    bl    OAMSAVE
+    ldr   r3, =OLDOAM+0x800
+    bl    OAMSAVE
+    pop   {pc}
     .ltorg
