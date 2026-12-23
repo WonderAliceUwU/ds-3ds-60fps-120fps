@@ -49,17 +49,21 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 
 | Game | 60 fps (any melonDS) | 120 fps (WideMelon 120) | Widescreen (WideMelon 120) | Game ID |
 |---|---|---|---|---|
-| Mario Kart DS (USA) | the original already runs at 60 | **85%**<br>[code](cheats/Mario%20Kart%20DS%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Mario%20Kart%20DS%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `AMCE 59604513` |
+| Bakugan Battle Brawlers (USA) | the original already runs at 60 | **80%**<br>[code](cheats/Bakugan%20Battle%20Brawlers%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Bakugan%20Battle%20Brawlers%20%28USA%29%20for%20WideMelon%20120.xml) | — | `B6RE 189761DF` |
+| Mario Kart DS (USA) | the original already runs at 60 | **95%**<br>[code](cheats/Mario%20Kart%20DS%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Mario%20Kart%20DS%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `AMCE 59604513` |
+| New Super Mario Bros. (USA) | the original already runs at 60 | **90%**<br>[code](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120.xml) | — | `A2DE 77DAD131` |
 | Pokemon - White Version 2 (USA, Europe) | **75%**<br>[code](cheats/Pokemon%20-%20White%20Version%202%20%28USA%2C%20Europe%29.md) · [.xml](cheats/Pokemon%20-%20White%20Version%202%20%28USA%2C%20Europe%29.xml) | **75%**<br>[code](cheats/Pokemon%20White%20Version%202%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20White%20Version%202%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.xml)<br>Battles (add-on): **75%** [code](cheats/Pokemon%20White%20Version%202%20%28USA%2C%20Europe%29%20for%20WideMelon%20120%2C%20battles.md) · [.xml](cheats/Pokemon%20White%20Version%202%20%28USA%2C%20Europe%29%20for%20WideMelon%20120%2C%20battles.xml) | 3D, by the emulator | `IRDO 012AF769` |
 | Pokemon Black (USA, Europe) | **85%**<br>[code](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29.md) · [.xml](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29.xml) | **85%**<br>[code](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.xml)<br>Battles (add-on): **75%** [code](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29%20for%20WideMelon%20120%2C%20battles.md) · [.xml](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29%20for%20WideMelon%20120%2C%20battles.xml) | 3D, by the emulator | `IRBO 106820A5` |
 | Pokemon Platinum (USA) | **85%**<br>[code](cheats/Pokemon%20Platinum%20%28USA%29.md) · [.xml](cheats/Pokemon%20Platinum%20%28USA%29.xml) | **75%**<br>[code](cheats/Pokemon%20Platinum%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Platinum%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `CPUE D074D1B3` |
+| Pokemon Ranger (USA) | the original already runs at 60 | **70%**<br>[code](cheats/Pokemon%20Ranger%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Ranger%20%28USA%29%20for%20WideMelon%20120.xml) | — | `ARGE 05EE47DF` |
 | Pokemon SoulSilver (USA) | **65%**<br>[code](cheats/Pokemon%20SoulSilver%20%28USA%29.md) · [.xml](cheats/Pokemon%20SoulSilver%20%28USA%29.xml) | **40%**<br>[code](cheats/Pokemon%20SoulSilver%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20SoulSilver%20%28USA%29%20for%20WideMelon%20120.xml) | — | `IPGE 2D5118CA` |
 | Sonic Chronicles - The Dark Brotherhood (USA) | — | **40%**<br>[code](cheats/Sonic%20Chronicles%20-%20The%20Dark%20Brotherhood%20%28USA%29.md) · [.xml](cheats/Sonic%20Chronicles%20-%20The%20Dark%20Brotherhood%20%28USA%29.xml) | — | `YWSE ACB0DF12` |
 | Sonic Rush (USA) | the original already runs at 60 | **90%**<br>[code](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120.xml) | **85%**<br>[code](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.md) · [.xml](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.xml) | `ASCE 5DAD0049` |
+| Sonic Rush Adventure (USA) | the original already runs at 60 | **70%**<br>[code](cheats/Sonic%20Rush%20Adventure%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Sonic%20Rush%20Adventure%20%28USA%29%20for%20WideMelon%20120.xml) | — | `A3YE 84287F32` |
 | Spider-Man - Web of Shadows (USA) | **95%**<br>[code](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29.md) · [.xml](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29.xml) | **85%**<br>[code](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `CS5E 87DEB62E` |
 | Spider-Man 3 (USA) | **85%**<br>[code](cheats/Spider-Man%203%20%28USA%29.md) · [.xml](cheats/Spider-Man%203%20%28USA%29.xml) | **80%**<br>[code](cheats/Spider-Man%203%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%203%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `AQ3E C38FB991` |
 | Spider-Man Friend or Foe (Europe) | **75%**<br>[code](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29.md) · [.xml](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29.xml) | **70%**<br>[code](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `YSFP 5C5398FC` |
-| Ultimate Spider-Man (USA) | the original already runs at 60 | **70%**<br>[code](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `AUSE 09CD33CA` |
+| Ultimate Spider-Man (USA) | the original already runs at 60 | **80%**<br>[code](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `AUSE 09CD33CA` |
 
 ### 3DS
 
@@ -73,15 +77,16 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 <!-- cheats-table:end -->
 
 Everything here is work in progress: it works, but may still have bugs. The percentage is a rough estimate of how much
-of the game already plays right at that rate; some parts may keep the original one. In the Pokemon games, 120 fps
+of the game already plays right at that rate; some parts may keep the original one. In Platinum, SoulSilver, Black and White 2, 120 fps
 is for the overworld; Black and White 2 also have an add-on for battles, to turn on together with their 120 fps codes.
 
 Most 120 fps codes have only been measured on a computer so far. On a Retroid Pocket Duo, Web of Shadows and
-SoulSilver have been measured, and Spider-Man 3 and Sonic Rush, also in widescreen, have been played. Each game's page says what was checked and its known
+SoulSilver have been measured, and Spider-Man 3, Mario Kart DS and Sonic Rush, also in widescreen, have been played. Each game's page says what was checked and its known
 issues.
 
 Inazuma Eleven 1 and 2 at 120 fps are being worked on too (3DS, in our
-[Azahar fork](https://github.com/WonderAliceUwU/azahar-rf-framegen)). There is nothing to install yet.
+[Azahar fork](https://github.com/WonderAliceUwU/azahar-rf-framegen)). Matches, duels and menus already play
+at 120 on a Retroid Pocket Duo, but there is no package to install yet.
 
 ## Credits
 

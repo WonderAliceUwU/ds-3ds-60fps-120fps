@@ -1,6 +1,6 @@
 # Sonic Rush Adventure (USA) at 120 pictures a second (WideMelon 120)
 
-Game code `A3YE`. Same method as `games/sonicrush120` (branch or folder of that name): read its GAME.md first. The engine is
+Game ID `A3YE 84287F32`. Same method as `games/sonicrush120` (branch or folder of that name): read its GAME.md first. The engine is
 a relative of Sonic Rush's, but rewritten: no address and few functions are the same. `codes.txt` is **generated** by
 `notes/build_codes.py` from `caves/*.s`: never edit it by hand.
 
