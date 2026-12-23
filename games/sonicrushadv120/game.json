@@ -1,0 +1,17 @@
+{
+  "name": "Sonic Rush Adventure (USA)",
+  "public_name": "Sonic Rush Adventure (USA) for WideMelon 120",
+  "rom": "roms/Sonic Rush Adventure.nds",
+  "gameid": "A3YE",
+  "folder": "120 FPS",
+  "status": "wip",
+  "original_60": true,
+  "status_text": "Work in progress: measured on a computer only, never tried on a device",
+  "completion": 40,
+  "summary": "Draws the platform stages at 120 pictures a second in WideMelon 120 instead of 60: level, parallax, sprites, 3D and the water line half way. The game's own logic is not touched.",
+  "known_issues": [
+    "Never tried on a device.",
+    "Bosses, menus, the map and the boats stay at 60."
+  ],
+  "blocks": true
+}
