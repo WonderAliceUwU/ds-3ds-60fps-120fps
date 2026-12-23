@@ -18,7 +18,7 @@ COURSE = dict(yoshi_gc=1, mario_sfc=10, luigi_mansion=18, delfino=28, donut_sfc=
               sky_agb=40, banshee_64=23, figure8=20, yoshi_falls=22, cheep=31, desert=27, dk_pass=30, clock=17,
               mario_circuit=25, airship=19, wario=34, peach_gardens=26, bowser=32, rainbow=29, waluigi=33, shroom=24)
 VERSIONS = {"original": ("1", "4", False), "original x1": ("1", "1", False), "120": ("0", "4", True),
-            "120 x2": ("0", "2", True), "120 x1": ("0", "1", True), "codes, no 120 Hz": ("1", "4", True)}
+            "120 x2": ("0", "2", True), "120 x1": ("0", "1", True), "120 auto": ("0", "0", True), "codes, no 120 Hz": ("1", "4", True)}
 
 
 def keys(s):

@@ -6,11 +6,11 @@
   "folder": "120 FPS",
   "status": "wip",
   "original_60": true,
-  "status_text": "Work in progress: tried on a device (it runs well); the fix for the shaking kart is measured on a computer, not yet tried there",
+  "status_text": "Work in progress: tried on a device (it runs well); the fixes for the shaking kart and for flickering sparks and smoke are measured on a computer, not yet tried there",
   "completion": 90,
   "summary": "Draws races at 120 pictures a second in WideMelon 120 instead of 60: grand prix, time trials, VS, battles, missions and replays. The game's own logic is untouched, so the same buttons give the same race, lap times and ghosts, and no delay is added. Menus stay at 60. In other emulators it plays as the original.",
   "known_issues": [
-    "The first version made the player's kart shake in drifts and in the view after the finish; this version fixes it, and still has to be tried on a device.",
+    "The first version made the player's kart shake in drifts and in the view after the finish; drift sparks and smoke also flickered. This version fixes both, and still has to be tried on a device.",
     "The map on the lower screen, the fly-over before a race, and wireless and Wi-Fi play stay at 60.",
     "Characters' animations and moving textures still change 60 times a second.",
     "Set the emulator's ARM9 clock to x2 or more: at x1 the race is the same, but some of the pictures in between are skipped in busy moments.",

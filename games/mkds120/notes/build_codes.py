@@ -19,12 +19,12 @@ from asm import assemble  # noqa: E402
 BASE, DATA, END = 0x021D0600, 0x021D1400, 0x021DA300
 GUARD = (0x021804C0, 0xB089B530)
 SYM = {"DATA": DATA, "STEP": 0, "SV": 4, "HZ": 8, "RACING": 12, "KEEP": 0x10, "CAMMODE": 0x24C,
-       "BUF": DATA + 0x100, "CAMSZ": 8 + 34 * 4, "DRVSZ": 8 + 58 * 4, "MOBJMAX": 8 + 65 * 4, "ITEMSZ": 8 + 24 * 4,
-       "MOBJROOM": 0x3000, "NPART": 256, "PARTSZ": 12 + 8 * 4, "CUT": 0x40000}
+       "BUF": DATA + 0x100, "CAMSZ": 8 + 34 * 4, "DRVSZ": 8 + 59 * 4, "MOBJMAX": 8 + 65 * 4, "ITEMSZ": 8 + 24 * 4,
+       "MOBJROOM": 0x3000, "PARTROOM": 120 * 16 + 450 * 20, "CUT": 0x40000}
 SYM["BUFMOBJ"] = SYM["BUF"] + SYM["CAMSZ"] + 8 * SYM["DRVSZ"]
 SYM["BUFITEM"] = SYM["BUFMOBJ"] + SYM["MOBJROOM"]
 SYM["BUFPART"] = SYM["BUFITEM"] + 80 * SYM["ITEMSZ"]
-SYM["BUFEND"] = SYM["BUFPART"] + SYM["NPART"] * SYM["PARTSZ"]
+SYM["BUFEND"] = SYM["BUFPART"] + SYM["PARTROOM"]
 FILES = [("frame.s", "120 pictures a second in races: the picture in between, and the display's rate"),
          ("interp.s", "What is drawn half way between two steps")]
 SITES = [(0x0203A378, "bl {RENDER}", 0xEB009FC1), (0x02037A40, "b {START}", 0xE92D4010)]

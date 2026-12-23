@@ -4,10 +4,12 @@ Game ID `AMCE 59604513`. Target: WideMelon 120, whose display refreshes at 120 H
 0x04FFFA80). `codes.txt` is **generated** by `notes/build_codes.py` from `caves/*.s`: never edit it by hand.
 
 ## Current status
-- 2026-12-23: 631 codes in guarded parts of up to 18 lines. Races, time trials, battles, missions, the replay and the title's demo draw 120
+- 2026-12-23: 808 codes in guarded parts of up to 18 lines. Races, time trials, battles, missions, the replay and the title's demo draw 120
   different pictures a second.
 - The player tried the first version (569 codes) on the Retroid: it runs very well, but Mario's model shook in drifts and in
   the view after the finish. Cause found and fixed (see "The shake"); **the fix has only been measured on the Mac**.
+- The player then saw drift sparks (blue and orange) and smoke flicker. Cause found and fixed (see "The flicker of sparks
+  and smoke"), **measured on the Mac only**.
 - The game itself is untouched: 60 steps a second, as the original. The same buttons give the same race, step by step.
 - Still at 60: menus, the fly-over before a race and before a battle (it draws 3D on both screens), the map on the lower
   screen, wireless and Wi-Fi.
@@ -63,7 +65,39 @@ shadow together. On a device that draws several times the original size it is se
 | Everything within 6 units, Waluigi Pinball 150cc | 0.82 | 0.20 |
 | Other karts, items and scenery at 6-15 units, Delfino | 0.28 | 0.03 |
 
+The first two rows were driven with hardly any real drift (the automatic driver held R without hopping again). With real
+drifts in both directions: 0.04-0.09 on average, 99 of 100 under 0.24-0.51.
+
 What is left is mostly the characters' poses, which change once a step as in the original.
+
+## The flicker of sparks and smoke, and its fix
+Measured by matching every particle in memory with its polygon in each picture (texture, polygon id, alpha).
+- An orange spark lives **one step**, somewhere else each time, and a wheel has one in only about half of the steps: the
+  original sparkles by design. The half-way picture did draw it, with the same size, texture, color, transparency and order,
+  but where the kart will be half a step later: 6-8 pixels ahead on average, up to 17. So each spark was seen twice in two
+  places, and often behind the wheel, that is missing, in one of them. The same for the first step of blue sparks, smoke,
+  dust, grass, snow and boost flames, because a new particle has nothing to be averaged with.
+- Fix (PSET, PARTS): an emitter's movement is known, so what is born in a step is drawn half of that movement back. A new
+  emitter has no last position: if its particles follow it, or it is an endless one (smoke), it takes the movement of the kart
+  it is at (2 units / 16 around). Bursts that stay in the world (stars, broken boxes) are drawn where they are.
+- Second flaw: particles found their buffer by a hash of the address. In a race 20-76 of 220 shared theirs with another, in a
+  mission 213 of 450; the second of two alive was drawn unaveraged. Now each has its own place, from the layout of the set.
+- The size a particle has got to (+0x34) is averaged too; bursts of sparks grow off center and were 1.6 pixels off.
+- Third flaw (TILT), older than this: in the first step after a hit a kart starts to use the matrix at +0x184, which held
+  old values; averaged with them the whole kart was missing from one half-way picture.
+
+| Sparks and smoke: pixels away from their place at the wheel (mean / 95 of 100) | Before | Now |
+|---|---|---|
+| Orange sparks, Mario, Figure-8 50cc, both directions | 5.9 / 10.1 | 0.10 / 0.30 |
+| Orange sparks, Mario, Figure-8 150cc | 7.8 / 14.5 | 0.14 / 0.38 |
+| Orange sparks, Toad 50cc; Bowser 150cc | 5.9 / 8.2; 8.6 / 13.0 | 0.12 / 0.26; 0.14 / 0.33 |
+| Blue sparks, first step (6 of them) | 6.9 / 8.7 | 0.2 / 0.3 |
+| New smoke, Mario 50cc | 6.6 / 8.8 | 0.18 / 0.39 |
+| Boost flames; item box pieces, Figure-8 | 3.1; 4.8 | 0.1; 0.1 |
+| All new particles, Frappe; Cheep Cheep; Sky Garden; Waluigi | 2.2; 4.3; 3.2; 4.1 | 0.3; 0.3; 0.2; 0.5 |
+
+Real pictures have exactly the original's particles in every step checked. Half-way and real ones have the same number of
+polygons within a few (1640 at most, the limit is 2048). What is missing from one of the two is crossing the screen's edge.
 
 ## Measured (WideMelon 120's core on the Mac, ARM9 x4 unless said)
 "Equal" = all of every kart's memory, the race status and the camera, compared at every step with the same buttons.
@@ -80,6 +114,8 @@ What is left is mostly the characters' poses, which change once a step as in the
 | Time trial, 3 laps, new record | race status and camera equal; one word at the place of a fourth kart, which does not exist in this mode, differs |
 | Time trial against the ghost of that race; its replay | ghost equal; replay as the time trial |
 | VS, balloon battle, mission 1-1, 60 s each | equal |
+| **With the fix for sparks and smoke**: 32 courses 45 s; 7 drives full of drifts (4 courses, 50/150cc, Mario, Toad, Bowser) 40 s; Figure-8 100cc and 150cc to the results | equal in every step; at automatic speed (x2 at 60 Hz, x4 at 120) 3 more, equal |
+| The same: battle, mission, VS, ghost 60 s; time trial and replay | equal; only the word of the kart that does not exist differs, as before |
 | ARM9 at x2; codes on without 120 Hz (Figure-8, Delfino, 45 s) | equal |
 | All of RAM after 60 s (Figure-8, Bowser Castle) | only sound, timers, drawing leftovers and the patch differ |
 | Different pictures a second, 32 courses, 21 s, ARM9 x2 | 119.3-119.7; less only while the screen is black after a fall |
@@ -88,7 +124,9 @@ What is left is mostly the characters' poses, which change once a step as in the
 | From power-on: menus, fly-over, race, pause, quit, menus | 60 Hz, 60, 120, 120, 60 |
 
 ## Not checked
-- The fix for the shake on a real device. (The first version was tried there.)
+- The fixes for the shake and for sparks and smoke on a real device. (The first version was tried there.)
+- Particles that the game updates every other step were only seen in the desert (sand); mini-turbos of CPU karts were not
+  told apart from the player's.
 - Wireless and Wi-Fi: they are meant to stay as the original, by a condition that was never run. The WFC guard was only tried
   by making its comparison fail.
 - Whole cups, the award ceremony, credits, mirror (not unlocked in the save used), shine runners, the other battle stages, missions other
@@ -104,11 +142,13 @@ What is left is mostly the characters' poses, which change once a step as in the
 | 0x02037658, 0x0200C894, 0x0214A9D0 | swap and wait, wait for an interrupt, G3X_Reset |
 | [0x0217AA34] | race state: +4 step counter, +8 pictures drawn |
 | [0x0217AA4C] | camera: eye +0x24 (and +0x9C, / 16), target +0x90, matrix +0x30 (translation = -(eye * rotation)), +0x24C != 0 when it draws on both screens |
-| [0x0217ACF8] | karts, 0x5A8 each: position +0x80, matrices +0x120, +0x150, +0x184 (tilted), wheel angle +0x3A4, flicker +0x384 |
+| [0x0217ACF8] | karts, 0x5A8 each: position +0x80, matrices +0x120, +0x150, +0x184 (tilted), wheel angle +0x3A4, flicker +0x384, flags +0x4C (bit 25: draw with +0x184) |
 | [0x0217B4D0] | course objects: list +0, count +4. Object: type +0, position +4, scale +0x1C, matrix +0x28 |
 | [0x027E00CC] | 14 item sets of 0x44: list +4, size +8, in use +0x10. Item: position +0x50, matrix +0x94 |
 | [0x0217B01C], [0x0217B024], [0x0217B02C] | particle sets: emitters +4. Emitter: particles +8 and +0x14 |
-| particle (0x44) | position +8, rotation +0x20, age +0x26, size +0x30, origin +0x38 |
+| particle set | emitters +4, free +0x10; numbers of emitters +0x34 and particles +0x36; the emitters start at +0x5C, the particles 0x10 after the last one |
+| emitter (0x9C) | resource +0x20 (its first word's first word: flags, bit 15 = particles follow; +0x3C: 0 = endless), position +0x28, age +0x4C |
+| particle (0x44) | position from its origin +8, rotation +0x20, life +0x24, age +0x26, texture +0x2C, alpha and polygon id +0x2E, size +0x30 (fixed), scale +0x34, origin +0x38 |
 | [0x021755FC] | race status: random seed +0x47C, +0x494, +0x498 |
 | [0x021759A0] | race configuration: course +0, mode +8 (0 GP, 1 TT, 2 battle, 3 VS, 4 mission, 5 Wi-Fi), display +0xC |
 | 0x023CDEC0 | next race: course +0, mode +8, class +0x10 (0-2: 50, 100, 150cc), player's character +0x68, kart +0x6C (poke in the menu) |
@@ -122,6 +162,10 @@ What is left is mostly the characters' poses, which change once a step as in the
 3. A fast host (JIT, no 3D) hid a crash: a Thumb function called as ARM. Always run the interpreter with 3D too.
 4. Look for what is drawn while the kart **moves**. Standing still hid the third kart matrix; without it the kart shook by
    4 pixels at 60 Hz in some places.
-5. A particle's memory is reused at once: average only when its age is exactly one more than last step.
+5. A particle's memory is reused at once: average only when its age is exactly one more than last step. **What is born in
+   this step must be moved back with what it is born at**: drawing it "where it is" makes short-lived effects flicker.
+   A value that starts to be used in this step has no last value either: average it only if it was in use before.
 6. Check pictures, not only state: real ones must be the original's pixels, half-way ones must lie between their neighbours.
 7. `notes/scenes.py` makes the states (needs the core's test host in HOST): course, class, character and kart.
+8. Check that the automatic driver does what is being tested: its first "drifts" were straight driving with R held (no spark
+   was ever drawn), so the flicker was not seen before the player saw it.

@@ -28,7 +28,10 @@ WALK:
     mov   r0, r6
     ldr   r1, =D_DRV
     mov   r2, r5
+    ldr   r4, [r5, #DRVSZ - 4]    @ its flags in the last step
     bl    OBJ
+    cmp   r9, #1
+    bleq  TILT
     add   r6, r6, #0x5A0
     add   r6, r6, #8
     add   r5, r5, #DRVSZ
@@ -83,22 +86,43 @@ WALK:
     add   r6, r6, #0x44
     subs  r4, r4, #1
     bne   5b
-    ldr   r4, =PARTSETS           @ particles: up to three sets, each a list of emitters with two lists
+    ldr   r4, =PARTSETS           @ particles: up to three sets
+    ldr   r7, =BUFPART
 7:  ldr   r0, [r4], #4
     cmp   r0, #0
     popeq {r4-r7, pc}
-    ldr   r0, [r0]
-    cmp   r0, #0
-    beq   7b
-    ldr   r5, [r0, #4]
-8:  cmp   r5, #0
-    beq   7b
-    ldr   r6, [r5, #8]
-    bl    PARTS
-    ldr   r6, [r5, #0x14]
-    bl    PARTS
-    ldr   r5, [r5]
-    b     8b
+    ldr   r6, [r0]
+    cmp   r6, #0
+    blne  PSET
+    b     7b
+
+@ TILT: r6 kart, r5 its buffer, r4 its flags in the last step. The matrix at +0x184 is drawn only while bit 25 is set (a
+@ kart that was hit); before, it holds anything. In the first step it is the new one, moved back as the kart is.
+TILT:
+    ldr   r0, [r6, #0x4C]
+    bic   r0, r0, r4
+    tst   r0, #0x2000000
+    bxeq  lr
+    add   r1, r5, #8 + 36 * 4
+    add   r2, r6, #0x184
+    mov   r3, #9
+1:  ldr   r0, [r1], #4
+    str   r0, [r2], #4
+    subs  r3, r3, #1
+    bne   1b
+    mov   r3, #0
+2:  add   r0, r5, #8
+    ldr   r4, [r0, r3]            @ position: this step's, and the average
+    add   r0, r6, #0x80
+    ldr   r0, [r0, r3]
+    sub   r4, r4, r0
+    ldr   r0, [r1, r3]
+    sub   r0, r0, r4, asr #4
+    str   r0, [r2, r3]
+    add   r3, r3, #4
+    cmp   r3, #12
+    bne   2b
+    bx    lr
 
 @ CAMCUT: r0 camera, r5 its buffer. After a cut (another camera, a jump, or a turn of more than some 11 degrees in
 @ one step; the smooth ones stay under 7) nothing is averaged (r9 = 0): karts half way in a view that is not would
@@ -162,72 +186,218 @@ EYE:
     str   r2, [r1, #32]
     pop   {r5, r6, r7, pc}
 
-@ PARTS: r6 = first particle of a list. They have no fixed place in any list, so each one's buffer is found from
-@ its address; when two share one, the second is drawn as it is. Buffer: address, step, age, and the values.
-PARTS:
-    push  {r4, r5, r7, r8, r11, lr}
-    ldr   r8, =BUFPART
-1:  cmp   r6, #0
-    popeq {r4, r5, r7, r8, r11, pc}
-    mov   r0, r6, lsr #2
-    ldr   r1, =0xF0F1             @ / 17 (a particle is 0x44 bytes)
-    mul   r2, r1, r0
-    mov   r0, r2, lsr #20
-    and   r0, r0, #NPART - 1
-    mov   r1, #PARTSZ
-    mla   r7, r1, r0, r8
-    ldmia r7, {r0, r1, r2}        @ address, step, age
-    ldrh  r3, [r6, #0x26]
+@ PSET: r6 = a particle set, r7 = its buffer; leaves r7 after it. The set's emitters (0x9C each) and particles (0x44)
+@ are two arrays behind it, so each one has its own place in the buffer: emitter: step and age, position; particle: step
+@ and age, position, rotation and scale. A particle's position counts from its origin. The origin of one that follows its
+@ emitter is always the emitter's position, and so is that of a new one: those move back half of what the emitter
+@ moved. Without this new ones were drawn where the kart will be half a step later: sparks, which live one
+@ step, jumped by some 7 pixels in every other picture.
+PSET:
+    push  {r4, r5, lr}
+    sub   sp, sp, #20             @ what the emitter moved (3), first particle, particles in the set
+    ldrh  r4, [r6, #0x34]
+    ldrh  r3, [r6, #0x36]
+    add   r8, r6, #0x5C           @ first emitter
+    mov   r0, #0x9C
+    mla   r2, r0, r4, r8
+    add   r2, r2, #0x10
+    str   r2, [sp, #12]
+    str   r3, [sp, #16]
+    add   r11, r7, r4, lsl #4     @ the particles' part of the buffer
+    add   r3, r3, r3, lsl #2
+    add   r3, r11, r3, lsl #2     @ its end
+    ldr   r0, =BUFEND
+    cmp   r3, r0
+    bhi   9f
+    push  {r3}
+    ldr   r5, [r6, #4]
+1:  cmp   r5, #0
+    beq   8f
+    mov   r6, #0                  @ 1: the emitter moved in this step and it is known how much
     cmp   r9, #2
     beq   5f
-    cmp   r1, r10                 @ another particle's in this very step?
-    beq   4f
-    mov   r11, #0
+    sub   r0, r5, r8
+    mov   r0, r0, lsr #2
+    ldr   r1, =0x96F96F97         @ / 39, exact
+    mul   r2, r1, r0
+    cmp   r2, r4
+    bhs   5f
+    add   r12, r7, r2, lsl #4
+    ldrh  r0, [r5, #0x4C]
+    orr   r0, r0, r10, lsl #16
+    ldr   r1, [r12]
+    str   r0, [r12], #4
+    sub   r1, r0, r1
+    sub   r1, r1, #0x10000        @ the step before, the same age or one more
+    cmp   r1, #1
+    movls r6, r9
+    add   r3, sp, #4
+    add   r2, r5, #0x28
+    mov   r14, #3
+2:  ldr   r0, [r2], #4
+    ldr   r1, [r12]
+    str   r0, [r12], #4
+    sub   r0, r0, r1
+    str   r0, [r3], #4
+    add   r0, r0, #CUT / 16
+    cmp   r0, #CUT / 8            @ jumped
+    movhs r6, #0
+    subs  r14, r14, #1
+    bne   2b
     cmp   r9, #1
-    bne   2f
-    add   r1, r1, #1
-    cmp   r0, r6
-    cmpeq r1, r10
-    bne   2f
-    add   r2, r2, #1
-    cmp   r3, r2                  @ not one step older: a new one in the same memory
-    moveq r11, #1
-2:  str   r6, [r7]
-    str   r10, [r7, #4]
-    str   r3, [r7, #8]
-    add   r7, r7, #12
-    ldr   r1, =D_PART
-3:  ldrb  r0, [r1], #1
-    cmp   r0, #0
-    beq   4f
-    ldr   r2, [r6, r0]
-    ldr   r3, [r7]
-    str   r2, [r7], #4
-    cmp   r11, #0
-    beq   3b
-    cmp   r0, #0x20               @ rotation
-    subne r3, r2, r3
-    subne r2, r2, r3, asr #1
-    strne r2, [r6, r0]
-    bne   3b
-    sub   r3, r2, r3
-    mov   r3, r3, lsl #16
-    sub   r2, r2, r3, asr #17
-    strh  r2, [r6, r0]
+    bne   5f
+    cmp   r6, #0
+    bne   5f
+    ldr   r0, [r5, #0x20]         @ a new emitter that its particles follow, or an endless one (smoke; a burst
+    ldr   r0, [r0]                @ stays where it is): it moves as the kart it is at
+    ldrh  r1, [r0, #0x3C]
+    ldr   r0, [r0]
+    cmp   r1, #0
+    orreq r0, r0, #0x8000
+    tst   r0, #0x8000
+    beq   5f
+    push  {r4, r7, r8}
+    ldr   r12, =BUF + CAMSZ + 8   @ this step's position of the karts; in the karts themselves, the average
+    ldr   r14, =0x0217ACF8
+    ldr   r14, [r14]
+    add   r14, r14, #0x80
+    ldr   r4, =0x021759A0
+    ldr   r4, [r4]
+    ldrb  r4, [r4, #0x3D0]
+    cmp   r4, #8
+    movhi r4, #8
+    add   r8, sp, #16
+    add   r2, r5, #0x28
+3:  subs  r4, r4, #1
+    blt   6f
+    mov   r7, #8
+4:  ldr   r0, [r12, r7]
+    ldr   r1, [r14, r7]
+    sub   r1, r0, r1
+    mov   r1, r1, asr #3          @ twice the half, in the particles' units (1/16)
+    str   r1, [r8, r7]
+    ldr   r1, [r2, r7]
+    sub   r0, r1, r0, asr #4
+    add   r0, r0, #0x2000
+    cmp   r0, #0x4000
+    bhs   7f
+    subs  r7, r7, #4
+    bpl   4b
+    mov   r6, #1
+    b     6f
+7:  add   r12, r12, #DRVSZ
+    add   r14, r14, #0x5A0
+    add   r14, r14, #8
     b     3b
-4:  ldr   r6, [r6]
+6:  pop   {r4, r7, r8}
+5:  push  {r4}
+    ldr   r4, [r5, #8]
+    bl    PARTS
+    ldr   r4, [r5, #0x14]
+    bl    PARTS
+    pop   {r4}
+    ldr   r5, [r5]
     b     1b
-5:  cmp   r0, r6                  @ put back
-    cmpeq r1, r10
-    bne   4b
-    add   r7, r7, #12
-    ldr   r1, =D_PART
-6:  ldrb  r0, [r1], #1
-    cmp   r0, #0
-    beq   4b
-    ldr   r2, [r7], #4
-    str   r2, [r6, r0]
-    b     6b
+8:  pop   {r7}
+9:  add   sp, sp, #20
+    pop   {r4, r5, pc}
+
+@ PARTS: r4 = first particle of a list, r5 = its emitter, r6 = 1 to move origins back, r11 = the buffer.
+@ On the stack: 2 words, then PSET's five.
+PARTS:
+    cmp   r4, #0
+    bxeq  lr
+    ldr   r0, [sp, #20]
+    sub   r0, r4, r0
+    mov   r0, r0, lsr #2
+    ldr   r1, =0xF0F0F0F1         @ / 17, exact
+    mul   r2, r1, r0
+    ldr   r0, [sp, #24]
+    cmp   r2, r0
+    bhs   7f
+    add   r2, r2, r2, lsl #2
+    add   r12, r11, r2, lsl #2
+    ldrh  r3, [r4, #0x26]
+    orr   r3, r3, r10, lsl #16
+    ldr   r2, [r12]
+    str   r3, [r12], #4
+    cmp   r9, #2
+    beq   5f
+    sub   r2, r3, r2
+    sub   r2, r2, #0x10000
+    cmp   r9, #1
+    cmpeq r2, #1                  @ one step older; if not, a new one in the same memory
+    movne r2, #0
+    add   r3, r4, #8
+    push  {r4, r5}
+    mov   r5, #3
+1:  ldr   r0, [r3]
+    ldr   r1, [r12]
+    str   r0, [r12], #4
+    cmp   r2, #0
+    subne r1, r0, r1
+    subne r0, r0, r1, asr #1
+    str   r0, [r3], #4
+    subs  r5, r5, #1
+    bne   1b
+    ldrh  r0, [r4, #0x20]         @ rotation, the short way round, and the size it has got to
+    ldrh  r3, [r4, #0x34]
+    ldr   r1, [r12]
+    orr   r5, r0, r3, lsl #16
+    str   r5, [r12]
+    cmp   r2, #0
+    beq   2f
+    sub   r5, r0, r1
+    mov   r5, r5, lsl #16
+    sub   r0, r0, r5, asr #17
+    strh  r0, [r4, #0x20]
+    mov   r3, r3, lsl #16
+    mov   r3, r3, asr #16
+    add   r3, r3, r1, asr #16
+    mov   r3, r3, asr #1
+    strh  r3, [r4, #0x34]
+2:
+    pop   {r4, r5}
+    cmp   r6, #0
+    beq   7f
+    add   r3, r4, #0x38           @ the origin
+    ldmia r3, {r0, r1, r2}
+    push  {r6, r7, r8}
+    add   r6, r5, #0x28
+    ldmia r6, {r6, r7, r8}
+    cmp   r0, r6
+    cmpeq r1, r7
+    cmpeq r2, r8
+    bne   4f
+    add   r6, sp, #20
+    ldmia r6, {r6, r7, r8}
+    sub   r0, r0, r6, asr #1
+    sub   r1, r1, r7, asr #1
+    sub   r2, r2, r8, asr #1
+    stmia r3, {r0, r1, r2}
+    ldr   r0, [r12, #-16]         @ marked: it goes back to the emitter's position
+    orr   r0, r0, #0x8000
+    str   r0, [r12, #-16]
+4:  pop   {r6, r7, r8}
+    b     7f
+5:  eor   r2, r2, r3              @ put back
+    bics  r0, r2, #0x8000
+    bne   7f
+    cmp   r2, #0
+    ldmia r12, {r0, r1, r2, r3}
+    str   r0, [r4, #8]
+    str   r1, [r4, #12]
+    str   r2, [r4, #16]
+    strh  r3, [r4, #0x20]
+    mov   r3, r3, lsr #16
+    strh  r3, [r4, #0x34]
+    beq   7f
+    add   r3, r5, #0x28
+    ldmia r3, {r0, r1, r2}
+    add   r3, r4, #0x38
+    stmia r3, {r0, r1, r2}
+7:  ldr   r4, [r4]
+    b     PARTS
 
 @ OBJ: r0 object, r1 its ranges (byte offset, words; the first is the position), r2 its buffer: address, step,
 @ values. A count with bit 15 is one word whose low half is an angle (16 bits, a full turn);
@@ -346,10 +516,9 @@ KEEPL:
     .word 0
 PARTSETS:
     .word 0x0217B024, 0x0217B02C, 0x0217B01C, 0
-D_PART: .byte 0x08, 0x0C, 0x10, 0x38, 0x3C, 0x40, 0x30, 0x20, 0, 0, 0, 0    @ position, origin, size, rotation
 
 D_CAM:  .hword 0x24, 3, 0x00, 9, 0x30, 12, 0x78, 4, 0x90, 6, 0, 0
-D_DRV:  .hword 0x80, 9, 0xBC, 3, 0x120, 24, 0x184, 12, 0x384, 0x4001, 0x3A4, 0x8001, 0x404, 2, 0x414, 2, 0x4CC, 1, 0x4F0, 3, 0, 0
+D_DRV:  .hword 0x80, 9, 0xBC, 3, 0x120, 24, 0x184, 12, 0x384, 0x4001, 0x3A4, 0x8001, 0x404, 2, 0x414, 2, 0x4CC, 1, 0x4F0, 3, 0x4C, 0x4001, 0, 0
 D_MOBJ: .hword 0x04, 21, 0, 0
 D_WATER: .hword 0x04, 21, 0xB0, 6, 0, 0             @ two sheets of water, each at its place
 D_CAR:  .hword 0x04, 21, 0x10C, 0x8001, 0, 0        @ wheels
