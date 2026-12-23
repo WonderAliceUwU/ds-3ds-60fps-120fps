@@ -20,7 +20,7 @@ def child(st, n, seed, patched, game, m):
     import hashlib
 
     import fidelity
-    from ie import make_emu, nodraw
+    from ie import DRAWS, make_emu, put_words
     g = fidelity.A[game]
     w = {}
     if patched:
@@ -28,15 +28,15 @@ def child(st, n, seed, patched, game, m):
         w = even120.words(game)
     from patch60 import FINE
     e = make_emu(st)
-    for a, v in w.items():
-        if e.host(a):
-            e.write(a, v, 4)
+    put_words(e, {**w, **{x: 0x222 for x in DRAWS}})
     if w:
         e.write(0x42F5A0, 0, 4)
-    nodraw(e)
     tab = e.read(g["mgr"] + g["tab"])
     ps = [p for p in (e.read(tab + 8 + 4 * i) for i in range(22)) if p]
-    tch = fidelity.script(int(seed), 4 * n) if seed != "-" else [None] * (4 * n)
+    if seed.endswith(".json"):                  # touches made by carry.py
+        tch = [tuple(t) if t else None for t in json.load(open(seed))] + [None] * (4 * n)
+    else:
+        tch = fidelity.script(int(seed), 4 * n) if seed != "-" else [None] * (4 * n)
     out, last, off = [], None, int(os.environ.get("OFF", "0"))
     for f in range(n * m):
         e.touch = tch[max(0, f + off) // (2 * m) * 2]
@@ -45,6 +45,8 @@ def child(st, n, seed, patched, game, m):
             e.write(FINE, 0, 4)
             e.write(FINE + 8, 0, 4)
         x = [e.read_bytes(p + g["pos"], 8) if g["pos"] else e.read_bytes(e.read(p + 0xE8), 0x14) for p in ps]
+        if g["pos"]:                            # the lines drawn with the stylus: points, count, where the player is on it
+            x += [e.read_bytes(p + 0x118, 0x66) for p in ps]
         x += [e.read_bytes(g["ball"] or e.read(g["mgr"] + 0xB7C), 0x5C), e.read_bytes(g["rng"], 8), e.read_bytes(g["clk"], 4), e.read_bytes(g["proc"] + 0xC, 2)]
         k = [hashlib.md5(b"".join(x[:-4])).hexdigest()[:8], hashlib.md5(x[-4]).hexdigest()[:8], x[-3].hex(), x[-2].hex(), x[-1].hex()]
         if k != last:
@@ -62,7 +64,10 @@ def main():
     mult = a[a.index("--mult") + 1] if "--mult" in a else "2"
     from rfstate import convert
     rf = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"exact_{os.getpid()}.st")
-    convert(a[0], rf)
+    if "--rf" in a:                         # already a state of the rf core
+        rf = a[0]
+    else:
+        convert(a[0], rf)
     import even120
     even120.words(game)
     base = dict(os.environ, BENCH_CPU="100", EMU3DS_CORE="rf")

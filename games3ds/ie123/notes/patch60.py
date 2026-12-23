@@ -212,6 +212,11 @@ INT = 0x42FC00                 # +0 field L marker (FIELDI), +4 restore pending,
 INT_N = 52                     # nodes, up to DIV (towns can have more than the 24 of the first version)
 INT_MAX = 0x42F604             # limit of this pass's midpoints: INT_LIM, or 0 = only remember the true values
 AN_MARK = 0x5AA5               # ANIM: half a step of this 3D animation is held back
+CAMERA = 0x8609BA8            # match camera, whole pixels (x, y)
+FADE_AT = 0x42FBB0             # per screen (bottom, top): level of the fade, last step, VBlank of the change, what was written; VBlank of the last pass
+WCAM = 0x42FBA0                # the scroll the pitch view shows (x, y in 1/4096 px) and the VBlank of it
+LINES_AT = 0x42FA20            # LSCR: scroll shown for the lines (2 words); LSTART from +0x20: 16 lines of 4 words (whose position,
+#                                update count, x, y shown), then LTIP2's points (11 x, y)
 SLIDE_AT = 0x42F9D0            # SLIDE: per moving stage model (2): 3 words shown last, 3 true ones
 INT_LIM = 0x4000               # larger moves in 1/60 s (warps, cuts) are not interpolated
 if INTERP120:
@@ -535,8 +540,25 @@ if INTERP120 and LIVE60:
         ldr r4, =0x{HGATE:X}
         ldr ip, =0x{MARM:X}
         ldr ip, [ip]
-        str ip, [r4]
-        bl 0xB383B8
+""" + ("""        cmp ip, #0
+        moveq ip, #1                    @ nothing half way, but still marked (see FRA)
+""" if M30 else "") + f"""        str ip, [r4]
+""" + (f"""        push {{r3}}
+        ldr ip, =0x{WCAM:X}
+        ldr r3, =0x{CAMERA:X}
+        ldr r3, [r3]
+        lsl r3, r3, #12
+        bl @@HMID@@
+        ldr r3, =0x{CAMERA + 4:X}
+        ldr r3, [r3]
+        lsl r3, r3, #12
+        add ip, ip, #4
+        bl @@HMID@@
+        ldr r3, =0x2B3AFC
+        ldr r3, [r3]
+        str r3, [ip, #4]                @ and the VBlank it was drawn at
+        pop {{r3}}
+""" if M30 else "") + f"""        bl 0xB383B8
         mov ip, #0
         str ip, [r4]
         pop {{r4, pc}}
@@ -556,7 +578,10 @@ if INTERP120 and LIVE60:
         sub r3, r3, r1
         mul r1, r0, r1
         add r3, r3, r1, asr #12
-    1:""") + f"""
+    1:  ldr r0, =0x{HGATE:X}
+        ldr r0, [r0]
+        cmp r0, #0
+        orrne r3, r3, #1                @ the mark""") + f"""
         str r3, [ip]
         pop {{r0, r1, r2}}
         bx lr
@@ -570,6 +595,47 @@ if INTERP120 and LIVE60:
         bl @@HMID@@
         vmov {_s}, r3
         pop {{pc}}""")
+    if M30:
+        # The setters above keep 1/4096 pixel, but the two drawers of flat sprites (elements 0xAB51F0: cursors, names, shadows;
+        # billboards 0xABA82C: players) cut a position to a whole DS pixel, and again after x 1.25: all of them moved in whole
+        # pixels over a pitch (a model) that does not. HMID leaves what the pitch view places with an odd 1/4096: a position with a
+        # fraction is drawn as it is, whole ones (menus, text, gauges) at the same pixels as before.
+        for _n, _a, _o, _at, _s in (("FRAY", 0xAB54D0, 0xED8D0A01, 4, "s18"), ("FRAX", 0xAB54F0, 0xED8D0A00, 0, "s1"),
+                                    ("FRBY", 0xABAB2C, 0xED8D0A03, 12, "s21"), ("FRBX", 0xABAB4C, 0xED8D0A02, 8, "s1")):
+            HOOKS[_n] = (_a, _o, "bl", f"""
+            vldr s2, [sp, #{_at}]           @ not cut yet
+            vcvt.s32.f32 s3, s2
+            vcvt.f32.s32 s3, s3
+            vcmp.f32 s2, s3
+            vmrs APSR_nzcv, fpscr
+            vmulne.f32 s0, s2, {_s}
+            vstr s0, [sp, #{_at}]
+            bx lr""")
+        # Sprites that lie on the ground (flag 0x1000: place in the world, whole pixels) are turned into screen pixels with the
+        # camera's whole pixels, not by the pitch view: the scroll of the picture instead.
+        for _n, _a, _o, _x, _y in (("WSPR", 0xAB5338, 0xEE105A10, "r6", "r5"), ("WSPB", 0xABAA98, 0xEE106A10, "fp", "r6")):
+            HOOKS[_n] = (_a, _o, "bl", f"""
+        vmov {_y}, s0
+        ldr r1, =0x{WCAM:X}
+        ldr r2, [r1, #8]
+        ldr r3, =0x2B3AFC
+        ldr r3, [r3]
+        sub r3, r3, r2
+        cmp r3, #8                      @ only while the pitch view draws
+        bxhi lr
+        ldr r3, =0x{CAMERA:X}
+        ldr r2, [r3]
+        ldr r0, [r1]
+        add {_x}, {_x}, r2, lsl #12
+        sub {_x}, {_x}, r0
+        orr {_x}, {_x}, #1
+        ldr r2, [r3, #4]
+        ldr r0, [r1, #4]
+        add {_y}, {_y}, r2, lsl #12
+        sub {_y}, {_y}, r0
+        orr {_y}, {_y}, #1
+        bx lr
+        .ltorg""")
     HOOKS["HBB"] = (0xAC11CC, 0xEB026386, "bl", """
         cmp r1, #0
         ble 0xB59FEC
@@ -706,6 +772,187 @@ if INTERP120 and LIVE60:
         ldr r1, [ip, #0x{KF - FLAG:X}]
         cmp r1, #0                      @ ne
         b @@MARK@@
+        .ltorg""")
+        # Lines drawn with the stylus (0xAB3C14 draws 16 of them, world points under the whole-pixel camera) are made again on
+        # every pass by 0xB7BD30, from the player's true position to what is left of the points. Shown like that, a line runs
+        # ahead of its player and slides over the pitch 30 times a second. LSCR gives them the scroll the pitch is shown
+        # with, LSTART the position the player is shown at (same steps as HMID's: KF of what is left).
+        HOOKS["LSCR"] = (0xAB3C78, 0xE58D0004, "bl", f"""
+        push {{r4, lr}}
+        ldr r4, =0x{HGATE:X}
+        ldr ip, =0x{MARM:X}
+        ldr ip, [ip]
+        str ip, [r4]
+        ldr ip, =0x{LINES_AT:X}
+        ldr r3, [sp, #8]
+        bl @@HMID@@
+        str r3, [sp, #8]
+        add ip, ip, #4
+        mov r3, r0
+        bl @@HMID@@
+        str r3, [sp, #12]
+        mov r3, #0
+        str r3, [r4]
+        pop {{r4, pc}}
+        .ltorg""")
+        # While a line is being drawn the game adds a point every 8 pixels only, so the line grew in jumps. LTIP draws it up to
+        # the stylus on every pass: a copy of the points with the stylus (read now, 0x14B914) as the last one. The real points
+        # do not change. Less than 4 pixels from the last point the stylus takes its place (or the arrow would turn wildly).
+        HOOKS["LTIP"] = (None, None, None, f"""
+        push {{r0, r1, r2, r3, r4, r5, r6, r7, r8, lr}}
+        sub sp, sp, #16
+        mov r6, r4                      @ player
+        ldrb r0, [r6, #0x179]
+        cmp r0, #10                     @ full: the game takes no more
+        bhs 9f
+        mov r0, sp
+        bl 0x14B914                     @ x, y, touched, valid (halfwords)
+        cmp r0, #0
+        bne 9f
+        ldrh r0, [sp, #4]
+        cmp r0, #0
+        beq 9f
+        ldr r4, =0x{HGATE:X}
+        ldr r0, =0x{MARM:X}
+        ldr r0, [r0]
+        str r0, [r4]
+        ldr r0, =0x{LINES_AT:X}
+        ldr r1, [r0]
+        str r1, [sp, #8]
+        ldr r1, [r0, #4]
+        str r1, [sp, #12]               @ the scroll of the last picture, as LSCR keeps it (-x, y)
+        ldr r5, =0x{CAMERA:X}
+        ldr r3, [r5]
+        lsl r3, r3, #12
+        rsb r3, r3, #0
+        add ip, sp, #8
+        bl @@HMID@@
+        ldrh r2, [sp]
+        rsb r2, r3, r2, lsl #12         @ stylus in the world as this picture shows it
+        ldr r3, [r5, #4]
+        lsl r3, r3, #12
+        add ip, sp, #12
+        bl @@HMID@@
+        ldrh r1, [sp, #2]
+        add r3, r3, r1, lsl #12
+        mov r0, #0
+        str r0, [r4]
+        b @@LTIP2@@
+    9:  add sp, sp, #16
+        pop {{r0, r1, r2, r3, r4, r5, r6, r7, r8, lr}}
+        b 0xB37378
+        .ltorg""")
+        HOOKS["LTIP2"] = (None, None, None, f"""
+        add r0, sp, #8
+        str r0, [sp]
+        add r0, sp, #12
+        str r0, [sp, #4]
+        ldr r0, =0x{MGR:X}
+        mov r1, r6
+        bl 0xA9C530                     @ kept where a point of a line may be, as the game does
+        ldr r0, [sp, #64]               @ first point left, end
+        ldr r1, [sp, #68]
+        ldr r4, =0x{LINES_AT + 0x120:X}
+        str r4, [sp, #64]
+    1:  ldr r2, [r0], #4
+        str r2, [r4], #4
+        cmp r0, r1
+        bne 1b
+        ldr r0, [sp, #8]
+        ldr r1, [sp, #12]
+        ldr r2, [r4, #-8]
+        sub r2, r0, r2
+        asr r2, r2, #12
+        mul r3, r2, r2
+        ldr r2, [r4, #-4]
+        sub r2, r1, r2
+        asr r2, r2, #12
+        mul r5, r2, r2
+        add r3, r3, r5
+        cmp r3, #16
+        sublo r4, r4, #8
+        str r0, [r4], #4
+        str r1, [r4], #4
+        str r4, [sp, #68]
+        add sp, sp, #16
+        pop {{r0, r1, r2, r3, r4, r5, r6, r7, r8, lr}}
+        b 0xB37378
+        .ltorg""")
+        HOOKS["LSTART"] = (0xB7BDE4, 0xEBFEED63, "bl", f"""
+        push {{r0, r1, r2, r3, r4, r5, lr}}
+        and r5, r5, #15                 @ player slot
+        ldr r4, =0x{LINES_AT + 0x20:X}
+        add r4, r4, r5, lsl #4
+        ldr r5, [sp, #32]               @ the player's position
+        ldr r1, =0x{D2:X}
+        ldr r0, [r1, #0x18]             @ updates so far
+        ldr r2, [r4]
+        ldr r3, [r4, #4]
+        str r5, [r4]
+        str r0, [r4, #4]
+        sub r3, r0, r3
+        cmp r2, r5
+        movne r3, #99
+        ldr r1, =0x{MARM:X}
+        ldr r0, [r1]
+        cmp r3, #2
+        movhi r0, #0                    @ not drawn on the last update: the true position
+        ldr r1, =0x{HGATE:X}
+        str r0, [r1]
+        add ip, r4, #8
+        ldr r3, [r5]
+        bl @@HMID@@
+        add ip, ip, #4
+        ldr r3, [r5, #4]
+        bl @@HMID@@
+        mov r0, #0
+        str r0, [r1]
+        add r4, r4, #8
+        str r4, [sp, #32]
+        pop {{r0, r1, r2, r3, r4, r5, lr}}
+        ldr ip, [r7, #0x24]             @ match process: slot of the player whose line is being drawn, or -1
+        cmp ip, r5
+        beq @@LTIP@@
+        b 0xB37378
+        .ltorg""")
+        # radius of a touch ripple, 1 + 16 * frame (r0): the quarters on the way to it (the frame is already counted on S)
+        HOOKS["RIPR"] = (0xB7BE68, 0xE0870200, "bl", f"""
+        ldr ip, =0x{MARM:X}
+        ldr r1, [ip]
+        cmp r1, #0
+        addeq r0, r7, r0, lsl #4
+        ldreq r1, [r4, #8]              @ the caller loaded it just before
+        bxeq lr
+        ldr r1, [ip, #0x{MSTEP - MARM:X}]
+        add r0, r0, r1
+        sub r0, r0, #2
+        ldr ip, =0x{D2:X}
+        ldr r1, [ip, #4]
+        ands r1, r1, #3
+        moveq r1, #4
+        add r0, r1, r0, lsl #2
+        cmp r0, #0
+        movlt r0, #0
+        add r0, r7, r0, lsl #2
+        ldr r1, [r4, #8]
+        bx lr
+        .ltorg""")
+        # blinks and pulses of the pitch view (tired players' shadows, the banner, the glow of a chosen player): one step per
+        # pass in the original, one per update here
+        HOOKS["CNTA"] = (0xB38A20, 0xE2811001, "bl", f"""
+        ldr ip, =0x{DELTA:X}
+        ldr ip, [ip]
+        cmp ip, #0
+        addne r1, r1, #1
+        subeq r0, r0, #1
+        bx lr
+        .ltorg""")
+        HOOKS["CNTB"] = (0xB38A48, 0xE2800001, "bl", f"""
+        ldr ip, =0x{DELTA:X}
+        ldr ip, [ip]
+        cmp ip, #0
+        addne r0, r0, #1
+        bx lr
         .ltorg""")
     # Per-pass counters after the logic, in calls that also draw (so they run on S passes): the duel command
     # blink in 0xB7B0E8 ([0x0860AE28+8] += 1, an effect 0xAC2C14 every 16) is skipped on S (BLINK, on the nop at
@@ -845,8 +1092,66 @@ D2T_C = """
         add r0, r8, r2                  @ virtual count
         sub r3, r0, r4
         str r3, [ip, #0x14]
-        pop {r4, pc}
+        """ + ("b @@FADEW@@" if M30 else "pop {r4, pc}") + """
 """
+# Fades (black or white over a screen: the DS's master brightness, -16..16, kept at 0x2A60F8 / +4 for the bottom / top
+# screen and drawn as a rectangle of alpha level / 16) change every 1/30 s. The pictures in between go on with the same
+# step, in quarters: same start, end and length. The word keeps the level as the game writes it, with a fraction (1/16)
+# in its top 4 bits, which the drawing code (FADE_WORDS, code.bin) reads by rotating them in: a word written by the game
+# itself reads as before, so nothing depends on these caves being there. Tail of D2E: r0 = result, r4 = real VBlank count.
+FADEW = f"""
+        push {{r0, r5, r6, r7}}
+        ldr r5, =0x{FADE_AT:X}
+        ldr r6, =0x2A60F8
+        ldr r7, [ip, #0xC]              @ HALF
+        mov ip, #2
+    1:  ldr r0, [r6]
+        ldr r1, [r5, #0xC]
+        cmp r0, r1
+        beq 2f
+        ldr r1, [r5]                    @ the game wrote a level during the last pass
+        str r0, [r5]
+        sub r1, r0, r1
+        add r2, r1, #4
+        cmp r2, #8
+        movhi r1, #0                    @ a jump, not a fade
+        str r1, [r5, #4]
+        ldr r2, =0x{FADE_AT + 0x20:X}
+        ldr r2, [r2]
+        str r2, [r5, #8]
+    2:  ldr r0, [r5]
+        ldr r1, [r5, #8]
+        sub r2, r4, r1                  @ 1/120 s since then
+        cmp r2, #8
+        movhs r2, #0                    @ it stays there
+        cmp r2, #3
+        movhi r2, #3
+        and r2, r2, r7
+        ldr r1, [r5, #4]
+        mul r2, r1, r2
+        add r2, r2, r0, lsl #2
+        lsl r2, r2, #2                  @ level in 1/16
+        cmp r0, #0
+        rsblt r2, r2, #0
+        cmp r2, #16
+        movlt r2, #16                   @ not past the end, and the sign stays
+        cmp r2, #256
+        movgt r2, #256
+        cmp r0, #0
+        moveq r2, #0
+        rsblt r2, r2, #15
+        ror r2, r2, #4
+        str r2, [r6], #4
+        str r2, [r5, #0xC]
+        add r5, r5, #0x10
+        subs ip, ip, #1
+        bne 1b
+        str r4, [r5]
+        pop {{r0, r5, r6, r7}}
+        pop {{r4, pc}}
+        .ltorg"""
+if M30:
+    HOOKS["FADEW"] = (None, None, None, FADEW)
 if INTERP120:
     HOOKS["D2E"] = (None, None, None, D2T_C)
     HOOKS["D2C"] = (None, None, None, D2T_B)
@@ -1415,6 +1720,15 @@ if M30 and LIVE60:
         ldrb r0, [r4, #0xD]
         bx lr
         .ltorg""")
+        # Not only 4 and 11: a shot on its way (13), the goalkeeper (15), the fade before a 3D scene (5) and every other
+        # state of the match process had no mark and stayed at 30 pictures (seen on the Retroid: a whole shot prompt at 30).
+        LIVE_HOOKS["DUEL"] = (0xB7B428, 0xE5D4000C, "bl", f"""
+        ldr ip, =0x{FLAG:X}
+        mov r0, #2
+        str r0, [ip]
+        ldrb r0, [r4, #0xC]
+        bx lr
+        .ltorg""")
 if LIVE60:
     assert not MATCH60, "IE_MATCH60 and IE_LIVE60 both hook 0xB7BB24"
     HOOKS.update(LIVE_HOOKS)
@@ -1648,6 +1962,28 @@ WORDS = {
     0xB4D5C8: (0xE35B0000, 0xE1A00080),  # cmp fp, #0  -> lsl r0, r0, #1
     0xB4D5CC: (0xE320F000, 0xE35B0000),  # nop         -> cmp fp, #0
 }
+if M30:     # FADE_WORDS: the fade's rectangle in code.bin (both games) takes levels with a fraction, see FADEW
+    WORDS.update({
+        0x1597D8: (0xE1D000B4, 0xE0411005),  # level of a layer: (level, 4 bits of fraction), returned not 0 as before
+        0x1597DC: (0xE0411005, 0xE3510080),
+        0x1597E0: (0xE3510080, 0xE1D010B4),
+        0x1597E4: (0x12600000, 0x12611000),
+        0x1597E8: (0xE5840000, 0xE1A01E61),
+        0x1597EC: (0xE3A00001, 0xE5841000),
+        0x159BF0: (0xE1D000B4, 0xE0411005),
+        0x159BF4: (0xE0411005, 0xE3510080),
+        0x159BF8: (0xE3510080, 0xE1D010B4),
+        0x159BFC: (0x12600000, 0x12611000),
+        0x159C00: (0xE5840000, 0xE1A01E61),
+        0x159C04: (0xE3A00001, 0xE5841000),
+        0x1A0AA0: (0xE320F000, 0xEBFEE459),  # level of the screen, the same
+        0x1A0AA4: (0xEBFEE458, 0xE1A00E60),
+        0x1A0ABC: (0xE320F000, 0xEBFEE34C),
+        0x1A0AC0: (0xEBFEE34B, 0xE1A00E60),
+        0x1A0AE4: (0xE3500000, 0xE1B00E60),  # an override
+        0x1A0B50: (0xB2600000, 0xB260000F),  # -(16 I + n) with n counted from 15
+        0x1A0BF0: (0x3D800000, 0x3B800000),  # 1/16 -> 1/256
+    })
 if MENU60:
     # D-pad/button auto-repeat in the main loop (0xC17EC8, one halfword per button at 0x8645578): +1 per update,
     # repeat when > 16 then back to 14 (first repeat 17 updates after the press, then every 4). Made real-time:
@@ -2006,10 +2342,12 @@ if INTERP120:
             "    half:\n", "    zero:\n        .word 0\n    half:\n")
         HOOKS["TDT"] = (_a, _o, _how, _src)
     # the caves above take the blocks the 60 fps caves need when placed first: place these last (in dependency order)
-    for _k in ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "MLOG", "BLINK", "RIPD", "RIPF"]:
+    for _k in ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "FRAY", "FRAX", "FRBY", "FRBX", "WSPR", "WSPB", "HBB", "HMOD", "MARK",
+               "MLOG2", "MLOGL", "MLOGS", "MLOG", "BLINK", "RIPD", "RIPF",
+               "LSCR", "LTIP2", "LTIP", "LSTART", "RIPR", "CNTA", "CNTB"]:
         if _k in HOOKS:
             HOOKS[_k] = HOOKS.pop(_k)
-    for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "SIZE", "EYE", "ANIM2", "ANIM", "SLIDE", "EV120B", "EV120", "D2E", "D2N", "D2M", "D2C", "D2B", "D2"]:
+    for _k in ["FADEW", "ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "SIZE", "EYE", "ANIM2", "ANIM", "SLIDE", "EV120B", "EV120", "D2E", "D2N", "D2M", "D2C", "D2B", "D2"]:
         if _k in HOOKS:
             HOOKS[_k] = HOOKS.pop(_k)
 
@@ -2107,6 +2445,9 @@ def patches():
         p.update(LIVE_WORDS)
     if MATCH60:
         p.update(MATCH_WORDS)
+    if M30:                     # corners of the drawn lines: to a whole DS pixel (floor + 1) -> as they are (+ 1/2: same place on average)
+        p[0xB5C790] = (0xE1A00620, 0xE2800B02)
+        p[0xB5C794] = (0xE1A00600, 0xE12FFF1E)
     if FINE120:
         p[0xAD87FC] = (WORDS[0xAD87FC][0], hooks["WALK120"][2])
         p[0xAD8800] = (WORDS[0xAD8800][0], 0xE320F000)       # nop: the cave does the movgt

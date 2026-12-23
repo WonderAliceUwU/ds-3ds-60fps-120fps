@@ -43,12 +43,10 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
-- **120 Hz taken up again (2026-12-22)**: opt-in build (`IE_HZ120=1 IE_INTERP120=1`), tried by the player on
-  the Retroid once (field at 120, but running characters looked double; IE1 goal shot at 30). Both fixed since, one press of A no longer
-  counts twice in dialogs, and matches now
-  run **the original's own logic** (see "120 Hz, third round"). The player tried that build: running sideways and special moves were
-  blurry. **Cause found and fixed 2026-12-23** (scene matrices at 60 under a camera at 120, "120 Hz, fourth round"); the fixed build is
-  not on the Retroid yet. The default 60 fps build changed by 6 words (IE1 goal shot) and was never affected by this.
+- **120 Hz, opt-in build (2026-12-22/23)** (`IE_HZ120=1 IE_INTERP120=1`, mod `mod120`). The player has the fourth-round build on the Retroid:
+  better, but in matches the drawn lines, a whole shot prompt and the fades still ran at 30. **Fixed in the fifth round (2026-12-23)**, see "120 Hz,
+  fifth round"; that build is not on the Retroid yet. Match logic is the original's, update by update. The default 60 fps build has the
+  same words as before.
 - **Where it stands (2026-12-16)**: IE1 and IE2 at a real 60 fps at the original speed (field, story scenes,
   matches, duels, special moves, menus, title screens, game selector), with the Spanish v3.2 translation layered
   as a mod; pre-match/pre-duel dialogs still at 30; IE3 not started. Session log below, newest last.
@@ -1110,6 +1108,55 @@ User data on the Retroid:
       included (all of it is font-drawn).
   - Not covered (other renderers, TEXTW does not touch them): letter-spaced names in the pause/status menus ("Ma rk",
     "1 3 1 8 8 P") and the DUELO banner's player tags; the translation's -1 mode gaps. A session of its own.
+
+## 120 Hz, fifth round (2026-12-23, matches on the Retroid: lines, prompts at 30, drops around duels)
+The player: "the ball carrier sometimes stops too long, the lines run at 60 or so, something else is missing, and the frame rate drops between play
+and special moves". Two recordings of the Retroid (build of the fourth round) showed the line and its arrow moving every fourth picture in whole
+pixels, and one of three duels at 30 pictures from start to end.
+
+**Causes and fixes** (120 build only)
+| What | Cause | Fix |
+|---|---|---|
+| Line drawn from a player, arrow | placed 30 times a second, and its end where the last stored point is (points only every 8 px) | LSCR, LSTART, LTIP: scroll and player of the picture; the end follows the stylus (picture only, the stored points are the game's) |
+| Players, shadows, ball, cursors, names, plates | the two sprite routines cut the place to whole DS pixels, twice | FRAY/FRAX, FRBY/FRBX: a place with a fraction is drawn as it is. HMID marks interpolated values with their lowest bit |
+| Sprites lying on the pitch (dust, IE2's big plate) | world place minus the camera's whole pixels | WSPR, WSPB: the scroll of the picture (WCAM) |
+| Shot prompt at 30 | match process state 13 (a shot in the way) had no mark, only 4 (play) and 11 (duel between players) did; 15 (goalkeeper) and 5 (the fade before a 3D scene) neither | DUEL / MSTATE mark every state of the match process (IE1 0xB7B428, IE2 0xAA6280) |
+| Fades in 8 steps | the level (0..16) changes every 1/30 s | FADEW + FADE_WORDS: the pictures in between go on in quarters of a step; same start and length |
+| IE2 fades around duels 4 times too fast | TFADE stepped on draw-only passes too (AFADE, its copy for the field, did not) | same rule as AFADE |
+
+**Measured** (bench), original -> fourth round -> now:
+- Line: its start against the player changes by more than 0.6 px on 127 of 433 pictures -> 1 of 474. End of the line while drawing: still on 84 % of
+  the pictures -> 13 % (IE1), 75 % -> 52 % (IE2: the stylus itself is read 60 times a second).
+- Players: move on 41 % of the pictures in steps of 1-2 px -> 94-96 % in steps of about 0.3 px. Dust: still 75 % of the time the pitch moves -> 0-18 %.
+  IE2 plate: moves on 26 % of the pictures -> 96 %. Camera of the pitch: 415 moving pictures, none still in between.
+- Shot prompt (IE1): 30 pictures/s -> 30 -> 120. Fade before the scene (0.35 s): 31 -> 31 -> 117, 0.33 s. First fade after the scene: 30 -> 98 -> 120.
+- Fades: 8 levels -> 8 -> 32, first to last level 14/60 s before a scene in the original and now. IE2 fades into a duel: out 9 and in 10 VBlanks in
+  the original, 2 and 3 in the fourth round's code, 7.5 and 10 now.
+- **What stays at 30, and why**: the first 0.7 s (IE1) or 1.3 s (IE2) of a 3D scene and about 0.2 s after it. That is loading behind a black screen: the loader takes one step per
+  pass, in the original too, and the fade is full for all of it (42/60 s in the original, 41.5 now). No black gap is longer than the original's; the
+  black before a duel screen is shorter (IE1 18 -> 8 VBlanks, IE2 23 -> 14: the new screen is set up one step per pass). A counter that averages over a second shows these as 40-60.
+- The numbers inside a match that stay at the original's pace on purpose: sprite frames, bounce of the markers, colour pulses, clock, gauges.
+  They do not move against anything.
+- **The ball carrier**: not a fault of the build. Same touches, same 1500 VBlanks: line made at 62.0 / 61.5, first move 82 / 81.5, end of the lines 539 / 539,
+  1195 / 1194.5, 1311 / 1310.5; stands still 20, 17, 16, 16 and 31 VBlanks in the original and 20, 17, 16, 16 and 31.5 in the build. The original stops the
+  carrier for 16-31/60 s when lines follow each other or a rival comes near.
+- **Logic** (`exact30.py`, now also with drawn lines and carrying the ball, which earlier rounds hardly covered): IE1 play 151 updates, duel 26, a whole shot from play
+  to the 3D scene 46, lines 44 (then the clock is one update apart in a 3D scene); IE2 play 201, lines 46: equal. One start state parts
+  after 4 updates: the mod is put in half way through an animation step (player +0xCC is 0x10 off from the first picture and stays so).
+- Cold boots of the built mod: every word present in IE1 and IE2 (17 435). A in dialogs: one press opens one box (IE1 1.5 and 82, IE2 1.5 and 81.5;
+  the IE1 dialog state needs `--old3ds`).
+- Special moves as in the fourth round (`relmove.py`, same counts as the installed build on the same state).
+
+**Not verified**: anything on the Retroid; players and lines as pictures (the bench's renderer does not draw them, judged from what is sent to the GPU);
+state 15 (goalkeeper prompt) and state 13 in IE2 (same hook, no saved state). On one recording the pitch moved every second picture for about 10
+pictures; the bench does not reproduce it (perhaps missed passes).
+
+**Tools**: `carry.py` (plays the original with lines, or `--shoot`, and saves the touches), `linelog.py` / `linecheck.py` (a line against its player),
+`quadlog.py` (every sprite of both screens: how often it moves, longest step), `transitions.py` (pictures a second, refresh, black, per process state).
+
+**Lessons**: put the mod's first passes right before timing anything (`transitions.py` without it: a duel 28/60 s early that was not). A cave for a
+code.bin hook must not land in a game's CRO: the other game jumps into garbage. One picture counter is not enough: list the process states that
+occur in play and check that each one is covered.
 
 ## 120 Hz, fourth round (2026-12-23, blurry sideways running and special moves on the Retroid)
 **Cause: CALC, a saving of ours.** To make draw-only (S) passes cheaper the build skipped the call at IE1 0xC18438 / IE2 0xBF3628 on them. That
