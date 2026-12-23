@@ -11,7 +11,7 @@
   "summary": "Shows 120 fps in WideMelon 120, in the field and in captures. The game already runs at 60: its own 60 steps a second do not change, so captures are neither easier nor harder, and an extra picture is drawn between every two, with scroll, characters, Pokemon, shadows and the end of the capture line halfway. In other emulators the game stays at its original 60.",
   "known_issues": [
     "Not tried on a device yet.",
-    "Buttons and stylus are still read as in the original, so that captures count the same.",
+    "Buttons and stylus are still read 60 times a second, so that captures count the same, but later in each step: they show about 25 ms sooner than in the original.",
     "Walking straight up, down, left or right shows about 75 to 120 different pictures a second, because the scenery moves in whole pixels.",
     "The upper screen, menus, text, the title, sprite animations, particles, the pieces of a broken line and the yellow ring of a finished loop stay at 60.",
     "Set the ARM9 clock to x2 or more: at x1 busy places can miss pictures in between.",

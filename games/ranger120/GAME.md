@@ -4,8 +4,10 @@ Game ID `ARGE 05EE47DF`. Target: WideMelon 120, whose display refreshes at 120 H
 0x04FFFA80). `codes.txt` is **generated** by `notes/build_codes.py` from `caves/*.s`: never edit it by hand.
 
 ## Current status
-- 2026-12-23: 792 codes. The field and captures show up to 120 different pictures a second. Measured on the Mac in WideMelon 120's
+- 2026-12-23: 911 codes. The field and captures show up to 120 different pictures a second. Measured on the Mac in WideMelon 120's
   core only: **not tried on a device**.
+- Buttons and stylus answer sooner: 15.9 ms on average from the press to the first picture that shows it, against 41.0 in
+  the original.
 - The game itself is untouched: 60 steps a second. The same buttons and strokes give the same positions and captures.
 - Still at 60: title, the upper screen (map, styler), menus, text, sprite animation frames, particles, the pieces of a
   broken line, the yellow ring of a finished loop.
@@ -18,18 +20,40 @@ the logic stays at 60 and one more picture is drawn, half way between the last s
 
 | | VBlank S | S+1 | S+2 |
 |---|---|---|---|
-| work | logic, draw half way | draw the real state | next step |
+| work | wait for line 2, read the input, logic, draw half way | draw the real state | next step |
 | screen | | half way | the real state |
+
+### Time from a press to the picture
+To the start of the first picture that shows it, 8 phases of the press, the same at x1, x2 and x4
+(`notes/compare.py STATE delay RIGHT`, or `delay 60,60` for the stylus):
+
+| | Mean | Worst |
+|---|---|---|
+| Original | 41.0 ms | 48.3 ms |
+| 120, step right after the VBlank (first version) | 24.3 ms | 31.6 ms |
+| **120, step waits for a newer input (now)** | **15.9 ms** | **23.3 ms** |
+
+Measured with a walking key in two places, a tap in the field and the start of a capture line. It counts the emulator's
+pictures; what the console's screen and touch panel add is not in it.
+- Logic and half-way drawing take 40-120 of the 263 lines up to the next VBlank (up to 150 at x1). So the step can start one
+  picture's worth of input later and still be shown at the same VBlank.
+- **Part of the logic at 120?** Not with identical results. Each step reads one stylus average, adds one point to the line and
+  moves timers, animations and random numbers on by one: at 120 all of these would double. And there is no more than one
+  picture (8.3 ms) left to win. Reading late wins that much with the logic untouched.
 
 ## How it works
 - `caves/frame.s`, STEP replaces the call to the logic and installs the other hooks. After a step that took too long it
   waits for the 60 Hz grid, so loads do not shift the game.
+- LATER, in STEP: halts until the first stylus sample of the next picture (line 2), and only then the game reads its input. If
+  the last steps took over 150 lines, 60 steps go without waiting. This changes only with the stylus up for 4 steps, because
+  the step in which it changes is one picture longer or shorter: inside a stroke, the line would get a different point.
 - FRAME replaces the call to the drawing. Only in ModeField, with no scene change pending: asks for 120 Hz, draws half way,
   swaps, waits, draws the real state. If the half-way picture took too long, it takes the place of the real one.
 - **Stylus**: the game samples it every VBlank and averages the last samples. At 120 Hz there are twice as many, so every
-  second one is used (VBL and PEN hooks): the averages are the original's.
+  second one is used (VBL and PEN hooks): the averages are the original's, three samples of this step and one before.
 - `caves/interp.s`: camera, sprites (OBJ) and shadows (BILL) are drawn with the average of the last two steps; the game's
   values go back at once. More than 48 px (camera: 32) in a step is a jump and is not mixed.
+  Nor is a scale that was over 4 times as big: the band that opens a capture flashed wide for one picture.
 - Average of two whole pixels: the lower whole pixel, for camera and sprites alike. Otherwise the player shakes by 1 px.
 - LINE: the last point of the line being drawn is half way to the one before. Loops are counted from other data.
 - BGANIM and ADVANCE run once a step: animated tiles, and sprites whose animation moves on when they are drawn. What
@@ -55,15 +79,16 @@ has the same pixels on both screens.
 | What | Result |
 |---|---|
 | First capture won, 3 ways of circling, 1000 steps each | equal |
-| Two wild Pokemon captured, up to the field again (x2; also 1000 steps at x1 and x4) | equal, but one picture of the upper screen while it fades to black |
+| Two wild Pokemon captured, up to the field again (x1, x2) | equal, but 1-5 pictures of the upper screen while it fades |
 | The same two escaped after 2750 steps of broken lines (x2, x4) | equal |
 | Capture scribbles, runs of 500-1200 steps | equal |
-| Random walking, buttons, taps and scribbles, 3 runs of 9000 steps, x2 | 0, 8 and 111 pictures differ (below) |
-| Memory of the game's objects at the end of the captures | 0-14 words differ. The ones looked at belong to drawing |
+| Random walking, buttons, taps and scribbles, 3 runs of 9000 steps, x2 | 0, 12 and 119 pictures differ (below) |
+| Memory of the game's objects at the end of the captures | 0-8 words differ. The ones looked at belong to drawing |
 | Stylus averages, 600 steps, x1, x2, x4 | equal |
-| Recompiler (as on a device): field, first capture, wild capture, 800-1500 steps | equal |
+| Recompiler (as on a device): field, first capture, wild capture, 800-1500 steps | equal but for a menu that opens and a load (3 and 13 pictures) |
+| Things that change for one picture and come back (flicker), 5 runs | none that the original does not have |
 | Codes on, 60 Hz only: field and capture, 900 steps each | equal, one picture differs |
-| Sound | same loudness over time (correlation 0.995-0.999), no drift |
+| Sound | same loudness over time (correlation 0.994-0.999), no drift |
 | Saving, then power-on and Continue with the codes on | works. The file is scrambled with a seed, so it cannot be compared |
 | Power-on to the title; soft reset in the field | as the original; goes back to 60 Hz |
 | Memory of the caves filled with a pattern, original game: power-on, field, capture | nothing writes there |
@@ -72,7 +97,7 @@ has the same pixels on both screens.
 Pictures that differ:
 - Entering or leaving tall grass, the character's shadow goes one step earlier. In the original the shadow is left alone for one
   picture, because the sprite's drawing decides it and the shadow is drawn first.
-- For 2 pictures when a menu opens: the first 16 lines of the upper screen.
+- For 3 pictures when a menu opens: the first 24 lines of the upper screen. For one, the box that says a capture is complete.
 - One reading of the stylus in the 9000 steps of the forest: 0x78 against 0x7A, so the player ends 8/512 px away and a few
   pictures round differently from there on. It is a race of the original game, a sample that lands while it reads: the
   original itself gives 0x78 at x1 and x2 and 0x7A at x4. The patch always gives what the usual rule gives.

@@ -89,11 +89,20 @@ HALFPOS:
 1:  movs  r8, #1
     pop   {r8, pc}
 
-@ r2 = now, r3 = before: r2 = half way, unless the sign changes (mirrored).
+@ r2 = now, r3 = before: r2 = half way, unless the sign changes (mirrored) or it was over 4 times as big: things
+@ that open, such as the band at the start of a capture, have their whole size the step before they show.
 HALFSCALE:
     eors  r12, r2, r3
-    addpl r2, r2, r3
-    movpl r2, r2, asr #1
+    bxmi  lr
+    cmp   r2, #0
+    bmi   1f
+    cmp   r3, r2, lsl #2
+    bxgt  lr
+    b     2f
+1:  cmp   r3, r2, lsl #2
+    bxlt  lr
+2:  add   r2, r2, r3
+    mov   r2, r2, asr #1
     bx    lr
 
 @ OBJ: hook at 0x01FF838C (ITCM), draws a sprite: characters, Pokemon, effects, the stylus. r0 = the object.

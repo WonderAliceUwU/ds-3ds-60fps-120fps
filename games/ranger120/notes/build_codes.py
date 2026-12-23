@@ -21,14 +21,15 @@ STUB, BASE, DATA, END = 0x020E457C, 0x023F9200, 0x023FA000, 0x023FEF00
 GUARD = (0x02001248, 0x4838_5822)
 RECMAX = 256
 HDR = ["MAGIC", "PASS", "HZ", "VB", "SV", "PENLAST", "PENVB", "NOLD", "NNEW", "CUR", "FLIP", "NOMIX", "HALFDONE", "CAMOK", "CAMSET",
-       "LINEOK", "LINEX", "LINEY", "GLOWAT", "GLOWNEW", "NSKIP", ("LINESAVE", 5), ("PEN2", 8), ("CAMOLD", 6), ("CAMSAVE", 12), "HDREND"]
+       "LINEOK", "LINEX", "LINEY", "GLOWAT", "GLOWNEW", "NSKIP", ("LINESAVE", 5), ("PEN2", 8), ("PEN3", 8), "LATE", "HOLD", "VSTART", "PENON", "PENUP",
+       ("CAMOLD", 6), ("CAMSAVE", 12), "HDREND"]
 SYM = {"DATA": DATA, "RECMAX": RECMAX, "CUT": 0x6000, "CAMCUT": 0x4000}
 _o = 0
 for h in HDR:
     n, k = h if isinstance(h, tuple) else (h, 1)
     SYM[n] = _o
     _o += 4 * k
-SYM["LISTA"] = DATA + 0x100
+SYM["LISTA"] = DATA + 0x140
 SYM["LISTB"] = SYM["LISTA"] + RECMAX * 36
 SYM["SKIPS"] = SYM["LISTB"] + RECMAX * 36
 SYM["SKIPMAX"] = 32
@@ -62,7 +63,7 @@ def build():
     c = dict(zip(names, (v for _, v in words[-len(names):])))
     c.update(STUB0=STUB, STUB1=STUB + 8)
     end = SYM["SKIPS"] + SYM["SKIPMAX"] * 20
-    if c["CODEEND"] > DATA or end > END or SYM["HDREND"] > 0x100:
+    if c["CODEEND"] > DATA or end > END or SYM["HDREND"] > 0x140:
         raise SystemExit(f"does not fit: code to {c['CODEEND']:08X}, data to {end:08X}")
     marks = [c[f"MARK_{n[:-2]}"] for n, _ in FILES] + [c["CODEEND"]]
     out = ["# Action Replay codes for this game: \"ADDRESS VALUE\" in hex, one per line.",

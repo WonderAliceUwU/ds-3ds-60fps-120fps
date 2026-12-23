@@ -7,6 +7,10 @@ INPUT  keys held ("LEFT+UP", "" for none), "rnd" (random walking, buttons and ta
        captures), "mix" (both in turns), or a .pkl list with one touch (x, y) or None a step
 CLOCK  ARM9 clock, 1, 2 or 4 (default 2)
 
+    python games/ranger120/notes/compare.py STATE delay KEY_OR_X,Y [WARMUP_STEPS] [CLOCK]
+
+ms from a press to the start of the first picture that shows it, for 8 phases of the press.
+
 Both get the same input at the same step. It prints the steps whose real picture differs, the steps that took more than
 one picture in the original (loads) and the words of the game's heap that differ at the end.
 
@@ -37,7 +41,7 @@ ROM = os.path.join(ROOT, "roms/Pokemon Ranger.nds")
 CODES = os.path.join(ROOT, "games/ranger120/codes.txt")
 LIB = os.environ.get("HOSTLIB", "libnh.dylib")
 KEYS = dict(A=1, B=2, SELECT=4, START=8, RIGHT=16, LEFT=32, UP=64, DOWN=128, R=256, L=512, X=1024, Y=2048)
-HZ = build_codes.DATA + build_codes.SYM["HZ"]
+HZ, LATE = (build_codes.DATA + build_codes.SYM[n] for n in ("HZ", "LATE"))
 STEP = 0x020014C0
 GAME = {0x02001238: 0xF942F000, 0x02001240: 0xF0001C20, 0x02001244: 0x4838F927, 0x020218AC: 0xE92D4FF0,
         0x02055D08: 0xE92D4FF0, 0x020B1118: 0xE92D4000, 0x020CD4FC: 0xE59F0004, 0x01FF838C: 0xE92D4FF0,
@@ -93,20 +97,23 @@ def clean(e):
 class Run:
     def __init__(self, patch, clock, state, lib):
         self.e = Emu(0 if patch else 1, clock, state, CODES if patch else None, lib)
-        self.patch, self.half = patch, None
+        self.patch, self.last, self.late = patch, None, False
         clean(self.e)
         self.e.L.nh_exec(STEP)
 
     def step(self, keys, touch):
-        """Runs until the next step of the logic. real = its last whole picture, half = the one in between."""
-        cur, ev = self.half if self.half is not None else self.e.picture(), C.create_string_buffer(1 << 16)
+        """Runs until the next step of the logic. real = the last whole picture, half = the one next to it (before it
+        if the step waited: late). The real picture of a step that waited is the one of a step later."""
+        cur, ev = self.last if self.last is not None else self.e.picture(), C.create_string_buffer(1 << 16)
         for n in range(1, 400):
             prev = cur
             self.e.frame(keys, touch)
             cur = self.e.picture()
             if self.e.L.nh_events(ev, 500):
                 break
-        self.real, self.half = prev if self.patch and self.e.r32(HZ) == 1 else cur, cur
+        at120 = self.patch and self.e.r32(HZ) == 1
+        self.late, self.last = at120 and self.e.r32(LATE) == 1, cur
+        self.real, self.half = (cur, prev) if self.late else (prev if at120 else cur, cur)
         return n
 
 
@@ -142,14 +149,38 @@ def inputs(kind, n, seed):
     return o[:n]
 
 
+def delay(state, what, warm=90, clock=2):
+    keys, touch = (KEYS[what], None) if what in KEYS else (0, tuple(int(v) for v in what.split(",")))
+    second = 59.8260982880808
+    for patch in (False, True):
+        out = []
+        for phase in [None] + [.1 + i / 8 / second for i in range(8)]:
+            r = Run(patch, clock, state, LIB)
+            for _ in range(warm):
+                r.step(0, None)
+            t, pics = 0., []
+            while t < .25:
+                on = phase is not None and t >= phase - 1e-9
+                n = r.e.frame(keys if on else 0, touch if on else None)
+                pics.append((t, r.e.picture()[1]))
+                t += 1 / second / (n or 1)
+            if phase is None:
+                base = pics
+            else:
+                out.append(next(round((t - phase) * 1000, 1) for (t, p), (_, q) in zip(pics, base) if (p != q).any()))
+        print("patch   " if patch else "original", out, f"mean {np.mean(out):.1f} ms, worst {max(out)} ms")
+
+
 def main():
     if len(sys.argv) < 4:
         raise SystemExit(__doc__)
+    if sys.argv[2] == "delay":
+        return delay(sys.argv[1], sys.argv[3], *(int(v) for v in sys.argv[4:6]))
     state, kind, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
     clock, seed = (int(v) for v in (sys.argv[4:6] + ["2", "0"][len(sys.argv[4:6]):]))
     with tempfile.TemporaryDirectory() as d:
         a, b = Run(False, clock, state, LIB), Run(True, clock, state, shutil.copy(LIB, os.path.join(d, "second.dylib")))
-        bad, loads, at120, new = [], [], 0, 0
+        bad, loads, at120, new, waited, was, was_late = [], [], 0, 0, 0, None, False
         for i, (k, t) in enumerate(inputs(kind, n, seed)):
             na = a.step(k, t)
             b.step(k, t)
@@ -157,12 +188,14 @@ def main():
                 continue
             if na > 1:
                 loads.append(i)
-            if (a.real != b.real).any():
+            if was is not None and (a.real != was).any() or not (b.late or was_late) and (a.real != b.real).any():
                 bad.append(i)
+            was, was_late = b.real if b.late else None, b.late
+            waited += b.late
             at120 += b.e.r32(HZ)
             new += (b.half != b.real).any()
         heap = [e.ram[0x1DC100:0x3C0000].view("<u4") for e in (a.e, b.e)]
-        print(f"{n} steps, {at120} at 120 Hz, {new} with a new picture in between; real pictures different: {len(bad)} "
+        print(f"{n} steps, {at120} at 120 Hz, {waited} waited for a newer input, {new} with a new picture in between; real pictures different: {len(bad)} "
               f"{bad[:10]}; loads at {loads[:10]}; heap words different: {(heap[0] != heap[1]).sum()}")
 
 
