@@ -24,7 +24,7 @@ the level in 16:9: Action Replay codes for DS games, and Gateway codes or Azahar
 **60 or 120?** The 60 fps codes work in any melonDS. A DS screen refreshes 60 times a second, so the 120 fps ones
 need WideMelon 120, whose emulated screen can refresh at 120 Hz, and a 120 Hz display.
 
-**Widescreen** shows more at the sides, with nothing stretched. 3D games need no code: WideMelon 120 widens them by itself, and
+**Widescreen** shows more at the sides, with nothing stretched. 3D games need no code: WideMelon widens them by itself, and
 the table says which ones were checked. 2D games need one, and **Sonic Rush** is the first: its acts show more of the level,
 with or without the 120 fps codes. On 3DS, Azahar RF 120 does it without a cheat in the games it recognises, such as Monster
 Hunter 3 Ultimate.
