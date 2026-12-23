@@ -45,8 +45,8 @@ User data on the Retroid:
 ## Current status
 - **120 Hz, opt-in build (2026-12-22/23)** (`IE_HZ120=1 IE_INTERP120=1`, mod `mod120`). The player played the fifth-round build: matches
   much better; left were a line that throbs in the first pass, the way into a duel at 30, menus at 60, drops around fades. **Fixed in the
-  sixth round (2026-12-23)** except the drops, which are the game's own loading; see "120 Hz, sixth round". Built, NOT on the
-  Retroid yet (needs the player's yes). The default 60 fps build has the same words as before.
+  sixth round (2026-12-23)** except the drops, which are the game's own loading; see "120 Hz, sixth round". On the Retroid
+  since 2026-12-23 (checksums match), not played yet. The default 60 fps build has the same words as before.
 - **Where it stands (2026-12-16)**: IE1 and IE2 at a real 60 fps at the original speed (field, story scenes,
   matches, duels, special moves, menus, title screens, game selector), with the Spanish v3.2 translation layered
   as a mod; pre-match/pre-duel dialogs still at 30; IE3 not started. Session log below, newest last.
