@@ -160,7 +160,22 @@ polygons within a few (1640 at most, the limit is 2048). What is missing from on
 | ARM9 at x1 in menus | loads take longer in the original as well: as many steps (options 998 and 996) |
 | Fly-over, award scene | same state in every step; only leftovers of the spare camera differ |
 
+### With the OpenGL renderer (the one the player uses)
+Everything above was drawn by the software renderer. The core's OpenGL renderer was then run on the Mac (desktop OpenGL 4.1
+instead of ES 3.2: same shaders, another driver), original against 120, both in OpenGL:
+
+| What | Result |
+|---|---|
+| Character screen, title, options, records, emblem menus, credits | every picture of the original is there, on both screens |
+| Figure-8, a drive with drifts in the desert, pause, mission | the same but one picture of the upper screen in each |
+| Battle; race end and results; fly-over; award | 37; 757; 8; 169 pictures of the upper screen not found (software: 33; 761; 8; 169), so not due to the renderer |
+| Different pictures a second | as in software: 118-120 in races |
+| Desert drive at 2x size, pixels round the kart unlike both neighbours | 0.28-0.50% in one kind of picture, 0.33-0.54% in the other: neither stands out |
+| Smoke in a drift, 4x size, by eye | stays at the wheels in every picture |
+| Fly-over and award | sharp pictures and copies at the DS's size take turns, as in the original, twice as fast |
+
 ## Not checked
+- OpenGL on the device's own driver, and how long its pictures take there (a Mac's speed says nothing about it).
 - On a real device: the fix for sparks and smoke, menus, map, signs, results, fly-over, award and credits.
 - The award was reached by poking memory, not by winning a cup; the trophy page after it was not seen.
 - The time trial's results menu was not seen to slide; course previews of VS and battle were only run, not measured one by one.
