@@ -19,7 +19,7 @@ from asm import assemble  # noqa: E402
 CAVES = os.path.join(ROOT, "games", "usm", "caves")
 ROM = os.path.join(ROOT, "roms", "Ultimate Spiderman.nds")
 FILES = ["data.s", "frame.s", "blend.s", "pose.s", "sprites.s"]
-BASE, END = 0x020A1B00, 0x020A3000      # start-up code that never runs again; the data after it is not in the codes
+BASE, END = 0x023E9000, 0x023F0000      # memory of the ARM7's heap, never used; see caves/data.s
 # main() writes this pointer (to one of its locals, always the same) after the start-up code has run
 GUARD = (0x021475C8, 0x023C2EEC)
 SITES = [   # (address, cave, original instruction, note)
@@ -29,6 +29,11 @@ SITES = [   # (address, cave, original instruction, note)
     (0x020833E4, "start_send", "stmdb sp!, {lr}", "3D lists: not sent again when they are on the screen"),
     (0x0207D890, "step_swap", "ldr r0, [pc, #8]", "end of the step: the halfway picture"),
     (0x02085B34, "pose_note", "bl 0x01FFE38C", "bones of the last step"),
+    (0x0205CA8C, "sync", "stmdb sp!, {lr}", "waits for the VBlank outside the step's own: two at 120 Hz"),
+    (0x02024404, "note_sprite", "push {r4-r7, lr}", "sprites: who draws them"),
+    (0x0201366C, "note_text", "push {r4-r7, lr}", "text"),
+    (0x02013754, "note_string", "push {r4-r7, lr}", "text"),
+    (0x02013838, "note_letter", "push {r4-r6, lr}", "text"),
     (0x0208DE30, "div_ready", "bx lr", "divider restored: wait for its result (ARM9 at x3, x4)"),
 ]
 PER_PART = 30       # words of a group; with its condition it fills one delivered part (18 lines)

@@ -2,7 +2,7 @@
 
     HOST=<host binary> .venv/bin/python games/usm120/notes/same_state.py [scene | level:seed ...]
 
-A scene is one of host_scenes.py, "football:1" is a level with random buttons. A test-only code stops the game between
+A scene is one of host_scenes.py, or of MENUS below, "football:1" is a level with random buttons. A test-only code stops the game between
 two steps, before the buttons of the next one are read, and then the memory is copied. (A copy at a fixed time falls in
 the middle of a step, at another point in each version, and shows hundreds of false differences.)
 Reference: the original at ARM9 x2. At x1 the original itself is late now and then and leaves the others.
@@ -22,7 +22,13 @@ from asm import assemble  # noqa: E402
 
 STEPS = [int(x) for x in os.environ.get("STEPS", "60,120,180,240,300,360").split(",")]
 VERSIONS = [("original x4", None, "4"), ("120 x4", h.CODES, "4"), ("120 x2", h.CODES, "2"), ("120 x1", h.CODES, "1")]
-STOP = 0x020A2F80       # free, after the caves
+MENUS = {   # name: (state, "step:key mask:steps, ..."). The game's own count of steps stands still in menus: the test counts
+    "levels menu": ("slots", "30:1:12,170:10:9,260:20:9,350:20:9,440:40:9"),
+    "main menu": ("slots", "30:2:12,150:80:9,190:80:9,230:40:9,270:1:12,400:80:9,440:1:12"),
+    "pause": ("suburb", "60:8:9,150:80:9,190:80:9,230:40:9,270:40:9,310:1:9"),
+}
+COUNT = 0x023E3000
+STOP = 0x023E2000       # free: memory left to the ARM7, after the tables of the caves
 
 
 def buttons(seed, n):
@@ -40,14 +46,17 @@ def buttons(seed, n):
 
 
 def heap(st, keys, first, n, codes, arm9):
+    menu = first is None
     tag = f"same{os.getpid()}{st}{n}{bool(codes)}{arm9}"
-    stop = assemble(STOP, f"ldr r1,=0x{h.STEPS};ldr r1,[r1];ldr r2,={first + n};cmp r1,r2;ldrlo r12,=0x02026DA8;bxlo r12;"
+    count = f"ldr r2,=0x{COUNT:X};ldr r1,[r2];add r1,r1,#1;str r1,[r2]" if menu else f"ldr r1,=0x{h.STEPS};ldr r1,[r1]"
+    stop = assemble(STOP, f"{count};ldr r2,={n + (first or 0)};cmp r1,r2;ldrlo r12,=0x02026DA8;bxlo r12;"
                           "mrs r1,cpsr;orr r1,r1,#0x80;msr cpsr_c,r1;1: b 1b;.ltorg")
     stop += assemble(0x02000D2C, f"bl 0x{STOP:X}")
     path = os.path.join(h.OUT, tag + ".txt")
     with open(path, "w") as f:
         f.write((open(codes).read() if codes else "") + "\n" + "\n".join(f"{a:08X} {v:08X}" for a, v in stop) + "\n")
-    t = n / 60 + .6
+    t = n / 60 + (3 if menu else .6)        # menus: and the time that pages take to load
+    os.environ["GA"] = f"{COUNT:X}" if menu else h.STEPS
     h.host(tag, t + .1, "--state-in", h.state(st), "--gkeys", keys, "--dump", str(t), codes=path, arm9=arm9,
            refresh="0" if codes else "1")
     dump, = glob.glob(os.path.join(h.OUT, tag + "_*.ram"))
@@ -59,13 +68,15 @@ def heap(st, keys, first, n, codes, arm9):
 
 def main():
     for name in sys.argv[1:] or list(h.SCENES):
-        if ":" in name:
+        if name in MENUS:
+            st, keys = MENUS[name]
+        elif ":" in name:
             st, seed = name.split(":")
             keys = buttons(int(seed), 500)
         else:
             st, _, keys = h.SCENES[name][:3]
         t = h.host("same", .05, "--state-in", h.state(st), "--watch", h.STEPS)
-        first = int(next(ln for ln in t.splitlines() if ln.startswith("W ")).split()[3])
+        first = None if name in MENUS else int(next(ln for ln in t.splitlines() if ln.startswith("W ")).split()[3])
         jobs = [(st, keys, first, n, c, a) for _, c, a in [("", None, "2")] + VERSIONS for n in STEPS]
         with ThreadPoolExecutor(int(os.environ.get("JOBS", "3"))) as pool:
             r = list(pool.map(lambda j: heap(*j), jobs))

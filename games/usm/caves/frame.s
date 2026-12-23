@@ -24,6 +24,7 @@ frame:
     str   r0, [r4, #POSE_N - DATA]
     ldr   r0, =POOL
     str   r0, [r4, #POSE_P - DATA]
+    bl    spr_turn
     ldr   r5, =VCOUNTER
     ldr   r6, =SYNC_FLAGS
     ldr   r0, [r4, #MODE - DATA]
@@ -64,24 +65,16 @@ frame:
     blx   r12
     cmp   r0, #0
     bne   back_to_60
-    ldr   r0, =RENDER
-    ldr   r8, [r0]
-    ldr   r0, [r8]
-    ldr   r0, [r0, #4]          @ list 1: the camera. Empty: menus, comics, loading
-    ldr   r0, [r0, #0xC]
-    cmp   r0, #0
-    beq   back_to_60
-    ldr   r0, [r4, #MODE - DATA]
-    cmp   r0, #2
-    beq   1f
-    mov   r0, #2                @ 60 -> 120 Hz from the next refresh
+    mov   r0, #2                @ asked in every step: a save state does not keep it
     str   r0, [r7]
+    ldr   r1, [r4, #MODE - DATA]
+    cmp   r1, #2
+    beq   1f
     str   r0, [r4, #MODE - DATA]
     ldr   r0, [r5]
     str   r0, [r4, #DUE - DATA]
     b     forget
-1:  str   r0, [r7]
-    ldr   r0, [r4, #SENT - DATA]
+1:  ldr   r0, [r4, #SENT - DATA]
     cmp   r0, #0
     bne   2f                    @ this step is whole on the screen already
     ldr   r0, [r5]
@@ -89,8 +82,7 @@ frame:
     subs  r0, r0, r1
     bpl   5f                    @ the step took its two VBlanks: no time for another picture
 
-    mov   r0, #1
-    bl    sprites               @ halfway sprites
+    bl    spr_show              @ halfway sprites
     ldr   r0, [r4, #OLD_WAY - DATA]
     cmp   r0, #0
     beq   3f
@@ -102,28 +94,29 @@ frame:
     b     4f
 3:  bl    send_lists
 4:  bl    swap
-    ldr   r12, =VBLANK_SYNC
-    blx   r12
-    mov   r0, #0
-    bl    sprites
+    bl    spr_build
+    bl    sync_once
+    bl    spr_show
     bl    late_buttons
     pop   {r4-r8, lr}
     bx    lr
 
-5:  ldr   r0, [r4, #OLD_WAY - DATA]
+5:  bl    spr_build
+    bl    spr_show
+    ldr   r0, [r4, #OLD_WAY - DATA]
     cmp   r0, #0
     bne   forget                @ this step has not been noted
     b     keep
 
-2:  ldr   r0, [r5]
+2:  bl    spr_build
+    bl    spr_show
+6:  ldr   r0, [r5]
     ldr   r1, [r4, #DUE - DATA]
     subs  r0, r0, r1
     bpl   keep
-    ldr   r12, =VBLANK_SYNC
-    blx   r12
-    b     2b
+    bl    sync_once
+    b     6b
 keep:
-    bl    sprites_keep
     pop   {r4-r8, lr}
     bx    lr
 
@@ -139,7 +132,6 @@ forget:
     str   r0, [r4, #NODES_N - DATA]
     str   r0, [r4, #SHAD_N - DATA]
     str   r0, [r4, #SENT - DATA]
-    bl    sprites_keep
     pop   {r4-r8, lr}
     bx    lr
 
@@ -182,6 +174,8 @@ step_swap:
     ldreq r0, [r4, #IN_STEP - DATA]
     cmpeq r0, #1
     bne   3f
+    bl    spr_match
+    bl    spr_build
     ldr   r0, [r4, #OLD_WAY - DATA]
     cmp   r0, #0
     bne   old_way
@@ -280,13 +274,14 @@ late_buttons:
     mrs   r6, cpsr
     orr   r0, r6, #0x80
     msr   cpsr_c, r0
-    mov   r1, #0x28             @ line 0, interrupt on, the VBlank one stays on
+    ldr   r1, =0x228            @ line 2, interrupt on, the VBlank one stays on. At line 0 they may be the old ones
     strh  r1, [r4, #-2]
     ldr   r1, [r5]
     orr   r1, r1, #4
     str   r1, [r5]
 1:  ldrh  r1, [r4]
-    cmp   r1, #192
+    sub   r1, r1, #2
+    cmp   r1, #190
     blo   2f
     mov   r1, #0
     mcr   p15, 0, r1, c7, c0, 4 @ any interrupt wakes it, also while they are held
@@ -361,7 +356,7 @@ lines_left:
     sub   r0, r3, r0
     bx    lr
 
-@ First call: the area still holds start-up code.
+@ First call.
 init:
     mov   r0, #0
     ldr   r2, =POOL_END
@@ -380,6 +375,36 @@ init:
     str   r0, [r4, #SHAD_C - DATA]
     ldr   r0, =SHAD_B
     str   r0, [r4, #SHAD_OC - DATA]
+    ldr   r0, =REC_A
+    str   r0, [r4, #REC_C - DATA]
+    ldr   r0, =REC_B
+    str   r0, [r4, #REC_O - DATA]
+    mov   r0, #1
+    str   r0, [r4, #RHYTHM - DATA]
+    bx    lr
+
+@ Site 0x0205CA8C (VBLANK_SYNC, first instruction). Fades and page changes wait for the VBlank in loops of their own
+@ in the middle of a step: at 120 Hz each of those waits is two.
+sync:
+    ldr   r12, =DATA
+    ldr   r0, [r12, #MODE - DATA]
+    cmp   r0, #2
+    ldreq r0, =STEP_SYNCED
+    cmpeq r0, lr
+    bne   1f
+sync_once:
+    push  {lr}
+    ldr   pc, =VBLANK_SYNC + 4
+1:  ldr   r0, [r12, #MODE - DATA]
+    cmp   r0, #2
+    bne   sync_once
+    ldr   r0, [r12, #DUE - DATA]
+    add   r0, r0, #2
+    str   r0, [r12, #DUE - DATA]
+    push  {r4, lr}
+    bl    sync_once
+    bl    sync_once
+    pop   {r4, lr}
     bx    lr
 
 @ Site 0x02083414 (START_SEND): `bl SEND_LISTS`. The game sends the 3D from an interrupt while the logic of the next

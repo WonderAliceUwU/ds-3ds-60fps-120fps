@@ -7,13 +7,13 @@
   "status": "wip",
   "original_60": true,
   "status_text": "Work in progress: measured on a computer, not tried on a device yet",
-  "completion": 70,
-  "summary": "Shows 120 fps in WideMelon 120. The game already runs at 60: its own 60 steps a second do not change, and an extra 3D picture is drawn between every two, with camera, characters, web line and sprites halfway. In other emulators the game stays at its original 60.",
+  "completion": 80,
+  "summary": "Shows 120 fps in WideMelon 120. The game already runs at 60: its own 60 steps a second do not change, and extra pictures are drawn between them, with camera, characters, web line, menus, comic panels and labels at their in-between places. In other emulators the game stays at its original 60.",
   "known_issues": [
     "Not tried on a device yet.",
     "The buttons are still read 60 times a second, but are seen on screen sooner than in the original: 17 to 34 ms instead of 42 to 59.",
     "Set the emulator's ARM9 clock to x2 or more: at x1 buttons take about 8 ms more and a few images a second are lost.",
-    "Menus, comics and loading stay at 60 Hz.",
+    "In menus, what is redrawn instead of moved (the character on the title screen, screen fades) keeps its original rate.",
     "Effects that change their drawing instead of moving (flashes, animated textures) still change 60 times a second.",
     "2-player wireless is meant to stay at 60 fps, and has not been tried.",
     "Only the football field and the first levels (17 % of the game) have been checked. Later levels and most bosses have not."

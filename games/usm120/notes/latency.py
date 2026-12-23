@@ -23,6 +23,7 @@ SCENES = {  # name: (state, keys before, key mask, seconds held)
     "turn": ("suburb", "0.5:10:RELEASE", "20", .5),     # lets go of RIGHT as LEFT is pressed
     "run": ("chinatown", "", "10", .5),
     "web shot (Y)": ("suburb", "", "800", .3),
+    "menu": ("slots", "", "80", .15),
     "stylus": ("suburb", "", f"{0x80000000 | 220 << 8 | 160:X}", .2),
 }
 

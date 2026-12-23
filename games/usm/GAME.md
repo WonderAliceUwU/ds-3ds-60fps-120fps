@@ -45,7 +45,12 @@ The price: the buttons are read 60 times a second. The picture is not later than
 | 0x0213CF4C, 0x02145C04 | game steps |
 | 0x021475C8 | pointer to the render manager (0x023C2EEC, start condition of the codes): 7 lists, +4 array, +0xC count |
 | 0x021475C0 | pointer to the cartridge streamer: +0x52 reading, +0x53 may read, +0x54 reads left in this step |
-| 0x0213D4A0, 0x0213D8AC | sprites of the step, both screens |
+| 0x0213D4A0, 0x0213D8AC | sprites of the step, both screens. -8 entries used, -4 matrices used |
+| 0x02024404 | draws a sprite object: position, x and y scale (inverse, plain), angle. +0x14 animation, +0x18 picture, +0x34, +0x35 mirrored |
+| 0x0201366C, 0x02013754, 0x02013838 | draw text: range, string, letter |
+| 0x02070248 | screen fades, one level a call. 0x020703D8 and 0x020313F0 wait for VBlanks in a loop |
+| sprite file | 0 itself, +4 pictures (0x2C each: parts, tiles, box x y w h, count), +8 animations (0x18 each: +4 order of pictures, +0xC box, +21 how many) |
+| 0x023D8B54-0x023FF000 | heap of the ARM7 in main memory, never used: 156 KB free |
 | list nodes | send method at vtable +0x14: 0x01FFF144 model ([node+4]), 0x01FFC9F8 actor ([node+0xBC]), 0x0206F804 camera, 0x02083E48 shadow |
 | instance | two buffers: +0x28 + 0x30 * i matrix (+0x8C = next i), +0x14 * i pose (+0x88 = next i), +0xCC model, +0xDA = 1: bones written into the model |
 | camera | two blocks of 0xE0 at +4 (+0x1C4 = next): +0x30 view, +0x60 and +0xA0 projections |
@@ -54,14 +59,18 @@ The price: the buttons are read 60 times a second. The picture is not later than
 ## Code caves (free memory in use)
 | Address | Purpose | Patched site |
 |---|---|---|
-| 0x020A1B00-0x020A2908 | all the caves, over C++ static initializers (0x020A1A98-0x020A77C3), run once at boot | see below |
-| 0x020A3000-0x020A77C0 | data: last step's nodes, shadows, sprites, bones, what the extra picture overwrites | cleared by `init` |
+| 0x023E9000-0x023EA4F0 | all the caves | see below |
+| 0x023E4000-0x023E87C0 | data: last step's nodes, shadows, bones, next sprites, what the extra picture overwrites | cleared by `init` |
+| 0x023D9000-0x023E1040 | things drawn with sprites, this step and the last | |
+| 0x020A1B00-0x020A77C0 | caves up to 0480dd7. Do not write here: save states made then still return into them | |
 | `frame.s` `frame` | the step, then the extra picture, 60/120 Hz | 0x02000D24 |
 | `frame.s` `start_reset`, `start_send` | STEP neither resets nor sends the 3D when it is on the screen | 0x0207D8A4, 0x020833E4 |
 | `frame.s` `step_swap` | the halfway picture at the end of the step | 0x0207D890 |
 | `frame.s` `send_wait` | at 120 Hz, wait until the lists are sent | 0x02083414 |
 | `frame.s` `div_ready` | wait for the divider when a thread comes back | 0x0208DE30 |
 | `pose.s` `pose_note` | keep the bones of the last step | 0x02085B34 |
+| `frame.s` `sync` | the game's own waits for the VBlank: two at 120 Hz | 0x0205CA8C |
+| `sprites.s` `note_*` | who draws each sprite | 0x02024404, 0x0201366C, 0x02013754, 0x02013838 |
 | `blend.s`, `sprites.s` | everything halfway, and back | called by `frame` |
 
 ## Lessons for this game
@@ -82,3 +91,9 @@ The price: the buttons are read 60 times a second. The picture is not later than
    wastes a refresh.
 8. In `caves/*.s` a `;` inside a comment ends the line for `tools/asm.py`.
 9. Test for minutes with random keys, not only short scenes: both crashes needed 20 to 50 s of play.
+10. **Match sprites by the object that draws them, not by their place in OAM.** By place, a label sometimes went halfway to its
+    neighbour, and nothing in the menus matched, as their number changes all the time.
+11. Menu animations change every other step. Halfway between two steps is not enough there: spread each move over 4 refreshes.
+12. Some movement is hidden in films (tiles that change under a sprite that stays). Look at the animations in the game's files
+    (`main.gob`: blocks with zlib) before calling something still: six of the 899 slide as a whole, the rest are redrawn.
+13. New codes over old ones break save states made with the old ones: the main thread waits inside a cave. Use new addresses.
