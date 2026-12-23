@@ -25,7 +25,7 @@ int record(u32 key, u32 ptr, u32 bytes)
     u32 n = bytes >> 2;
     if (!b->full) {
         if (key & 0x10000) {
-            if (b->n < MAXENT - 1) {
+            if (b->n < MAXENT - 1 && D.pendn <= OUTWORDS / 2) {
                 Ent* e = &b->e[b->n++];
                 e->key = key; e->ring = D.pend; e->nring = D.pendn; e->ext = ptr; e->bytes = bytes;
                 e->sum = sum(ptr, bytes);

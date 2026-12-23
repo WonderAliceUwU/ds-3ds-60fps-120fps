@@ -75,6 +75,7 @@ int present(void)
     } else {
         finish(0);
         Buf* c = &B[D.cur];
+        if (!c->full && D.pendn > OUTWORDS / 2) D.valid = 0;
         if (!c->full && c->n < MAXENT) {                     // what came after the last model, the swap with it
             Ent* e = &c->e[c->n++];
             e->key = 0; e->ext = 0; e->bytes = 0; e->ring = D.pend; e->nring = D.pendn;
@@ -104,7 +105,6 @@ int present(void)
             u32 e = (D.tick + 2) & ~1u;
             if ((s32)(end - e) > 0) e = end;
             halt_until_tick(e - 1);
-            if (lines() > 200) { }
             send_real();
             wait_dma();
             if ((s32)(D.tick - e) >= 0) e = (D.tick + 2) & ~1u;
@@ -133,6 +133,10 @@ int present(void)
 
 void late(void)                                              // buttons and stylus: read in line 0, where they are renewed
 {
-    if (D.hz != 2 || !D.valid || D.used > 150) return;
+    u32 wait = D.waited;
+    D.waited = 0;
+    if (D.hz != 2 || !D.valid || D.used - wait + 71 + D.cost + 16 > 263) return;   // only if the first picture is in time
+    if (VCOUNT < 192 || D.tick != D.start) return;
+    D.waited = 263 - VCOUNT;
     while (VCOUNT >= 192 && D.tick == D.start) ;
 }

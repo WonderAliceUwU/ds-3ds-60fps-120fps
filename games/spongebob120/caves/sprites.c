@@ -9,15 +9,19 @@
 
 static u8 TO[2][128];                                        // which sprite of this step an old one becomes
 static u32 matched;
+static void palettes(s32 f, int first);
 
-static const u16* fresh(int e)                               // this step's sprites, or 0: the same as before
+static const u16* queued(u32 to, u32 bytes)                  // what this step will copy to `to`, or 0: nothing
 {
-    u32 q = QUEUE, to = 0x07000000 + e * 0x400;
+    u32 q = QUEUE;
     if (!q) return 0;
     u32 n = R32(q + 0x18BC); if (n > 512) return 0;
-    for (u32 a = q + 0xBC; n--; a += 12) if (R32(a + 4) == to && R32(a + 8) == 0x400) return (const u16*)R32(a);
-    return 0;
+    const u16* from = 0;
+    for (u32 a = q + 0xBC; n--; a += 12) if (R32(a + 4) == to && R32(a + 8) == bytes) from = (const u16*)R32(a);
+    return from;
 }
+
+static const u16* fresh(int e) { return queued(0x07000000 + e * 0x400, 0x400); }
 
 static s32 dx(const u16* a, const u16* b) { return (((b[1] & 511) - (a[1] & 511) + 256) & 511) - 256; }
 static s32 dy(const u16* a, const u16* b) { return (((b[0] & 255) - (a[0] & 255) + 128) & 255) - 128; }
@@ -49,6 +53,8 @@ static void match(int e, const u16* n)
 
 void sprites_between(s32 f)
 {
+    palettes(f, !(matched & 4));
+    matched |= 4;
     for (int e = 0; e < 2; e++) {
         const u16 *n = fresh(e), *o = OLDOAM[e];
         u16* m = MIDOAM[e];
@@ -69,6 +75,52 @@ void sprites_between(s32 f)
     }
 }
 
+// Fades: the game darkens the palettes, 9 steps of 3 or 4 levels. A palette that changes more than that is another one.
+// A layer's palette (0, 2) goes into the queue in the game's next VBlank; until then its owner knows colours and level.
+static u32 faded;                                            // bit: this palette is on its way
+
+static u32 shade(u32 c, u32 level)                           // as the game does it
+{
+    if (level == ONE) return c;
+    return (level * (c & 31) >> 12) | (level * (c >> 5 & 31) >> 12) << 5 | (level * (c >> 10 & 31) >> 12) << 10;
+}
+
+static void palettes(s32 f, int first)
+{
+    if (first) faded = 0;
+    for (int p = 0; p < 4; p++) {
+        if (!first && !(faded & 1 << p)) continue;
+        u32 to = 0x05000000 + p * 0x200, level = ONE;
+        const u16* n = queued(to, 0x200);
+        u32 owner = p & 1 ? 0 : p ? REGS_B : REGS_A;
+        if (owner) owner = R32(owner + 0x24);
+        if (owner && *(volatile u8*)(owner + 0x2C) && R32(owner + 0x1C) == to && !(R32(owner + 0x44) & 1)) {
+            level = R32(owner + 0x38); n = (const u16*)R32(owner + 0x3C);
+        }
+        if (!n || level > ONE) continue;
+        u16* o = OLDPAL[p];
+        if (first) {
+            u32 most = 0;
+            for (int i = 0; i < 256; i++) {
+                u32 a = o[i] = R16(0x05000000 + p * 0x200 + i * 2), b = shade(n[i], level);
+                if (!((a ^ b) & 0x7FFF)) continue;
+                for (int s = 0; s < 15; s += 5) {
+                    s32 d = (s32)(b >> s & 31) - (s32)(a >> s & 31);
+                    if (d < 0) d = -d;
+                    if ((u32)d > most) most = d;
+                }
+            }
+            if (!most || most > 5) continue;
+            faded |= 1 << p;
+        }
+        for (int i = 0; i < 256; i++) {
+            u32 a = o[i], b = shade(n[i], level), c = 0;
+            if (a != b) for (int s = 0; s < 15; s += 5) c |= lerp(a >> s & 31, b >> s & 31, f) << s; else c = a;
+            MIDPAL[p][i] = c;
+        }
+    }
+}
+
 static s32 between(s32 a, s32 b, s32 f)                      // a layer's scroll; far away: it was put there, not moved
 {
     s32 d = ((b - a + 256) & 511) - 256;
@@ -77,6 +129,10 @@ static s32 between(s32 a, s32 b, s32 f)                      // a layer's scroll
 
 void layers_between(s32 f)
 {
+    for (int p = 0; p < 4; p++) if (faded & 1 << p) {
+        volatile u32* to = (volatile u32*)(0x05000000 + p * 0x200);
+        for (int i = 0; i < 128; i++) to[i] = ((const u32*)MIDPAL[p])[i];
+    }
     for (int e = 0; e < 2; e++) {
         if (D.oamok) {
             volatile u32* to = (volatile u32*)(0x07000000 + e * 0x400);
@@ -112,6 +168,6 @@ void sprites_keep(void)
         const s32* r = (const s32*)(e ? REGS_B : REGS_A);
         if (r) for (int i = 0; i < 50; i++) D.bg[e][i] = r[i];
     }
-    matched = 0;
+    matched = faded = 0;
     D.oamok = 1;
 }

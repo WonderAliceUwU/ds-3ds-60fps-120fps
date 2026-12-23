@@ -10,7 +10,7 @@ typedef long long s64; typedef unsigned long long u64;
 #define MAXENT 448
 #define MAXWORDS 0x2600
 #define NCAM 3
-#define OUTWORDS 0xE00
+#define OUTWORDS 0xA00
 
 typedef struct { u16 key, nring; u32 ring, ext, bytes, sum; } Ent;       // words of its own, then a list of the model's
 typedef struct { u32 ptr; s32 v[12]; } Cam;
@@ -31,12 +31,14 @@ typedef struct {
     u32 magic;
     u32 skipped, shown;      // counters for the tests
     u32 nextra;
+    u32 waited;              // lines that the step waited for newer buttons
     s32 bg[2][50];           // the copies of the registers at the last step
 } Data;
 extern Data D;                                           // first word of the data: hooks.s reads it
 extern Buf B[2];
 extern u32 OUT[OUTWORDS];
 extern u16 OLDOAM[2][512], MIDOAM[2][512];
+extern u16 OLDPAL[4][256], MIDPAL[4][256];
 extern u16 MATCH[MAXENT], EXTRA[MAXENT];
 
 void halt_until_tick(u32 t);
