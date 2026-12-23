@@ -4,6 +4,7 @@
   "rom": "roms/Ultimate Spiderman.nds",
   "gameid": "AUSE 09CD33CA",
   "folder": "120 FPS",
+  "widescreen_3d": true,
   "status": "wip",
   "original_60": true,
   "status_text": "Work in progress: measured on a computer, not tried on a device yet",

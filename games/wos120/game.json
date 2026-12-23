@@ -4,6 +4,7 @@
   "rom": "roms/Spider-Man - Web of Shadows.nds",
   "gameid": "CS5E 87DEB62E",
   "folder": "120 FPS",
+  "widescreen_3d": true,
   "status": "wip",
   "status_text": "Work in progress: played on a Retroid Pocket Duo; standing still it holds 120 in its normal performance mode",
   "completion": 85,

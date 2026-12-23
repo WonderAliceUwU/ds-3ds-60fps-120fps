@@ -4,6 +4,7 @@
   "rom": "roms/Pokemon Platinum.nds",
   "gameid": "CPUE D074D1B3",
   "folder": "120 FPS",
+  "widescreen_3d": true,
   "status": "wip",
   "status_text": "Work in progress: overworld only, measured on a computer, not tested on a device yet",
   "completion": 75,

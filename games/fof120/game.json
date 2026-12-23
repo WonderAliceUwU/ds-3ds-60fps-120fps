@@ -4,6 +4,7 @@
  "rom": "roms/Spider-Man Friend or Foe.nds",
  "gameid": "YSFP 5C5398FC",
  "folder": "120 FPS",
+ "widescreen_3d": true,
  "status": "wip",
  "status_text": "Work in progress: measured on a computer, not tried on a device yet",
  "completion": 70,

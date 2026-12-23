@@ -4,6 +4,7 @@
   "rom": "roms/Spider-Man 3.nds",
   "gameid": "AQ3E C38FB991",
   "folder": "120 FPS",
+  "widescreen_3d": true,
   "status": "wip",
   "status_text": "Work in progress: runs well on a device, the last fix not yet tried there",
   "completion": 80,

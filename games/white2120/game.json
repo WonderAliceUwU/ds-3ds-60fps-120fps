@@ -4,6 +4,7 @@
   "rom": "roms/Pokemon - White Version 2.nds",
   "gameid": "IRDO 012AF769",
   "folder": "120 FPS",
+  "widescreen_3d": true,
   "status": "wip",
   "status_text": "Work in progress: measured on a computer in WideMelon 120's core, not checked on a device yet",
   "completion": 75,

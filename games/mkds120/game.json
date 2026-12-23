@@ -4,6 +4,7 @@
   "rom": "roms/Mario Kart DS.nds",
   "gameid": "AMCE 59604513",
   "folder": "120 FPS",
+  "widescreen_3d": true,
   "status": "wip",
   "original_60": true,
   "status_text": "Work in progress: measured on a computer, not yet tried on a device",
