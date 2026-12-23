@@ -17,9 +17,9 @@ the level in 16:9: Action Replay codes for DS games, and Gateway codes or Azahar
 | You want | Use |
 |---|---|
 | DS games at 60 fps | any melonDS |
-| **DS games at 120 fps or in widescreen** | **[WideMelon 120](https://github.com/WonderAliceUwU/widemelon-120fps)**, for Android: our fork of [WideMelon](https://github.com/pruefsumme/widemelon-android), and the emulator these codes are made and measured for |
-| 3DS games at 60 fps | Azahar |
-| 3DS games in 16:9 | our [Azahar RF 120](https://github.com/WonderAliceUwU/azahar-rf-framegen), for Android with an Adreno GPU |
+| **DS games at 120 fps or in widescreen** | **[WideMelon 120](https://github.com/WonderAliceUwU/widemelon-120fps)**, for Android: my fork of [WideMelon](https://github.com/pruefsumme/widemelon-android), and the emulator these codes are made and measured for, or any ds emulator with support for 120hz and off limits 2d drawing support for widescreen cheats |
+| 3DS games at 60 fps | any Azahar or 3ds emulator that supports 60hz |
+| 3DS games in 16:9 | my [Azahar RF 120](https://github.com/WonderAliceUwU/azahar-rf-framegen), for Android with an Adreno GPU |
 
 **60 or 120?** The 60 fps codes work in any melonDS. A DS screen refreshes 60 times a second, so the 120 fps ones
 need WideMelon 120, whose emulated screen can refresh at 120 Hz, and a 120 Hz display.
