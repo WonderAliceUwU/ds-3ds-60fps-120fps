@@ -46,7 +46,7 @@ User data on the Retroid:
 - **120 Hz, opt-in build (2026-12-22/23)** (`IE_HZ120=1 IE_INTERP120=1`, mod `mod120`). The player played the fifth-round build: matches
   much better; left were a line that throbs in the first pass, the way into a duel at 30, menus at 60, drops around fades. **Fixed in the
   sixth round (2026-12-23)** except the drops, which are the game's own loading; see "120 Hz, sixth round". On the Retroid
-  since 2026-12-23 (checksums match), not played yet. The default 60 fps build has the same words as before.
+  since 2026-12-23 (checksums match). **Open: a touch prompt before a match that does not answer, not reproduced yet**, see "open bug". The default 60 fps build has the same words as before.
 - **Where it stands (2026-12-16)**: IE1 and IE2 at a real 60 fps at the original speed (field, story scenes,
   matches, duels, special moves, menus, title screens, game selector), with the Spanish v3.2 translation layered
   as a mod; pre-match/pre-duel dialogs still at 30; IE3 not started. Session log below, newest last.
@@ -1108,6 +1108,23 @@ User data on the Retroid:
       included (all of it is font-drawn).
   - Not covered (other renderers, TEXTW does not touch them): letter-spaced names in the pause/status menus ("Ma rk",
     "1 3 1 8 8 P") and the DUELO banner's player tags; the translation's -1 mode gaps. A session of its own.
+
+## 120 Hz, open bug: "touch the screen to start the match" does not answer (2026-12-23, NOT reproduced, no fix yet)
+
+Reported by the player on the Retroid: the prompt takes no touch with the 120 mod on and does with it off. Which game, match and prompt
+is not known. Checked on the bench at a 120 Hz refresh against the original at 60 (`notes/tap120.py`, taps judged by the picture):
+
+- IE1 "VS" screen, "Empezar" of a big match, "touch the icon" (IE1 and IE2), a dialog inside a match, "Empezar" of extra time: every
+  tap of 67 ms or more tried is answered; 33 ms or less never is on "Empezar" and the icon prompt, in either build.
+- Icon prompt: anywhere on the screen, after 15 s of waiting (also VS). Fingers that move: long drags (333 ms, 180 px/s) are refused by
+  the original as well.
+- Whole way from the dialog to play with the patch: IE1 encounter, IE1 and IE2 big match. CROs without the patch in memory (an old state) + the
+  new code.ips: works too. CPU at 60 % and 40 %: still answers.
+- Read in the code: the kick-off screen (input 0xBAEF88, state +0xC) waits in 5 (panel of rivals), 6 (icon) and 8 (placing players). 5 goes on
+  by itself (countdown +0x41, a touch only shortens it), so a lost touch cannot hold the game there. It refuses touches while +0x1D or
+  byte 0x8615EEC + 0x14 is set: who sets them was not followed.
+- Not checked: IE3 (never touched; it shares code.bin and the refresh), kick-offs after a goal and of the second half, story matches
+  with their own instructions, a cold boot of the installed mod at a 120 Hz refresh up to a match, the 60 build, the Android app itself.
 
 ## 120 Hz, sixth round (2026-12-23, after playing the fifth: way into a duel, menus, throbbing line)
 The player: matches much better; the frame rate falls to 60 in the fade around collisions and special moves; a line already drawn throbs in the first
