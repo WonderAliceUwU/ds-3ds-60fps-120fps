@@ -94,13 +94,15 @@ With an odd camera speed the ground moves for example 2, 1, 2, 1 pixels: the DS 
 
 ## Widescreen (optional, prototype)
 Apart from the 120 codes: `caves/wide.s` and the last group of `codes.txt`. The acts show 43 more pixels of level at each side of
-the **top** screen: 342 x 192, 16:9, nothing stretched. The bottom one stays 4:3, as
-the player's is. It needs widescreen on, OpenGL and a WideMelon 120 with register 0x04FFFA84; otherwise the game is as without it. It works with the 120 codes or alone at 60 Hz. **Not tried on a device.**
+each screen that **has room for them where it is shown**: 342 x 192, 16:9, nothing stretched. The app knows its layout and says
+which ones do (none, top, bottom or both), and can change it at any moment. A screen without room stays as the original: on the
+Retroid, with a 4:3 display for the bottom one, only the top one is wide. It needs widescreen on, OpenGL and a WideMelon 120 with register 0x04FFFA84; otherwise the game is as without it. It works with the 120 codes or alone at 60 Hz. **Not tried on a device.**
 
 **How.** The emulator draws the sides when the game asks. The game's ground is a map of 512 pixels, so there is room: the map begins
 48 pixels before the screen and more of it is copied. Sprites, rings and zone 2's water line are drawn up to the new edges.
-Both engines draw the marker. It goes to the left edge only in the one whose picture will be on top (W_TOP: the game decides the
-change of screens during the step, before drawing the marker), so it is in its original place on the bottom screen.
+Both engines draw the marker. In each it goes to the left edge only if the screen that will show that picture is wide (W_LEFT: the
+game decides the change of screens during the step, before drawing the marker), so elsewhere it is in its original place.
+The map stays laid out for the sides until the act ends even if no screen has room any more: making it again would show.
 The camera is not touched, so neither is what depends on it.
 
 **Where.** All acts of zones 1 to 7, and zone 8's two numbers. Title card, bosses, menus, map and special stages stay as they are.
@@ -114,6 +116,9 @@ The change happens while the picture is all white; a pause stays wide.
   ground, with a small seam in some acts (the arches of zone 2).
 - Rings turn in another phase than in the original, on both screens, as their turning starts with the first one there is.
 - Switching the codes on inside an act spoils two pictures (1/60 s), and loading a state one.
+- When a screen gains or loses its sides (rotation, another layout, a second display) its marker takes up to 5 pictures
+  (1/24 s) to move, as it is drawn before it is shown. The rest is right at once. If that happens in the game's pause, the marker
+  waits until the pause ends, as the game does not draw it again.
 - The sky of zones 2 and 7 is a picture of just 256 pixels: the sides show it reflected.
 
 **Checked on the Mac**
@@ -121,16 +126,18 @@ The change happens while the picture is all white; a pause stays wide.
 | What | Result |
 |---|---|
 | All of main RAM after each step's logic, against the original, 16 acts: 700 steps with the 120 codes, 600 without | no change in the player or the camera; what differs is lists for drawing, sprites, rings and sound. Zone 4 act 2 has the 120 codes' extra step after losing a life, with or without this |
-| 8 bosses, menus, map, special stage (250 pictures each) | same pixels as with the 120 codes only |
-| Bottom screen against the original's, 60 Hz, 10 acts, 700 pictures each (rings with their old margin) | same pixels |
-| Bottom screen against the 120 codes', 16 acts, 1500 pictures each, 15 changes of screens, pauses (rings with their old margin) | same pixels but in 0-20 pictures in between of each act, always by the edge: most likely what is just coming in, which is now drawn half way as its last place is known |
+| Bosses, menus, map, special stage (19 scenes, 250 pictures each), with room on both screens | same pixels as with the 120 codes only, but 32 and 7 pixels in two pictures of one scene |
+| Bottom screen without room against the original's, 60 Hz, 10 acts, 700 pictures each (rings with their old margin) | same pixels, but 2 pictures in zone 2 act 1, at the edge |
+| Room on no screen, only the top one, only the bottom one and both; 16 acts, 1500 pictures each, 18 changes of screens, pauses (rings with their old margin) | a wide screen shows the same whether the other is wide or not. One without room: the same pixels as with the 120 codes but in 0-31 pictures of each run, by the edge: most likely what is just coming in, which is now drawn half way as its last place is known |
+| The same, with the screens that have room changing at random about every 50 pictures | right from the 6th picture on, but for the marker in a pause |
 | Switching on | from power-on through the menus to an act, with the 120 codes and without; and inside an act (zones 1 and 2) |
 | Sprites in use | at most 51 of 128 |
-| WideMelon 120 in an Android emulator, OpenGL | top screen wide in zones 1 and 2; bottom one 4:3 with the whole marker, also on a second display of 1280x960; title and boss as before |
-| Cost on the Mac's JIT, 3 acts | emulator thread +0-1 %, 2D thread +11-20 % |
+| WideMelon 120 in an Android emulator, OpenGL, zones 1 and 2 | right in each layout; second displays, sizes and rotation were changed inside an act: top on 16:9 and bottom on a 1280x960 display (only the top one wide, whole marker below); the other way round; two 16:9 displays (both); top on 4:3 and bottom on 16:9; one display with either screen; both screens side by side or in portrait (none) |
+| Cost on the Mac's JIT, 3 acts | emulator thread +1-3 %; 2D thread +13-23 % with one wide screen, +34-35 % with both |
 
 **Not checked**: a device and its speed; the app's own list of codes (the tests give the same codes straight to the core);
-whole acts from start to end; more than 48 pixels at each side (wider than 16:9), where the picture stays normal.
+whole acts from start to end; more than 48 pixels at each side (wider than 16:9), where the picture stays normal; the
+app's hybrid layouts (only by the unit test of where there is room).
 
 ## How it works
 - `caves/frame.s`: STEP asks for 120 Hz while the stages' overlay or the menus' (title, map, special stages, last
