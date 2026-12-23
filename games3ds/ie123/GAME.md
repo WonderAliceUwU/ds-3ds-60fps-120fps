@@ -46,7 +46,7 @@ User data on the Retroid:
 - **120 Hz, opt-in build (2026-12-22/23)** (`IE_HZ120=1 IE_INTERP120=1`, mod `mod120`). The player played the fifth-round build: matches
   much better; left were a line that throbs in the first pass, the way into a duel at 30, menus at 60, drops around fades. **Fixed in the
   sixth round (2026-12-23)** except the drops, which are the game's own loading; see "120 Hz, sixth round". On the Retroid
-  since 2026-12-23 (checksums match). **Open: a touch prompt before a match that does not answer, not reproduced yet**, see "open bug". The default 60 fps build has the same words as before.
+  since 2026-12-23 (checksums match). **The touch before a story match did not answer: fixed in the seventh round, that build is not on the Retroid yet.** The default 60 fps build has the same words as before.
 - **Where it stands (2026-12-16)**: IE1 and IE2 at a real 60 fps at the original speed (field, story scenes,
   matches, duels, special moves, menus, title screens, game selector), with the Spanish v3.2 translation layered
   as a mod; pre-match/pre-duel dialogs still at 30; IE3 not started. Session log below, newest last.
@@ -1109,22 +1109,32 @@ User data on the Retroid:
   - Not covered (other renderers, TEXTW does not touch them): letter-spaced names in the pause/status menus ("Ma rk",
     "1 3 1 8 8 P") and the DUELO banner's player tags; the translation's -1 mode gaps. A session of its own.
 
-## 120 Hz, open bug: "touch the screen to start the match" does not answer (2026-12-23, NOT reproduced, no fix yet)
+## 120 Hz, seventh round (2026-12-23, "take out your stylus" took no touch)
 
-Reported by the player on the Retroid: the prompt takes no touch with the 120 mod on and does with it off. Which game, match and prompt
-is not known. Checked on the bench at a 120 Hz refresh against the original at 60 (`notes/tap120.py`, taps judged by the picture):
+**Fault** (player, on the Retroid, IE2; IE1 has it too): the full-screen "take out your stylus" picture before a story match never answered with
+the 120 mod on, so the match could not start. **Cause: INPUTI.** The text window keeps a mark of the last touch (IE1 0x861C738, IE2
+0x8579D84). An ordinary dialog reads it on the same pass; this picture waits for bit 0x4000 of the pressed keys, which the key reader
+(IE1 0xAD0F4C, IE2 0xA3A554) sets on the *next* update if the mark is still there. INPUTI wiped the mark on the draw-only pass in between (the
+third round's fix for presses that counted twice), so the bit never came. **Fix**: the draw-only pass still wipes the mark but keeps it
+in TOUCHED (0x42FFC8), and it is put back right before the next read.
 
-- IE1 "VS" screen, "Empezar" of a big match, "touch the icon" (IE1 and IE2), a dialog inside a match, "Empezar" of extra time: every
-  tap of 67 ms or more tried is answered; 33 ms or less never is on "Empezar" and the icon prompt, in either build.
-- Icon prompt: anywhere on the screen, after 15 s of waiting (also VS). Fingers that move: long drags (333 ms, 180 px/s) are refused by
-  the original as well.
-- Whole way from the dialog to play with the patch: IE1 encounter, IE1 and IE2 big match. CROs without the patch in memory (an old state) + the
-  new code.ips: works too. CPU at 60 % and 40 %: still answers.
-- Read in the code: the kick-off screen (input 0xBAEF88, state +0xC) waits in 5 (panel of rivals), 6 (icon) and 8 (placing players). 5 goes on
-  by itself (countdown +0x41, a touch only shortens it), so a lost touch cannot hold the game there. It refuses touches while +0x1D or
-  byte 0x8615EEC + 0x14 is set: who sets them was not followed.
-- Not checked: IE3 (never touched; it shares code.bin and the refresh), kick-offs after a goal and of the second half, story matches
-  with their own instructions, a cold boot of the installed mod at a 120 Hz refresh up to a match, the 60 build, the Android app itself.
+Measured with `notes/tap120.py` at that picture (IE2, bench, answer in 1/60 s after the touch; every start inside an update tried gives the same):
+| touch | original | 60 build | 120, sixth round | 120 now |
+|---|---|---|---|---|
+| 33 ms | none | - | none | 23-24.5 |
+| 67 ms | 31-32 | 31-32 | none | 25-26.5 |
+| 200 ms | 39-40 | 39-40 | none | 33-34.5 |
+| 500 ms | 57-58 | - | none | 51-52.5 |
+
+IE1: no state at that picture; checked that the bit follows a touch in a dialog (original yes, sixth round never, now yes).
+Built mod, cold boot at a 120 Hz refresh: IE2 from the player's save, talking, the picture, one 100 ms touch, the match starts; IE1 reaches the
+field and walks. Touch in dialogs still counts once (`press.py --touch`: boxes at IE1 6.5, 86.5 and IE2 7, 87; original 10, 90 and 11, 91).
+Logic (`exact30.py`): IE1 play 151 updates and duel 26, all equal; IE2 44 equal, then the known double update on the way out of a duel, which
+the sixth round's build has at the same place. 60 build: same words. `code.ips` is the sixth round's.
+Not checked: the picture itself in IE1, IE3, the 16:9 build (it has the same fault until it is rebuilt from this), the Retroid.
+In the table "-" = not measured, "none" = no answer within 1 s.
+
+Why the bench missed it: its prompts (VS, "Empezar", icon, dialogs) read touches elsewhere, and dialogs were tested with A or by the mark.
 
 ## 120 Hz, sixth round (2026-12-23, after playing the fifth: way into a duel, menus, throbbing line)
 The player: matches much better; the frame rate falls to 60 in the fade around collisions and special moves; a line already drawn throbs in the first
@@ -1812,6 +1822,8 @@ writes them right after load_state (before the JIT compiles them).
   watchpoint; `fpsobj.py` cSysFPS dump.
 
 ## Lessons
+- Input that is wiped on draw-only passes may be read one update later: look at every reader of the word, not only at the one that fails.
+- A prompt that fails for the player: ask for its exact text and a save next to it first; hours of tests on other prompts proved nothing.
 - A bench cave must not share a guest page with data it writes every call (e.g. a ring buffer in the bss tail): the
   JIT sees the store as self-modifying code, recompiles, and the run crawls (minutes per VBlank). Put the cave in dead
   code.bin (patch60 POOL) and the buffer in the bss tail. Likewise compute patch words before the core starts.

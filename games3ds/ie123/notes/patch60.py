@@ -198,6 +198,7 @@ INTERP120 = HZ120 and not FINE120 and os.environ.get("IE_INTERP120", "0") == "1"
 # original constants (no LIVE60 rescaling), and the passes in between only draw: see "M30" at D2T_M.
 M30 = INTERP120 and os.environ.get("IE_M30", "1") == "1"
 D2 = DIV + 0x20                # D2, carry, system tick of the last main-loop pass, HALF, MASK, OFS (virtual - real)
+TOUCHED = D2 + 0x28            # INPUTI: the text window's touched mark, kept over the draw-only passes
 M30N, KF = D2 + 0x20, D2 + 0x24       # M30: passes the mode still holds; part of the way this picture adds
 
 
@@ -364,7 +365,7 @@ if INTERP120:
     HOOKS["INPUTI"] = (0xC17E68, 0xE3540000, "bl", f"""
         cmp r4, #0
         bxne lr
-        push {{r0}}
+        push {{r0, r1}}
         ldr ip, =0x{D2:X}
         ldr r0, [ip]                    @ D2 (this pass's delta)
         ldr ip, [ip, #0xC]              @ HALF
@@ -379,9 +380,24 @@ if INTERP120:
         strh r0, [ip]
         strh r0, [ip, #2]
         ldr ip, =0x{TXTTOUCH:X}
+        ldr r1, [ip]
         str r0, [ip]
+        ldr ip, =0x{TOUCHED:X}
+        cmp r1, #0
+        strne r1, [ip]
         movs ip, #1                     @ Z clear = skip the input
-    1:  pop {{r0}}
+        b 2f
+        @ The next read of the keys (0xAD0F58) looks at the touched mark of the update before (-> pressed bit 0x4000, all
+        @ that the "take out your stylus" text waits for): put it back
+    1:  ldr ip, =0x{TOUCHED:X}
+        ldr r1, [ip]
+        cmp r1, #0
+        movne r0, #0
+        strne r0, [ip]
+        ldrne ip, =0x{TXTTOUCH:X}
+        strne r1, [ip]
+        cmp ip, ip                      @ Z set = read the input
+    2:  pop {{r0, r1}}
         bx lr
         .ltorg""")
 
