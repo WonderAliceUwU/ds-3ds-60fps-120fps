@@ -13,7 +13,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 BUF, REC = 0x42F610, 20        # [0] = count, then (element | shadow, frame word, matrix words 3, 7, 11 = view position)
-MAX = (0x42FA00 - BUF - 8) // REC
+MAX = (0x42F9D0 - BUF - 8) // REC
 
 
 def install(e, site):

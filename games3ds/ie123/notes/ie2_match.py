@@ -136,6 +136,13 @@ WORDS = {
     0xA07190: (0xE351001E, 0xE351003D),  # AI cycle of 31 updates -> 62
 }
 if P.M30:   # original match logic (patch60 M30): only the marks of live play and duels and what the match process also
+    HOOKS["MSTATE"] = (0xAA6280, 0xE5D4000C, "bl", f"""
+        ldr ip, =0x{FLAG:X}
+        mov r0, #2
+        str r0, [ip]
+        ldrb r0, [r4, #0xC]
+        bx lr
+        .ltorg""")                                                  # every state of the match process, as in IE1
     # calls on draw-only passes stay: the banner layer and TAIL (the per-player countdowns; IE1 only calls them after an
     # update, here they ran 4 times too fast). DEC is 1 on updates and 0 on those passes.
     for _n in ("DEC", "TICK", "THINK"):
@@ -181,7 +188,7 @@ if P.MENU60:
         bne next
         ldr ip, =0x{FLAG:X}
         mov r2, #2
-        str r2, [ip]
+        str r2, [ip]{P.ADVFINE}
     done:
         cmp r1, #0
         b 0xB36250
@@ -468,7 +475,9 @@ def _d2_2():
     """nngxGetVSyncCount thunk of ina_main2 (0x9ED648); the main loop's call returns to 0xBF3D80 (r8 = its last
     count): virtual count, as patch60's D2/D2B/D2C. INTERP120: patch60's D2T source, in two caves."""
     if P.INTERP120:
-        HOOKS["D2E_2"] = (None, None, None, P.D2T_C)
+        if P.M30:
+            HOOKS["FADEW_2"] = (None, None, None, P.FADEW)
+        HOOKS["D2E_2"] = (None, None, None, P.D2T_C.replace("@@FADEW@@", "@@FADEW_2@@"))
         if P.M30:
             for _k in ("D2N", "D2M"):
                 HOOKS[_k + "_2"] = (None, None, None, P.HOOKS[_k][3].replace("@@D2E@@", "@@D2E_2@@").replace("@@D2N@@", "@@D2N_2@@"))
@@ -602,18 +611,26 @@ if P.INTERP120:
     # ball records 0x2C at mgr+0xF48 (IE1 +0xEF4), players 22 x 0x20 per entry at mgr+0x1EC0 (copy of the first 0x20
     # bytes of [player+0xE8]; IE1 22 x 0x28 at +0x1E6C). Match camera 0x085664BC (IE1 0x08609BA8, found by the
     # identical readers 0xAEF0DC / 0xAF5F54 = IE1 0xB58C68 / 0xB5E9D8).
-    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"]
+    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"] + (["FRAY", "FRAX", "FRBY", "FRBX", "WSPR", "WSPB", "LSCR", "LTIP2", "LTIP", "LSTART", "RIPR", "CNTA", "CNTB", "INTM", "BAN1", "BANE", "BANL", "BAN", "BANT", "INTD", "INTRO", "STQ", "STA", "STB"] if P.M30 else [])
     _I2M = [_k for _k in _I2M if _k in P.HOOKS]
     _I2M = _I2M if ON and "MLOG" in P.HOOKS else []
-    _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "SIZE", "EYE", "ANIM2", "ANIM", "EV120B", "EV120"]
+    _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "SIZE", "EYE", "ANIM2", "ANIM", "SLIDE", "EV120B", "EV120"]
     _I2 = _I2 + _I2M                      # dependency order
     _I2_SITES = {"MID": (0xBF33F4, 0xEBFBFB40, "bl"), "FIELDI": (0xA4366C, 0xC3A00002, "blgt"),
-                 "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "CALC": (0xBF3628, 0xEBF7E95A, "bl"), "SIZE": (0xBF00BC, 0xEBF8C7E7, "bl"), "EYE": (0xBF3860, 0xEBF7E8BA, "bl"), "ANIM": (0xBF28FC, 0xE0010190, "bl"), "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
+                 "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "SIZE": (0xBF00BC, 0xEBF8C7E7, "bl"), "EYE": (0xBF3860, 0xEBF7E8BA, "bl"), "ANIM": (0xBF28FC, 0xE0010190, "bl"), "SLIDE": (0xA30EF4, 0xEB02E3D5, "bl"),
+                 "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
+                 "STA": (0x9EDB58, 0xE51FF004, "b"), "STB": (0x9EDB60, 0xE51FF004, "b"),
+                 "BANT": (0xAE58F4, 0xE1A03000, "bl"), "INTRO": (0xA6180C, 0xEBFF3627, "bl"),
                  "BLINK": (0xAA5B64, 0xE320F000, "bl"), "RIPD": (0xAA6EC8, 0x12400001, "blne"),
                  "RIPF": (0xAA6EE0, 0xE2801001, "bl"),
+                 "LSCR": (0xA1A2C8, 0xE58D0004, "bl"), "LSTART": (0xAA6E5C, 0xEB0080E4, "bl"), "RIPR": (0xAA6EEC, 0xE0870200, "bl"),
+                 "CNTA": (0xAC8FE0, 0xE2800001, "bl"), "CNTB": (0xAC9004, 0xE2800001, "bl"),
                  # the pitch view 0xAC8940 (IE1 0xB383B8) and the setters it places things with
                  "HPIT": (0xAA470C, 0xEB00908B, "bl"), "HEX": (0xB0F6CC, 0xED800A07, "bl"), "HEY": (0xB0F6DC, 0xEDC00A08, "bl"),
                  "HGX": (0xB0FAE8, 0xED800A02, "bl"), "HGY": (0xB0FAF8, 0xEDC00A03, "bl"), "HBB": (0xA29D00, 0xEB0319E8, "bl"),
+                 "WSPR": (0xA1B844, 0xEE105A10, "bl"), "WSPB": (0xA22350, 0xEE106A10, "bl"),
+                 "FRAY": (0xA1B9DC, 0xED8D0A01, "bl"), "FRAX": (0xA1B9FC, 0xED8D0A00, "bl"), "FRBY": (0xA223E0, 0xED8D0A01, "bl"),
+                 "FRBX": (0xA22400, 0xED8D0A00, "bl"),
                  "HMOD": (0xAEF0A8, 0xEB03F5D0, "bl")}
     _MGR1 = f"=0x{P.MGR:X}"
     # per cave: (IE1 text, IE2 text, expected count); every one must be found (patch60 is edited by other sessions)
@@ -622,8 +639,21 @@ if P.INTERP120:
         "MIDS": [("=0x86099E0", "=0x85662A8", 1)],
         "EYE": [("b 0xA8AA78", "b 0x9EDB50", 1)],
         "INPUTI": [("=0x861C714", "=0x8579D5E", 1), ("=0x861C738", "=0x8579D84", 1)],   # text window +0x3F6E, +0x3F94
-        "CALC": [("b 0xA8AAC0", "b 0x9EDB98", 1)], "SIZE": [("b 0xABA82C", "b 0xA22060", 1)],
-        "HPIT": [("bl 0xB383B8", "bl 0xAC8940", 1)],
+        "SIZE": [("b 0xABA82C", "b 0xA22060", 1)], "SLIDE": [("b 0xB53198", "b 0xAE9E50", 1)],
+        "HPIT": [("bl 0xB383B8", "bl 0xAC8940", 1)] + ([("=0x8609BA8", "=0x85664BC", 1), ("=0x8609BAC", "=0x85664C0", 1)] if P.M30 else []),
+        "STQ": [(f"=0x{P.DELTA:X}", "=0x8566468", 1)],
+        "BANL": [("add r6, r6, #0x48", "add r6, r6, #0x4C", 1)],
+        "BAN": [("=0x08609B80", "=0x8566468", 1), ("=0x08614B14", "=0x8571E14", 1)],
+        "INTRO": [("=0x08609B80", "=0x8566468", 1), ("=0xC34F04", "=0xC184A8", 1), ("=0xC346BC", "=0xC179E4", 1), ("0xAC6360", "0xA2F0B0", 1)]
+                 + ([("=0xC34AE8", "=0xC17E88", 1)] if getattr(P, "INTRODLG", False) else []),
+        "WSPR": [("=0x8609BA8", "=0x85664BC", 1)], "WSPB": [("=0x8609BA8", "=0x85664BC", 1)],
+        "LSTART": [("and r5, r5, #15", "and r5, r4, #15", 1), ("b 0xB37378", "b 0xAC71F4", 1), ("ldr ip, [r7, #0x24]", "ldr ip, [r7, #0x28]", 1), ("cmp ip, r5", "cmp ip, r4", 1)],
+        "LTIP": [("mov r6, r4 ", "mov r6, r5 ", 1), ("ldrb r0, [r6, #0x179]", "ldr r0, [r6, #0xEC]\n        ldrb r0, [r0, #0x85]", 1),
+                 ("=0x8609BA8", "=0x85664BC", 1), ("b 0xB37378", "b 0xAC71F4", 1)],
+        "LTIP2": [(_MGR1, "=0x857FAF8", 1), ("bl 0xA9C530", "bl 0x9FFBF0", 1), ("b 0xB37378", "b 0xAC71F4", 1)],
+        "CNTA": [("=0x8609B80", "=0x8566468", 1), ("addne r1, r1, #1", "addne r0, r0, #1", 1), ("subeq r0, r0, #1", "subeq r3, r3, #1", 1)],
+        "CNTB": [("=0x8609B80", "=0x8566468", 1)],
+        "FRBY": [("#12]", "#4]", 2)], "FRBX": [("#8]", "#0]", 2)],
         "HBB": [("ble 0xB59FEC", "ble 0xAF04A8", 1), ("bl 0xB59FEC", "bl 0xAF04A8", 1)],
         "MLOG2": [(_MGR1, "=0x857FAF8", 1), ("#0xC1C]", "#0xC70]", 1)],
         "MLOGL": [(_MGR1, "=0x857FAF8", 1), ("#0xC1C]", "#0xC70]", 1), ("bl 0xB7B3AC", "bl 0xAA6200", 1)],
@@ -647,6 +677,28 @@ if P.INTERP120:
     HOOKS["D2_2"] = _d2_2()
     # delta != 1 paths of AFADE / VM30: delta 0 on an S pass (HALF) does not step; on L passes the 30 Hz count rule
     # tests MASK (2 at 120, 1 at 60). Placed before AFADE / VM30 (they branch to these).
+    # TFADE is the same for every other phase, matches included (until 2026-12-23 it had no such rule: 4 steps for one,
+    # so the fades around duels and special moves took a quarter of their time).
+    if "TFADE" in HOOKS and FADE60:
+        _a, _o, _how, _src = HOOKS.pop("TFADE")
+        _old = """        bne go
+        ldr ip, =0x002B3AFC             @ VBlank count
+        ldr r1, [ip]
+        tst r1, #1
+        bxne lr
+"""
+        assert _src.count(_old) == 1
+        _src = _src.replace(_old, f"""        bhi go
+        ldr ip, =0x{P.D2:X}
+        ldrne r1, [ip, #0xC]            @ delta 0: HALF, a draw-only pass
+        ldreq r1, [ip, #0x10]           @ delta 1: MASK
+        ldreq ip, =0x002B3AFC
+        ldreq ip, [ip]
+        andeq r1, r1, ip
+        cmp r1, #0
+        bxne lr
+""")
+        HOOKS["TFADE"] = (_a, _o, _how, _src)
     if "AFADE" in HOOKS:
         _a, _o, _how, _src = HOOKS.pop("AFADE")
         for _old, _new in (("        cmp r1, #1\n        bne go\n", "        cmp r1, #1\n        bne @@AF0_2@@\n"),
@@ -842,6 +894,9 @@ def _patches():
         p.setdefault(a, v)
     if not only or "WORDS" in only:
         p.update(WORDS)
+    if P.M30:                   # as 0xB5C790 in IE1
+        p[0xAF3918] = (0xE1A00620, 0xE2800B02)
+        p[0xAF391C] = (0xE1A00600, 0xE12FFF1E)
     cave = start["EV120_2"] if P.INTERP120 and "EV120_2" in start else event3d_cave()
     for name, (addr, origs, src) in REWRITES.items():
         if only and name not in only:
