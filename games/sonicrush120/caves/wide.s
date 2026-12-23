@@ -1,0 +1,129 @@
+@ The acts in widescreen: more level at both sides, not a stretched picture. An extra apart from the 120 codes,
+@ which works with them or without them. See "Widescreen" in GAME.md.
+@
+@ WideMelon draws the sides if the game asks for it (0x04FFFA84: reads how many pixels more there are at each
+@ side, 0 without widescreen; what is written: that number | how far the ground's map begins to the left << 8
+@ | rows of the background's map with a picture that ends at the sides, to be shown reflected there << 16).
+@ The game does the rest: the ground's map begins BEFORE pixels to the left and more of it is copied, sprites are
+@ drawn up to the new edges, and the marker goes to the left one. The camera, and with it the logic, is untouched.
+@
+@ WDATA: +0 how far to the left the map begins, or 0; +4 the map in VRAM was made that way, or 0; +8 pixels at each side;
+@ +12 the same while the sides are being drawn, else 0.
+
+.equ MARKER, 0x02335E00            @ the stages' code that draws the marker, up to 0x02337000
+.equ BEFORE, 48                    @ the 43 of 16:9, in whole tiles
+
+@ W_STEP: site 0x02000BE4, was `bl 0x02034114` (in each step, after the logic and before the picture).
+W_STEP:
+    push  {r4, lr}
+    ldr   r12, =0x02034114
+    blx   r12
+    ldr   r4, =WDATA
+    ldr   r3, =0x04FFFA84
+    ldr   r2, [r3]
+    cmp   r2, #BEFORE
+    movhi r2, #0
+    ldr   r0, =0x022C5C80          @ first word of the stages' overlay
+    ldr   r0, [r0]
+    ldr   r1, =0xE92D4010
+    cmp   r0, r1
+    movne r2, #0
+    cmp   r2, #0
+    str   r2, [r4, #8]
+    movne r1, #BEFORE
+    moveq r1, #0
+    str   r1, [r4]
+    ldr   r0, [r4, #4]
+    moveq r0, #0
+    ldr   r12, =0x0236AAD8         @ are both grounds on screen? Not while the act presents itself
+    ldr   r1, [r12]
+    ldr   r12, [r12, #0x64]
+    tst   r1, #3
+    tstne r12, #3
+    moveq r0, #0
+    str   r0, [r4, #4]             @ (it stays through a pause, when the map is not made again)
+    cmp   r0, #0
+    moveq r2, #0
+    beq   2f
+    orr   r2, r2, #BEFORE << 8
+    ldr   r0, =0x022C449E          @ the zone's number, in the name of its sound file ("/snd/z1s/...")
+    ldrb  r0, [r0]
+    cmp   r0, #'2'                 @ these have a sky of 256 pixels that never moves, in the first rows
+    orreq r2, r2, #216 << 16
+    cmp   r0, #'7'
+    orreq r2, r2, #184 << 16
+2:
+    str   r2, [r3]
+    and   r2, r2, #0xFF
+    str   r2, [r4, #12]            @ for the marker: bosses and the title card have no sides
+    pop   {r4, pc}
+
+@ W_FROM1, W_FROM2: sites 0x0233B6D4 and 0x0233B8C0, were `ldrsh r1, [r0, #0x18]` and `ldrsh r0, [r7, #0x18]`: what is
+@ added to the camera's x to know where the ground's map begins (when it is made, and when it is copied).
+W_FROM1:
+    ldrsh r1, [r0, #0x18]
+    ldr   r3, =WDATA
+    ldr   r2, [r3]
+    sub   r1, r1, r2
+    str   r2, [r3, #4]
+    bx    lr
+W_FROM2:
+    ldrsh r0, [r7, #0x18]
+    ldr   r2, =WDATA
+    ldr   r2, [r2]
+    sub   r0, r0, r2
+    bx    lr
+
+@ W_COLS1, W_COLS2: sites 0x0233B904 and 0x0233B998, were `ldrsh r1, [r7, #0x1e]` and `ldrsh r0, [r7, #0x1e]`: how many
+@ pixels of the map are copied.
+W_COLS1:
+    ldrsh r1, [r7, #0x1e]
+    ldr   r2, =WDATA
+    ldr   r2, [r2]
+    add   r1, r1, r2, lsl #1
+    bx    lr
+W_COLS2:
+    ldrsh r0, [r7, #0x1e]
+    ldr   r3, =WDATA
+    ldr   r3, [r3]
+    add   r0, r0, r3, lsl #1
+    bx    lr
+
+@ W_BLOCK: site 0x0233B7E8, was `ldrh r0, [r0, #4]` (the block of 64 x 64 pixels to put in the map; r0 = its place in the
+@ level's list - 4). fp + sb = its column. Past the ends of the level, where the camera never went, the block at the end
+@ is repeated.
+W_BLOCK:
+    add   r1, fp, sb
+    ldr   r3, [sp, #0x30]          @ how many the level has
+    cmp   r1, #0
+    sublt r0, r0, r1, lsl #1
+    subs  r1, r1, r3
+    addge r1, r1, #1
+    subge r0, r0, r1, lsl #1
+    ldrh  r0, [r0, #4]
+    bx    lr
+
+@ W_HUDX1: site 0x02032CDC, was `strh r2, [r0, #4]`, and W_HUDX2: site 0x02032428, the same (x of a sprite of the kind that
+@ is drawn on both screens). Those that the marker's code draws go to the left edge.
+W_HUDX1:
+    push  {r1}
+    ldr   r12, [sp, #4+0x54+16]    @ who asked for it
+    ldr   r1, =MARKER
+    sub   r12, r12, r1
+    cmp   r12, #0x1200
+    ldrcc r1, =WDATA
+    ldrcc r1, [r1, #12]
+    subcc r2, r2, r1
+    strh  r2, [r0, #4]
+    pop   {r1}
+    bx    lr
+W_HUDX2:                           @ (lr is in use here: a jump there and back)
+    ldr   r3, [sp, #0x54+32]
+    ldr   sl, =MARKER
+    sub   r3, r3, sl
+    cmp   r3, #0x1200
+    ldrcc r3, =WDATA
+    ldrcc r3, [r3, #12]
+    subcc r2, r2, r3
+    strh  r2, [r0, #4]
+    b     0x0203242C

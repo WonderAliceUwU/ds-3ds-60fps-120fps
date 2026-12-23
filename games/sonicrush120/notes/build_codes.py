@@ -67,6 +67,37 @@ MENUSITES = [
     (0x022E2BB8, ".word {BLENDAT}", 0x04000050)]     # address in the map's code: transparency, see BLENDS
 
 
+# Widescreen: an extra apart (see caves/wide.s)
+WIDE, WDATA = 0x023DF010, 0x023DF000
+WIDESITES = [
+    (0x02000BE4, "bl {W_STEP}"), (0x02032CDC, "bl {W_HUDX1}"), (0x02032428, "b {W_HUDX2}"),
+    # sprites are drawn if they reach the picture: 43 pixels more at each side. The four functions that draw them
+    (0x02032E74, "cmn r1, #43"), (0x02032E8C, "cmp r1, #300"), (0x02033064, "cmn r0, #43"), (0x0203306C, "cmp r8, #300"),
+    (0x020329FC, "cmn r0, #0x2B000"), (0x02032A04, "cmp r5, #0x12C000"),
+    (0x0206B618, "cmn r0, #43"), (0x0206B620, "cmp fp, #300"), (0x0206B044, "cmn r0, #43"), (0x0206B04C, "cmp r5, #300")]
+WIDESTAGESITES = [
+    (0x0233B6D4, "bl {W_FROM1}"), (0x0233B8C0, "bl {W_FROM2}"), (0x0233B904, "bl {W_COLS1}"), (0x0233B998, "bl {W_COLS2}"),
+    (0x0233B7E8, "bl {W_BLOCK}"),
+    (0x0233CAA8, "mvn fp, #0x5f"), (0x0233CB30, "cmp sb, #300"),  # zone 2: the water's surface, a row of sprites 64 wide
+    # rings are made when they are 16 pixels out of view, and put back at the same distance: 43 more
+    (0x0236AA7C, ".word 59"), (0x0235BED8, "movne r2, #59"),
+    (0x0233B724, "mvnmi fp, #0"), (0x0233B7C8, "mov r0, r0")]     # the map can begin one block before the level, and end after it
+
+# With the 120 codes: their place half way of the ground also takes a map that begins one block before the level.
+# (label, instruction after it, the one that replaces it.) Each is written only if the 120 codes are there.
+WIDE120 = [("MAPHALF", "bxmi lr", "mov r0, r0"), ("MAPTILE", "cmp r4, #0", "cmn r4, #64"), ("MAPTILE", "cmpge r5, #0", "cmnge r5, #64")]
+
+
+def wide():
+    text = re.sub("@.*", "", open(os.path.join(ROOT, "games/sonicrush120/caves/wide.s")).read())
+    names = re.findall(r"^([A-Z][A-Z0-9_]*):", text, re.M) + ["WEND"]
+    words = assemble(WIDE, f".equ WDATA, {WDATA:#x}\n{text}\n    .ltorg\n    .align 2\nWEND:\n" + "".join(f"    .word {n}\n" for n in names))
+    c = dict(zip(names, (v for _, v in words[-len(names):])))
+    if c["WEND"] > 0x023E0000 or BUFEND > WDATA:
+        raise SystemExit("the widescreen code does not fit")
+    return [(k, v) for k, v in words if k < c["WEND"]], c
+
+
 def build():
     src = "".join(f".equ {k}, {v:#x}\n" for k, v in SYM.items())
     names = []
@@ -98,7 +129,17 @@ def build():
                             (MENUS, MENUSITES, "The same ribbon in the menus' overlay")):
         out += ["", f"## {title}"]
         group(g, [f"{a:08X} {assemble(a, t.format(**{k: hex(v) for k, v in c.items()}))[0][1]:08X}" for a, t, _ in sites])
-    return "\n".join(out) + "\n", c
+    words120 = words
+    words, w = wide()
+    out += ["", "## Optional: Widescreen acts. Needs widescreen on in WideMelon 120 (caves/wide.s)"]
+    group(MAIN, [f"{k:08X} {v:08X}" for k, v in words])
+    for g, sites in ((MAIN, WIDESITES), (STAGE, WIDESTAGESITES)):
+        group(g, [f"{a:08X} {assemble(a, t.format(**{k: hex(v) for k, v in w.items()}))[0][1]:08X}" for a, t in sites])
+    for label, old, new in WIDE120:
+        old, new = assemble(0, old)[0][1], assemble(0, new)[0][1]
+        a = min(k for k, v in words120 if k >= c[label] and v == old)
+        out += [f"5{a:07X} {old:08X}", f"{a:08X} {new:08X}", "D2000000 00000000"]
+    return "\n".join(out) + "\n", {**c, **w}
 
 
 if __name__ == "__main__":
