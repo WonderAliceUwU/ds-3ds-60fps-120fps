@@ -43,6 +43,7 @@ The price: the buttons are read 60 times a second. The picture is not later than
 | 0x02145C24 | VBlank counter. +4 target, +8 interval (0), +0xC limiter on (0) |
 | 0x02145C1C, 0x02145C20 | the last sync was late, the one before too |
 | 0x0213CF4C, 0x02145C04 | game steps |
+| 0x02143928 | number of the level. Written in the level menu it opens any of them (3: office with one enemy near, 8: street with several) |
 | 0x021475C8 | pointer to the render manager (0x023C2EEC, start condition of the codes): 7 lists, +4 array, +0xC count |
 | 0x021475C0 | pointer to the cartridge streamer: +0x52 reading, +0x53 may read, +0x54 reads left in this step |
 | 0x0213D4A0, 0x0213D8AC | sprites of the step, both screens. -8 entries used, -4 matrices used |
@@ -97,3 +98,5 @@ The price: the buttons are read 60 times a second. The picture is not later than
 12. Some movement is hidden in films (tiles that change under a sprite that stays). Look at the animations in the game's files
     (`main.gob`: blocks with zlib) before calling something still: six of the 899 slide as a whole, the rest are redrawn.
 13. New codes over old ones break save states made with the old ones: the main thread waits inside a cave. Use new addresses.
+14. A strange move is not always a bug: do it in the original first. The game's own hints (text in the ARM9) say what each button does.
+15. When heaps differ, compare with the original one step later, and with the original at the same ARM9 speed, before looking further.

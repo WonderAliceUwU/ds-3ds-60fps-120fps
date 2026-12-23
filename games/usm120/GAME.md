@@ -87,6 +87,18 @@ differ. The others:
 - fight, park: 1-9 words. The one traced is a slot of the cartridge cache. 0 again at step 360 of the fight.
 - The original at x1 is late now and then and leaves the others, and at x4 differs in 260 words after a load.
 
+**Webbed enemies that fly** (reported by the player: web an enemy, press up, it flies away). It is a move of the original, the
+"web pull" of the game's own hints (hold Y to web, up while webbing). The codes do not change it:
+- Same buttons in the original, 0480dd7 and 8c11599: up alone, with A, B or Y, left, down after webbing, webbing twice, blows after
+  the fall, from the air, indoors with one enemy and in a street with several (12 runs of random webs, pulls, jumps and blows),
+  and three boss fights. The only words that differ are the bones the game computes while sending (previous list), one step
+  ahead, and 1-8 of the cartridge cache. One run differed in about 700 against the original at x2: so did the original at x4. At
+  the same speed, 0.
+- The flight: the animation lifts the enemy's body from 1680 to 3648 (over twice its height standing), the top 36 steps after the
+  press, on the floor behind after 0.9 s. The same figures in the three; the enemy's position in the game does not move with it.
+- The enemy gets up, takes blows, is beaten and the level goes on, at the same step as in the original.
+- Before this, no comparison had webbed or thrown an enemy on purpose (only random Y presses).
+
 **Pictures** (`notes/host_scenes.py`): original at ARM9 x1, this at x4. "Whole": pictures that must be the original's: equal
 pixel by pixel, then median and worst number of different pixels (of 49,152). "Halfway": distance to the neighbours over the
 distance between them, and pictures further from one neighbour than these are from each other.
@@ -99,6 +111,8 @@ distance between them, and pictures further from one neighbour than these are fr
 | wall: climb a wall | 59.8 / 59.6 | 60.0 / 119.2 | 100 % | 51 of 116, 18, 507 | 0.63, 1 of 119 |
 | venom: tentacles, jumps | 59.2 / 59.6 | 59.8 / 118.8 | 100 % | 64 of 86, 0, 1270 | 0.58, 0 of 89 |
 | fight: football field: blows | 59.0 / 59.5 | 59.5 / 118.8 | 100 % | 50 of 86, 0, 1629 | 0.62, 0 of 89 |
+| pull: web an enemy, pull it up | 59.8 / 59.5 | 60.0 / 119.2 | 100 % | 58 of 74, 0, 870 | 0.66, 0 of 77 |
+| pulls: jump, web and pull enemies | 59.8 / 59.6 | 60.0 / 118.2 | 100 % | 125 of 206, 0, 668 | 0.62, 1 of 209 |
 
 - The step rate reads 0.3 lower at 120 only because the sum starts one step in. Over 55 s: 3,290 steps, 59.8 a second.
 - The whole pictures that differ: sprites and labels (in the original one step ahead of the 3D, now with it), textures that
@@ -126,6 +140,8 @@ average instead of 8 for the next step, 13 ms instead of 17.
 - 2-player wireless: it stays at 60 and is left out on purpose. Saving with the codes on, and sessions longer than two minutes.
 - Full scenes with more than 192 models or 32 animated characters: what does not fit would move at 60 instead of 120.
 - The bottom screen's touch gestures (lift, smash) were seen on screen, but not carried out. Only a tap was timed.
+
+- Pulling an enemy right against a wall, and boss grabs: only what the random runs met.
 
 ## To do
 - [ ] Try on the Retroid (any ARM9 clock from x1, x2 recommended).
