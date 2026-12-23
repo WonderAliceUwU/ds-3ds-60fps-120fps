@@ -5,7 +5,7 @@ import struct
 
 import numpy as np
 
-SITE, CAVE, BUF, MAX = 0x119750, 0x235000, 0x42F610, 60     # code.bin (both games): the submit call; free code; free bss
+SITE, CAVE, BUF, MAX = 0x119750, 0x235000, 0x42F7C0, 60     # code.bin (both games): the submit call; free code; free bss
 
 
 def f24(x):

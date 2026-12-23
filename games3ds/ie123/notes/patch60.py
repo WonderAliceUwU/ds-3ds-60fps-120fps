@@ -217,6 +217,8 @@ FADE_AT = 0x42FBB0             # per screen (bottom, top): level of the fade, la
 WCAM = 0x42FBA0                # the scroll the pitch view shows (x, y in 1/4096 px) and the VBlank of it
 LINES_AT = 0x42FA20            # LSCR: scroll shown for the lines (2 words); LSTART from +0x20: 16 lines of 4 words (whose position,
 #                                update count, x, y shown), then LTIP2's points (11 x, y)
+STEP_AT = 0x42F7B0             # STB: quarters of a step kept
+BAN_AT = 0x42F620              # BAN: VBlank of the last pass, then from +8 the true x, y of the 48 elements of the 2D layer manager
 SLIDE_AT = 0x42F9D0            # SLIDE: per moving stage model (2): 3 words shown last, 3 true ones
 INT_LIM = 0x4000               # larger moves in 1/60 s (warps, cuts) are not interpolated
 if INTERP120:
@@ -782,6 +784,8 @@ if INTERP120 and LIVE60:
         ldr r4, =0x{HGATE:X}
         ldr ip, =0x{MARM:X}
         ldr ip, [ip]
+        cmp ip, #0
+        moveq ip, #1                    @ nothing half way, but still marked (or a line went to whole pixels one picture in 4)
         str ip, [r4]
         ldr ip, =0x{LINES_AT:X}
         ldr r3, [sp, #8]
@@ -815,6 +819,8 @@ if INTERP120 and LIVE60:
         ldr r4, =0x{HGATE:X}
         ldr r0, =0x{MARM:X}
         ldr r0, [r0]
+        cmp r0, #0
+        moveq r0, #1
         str r0, [r4]
         ldr r0, =0x{LINES_AT:X}
         ldr r1, [r0]
@@ -897,6 +903,8 @@ if INTERP120 and LIVE60:
         ldr r0, [r1]
         cmp r3, #2
         movhi r0, #0                    @ not drawn on the last update: the true position
+        cmp r0, #0
+        moveq r0, #1
         ldr r1, =0x{HGATE:X}
         str r0, [r1]
         add ip, r4, #8
@@ -1757,6 +1765,11 @@ ADV_VT1 = [
     0xC32E7C, 0xC35310, 0xC35634, 0xC356DC, 0xC35770,   # Save (and the vtables that share its GetName)
 ]
 if MENU60:
+    # At 120 every picture is shown in the menus too (MENU120): S passes bring delta 0, so what steps by the delta keeps its pace.
+    ADVFINE = f"""
+        mov r2, #4
+        str r2, [ip, #0x{FINE - FLAG:X}]
+        str r2, [ip, #0x{FINE + 8 - FLAG:X}]""" if M30 and os.environ.get("IE_MENU120", "1") == "1" else ""
     HOOKS["ADV"] = (0xB926BC, 0xE3510000, "b", f"""
         ldr r2, [r0, #0x2C]             @ main screen (r2, r3, ip are free here)
         cmp r2, #0
@@ -1771,7 +1784,7 @@ if MENU60:
         bne next
         ldr ip, =0x{FLAG:X}
         mov r2, #2
-        str r2, [ip]
+        str r2, [ip]{ADVFINE}
     done:
         cmp r1, #0                      @ moved instruction
         b 0xB926C0
@@ -2357,6 +2370,320 @@ OPS.update({"bl" + c: (i << 28) | 0x0B000000 for i, c in enumerate("eq ne cs cc 
 
 _BLOCKS = []
 
+# The way into a duel or a match (M30, `IE_INTRO120=0` = off): the panel "Condicion para ganar", the banner with the portraits and the
+# buttons before the kick-off (main screens iz1_CMainPlayScreen, vtables 0xC34F04 / 0xC346BC) step once per update. They
+# keep one update per 1/30 s and ask for a picture every 1/120 s; the ones in between are draw-only.
+INTRO120 = M30 and os.environ.get("IE_INTRO120", "1") == "1"
+if INTRO120:
+    HOOKS["INTM"] = (None, None, None, f"""
+        push {{r4, lr}}
+        ldr ip, =0x{FLAG:X}
+        mov r2, #2
+        str r2, [ip]
+        cmp ip, ip                      @ eq: nothing of the pitch is shown half way
+        b @@MARK@@
+        .ltorg""")
+    # The 2D layer manager 0x8614AF0 (48 elements of 0x48 at +0x24: screen +0, group +1, visible +5) steps in whole tiles (10 px) or
+    # more per update. Its elements are drawn from objects of 0x10B8 bytes, x, y (floats, px) at +0xFEC: every picture shows
+    # them on the way from the last update to this one (KF). BAN_AT keeps the true places, put back before each update.
+    # BAN1: one axis. r0 = true place, r1 = place to start from (floats), r3 = limit -> r0 = place to show.
+    HOOKS["BAN1"] = (None, None, None, f"""
+        vmov s0, r1
+        vmov s1, r0
+        vsub.f32 s2, s1, s0
+        vcvt.s32.f32 s3, s2
+        vmov r1, s3
+        cmp r1, #0
+        rsblt r1, r1, #0
+        cmp r1, #480                    @ a strip that comes in again on the other side (640 px)
+        ble 1f
+        cmp r3, #160
+        bxne lr
+        rsb r1, r1, #640
+        vcmp.f32 s2, #0
+        vmrs apsr_nzcv, fpscr
+        ldr ip, =0x44200000
+        vmov s3, ip
+        vsubgt.f32 s2, s2, s3
+        vaddlt.f32 s2, s2, s3
+    1:  cmp r1, r3
+        bxgt lr                         @ a jump: where it is now
+        vmla.f32 s0, s2, s15
+        vmov r0, s0
+        bx lr
+        .ltorg""")
+    # BANE: one element; r2 = its object + 0xFE0, r5 = true place kept, r10 = 1 on an update
+    HOOKS["BANE"] = (None, None, None, f"""
+        push {{lr}}
+        ldr r0, [r2, #0xC]
+        ldr r1, [r2, #0x10]
+        ldm r5, {{r4, lr}}
+        cmp r10, #0
+        stmne r5, {{r0, r1}}
+        cmp r4, #0x80000000             @ not there on the last update
+        popeq {{pc}}
+        cmp r10, #0
+        movne r3, r4                    @ update: from the last true place, or else from the one shown last
+        moveq r3, r0
+        moveq r0, r4
+        movne r4, lr
+        moveq r4, r1
+        moveq r1, lr
+        push {{r1}}
+        mov r1, r3
+        mov r3, #160
+        bl @@BAN1@@
+        str r0, [r2, #0xC]
+        pop {{r0}}
+        mov r1, r4
+        mov r3, #64
+        bl @@BAN1@@
+        str r0, [r2, #0x10]
+        pop {{pc}}
+        .ltorg""")
+    # BAN: r0 = 0 before the screens' updates, 1 after them
+    HOOKS["BANL"] = (None, None, None, f"""
+    1:  ldrb r0, [r6, #1]
+        ldrb r1, [r6, #5]
+        cmp r0, #0
+        cmpne r1, #0
+        cmpne r9, #0                    @ wipe
+        moveq r0, #0x80000000
+        streq r0, [r5]
+        beq 3f
+        ldrb r2, [r6]
+        add r2, r8, r2, lsl #4
+        ldr r2, [r2, #0x400]
+        cmp r2, #0
+        beq 3f
+        add r2, r2, fp
+        add r2, r2, #0xFE0
+        ldr r0, [sp]                    @ 0 = before
+        cmp r0, #0
+        beq 2f
+        bl @@BANE@@
+        b 3f
+    2:  cmp r10, #0
+        beq 3f
+        ldm r5, {{r0, r1}}
+        cmp r0, #0x80000000
+        strne r0, [r2, #0xC]
+        strne r1, [r2, #0x10]
+    3:  add r5, r5, #8
+        add r6, r6, #0x48
+        add fp, fp, #0x1000
+        add fp, fp, #0xB8
+        subs r7, r7, #1
+        bne 1b
+        pop {{r0, r4, r5, r6, r7, r8, r9, r10, fp, pc}}
+        .ltorg""")
+    HOOKS["BAN"] = (None, None, None, f"""
+        push {{r0, r4, r5, r6, r7, r8, r9, r10, fp, lr}}
+        ldr r5, =0x{BAN_AT:X}
+        ldr r1, =0x2B3AFC
+        ldr r1, [r1]                    @ VBlanks
+        ldr r2, [r5]
+        str r1, [r5], #8
+        sub r2, r1, r2
+        cmp r2, #12
+        movhi r9, #0                    @ first pass in a while: forget the places
+        movls r9, #1
+        ldr r10, =0x08609B80
+        ldr r10, [r10]                  @ engine delta: 0 = draw-only
+        ldr r2, =0x{D2:X}
+        ldr r1, [r2, #0xC]              @ HALF
+        ldr r2, [r2, #0x{KF - D2:X}]
+        cmp r1, #0
+        cmpne r2, #0
+        moveq r2, #0x1000
+        vmov s15, r2
+        vcvt.f32.s32 s15, s15
+        ldr r2, =0x39800000             @ 1 / 4096
+        vmov s14, r2
+        vmul.f32 s15, s15, s14
+        ldr r6, =0x08614B14
+        ldr r8, =0x2A1548
+        ldr r8, [r8]
+        mov r7, #48
+        mov fp, #0
+        b @@BANL@@
+        .ltorg""")
+    # Portraits are not drawn from those objects but from the element's tile (x, y in DS pixels, r2 and r0 here): the same way added.
+    HOOKS["BANT"] = (0xB4E75C, 0xE1A03000, "bl", f"""
+        push {{r1, lr}}
+        mov r3, r0                      @ moved
+        ldr ip, =0x{BAN_AT:X}
+        ldr r0, [ip], #8
+        ldr r1, =0x2B3AFC
+        ldr r1, [r1]
+        sub r1, r1, r0
+        cmp r1, #12
+        pophi {{r1, pc}}                 @ BAN is not running
+        add ip, ip, r6, lsl #3
+        ldr r0, [ip]
+        cmp r0, #0x80000000
+        popeq {{r1, pc}}
+        vldr s0, [ip]
+        vldr s1, [ip, #4]
+        ldr ip, =0x2A1548
+        ldr ip, [ip]
+        ldrb r1, [r5]
+        add ip, ip, r1, lsl #4
+        ldr ip, [ip, #0x400]
+        cmp ip, #0
+        popeq {{r1, pc}}
+        ldr r1, =0x10B8
+        mla ip, r1, r6, ip
+        add ip, ip, #0xFE0
+        vldr s2, [ip, #0xC]
+        vldr s3, [ip, #0x10]
+        vsub.f32 s0, s2, s0
+        vsub.f32 s1, s3, s1
+        ldr r1, =0x3F4CCCCD             @ 0.8: a DS pixel is 1.25 px
+        vmov s4, r1
+        vmul.f32 s0, s0, s4
+        vmul.f32 s1, s1, s4
+        vcvtr.s32.f32 s0, s0
+        vcvtr.s32.f32 s1, s1
+        vmov r1, s0
+        add r2, r2, r1
+        vmov r1, s1
+        sub r3, r3, r1
+        pop {{r1, pc}}
+        .ltorg""")
+    # The dialog before (iz1_CMainPlayScreenEventDummy) is the field with its own pacing by the delta: only the refresh is
+    # asked for, as FIELDI does (skipping its updates instead made the match go past the players' presentation).
+    INTRODLG = os.environ.get("IE_INTRODLG", "1") != "0"
+    if INTRODLG:
+        HOOKS["INTD"] = (None, None, None, f"""
+        ldr r3, [r0, #0x30]
+        cmp r3, #0
+        bxne lr                         @ a sub screen: not the dialog
+        ldr ip, =0x{FLAG:X}
+        mov r3, #2
+        str r3, [ip]
+        mov r3, #4
+        str r3, [ip, #0x{FINE - FLAG:X}]
+        str r3, [ip, #0x{FINE + 8 - FLAG:X}]
+        bx lr
+        .ltorg""")
+    DLG = """
+    3:  ldr r3, =0xC34AE8
+        cmp r2, r3
+        bleq @@INTD@@
+        b 1b
+""" if INTRODLG else ""
+    HOOKS["INTRO"] = (0xAEFC30, 0xEBFF59CA, "bl", f"""
+        push {{r0, r1, r4, lr}}
+        mov r4, #1                      @ update the screens
+        ldr r2, [r0, #0x2C]             @ main screen
+        cmp r2, #0
+        beq 1f
+        ldr r2, [r2]
+        ldr r3, =0xC34F04
+        cmp r2, r3
+        ldrne r3, =0xC346BC
+        cmpne r2, r3
+        bne {"3f" if INTRODLG else "1f"}
+        bl @@INTM@@
+        ldr r2, =0x08609B80             @ engine delta
+        ldr r2, [r2]
+        ldr r3, =0x{D2 + 0xC:X}
+        ldr r3, [r3]                    @ HALF
+        cmp r2, #0
+        cmpeq r3, #0
+        movne r4, r2                    @ draw-only: 0
+    1:  ldr r0, [sp, #4]
+        cmp r0, #0
+        bleq @@BAN@@
+        ldm sp, {{r0, r1}}
+        cmp r4, #0
+        blne 0xAC6360
+        ldr r0, [sp, #4]
+        cmp r0, #0
+        blne @@BAN@@
+        pop {{r0, r1, r4, lr}}
+        mov r0, #0
+        bx lr
+{DLG}
+        .ltorg""")
+
+
+# Animated sheets (M30, `IE_STEPS120=0` = off): the main loop itself steps two lists of them on every pass, by a constant 1.0 (code.bin
+# 0x163F38 and 0x171790, both games): the lightning behind IE2's "VS" went 4x where the refresh is 120. Now by the time gone by: a
+# quarter per picture at 120, half per update at 60. The hooks are on the CROs' jump stubs (`ldr pc, [pc, #-4]`), so every call goes.
+STEPS120 = M30 and os.environ.get("IE_STEPS120", "1") == "1"
+if STEPS120:
+    HOOKS["STQ"] = (None, None, None, f"""
+        ldr ip, =0x{D2 + 0xC:X}         @ -> r3: quarters of a step (r0 stays)
+        ldr ip, [ip]                    @ HALF: at 120
+        cmp ip, #0
+        movne r3, #1
+        bxne lr
+        ldr ip, =0x{DELTA:X}
+        ldr ip, [ip]
+        cmp ip, #1
+        moveq r3, #2
+        movne r3, #4
+        bx lr
+        .ltorg""")
+    HOOKS["STA"] = (0xA8AA80, 0xE51FF004, "b", f"""
+        push {{r4, r5, r6, r7, r8, r9, r10, lr}}
+        vpush {{d8}}
+        bl @@STQ@@
+        vmov s16, r3
+        vcvt.f32.s32 s16, s16
+        ldr r3, =0x3E800000             @ 1/4
+        vmov s0, r3
+        vmul.f32 s16, s16, s0
+        add r5, r0, #0x100
+        add r5, r5, #4
+        mov r8, #2
+    1:  ldr r3, [r5, #4]
+        ldr r9, [r5, #8]
+        cmp r3, #0
+        moveq r9, #0
+        mov r10, #0
+    2:  subs r9, r9, #1
+        blt 3f
+        ldr r7, [r5, #4]
+        add r7, r7, r10
+        add r10, r10, #0x1000
+        add r10, r10, #0xB8
+        ldr r3, [r7, #8]
+        cmp r3, #0
+        beq 2b
+        ldr r3, [r5]
+        ldr r1, [r3]
+        mov r0, r5
+        blx r1
+        ldr r1, =0x10B4
+        strb r0, [r1, r7]
+        vmov.f32 s0, s16
+        mov r0, r7
+        bl 0x1B1818
+        b 2b
+    3:  add r5, r5, #0x4300             @ (1 << 6) - 1 + (1 << 10), times 16
+        add r5, r5, #0xF0
+        subs r8, r8, #1
+        bne 1b
+        vpop {{d8}}
+        pop {{r4, r5, r6, r7, r8, r9, r10, pc}}
+        .ltorg""")
+    HOOKS["STB"] = (0xA8AA88, 0xE51FF004, "b", f"""
+        push {{r4, lr}}
+        bl @@STQ@@
+        ldr ip, =0x{STEP_AT:X}
+        ldr r1, [ip]
+        add r1, r1, r3
+        subs r3, r1, #4
+        movge r1, r3
+        str r1, [ip]
+        pop {{r4, lr}}
+        bxlt lr
+        b 0x171790
+        .ltorg""")
+
 
 def cro_blocks():
     """Free blocks in ina_main1 made by compact.py (nops removed in place): [[lo, hi, func_lo, func_hi]],
@@ -2399,7 +2726,7 @@ def layout():
                     break
                 words = None
         if words is None and INTERP120:         # over several blocks (only the 120 build needs it)
-            avail = {(b[0], b[1]): b for b in cro_blocks() if b[1] - b[0] >= 32 and b[0] not in taken
+            avail = {(b[0], b[1]): b for b in cro_blocks() if b[1] - b[0] >= 24 and b[0] not in taken
                      and not any(b[2] <= x < b[3] for x in pinned)}
             got = split(src, avail)
             if got:

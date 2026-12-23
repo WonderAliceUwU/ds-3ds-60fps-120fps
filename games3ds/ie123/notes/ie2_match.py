@@ -188,7 +188,7 @@ if P.MENU60:
         bne next
         ldr ip, =0x{FLAG:X}
         mov r2, #2
-        str r2, [ip]
+        str r2, [ip]{P.ADVFINE}
     done:
         cmp r1, #0
         b 0xB36250
@@ -611,7 +611,7 @@ if P.INTERP120:
     # ball records 0x2C at mgr+0xF48 (IE1 +0xEF4), players 22 x 0x20 per entry at mgr+0x1EC0 (copy of the first 0x20
     # bytes of [player+0xE8]; IE1 22 x 0x28 at +0x1E6C). Match camera 0x085664BC (IE1 0x08609BA8, found by the
     # identical readers 0xAEF0DC / 0xAF5F54 = IE1 0xB58C68 / 0xB5E9D8).
-    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"] + (["FRAY", "FRAX", "FRBY", "FRBX", "WSPR", "WSPB", "LSCR", "LTIP2", "LTIP", "LSTART", "RIPR", "CNTA", "CNTB"] if P.M30 else [])
+    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"] + (["FRAY", "FRAX", "FRBY", "FRBX", "WSPR", "WSPB", "LSCR", "LTIP2", "LTIP", "LSTART", "RIPR", "CNTA", "CNTB", "INTM", "BAN1", "BANE", "BANL", "BAN", "BANT", "INTD", "INTRO", "STQ", "STA", "STB"] if P.M30 else [])
     _I2M = [_k for _k in _I2M if _k in P.HOOKS]
     _I2M = _I2M if ON and "MLOG" in P.HOOKS else []
     _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "SIZE", "EYE", "ANIM2", "ANIM", "SLIDE", "EV120B", "EV120"]
@@ -619,6 +619,8 @@ if P.INTERP120:
     _I2_SITES = {"MID": (0xBF33F4, 0xEBFBFB40, "bl"), "FIELDI": (0xA4366C, 0xC3A00002, "blgt"),
                  "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "SIZE": (0xBF00BC, 0xEBF8C7E7, "bl"), "EYE": (0xBF3860, 0xEBF7E8BA, "bl"), "ANIM": (0xBF28FC, 0xE0010190, "bl"), "SLIDE": (0xA30EF4, 0xEB02E3D5, "bl"),
                  "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
+                 "STA": (0x9EDB58, 0xE51FF004, "b"), "STB": (0x9EDB60, 0xE51FF004, "b"),
+                 "BANT": (0xAE58F4, 0xE1A03000, "bl"), "INTRO": (0xA6180C, 0xEBFF3627, "bl"),
                  "BLINK": (0xAA5B64, 0xE320F000, "bl"), "RIPD": (0xAA6EC8, 0x12400001, "blne"),
                  "RIPF": (0xAA6EE0, 0xE2801001, "bl"),
                  "LSCR": (0xA1A2C8, 0xE58D0004, "bl"), "LSTART": (0xAA6E5C, 0xEB0080E4, "bl"), "RIPR": (0xAA6EEC, 0xE0870200, "bl"),
@@ -639,6 +641,11 @@ if P.INTERP120:
         "INPUTI": [("=0x861C714", "=0x8579D5E", 1), ("=0x861C738", "=0x8579D84", 1)],   # text window +0x3F6E, +0x3F94
         "SIZE": [("b 0xABA82C", "b 0xA22060", 1)], "SLIDE": [("b 0xB53198", "b 0xAE9E50", 1)],
         "HPIT": [("bl 0xB383B8", "bl 0xAC8940", 1)] + ([("=0x8609BA8", "=0x85664BC", 1), ("=0x8609BAC", "=0x85664C0", 1)] if P.M30 else []),
+        "STQ": [(f"=0x{P.DELTA:X}", "=0x8566468", 1)],
+        "BANL": [("add r6, r6, #0x48", "add r6, r6, #0x4C", 1)],
+        "BAN": [("=0x08609B80", "=0x8566468", 1), ("=0x08614B14", "=0x8571E14", 1)],
+        "INTRO": [("=0x08609B80", "=0x8566468", 1), ("=0xC34F04", "=0xC184A8", 1), ("=0xC346BC", "=0xC179E4", 1), ("0xAC6360", "0xA2F0B0", 1)]
+                 + ([("=0xC34AE8", "=0xC17E88", 1)] if getattr(P, "INTRODLG", False) else []),
         "WSPR": [("=0x8609BA8", "=0x85664BC", 1)], "WSPB": [("=0x8609BA8", "=0x85664BC", 1)],
         "LSTART": [("and r5, r5, #15", "and r5, r4, #15", 1), ("b 0xB37378", "b 0xAC71F4", 1), ("ldr ip, [r7, #0x24]", "ldr ip, [r7, #0x28]", 1), ("cmp ip, r5", "cmp ip, r4", 1)],
         "LTIP": [("mov r6, r4 ", "mov r6, r5 ", 1), ("ldrb r0, [r6, #0x179]", "ldr r0, [r6, #0xEC]\n        ldrb r0, [r0, #0x85]", 1),

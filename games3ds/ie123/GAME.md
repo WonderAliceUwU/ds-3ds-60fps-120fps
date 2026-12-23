@@ -43,10 +43,10 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
-- **120 Hz, opt-in build (2026-12-22/23)** (`IE_HZ120=1 IE_INTERP120=1`, mod `mod120`). The player has the fourth-round build on the Retroid:
-  better, but in matches the drawn lines, a whole shot prompt and the fades still ran at 30. **Fixed in the fifth round (2026-12-23)**, see "120 Hz,
-  fifth round"; on the Retroid since 2026-12-23 (checksums match), not played yet. Match logic is the original's, update by update. The default 60 fps build has the
-  same words as before.
+- **120 Hz, opt-in build (2026-12-22/23)** (`IE_HZ120=1 IE_INTERP120=1`, mod `mod120`). The player played the fifth-round build: matches
+  much better; left were a line that throbs in the first pass, the way into a duel at 30, menus at 60, drops around fades. **Fixed in the
+  sixth round (2026-12-23)** except the drops, which are the game's own loading; see "120 Hz, sixth round". Built, NOT on the
+  Retroid yet (needs the player's yes). The default 60 fps build has the same words as before.
 - **Where it stands (2026-12-16)**: IE1 and IE2 at a real 60 fps at the original speed (field, story scenes,
   matches, duels, special moves, menus, title screens, game selector), with the Spanish v3.2 translation layered
   as a mod; pre-match/pre-duel dialogs still at 30; IE3 not started. Session log below, newest last.
@@ -1109,6 +1109,43 @@ User data on the Retroid:
   - Not covered (other renderers, TEXTW does not touch them): letter-spaced names in the pause/status menus ("Ma rk",
     "1 3 1 8 8 P") and the DUELO banner's player tags; the translation's -1 mode gaps. A session of its own.
 
+## 120 Hz, sixth round (2026-12-23, after playing the fifth: way into a duel, menus, throbbing line)
+The player: matches much better; the frame rate falls to 60 in the fade around collisions and special moves; a line already drawn throbs in the first
+pass when players collide; the first dialogs and the duel animation at 30; menus at 60.
+
+| What | Cause | Fix |
+|---|---|---|
+| A finished line throbs while play is stopped | LSCR/LTIP/LSTART went on halving a camera step that is not taken when MARM is 0 | full step when MARM is 0 (IE1 and IE2, shared text) |
+| Dialog before a duel or match, VS banner and portraits at 30 | the play manager's screens never asked for a refresh, and move a whole step per update | INTRO/INTD/INTM/BAN*/BANT: ask for 120 and draw the 2D layers and portraits on the way between two updates (`IE_INTRO120=0`, `IE_INTRODLG=0` turn them off) |
+| Menus at 60 | ADV asked for a refresh, but not for the fine countdowns | ADVFINE (`IE_MENU120=0`) |
+| Lightning of the VS picture 4 times too fast | the main loop steps two lists of animated sheets by a constant 1.0 per pass (0x163F38, 0x171790) | STQ/STA/STB: share of a step by the time of the pass (`IE_STEPS120=0`); hooks on the CRO's jump stubs, IE1 0xA8AA80/88, IE2 0x9EDB58/60 |
+
+**Measured** (bench), original -> before -> now:
+- Line: 15 of 29 pictures off -> 0.
+- IE1 way into a duel: 30 -> 30 -> 120 pictures/s; portraits go in steps of 5 px instead of 20. Order of states of the 2D layers and screens equal to the
+  original, constant offsets inside each stretch; only loads are shorter (they vary by 5 VBlanks between runs).
+- IE2 VS presentation: all 12 pictures of the original at a constant -10 VBlanks, 36 distinct ones (lightning was 4x too fast).
+- IE1 pause menu and its screens: 46 -> 86 -> 146 changes of the picture for the same keys, same speed.
+- **Fades: not a fault.** The build is at 120 in the fade. Then the game loads and stops (0.17 s and 0.10 s, the same in the original), which a
+  counter shows as 60-90. With the emulated CPU at 200 % the first stop is 0.10 s and the second one is gone (400 % is no better): a setting of the
+  emulator, not of the mod.
+- **Logic** (`exact30.py`): IE1 play 101 updates, with lines into a duel 149, duel 41; IE2 play 80: equal. IE2 out of a duel: the first two updates come
+  in the same 1/60 s (nothing is skipped); the build without this round's changes does it too.
+- A in dialogs: IE1 1.5 and 82, IE2 1.5 and 81.5, as before. IE2 play (`relmove.py`): no swings.
+- Cold boots of the built mod into a match: IE1 24 684 and IE2 23 068 words, all in memory; IE2 waiting at the dribble prompt: 237 buffer swaps in
+  239 VBlanks at 120. `code.ips` is the fifth round's, byte for byte, so IE3 and the selector get the same shared code.
+- Default 60 build: same words (md5).
+
+**Stays at 60**: the hexagon game selector (`ina_menu.cro`, not touched by the 120 build). Sprite frames as before. The idle breathing of characters in the IE2 field
+repeats every 19 VBlanks (60 build 20, original 22): old rounding of short timers, not from this round.
+
+**Translation clash found by build_mod.py**: with more caves, `compact.py` had begun to pack functions that the Spanish translation also changes. One
+clash stops the build, but a jump of the translation into the middle of a packed function (IE2 0xB07800) would not. Those six functions are
+now never packed (`compact.TRANSLATED`); the list belongs to v3.2 and must be made again for another version. The fifth-round build had packed none of them.
+
+**Not verified**: anything on the Retroid; the IE2 shot prompt and the goalkeeper prompt.
+**Tool**: `menus120.py` (changes and first appearance of every picture of a menu).
+
 ## 120 Hz, fifth round (2026-12-23, matches on the Retroid: lines, prompts at 30, drops around duels)
 The player: "the ball carrier sometimes stops too long, the lines run at 60 or so, something else is missing, and the frame rate drops between play
 and special moves". Two recordings of the Retroid (build of the fourth round) showed the line and its arrow moving every fourth picture in whole
@@ -1913,3 +1950,14 @@ writes them right after load_state (before the JIT compiles them).
   edit patch60 at the same time.
 - A bench walk must stay inside the walkable stretch: field_m2boot.st LEFT stops on an obstacle at VBlank 44
   (mult 1), and the stop looked like a 120 Hz freeze until the mult 1 run showed the same positions.
+- `screenrecord` over adb: write to an absolute path in /data/local/tmp. A relative path set off a scan of the whole storage, and the
+  game ran at 110 until it ended.
+- A main loop may step things by a constant per pass far from any screen's code: after raising the refresh of a new screen, compare the first
+  appearance of every picture, not only how many there are.
+- Do not skip updates of a dialog screen (EventDummy): the match jumped over the presentation after it. Ask for the refresh only.
+- A state only loads in the console mode it was made in (`OLD3DS=1` or 0); the wrong one dies without a message.
+- Keep bench tools and states in `out/`, not in the temporary folder: a restart of the computer empties it.
+- `gpulog.BUF` is at 0x42F7C0 now: 0x42F620-0x42F7BF belongs to the banner and step caves.
+- States do not hold code.bin: a state of the built mod needs a bench save folder with the mod installed (`IE_SAVEDIR=modtest/save_n1|n2`), or
+  the shared code is the original's and everything runs at half the rate. `modboot.py` can also lose the page table when it loads its own state
+  at the end ("all unmapped"): load that state in a new process and check there.

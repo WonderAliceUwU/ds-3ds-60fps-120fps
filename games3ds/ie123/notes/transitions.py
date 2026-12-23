@@ -30,7 +30,7 @@ def main():
     import patch60 as P
     from ie import make_emu, put_words, screens, settle
     g = fidelity.A[game]
-    e = make_emu(st)
+    e = make_emu(st, new3ds=os.environ.get("OLD3DS") != "1")
     settle(e)
     gpulog.install(e)
     w = {} if b == "orig" else even120.words(game) if b == "patch" else {int(k, 0): v for k, v in json.load(open(b)).items()}

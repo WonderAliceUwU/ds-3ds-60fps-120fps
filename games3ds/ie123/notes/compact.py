@@ -275,7 +275,16 @@ def funcs():
     return sorted(set(f))
 
 
+# Functions the player's translation changes, or jumps into the middle of (its caves return there): never packed. build_mod.py
+# only notices a changed word that is also ours, not a jump to code that moved.
+TRANSLATED = {1: (0xB039E8, 0xBA3F34, 0xBA5808), 2: (0xB07800, 0xB4F608, 0xBCAD28)}.get(CRO_N, ())
+
+
 def free_blocks():
+    return [b for b in _free_blocks() if b[2] not in TRANSLATED]
+
+
+def _free_blocks():
     """[[lo, hi, func_lo, func_hi]]: every free block of 16+ bytes in this CRO, smallest first. Scanning ~8000
     functions takes minutes, so the list is cached in out/ie123/ by the contents of this file and the dumps."""
     import hashlib, json

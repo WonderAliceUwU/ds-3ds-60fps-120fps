@@ -52,7 +52,7 @@ def main():
     import gpulog
     from ie import make_emu, put_words, settle
     g = fidelity.A[game]
-    e = make_emu(a[0])
+    e = make_emu(a[0], new3ds=os.environ.get("OLD3DS") != "1")
     settle(e)
     log = gpulog.Log(e)                                 # before put_words: it drops the code already compiled
     put_words(e, even120.words(game) if a[3] == "patch" else {})
