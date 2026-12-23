@@ -12,10 +12,7 @@ FIND:
     ldr   r5, =DATA
     ldr   r2, [r5, #NOLD]
     ldr   r3, [r5, #CUR]
-    ldr   r4, [r5, #FLIP]
-    cmp   r4, #0
-    ldr   r4, =LISTA
-    ldrne r4, =LISTB
+    ldr   r4, =LIST
     mov   r12, r2
 1:  subs  r12, r12, #1
     movmi r1, #0
@@ -43,10 +40,7 @@ NEW:
     bhs   1f
     add   r1, r2, #1
     str   r1, [r3, #NNEW]
-    ldr   r1, [r3, #FLIP]
-    cmp   r1, #0
-    ldr   r1, =LISTB
-    ldrne r1, =LISTA
+    ldr   r1, =LIST
     add   r2, r2, r2, lsl #3
     add   r1, r1, r2, lsl #2
 1:  cmp   r1, #0

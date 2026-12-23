@@ -15,6 +15,11 @@ TABLE:
     b     BGANIM
     b     PEN
     b     VBL
+    b     OAMB
+    b     EXEC
+    b     TAIL
+    b     WAVE
+    b     PART
 
 @ STEP: instead of the main loop's `bl 0x020014C0` (reads buttons and stylus, runs the logic). r0 = the game.
 STEP:
@@ -32,9 +37,14 @@ STEP:
     cmp   r2, #HDREND
     blo   0b
     str   r1, [r5, #MAGIC]
+    ldr   r1, =FLAT
+    str   r0, [r1]
+    ldr   r2, =FLAT + FLATSIZE
+    str   r0, [r2]
 @ The other hooks are put in from here, when the caves are known to be in place. Three are in ITCM, where
 @ Action Replay codes cannot write. The game's own instruction goes back in with nothing to do: PASS = 0.
-1:  adr   r6, HOOKS
+1:  str   r4, [r5, #GAMEP]
+    adr   r6, HOOKS
     adr   r2, TABLE + 8
 2:  ldmia r6!, {r0, r1}           @ address, the game's instruction
     cmp   r0, #0
@@ -165,6 +175,7 @@ LATER:
 HOOKS:                            @ in the order of TABLE
     .word 0x01FF838C, 0xE92D4FF0, 0x01FFEF2C, 0xE92D47F0, 0x01FF8B04, 0xE92D4030, 0x020218AC, 0xE92D4FF0
     .word 0x02055D08, 0xE92D4FF0, 0x020CD4FC, 0xE59F0004, 0x020B1118, 0xE92D4000
+    .word 0x020292A0, 0xE92D4070, 0x020B6780, 0xE92D4000, 0x020B1174, 0xE12FFF1E, 0x01FFEC6C, 0xE92D4000, 0x02026978, 0xE1D0E0F8
     .word 0
 
 @ PEN: hook at 0x020CD4FC, which entry of the ring of stylus samples is the last. When STEP has set the ring, it is
@@ -232,6 +243,26 @@ RING:
     add   r0, r0, #0x20
     bx    lr
 
+@ How many lines the step took, to know whether the next one can wait.
+LINES:
+    ldr   r0, =0x04000006
+    ldrh  r0, [r0]
+    ldr   r1, [r5, #VSTART]
+    subs  r0, r0, r1
+    addmi r0, r0, #256
+    addmi r0, r0, #7
+    cmp   r0, #150
+    movhi r0, #60
+    strhi r0, [r5, #HOLD]
+    bx    lr
+
+@ The scenes by their draw. 1 = the field, 2 = others with things to mix in 3D, -1 = stays at 60. Not here = 0.
+SCENES:
+    .word 0x0210A859, 1
+    .word 0x020FC335, 2           @ title
+    .word 0x021030FD, -1          @ wireless
+    .word 0, 0
+
 WAITVB:
     ldr   r12, =0x02000305
     bx    r12
@@ -239,7 +270,7 @@ WAITVB:
 @ FRAME: instead of the main loop's `bl 0x02001494` (draws the scene). r0 = the game.
 @ - Register 0x04FFFA80 (WideMelon 120) reads 2 where 120 Hz can be had. Anywhere else this only jumps to the
 @   game's function, so the game is the original.
-@ - Only the field, which is also where captures happen, is drawn twice; not when another scene is waiting to
+@ - Scenes with something to mix in 3D (SCENES) are drawn twice, the rest once. Not when another scene is waiting to
 @   start or L+R+START+SELECT (reset) is held.
 FRAME:
     push  {r4-r10, lr}
@@ -255,9 +286,24 @@ FRAME:
     beq   leave
     ldr   r0, [r0]
     ldr   r0, [r0, #0x1DC]
-    ldr   r1, =0x0210A859         @ the field's draw
-    cmp   r0, r1
-    bne   leave
+    adr   r2, SCENES
+1:  ldr   r1, [r2], #8
+    cmp   r1, #0
+    beq   2f
+    cmp   r1, r0
+    bne   1b
+    ldr   r1, [r2, #-4]
+2:  ldr   r0, [r5, #KIND]
+    str   r1, [r5, #KIND]
+    cmp   r1, #-1
+    beq   leave
+    cmp   r1, r0
+    movne r0, #0                  @ another scene: nothing to mix with
+    strne r0, [r5, #NOLD]
+    strne r0, [r5, #CAMOK]
+    strne r0, [r5, #LINEOK]
+    cmp   r1, #2
+    bleq  TITLEIN
     ldr   r0, =0x020F18C8         @ scene manager: the scene to start
     ldr   r0, [r0]
     ldr   r0, [r0, #0x6C]
@@ -287,18 +333,29 @@ FRAME:
     movne r0, #60
     strne r0, [r5, #HOLD]
     bne   real                    @ the logic took too long for the picture in between
-    ldr   r0, [r5, #NOLD]
+    ldr   r1, [r5, #KIND]
+    cmp   r1, #0
+    bne   3f
+    bl    LINES                   @ the 2D is all there is to mix: this scene is drawn once, for the second picture
+    bl    WAITVB
+    b     real
+3:  ldr   r0, [r5, #NOLD]
     cmp   r0, #0
     beq   real                    @ nothing to mix with
     mov   r0, #0
+    str   r0, [r5, #QORD]
     str   r0, [r5, #GLOWAT]
     str   r0, [r5, #NSKIP]
     mov   r0, #1
     str   r0, [r5, #PASS]
-    bl    CAMHALF
+    ldr   r1, [r5, #KIND]
+    cmp   r1, #1
+    bleq  CAMHALF
     mov   r0, r4
     bl    DRAW
-    bl    CAMBACK
+    ldr   r1, [r5, #KIND]
+    cmp   r1, #1
+    bleq  CAMBACK
     mov   r0, #0
     str   r0, [r5, #PASS]
     ldr   r0, [r7]
@@ -317,15 +374,7 @@ FRAME:
     strne r1, [r0, #0xB4]
     pop   {r4-r10, lr}
     b     BGLATE
-2:  ldr   r0, =0x04000006         @ how many lines it took, to know whether the next step can wait
-    ldrh  r0, [r0]
-    ldr   r1, [r5, #VSTART]
-    subs  r0, r0, r1
-    addmi r0, r0, #256
-    addmi r0, r0, #7
-    cmp   r0, #150
-    movhi r0, #60
-    strhi r0, [r5, #HOLD]
+2:  bl    LINES
     add   r0, r4, #0x14000        @ swap, as the main loop does
     ldr   r1, [r0, #0x6E4]
     ldr   r0, [r0, #0x6E8]
@@ -343,7 +392,10 @@ real:                             @ the real picture; what it draws is kept for 
     mov   r0, #0
     str   r0, [r5, #NNEW]
     str   r0, [r5, #LINEOK]
-    bl    CAMKEEP
+    str   r0, [r5, #QORD]
+    ldr   r1, [r5, #KIND]
+    cmp   r1, #1
+    bleq  CAMKEEP
     mov   r0, r4
     bl    DRAW
     mov   r0, #0
@@ -351,10 +403,10 @@ real:                             @ the real picture; what it draws is kept for 
     str   r0, [r5, #HALFDONE]
     str   r0, [r5, #CUR]
     ldr   r0, [r5, #NNEW]
+    ldr   r1, [r5, #KIND]
+    cmp   r1, #2
+    moveq r0, #1
     str   r0, [r5, #NOLD]
-    ldr   r0, [r5, #FLIP]
-    eor   r0, r0, #1
-    str   r0, [r5, #FLIP]
     pop   {r4-r10, pc}
 
 leave:                            @ back to 60 Hz, once this step has lasted as long as in the original
@@ -375,6 +427,10 @@ plain:
     str   r0, [r5, #NOLD]
     str   r0, [r5, #CAMOK]
     str   r0, [r5, #LINEOK]
+    ldr   r1, =FLAT
+    str   r0, [r1]
+    ldr   r1, =FLAT + FLATSIZE
+    str   r0, [r1]
     mov   r0, r4
     pop   {r4-r10, lr}
 DRAW:
