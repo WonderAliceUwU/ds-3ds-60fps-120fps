@@ -18,7 +18,7 @@ COURSE = dict(yoshi_gc=1, mario_sfc=10, luigi_mansion=18, delfino=28, donut_sfc=
               sky_agb=40, banshee_64=23, figure8=20, yoshi_falls=22, cheep=31, desert=27, dk_pass=30, clock=17,
               mario_circuit=25, airship=19, wario=34, peach_gardens=26, bowser=32, rainbow=29, waluigi=33, shroom=24)
 VERSIONS = {"original": ("1", "4", False), "original x1": ("1", "1", False), "120": ("0", "4", True),
-            "120 x2": ("0", "2", True), "codes, no 120 Hz": ("1", "4", True)}
+            "120 x2": ("0", "2", True), "120 x1": ("0", "1", True), "120 auto": ("0", "0", True), "codes, no 120 Hz": ("1", "4", True)}
 
 
 def keys(s):
@@ -62,18 +62,22 @@ MODES = {"ta": (1, 40), "vs": (2, 55), "battle": (3, 54), "mission": (4, 31)}  #
 
 
 def state(name):
-    """menu, then "gp <course>": that course as the first race of the Mushroom Cup, after its random seed (taken from the clock when
+    """menu, then "gp <course>[-<cc>[-<character>-<kart>]]": that course as the first race of the Mushroom Cup, after its random seed (taken from the clock when
     the race is built, so before that every run is another race) and about 3 s before the start"""
     os.makedirs(os.path.join(OUT, "st"), exist_ok=True)
     path = os.path.join(OUT, "st", name.replace(" ", "_") + ".mln")
     if os.path.exists(path):
         return path
-    if name == "menu":
-        host("original x1", 22.5, "--save", SAVE, "--state-out", path, k=MENU)
+    if name.startswith("menu"):
+        down = {"": 0, "50": 0, "100": 1, "150": 2}[name[4:]]
+        k = MENU.replace(", 16 A", "".join(f", {14.6 + .4 * i:.1f} DOWN .1" for i in range(down)) + ", 16.4 A")
+        host("original x1", 22.5, "--save", SAVE, "--state-out", path, k=k if down else MENU)
     elif name.startswith("gp "):
-        c = COURSE[name[3:]]
-        host("original x1", 24, "--state-in", state("menu"), "--state-out", path, k=".5 A .1, 2.5 A .1, 7.5 A .1, 10.5 A .1",
-             codes=poke(name.replace(" ", "_"), (0x023CDEC0, c)))
+        course, cc, who, kart = (name[3:].split("-") + [""] * 3)[:4]
+        words = [(0x023CDEC0, COURSE[course])]
+        words += [(0x023CDF28, int(who)), (0x023CDF2C, int(kart))] if who else []
+        host("original x1", 24, "--state-in", state("menu" + ("" if cc == "50" else cc)), "--state-out", path,
+             k=".5 A .1, 2.5 A .1, 7.5 A .1, 10.5 A .1", codes=poke(name.replace(" ", "_"), *words))
     elif name in MODES:
         down, secs = MODES[name]
         k = ["8 START .1", "10 A .1"] + [f"{13 + .5 * i} DOWN .1" for i in range(down)]
