@@ -14,6 +14,9 @@ export the public per-game cheat files.
      "known_issues": ["optional", "list"],
      "status_text": "optional: replaces the generic status line on the public page",
      "public_name": "optional: title of the public page, for a 2nd code set of a game (e.g. 120 fps)",
+     "original_60": true,                 # optional: the original already runs at 60 (shown in the 60 fps column)
+     "after": "sonicrush120",             # optional: the public .xml also has that game's folder, before this one
+     "widescreen_3d": true,               # optional: 3D game checked with WideMelon's own widescreen (needs no code)
      "guard": ["02000DF8", "F0096325"],   # optional, see below
      "blocks": true}                      # optional: deliver runs of writes as block writes (type E)
 
@@ -362,6 +365,11 @@ def render_md(short: str, g: dict, groups) -> str:
 
 def render_xml(short: str, g: dict, codes: List[Code], extras=()) -> str:
     folder = build_folder(codes, g.get("folder", "60 FPS"), extras, g.get("guard"), g.get("blocks", False))
+    if g.get("after"):   # codes that must be applied after another set: one file with both folders, in that order
+        d = os.path.join(ROOT, "games", g["after"])
+        first, (main, ex) = load_game(d), split_groups(read_groups(os.path.join(d, "codes.txt")))
+        folder = build_folder([c for _, cs in main for c in cs], first.get("folder", "60 FPS"), ex,
+                              first.get("guard"), first.get("blocks", False)) + "\n" + folder
     return (f"<?xml version='1.0' encoding='UTF-8'?>\n<!-- {GENERATED.format(short=short)} -->\n"
             f"<codelist>\n  <name>{escape(public_title(g))} {g.get('folder', '60 FPS').lower()}</name>\n  <game>\n"
             f"    <name>{escape(g['name'])}</name>\n    <gameid>{g['gameid']}</gameid>\n"
@@ -437,12 +445,22 @@ def export() -> None:
             n3ds.append(f"| {title} | {status} | {completion(g)}{link} | `{g['gameid']}` |")
         else:
             q = quote(base)
-            row = ds.setdefault(g["gameid"], {"title": title})
-            row[g.get("folder", "60 FPS")] = f"{completion(g)}[code](cheats/{q}.md) · [.xml](cheats/{q}.xml)"
-            if g.get("folder") != "120 FPS":
+            row = ds.setdefault(g["gameid"], {"title": title.removesuffix(" for WideMelon 120")})
+            if g.get("original_60"):
+                row.setdefault("60 FPS", "the original already runs at 60")
+            folder = g.get("folder", "60 FPS")
+            row[folder] = f"{completion(g)}[code](cheats/{q}.md) · [.xml](cheats/{q}.xml)"
+            if g.get("widescreen_3d"):
+                row.setdefault("wide", "3D, by the emulator")
+            if folder.startswith("Widescreen"):   # needs WideMelon 120, with or without the 120 fps codes
+                row["wide"] = row.pop(folder)
+                continue
+            if folder == "120 FPS battles":   # add-on to the 120 fps codes: same cell, below them
+                row[folder] = "<br>Battles (add-on): " + row[folder].replace("<br>", " ")
+            if not folder.startswith("120 FPS"):
                 row["title"] = title
-    table = [TABLE_START, "### DS", "", "| Game | 60 fps (any melonDS) | 120 fps (WideMelon 120) | Game ID |", "|---|---|---|---|"]
-    table += [f"| {r['title']} | {r.get('60 FPS', '—')} | {r.get('120 FPS', '—')} | `{gid}` |" for gid, r in ds.items()]
+    table = [TABLE_START, "### DS", "", "| Game | 60 fps (any melonDS) | 120 fps (WideMelon 120) | Widescreen (WideMelon 120) | Game ID |", "|---|---|---|---|---|"]
+    table += [f"| {r['title']} | {r.get('60 FPS', '—')} | {r.get('120 FPS', '—')}{r.get('120 FPS battles', '')} | {r.get('wide', '—')} | `{gid}` |" for gid, r in ds.items()]
     table += ["", "### 3DS", "", "| Game | Status | 60 fps (Azahar) | Game ID |", "|---|---|---|---|", *n3ds, TABLE_END]
     readme = open(README, encoding="utf-8").read()
     if TABLE_START not in readme:

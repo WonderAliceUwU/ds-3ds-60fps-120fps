@@ -1,0 +1,227 @@
+--- a/tools/host/CMakeLists.txt
++++ b/tools/host/CMakeLists.txt
+@@ -9,7 +9,10 @@
+ foreach(o BUILD_QT_SDL ENABLE_OGLRENDERER ENABLE_GDBSTUB ENABLE_LTO_RELEASE)
+     set(${o} OFF CACHE BOOL "" FORCE)
+ endforeach()
+-set(ENABLE_JIT ${PROFILE} CACHE BOOL "" FORCE)
++option(WITHJIT "" OFF)
++if (PROFILE OR WITHJIT)
++set(ENABLE_JIT ON CACHE BOOL "" FORCE)
++endif()
+ if (PROFILE)
+     add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fprofile-instr-generate>)
+     add_link_options(-fprofile-instr-generate)
+@@ -18,6 +21,11 @@
+ target_include_directories(core PUBLIC ${VULKAN_HEADERS})
+ target_compile_definitions(core PUBLIC VK_NO_PROTOTYPES)
+ add_executable(host host.cpp stubs.cpp)
++add_library(nh SHARED lib.cpp stubs.cpp)
++target_link_libraries(nh PRIVATE core)
++if (WITHJIT)
++target_compile_definitions(nh PRIVATE WITHJIT)
++endif()
+ target_link_libraries(host PRIVATE core)
+ if (PROFILE)
+     target_compile_definitions(host PRIVATE PROFILE)
+--- a/tools/host/lib.cpp
++++ b/tools/host/lib.cpp
+@@ -0,0 +1,106 @@
++// Runs a game in the core without a screen, on a computer. host ROM --secs S [--save F] [--keys "t:MASKHEX:dur,..."] [--shot t1,t2,...] [--out PREFIX] [--codes codes.txt] [--watch ADDR,...] [--state-in F] [--state-out F (at the end)]
++// Times are in emulated seconds, so the same script means the same at x1 and x2.
++// Environment: REFRESH=1|2 ARM9X=1|2|4 or 0 (4 at 120 Hz, else 2), TH2D=0 (with NULL3D=2: draw the 2D on the emulator's thread), NOSKIP=1 (run through the time both CPUs wait), SUM=1 (print a checksum of every picture and of the sound)
++// Built with -DPROFILE=ON it runs the JIT and records which code runs to LLVM_PROFILE_FILE; NULL3D=1 leaves the software 3D renderer out, NULL3D=2 also draws the 2D as for OpenGL (see tools/pgo)
++#include "NDS.h"
++#include "NDSCart.h"
++#include "GPU.h"
++#include "SPU.h"
++#include "Args.h"
++#include "Savestate.h"
++#include "Platform.h"
++#include "ARCodeFile.h"
++#include <cstdarg>
++#include <unistd.h>
++#include <cstdio>
++#include <cstring>
++#include <fstream>
++#include <iterator>
++#include <sstream>
++#include <map>
++#include <mutex>
++#include <condition_variable>
++#include <thread>
++#include <chrono>
++using namespace melonDS;
++static int Env(const char* n,int d){const char*v=getenv(n);return v?atoi(v):d;}
++static int CfgR=0,CfgX=1; static std::vector<u8> SaveBuf; static long SaveWrites=0;
++namespace melonDS::Platform {
++u32 RequestedDisplayRefresh(){return CfgR;} static u32 Now=1; void SetDisplayRefresh(u32 r){Now=r;} u32 RequestedARM9Speed(u32 r){int x=CfgX;return x?x:r==2?4:2;} bool Wants2DThread(){return Env("TH2D",1);}
++void SignalStop(StopReason r,void*){printf("STOP %d\n",(int)r);}
++std::string GetLocalFilePath(const std::string&f){return f;}
++FileHandle* OpenFile(const std::string&,FileMode){return nullptr;} FileHandle* OpenLocalFile(const std::string&,FileMode){return nullptr;}
++bool FileExists(const std::string&){return false;} bool LocalFileExists(const std::string&){return false;}
++bool CheckFileWritable(const std::string&){return false;} bool CheckLocalFileWritable(const std::string&){return false;}
++bool CloseFile(FileHandle*){return true;} bool IsEndOfFile(FileHandle*){return true;} bool FileReadLine(char*,int,FileHandle*){return false;}
++bool FileSeek(FileHandle*,s64,FileSeekOrigin){return false;} void FileRewind(FileHandle*){} u64 FileRead(void*,u64,u64,FileHandle*){return 0;}
++bool FileFlush(FileHandle*){return true;} u64 FileWrite(const void*,u64,u64,FileHandle*){return 0;} u64 FileWriteFormatted(FileHandle*,const char*,...){return 0;} u64 FileLength(FileHandle*){return 0;}
++u64 FilePosition(FileHandle*){return 0;}
++void Log(LogLevel l,const char*f,...){if(l<LogLevel::Warn)return;va_list a;va_start(a,f);vfprintf(stderr,f,a);va_end(a);}
++struct Thread{std::thread t;}; Thread* Thread_Create(std::function<void()> f){return new Thread{std::thread(f)};} void Thread_Free(Thread*t){if(t->t.joinable())t->t.detach();delete t;} void Thread_Wait(Thread*t){t->t.join();}
++struct Semaphore{std::mutex m;std::condition_variable c;int n=0;}; Semaphore*Semaphore_Create(){return new Semaphore;} void Semaphore_Free(Semaphore*s){delete s;} void Semaphore_Reset(Semaphore*s){std::lock_guard l(s->m);s->n=0;}
++void Semaphore_Wait(Semaphore*s){std::unique_lock l(s->m);s->c.wait(l,[&]{return s->n>0;});s->n--;} bool Semaphore_TryWait(Semaphore*s,int ms){std::unique_lock l(s->m);if(!s->c.wait_for(l,std::chrono::milliseconds(ms),[&]{return s->n>0;}))return false;s->n--;return true;}
++void Semaphore_Post(Semaphore*s,int c){{std::lock_guard l(s->m);s->n+=c;}s->c.notify_all();}
++struct Mutex{std::mutex m;}; Mutex*Mutex_Create(){return new Mutex;} void Mutex_Free(Mutex*m){delete m;} void Mutex_Lock(Mutex*m){m->m.lock();} void Mutex_Unlock(Mutex*m){m->m.unlock();} bool Mutex_TryLock(Mutex*m){return m->m.try_lock();}
++void Sleep(u64 us){std::this_thread::sleep_for(std::chrono::microseconds(us));}
++u64 GetMSCount(){return 0;} u64 GetUSCount(){return 0;}
++void WriteNDSSave(const u8*p,u32 n,u32,u32,void*){SaveBuf.assign(p,p+n);SaveWrites++;} void WriteGBASave(const u8*,u32,u32,u32,void*){} void WriteFirmware(const Firmware&,u32,u32,void*){} void WriteDateTime(int,int,int,int,int,int,void*){}
++void MP_Begin(void*){} void MP_End(void*){} int MP_SendPacket(u8*,int,u64,void*){return 0;} int MP_RecvPacket(u8*,u64*,void*){return 0;} int MP_SendCmd(u8*,int,u64,void*){return 0;} int MP_SendReply(u8*,int,u64,u16,void*){return 0;} int MP_SendAck(u8*,int,u64,void*){return 0;} int MP_RecvHostPacket(u8*,u64*,void*){return 0;} u16 MP_RecvReplies(u8*,u64,u16,void*){return 0;}
++int Net_SendPacket(u8*,int,void*){return 0;} int Net_RecvPacket(u8*,void*){return 0;} void Camera_Start(int,void*){} void Camera_Stop(int,void*){} void Camera_CaptureFrame(int,u32*,int,int,bool,void*){}
++void Mic_Start(void*){} void Mic_Stop(void*){} int Mic_ReadInput(s16*,int,void*){return 0;}
++AACDecoder*AAC_Init(){return nullptr;} void AAC_DeInit(AACDecoder*){} bool AAC_Configure(AACDecoder*,int,int){return false;} bool AAC_DecodeFrame(AACDecoder*,const void*,int,void*,int){return false;}
++bool Addon_KeyDown(KeyType,void*){return false;} void Addon_RumbleStart(u32,void*){} void Addon_RumbleStop(void*){} float Addon_MotionQuery(MotionQueryType,void*){return 0;}
++DynamicLibrary*DynamicLibrary_Load(const char*){return nullptr;} void DynamicLibrary_Unload(DynamicLibrary*){} void*DynamicLibrary_LoadFunction(DynamicLibrary*,const char*){return nullptr;}
++}
++static std::vector<double> Nums(const std::string&s){std::vector<double>r;std::stringstream q(s);std::string x;while(getline(q,x,','))r.push_back(atof(x.c_str()));return r;}
++#ifdef PROFILE
++#include "GPU3D_Soft.h"
++extern "C" int __llvm_profile_write_file(void);
++struct Null3D:SoftRenderer{void RenderFrame(GPU&)override{} void VCount144(GPU&)override{} void RestartFrame(GPU&)override{}};
++struct NullGL:Renderer3D{NullGL():Renderer3D(true){} u32 line[1024]{}; void Reset(GPU&)override{} void RenderFrame(GPU&)override{} u32*GetLine(int)override{return line;}};
++#endif
++
++#include <set>
++unsigned char HookW[1<<20], HookX[1<<20];
++struct WR{u32 a0,a1;}; static std::vector<WR> Wr; static std::map<u32,long> Xc; static std::set<u32> Xa;
++struct Ev{u32 kind,a,v,s,pc,lr,frame,r[8],sp;}; static std::vector<Ev> Evs; static u32 Fr=0; static NDS* N;
++static size_t EvMax=2000000;
++void HookWrite(unsigned a,unsigned v,int s,unsigned*r){for(auto&w:Wr)if(a>=w.a0&&a<w.a1){if(Evs.size()<EvMax){Ev e{1,a,v,(u32)s,r[15],r[14],Fr,{},r[13]};memcpy(e.r,r,32);Evs.push_back(e);}return;}}
++extern int HookR; extern u32 RArm,RDis; void ReadGate(unsigned pc);
++void HookExec(unsigned pc,unsigned*r,unsigned c){ReadGate(pc);if(Xa.count(pc)){Xc[pc]++;if(Evs.size()<EvMax){Ev e{0,pc,(u32)N->GPU.VCount,c,r[15],r[14],Fr,{},r[13]};memcpy(e.r,r,32);Evs.push_back(e);}}}
++int HookR=0; static std::map<u32,u32> Rd; void HookRead(unsigned a,unsigned*r){Rd.emplace(a&~3u,r[15]);}
++static u32 Rarm=0,Rdis=0; static std::vector<u8> Snap;
++extern "C" {
++void* nh_open(const char*rom,const char*save,int r,int x){ CfgR=r;CfgX=x; std::ifstream f(rom,std::ios::binary); std::vector<u8> d((std::istreambuf_iterator<char>(f)),{});
++ NDSArgs a; a.JIT=std::nullopt;
++#ifdef WITHJIT
++ a.JIT=JITArgs{};
++#endif
++ auto*n=new NDS(std::move(a),nullptr); N=n; NDSCart::NDSCartArgs ca; if(save&&*save){std::ifstream s(save,std::ios::binary);std::vector<u8> q((std::istreambuf_iterator<char>(s)),{});ca.SRAMLength=q.size();ca.SRAM=std::make_unique<u8[]>(q.size());memcpy(ca.SRAM.get(),q.data(),q.size());}
++ n->SetNDSCart(NDSCart::ParseROM(d.data(),d.size(),nullptr,std::move(ca))); n->Reset(); n->SetupDirectBoot("game.nds"); n->Start(); n->SkipsHaltedTime=true; return n;}
++void nh_cfg(int r,int x){CfgR=r;CfgX=x;}
++int nh_now(){return Platform::Now;}
++void nh_codes(NDS*n,const u32*w,int c){n->AREngine.Cheats.clear(); if(!c)return; ARCode k{};k.Enabled=true;k.Code.assign(w,w+c);n->AREngine.Cheats.push_back(k);}
++int nh_load(NDS*n,const u8*d,int len){std::vector<u8> v(d,d+len);Savestate st(v.data(),len,false);return n->DoSavestate(&st);}
++int nh_save(NDS*n,u8*out,int max){Savestate st;n->DoSavestate(&st);st.Finish();int l=st.Length();if(l<=max)memcpy(out,st.Buffer(),l);return l;}
++static std::vector<s16> Snd; 
++int nh_frame(NDS*n,u32 keys,int tx,int ty){ if(tx>=0)n->TouchScreen(tx,ty);else n->ReleaseScreen(); n->SetKeyMask(0xFFF&~keys); n->RunFrame(); Fr++; s16 b[8192];int k;while((k=n->SPU.ReadOutput(b,4096))>0)Snd.insert(Snd.end(),b,b+2*k); return Platform::Now;}
++int nh_sound(s16*o,int max){int k=Snd.size();if(k>max)k=max;if(o)memcpy(o,Snd.data(),k*2);Snd.clear();return k;}
++void nh_pic(NDS*n,u32*o){int fb=n->GPU.FrontBuffer;memcpy(o,n->GPU.Framebuffer[fb][0].get(),256*192*4);memcpy(o+256*192,n->GPU.Framebuffer[fb][1].get(),256*192*4);}
++u8* nh_ram(NDS*n){return n->MainRAM;} u8* nh_dtcm(NDS*n){return n->ARM9.DTCM;} u8* nh_itcm(NDS*n){return n->ARM9.ITCM;} u32* nh_regs(NDS*n){return n->ARM9.R;} u8* nh_oam(NDS*n){return n->GPU.OAM;} u8* nh_pal(NDS*n){return n->GPU.Palette;}
++u32 nh_r32(NDS*n,u32 a){return n->ARM9Read32(a);} u16 nh_r16(NDS*n,u32 a){return n->ARM9Read16(a);} void nh_w32(NDS*n,u32 a,u32 v){n->ARM9Write32(a,v);} void nh_w16(NDS*n,u32 a,u16 v){n->ARM9Write16(a,v);}
++u32 nh_dtcmbase(NDS*n){return n->ARM9.DTCMBase;}
++int nh_sram(u8*o,int max){int k=SaveBuf.size();if(k<=max)memcpy(o,SaveBuf.data(),k);return k;} long nh_saves(){return SaveWrites;}
++void nh_hooks_clear(){memset(HookW,0,sizeof HookW);memset(HookX,0,sizeof HookX);Wr.clear();Xa.clear();Evs.clear();}
++void nh_watch(u32 a,u32 b){Wr.push_back({a,b});for(u32 p=a>>12;p<=(b-1)>>12;p++)HookW[p]=1;}
++void nh_exec(u32 a){Xa.insert(a);HookX[a>>12]=1;}
++int nh_events(void*o,int max){int k=Evs.size();if(k>max)k=max;if(o)memcpy(o,Evs.data(),k*sizeof(Ev));Evs.clear();return k;}
++u32 nh_clock(NDS*n){return (u32)(n->GetSysClockCycles(0));}
++void nh_pu(NDS*n,u32*o){for(int i=0;i<8;i++)o[i]=n->ARM9.PU_Region[i];o[8]=n->ARM9.PU_DataRW;o[9]=n->ARM9.PU_CodeRW;o[10]=n->ARM9.CP15Control;o[11]=n->ARM9.PU_CodeCacheable;o[12]=n->ARM9.PU_DataCacheable;}
++
++void nh_readgate(u32 a,u32 b){RArm=a;RDis=b;HookX[a>>12]=1;HookX[b>>12]=1;}
++int nh_reads(u32*o,int max){int i=0;for(auto&k:Rd){if(i+2>max)break;o[i++]=k.first;o[i++]=k.second;}Rd.clear();return i/2;}
++int nh_snap(u8*o){if(Snap.size())memcpy(o,Snap.data(),Snap.size());return Snap.size();}
++}
++u32 RArm=0,RDis=0;
++void ReadGate(unsigned pc){if(pc==RArm&&RArm){HookR=1;Rd.clear();Snap.resize(0x400000+0x8000+0x4000);memcpy(Snap.data(),N->MainRAM,0x400000);memcpy(Snap.data()+0x400000,N->ARM9.ITCM,0x8000);memcpy(Snap.data()+0x408000,N->ARM9.DTCM,0x4000);}else if(pc==RDis&&RDis)HookR=0;}
+--- a/melonDS-android-lib/src/ARM.cpp
++++ b/melonDS-android-lib/src/ARM.cpp
+@@ -29,6 +29,7 @@
+ #include "GPU.h"
+ #include "ARMJIT_Memory.h"
+ 
++extern unsigned char HookX[1<<20]; void HookExec(unsigned pc, unsigned* r, unsigned cpsr);
+ namespace melonDS
+ {
+ using Platform::Log;
+@@ -657,6 +658,7 @@
+         else
+ #endif
+         {
++            {u32 pc=R[15]-((CPSR&0x20)?2:4); if (HookX[pc>>12&0xFFFFF]) HookExec(pc,R,CPSR);}
+             if (CPSR & 0x20) // THUMB
+             {
+                 if constexpr (mode == CPUExecuteMode::InterpreterGDB)
+--- a/melonDS-android-lib/src/CP15.cpp
++++ b/melonDS-android-lib/src/CP15.cpp
+@@ -25,6 +25,7 @@
+ #include "ARMJIT_Memory.h"
+ #include "ARMJIT.h"
+ 
++extern int HookR; void HookRead(unsigned a, unsigned* r); extern unsigned char HookW[1<<20]; void HookWrite(unsigned a, unsigned v, int s, unsigned* r);
+ namespace melonDS
+ {
+ using Platform::Log;
+@@ -824,6 +825,7 @@
+ 
+ void ARMv5::DataRead8(u32 addr, u32* val)
+ {
++    if (HookR) HookRead(addr, R);
+     if (!(PU_Map[addr>>12] & 0x01))
+     {
+         DataAbort();
+@@ -851,6 +853,7 @@
+ 
+ void ARMv5::DataRead16(u32 addr, u32* val)
+ {
++    if (HookR) HookRead(addr, R);
+     if (!(PU_Map[addr>>12] & 0x01))
+     {
+         DataAbort();
+@@ -880,6 +883,7 @@
+ 
+ void ARMv5::DataRead32(u32 addr, u32* val)
+ {
++    if (HookR) HookRead(addr, R);
+     if (!(PU_Map[addr>>12] & 0x01))
+     {
+         DataAbort();
+@@ -909,6 +913,7 @@
+ 
+ void ARMv5::DataRead32S(u32 addr, u32* val)
+ {
++    if (HookR) HookRead(addr, R);
+     addr &= ~3;
+ 
+     if (addr < ITCMSize)
+@@ -930,6 +935,7 @@
+ 
+ void ARMv5::DataWrite8(u32 addr, u8 val)
+ {
++    if (HookW[addr>>12&0xFFFFF]) HookWrite(addr, val, 1, R);
+     if (!(PU_Map[addr>>12] & 0x02))
+     {
+         DataAbort();
+@@ -958,6 +964,7 @@
+ 
+ void ARMv5::DataWrite16(u32 addr, u16 val)
+ {
++    if (HookW[addr>>12&0xFFFFF]) HookWrite(addr, val, 2, R);
+     if (!(PU_Map[addr>>12] & 0x02))
+     {
+         DataAbort();
+@@ -988,6 +995,7 @@
+ 
+ void ARMv5::DataWrite32(u32 addr, u32 val)
+ {
++    if (HookW[addr>>12&0xFFFFF]) HookWrite(addr, val, 4, R);
+     if (!(PU_Map[addr>>12] & 0x02))
+     {
+         DataAbort();
+@@ -1018,6 +1026,7 @@
+ 
+ void ARMv5::DataWrite32S(u32 addr, u32 val)
+ {
++    if (HookW[addr>>12&0xFFFFF]) HookWrite(addr, val, 4, R);
+     addr &= ~3;
+ 
+     if (addr < ITCMSize)

@@ -1,0 +1,259 @@
+@ One step of the game is one 60th of a second. At 120 Hz a step lasts two VBlanks:
+@
+@   VBlank S                      S+1                  S+2
+@   | logic (nothing sent to 3D)  | send the real 3D   |
+@   | send the half-way 3D        |                    |
+@   |                             | shows: 1/2 way     | shows: the real state (when the original shows it)
+@
+@ Register 0x04FFFA80 (WideMelon 120) reads 2 where 120 Hz can be had; writing 2 asks for it, writing 1 goes
+@ back to 60. Anywhere else REC stays 0 and every hook only does what the game did.
+@
+@ STEP: site 0x02079618, was `bl 0x0207DAA8` (every task: logic and drawing).
+STEP:
+    push  {r4-r6, lr}
+    ldr   r4, =DATA
+    ldr   r0, [r4, #MAGIC]
+    ldr   r1, =0x53524131
+    cmp   r0, r1
+    beq   1f
+    mov   r0, #0                   @ first time since power-on
+    mov   r2, #0x100
+2:  subs  r2, r2, #4
+    str   r0, [r4, r2]
+    bne   2b
+    str   r1, [r4, #MAGIC]
+1:  mov   r0, #0
+    str   r0, [r4, #REC]
+    str   r0, [r4, #SWAPREQ]
+    str   r0, [r4, #GROUNDON]
+    ldr   r5, =0x04FFFA80
+    ldr   r0, [r5]
+    cmp   r0, #2
+    bne   to60
+    ldr   r1, =GAME
+    ldr   r0, [r1, #0x1C]          @ steps of more than one VBlank
+    cmp   r0, #0
+    ldreq r0, [r1, #4]             @ no sprites, no 3D or its own way to show them
+    tsteq r0, #0xF
+    bne   to60
+    ldr   r6, =0x027FFC3C          @ VBlanks since power-on
+    ldr   r6, [r6]
+    ldr   r0, [r4, #HZ]
+    mov   r1, #2                   @ asked in every step: a saved state brings these fields back, but not the display's rate
+    str   r1, [r5]
+    cmp   r0, #2
+    beq   on
+    mov   r0, #2                   @ the display changes at the next VBlank: this step is a normal one
+    str   r0, [r4, #HZ]
+    str   r0, [r4, #FIRST]
+    mov   r0, #0
+    str   r0, [r4, #VALID]
+    b     run
+to60:
+    ldr   r0, [r5]
+    cmp   r0, #2
+    moveq r0, #1
+    streq r0, [r5]
+    ldr   r0, [r4, #HZ]
+    cmp   r0, #2
+    bne   run
+    mov   r0, #1
+    str   r0, [r4, #HZ]
+    str   r0, [r4, #DOWN]          @ the current VBlank is still a short one: wait for two
+    mov   r0, #0
+    str   r0, [r4, #VALID]
+    b     run
+on:
+    ldr   r0, [r4, #VALID]
+    cmp   r0, #0
+    moveq r0, #264                 @ after a change of rate: no waiting until PEAK comes down
+    streq r0, [r4, #PEAK]
+    ldr   r0, [r4, #SV]            @ VBlank this step should have started at
+    ldr   r1, [r4, #FIRST]
+    cmp   r1, #0
+    movne r0, r6
+    sub   r1, r6, r0
+    cmp   r1, #2                   @ (unsigned) early or more than a step late: start counting again
+    movhi r0, r6
+    str   r0, [r4, #SV]
+    mov   r0, #0
+    str   r0, [r4, #FIRST]
+    mov   r0, #1
+    str   r0, [r4, #REC]
+    bl    STREAM_NEW
+    bl    SPR_NEW
+    bl    SHOWN
+run:
+    ldr   r12, =0x0207DAA8
+    blx   r12
+    pop   {r4-r6, pc}
+
+@ INPUT: site 0x020795D4, was `bl 0x0207BB4C` (it reads the buttons).
+@ The step does not need all the time up to the picture in between, so it starts later and its buttons are newer.
+@ PEAK is the most lines that the last steps used; it comes down one line every four steps. MARGIN lines are kept
+@ free: a step that suddenly needs more skips its picture in between and the real one is still on time.
+INPUT:
+    push  {r4, lr}
+    ldr   r4, =DATA
+    mov   r0, #0
+    str   r0, [r4, #BEGIN]
+    ldr   r0, [r4, #REC]
+    cmp   r0, #0
+    ldrne r0, [r4, #VALID]
+    cmpne r0, #0
+    beq   2f
+    ldr   r1, =0x027FFC3C
+    ldr   r1, [r1]
+    ldr   r0, [r4, #SV]
+    cmp   r0, r1                   @ only if the last step ended on time
+    bne   2f
+    ldr   r3, [r4, #PEAK]
+    rsb   r3, r3, #263-MARGIN      @ line to start at, counted from the VBlank
+    mov   r2, #0x04000000
+1:  ldrh  r0, [r2, #6]             @ VCOUNT
+    subs  r0, r0, #192
+    addmi r0, r0, #256
+    addmi r0, r0, #7
+    cmp   r0, r3
+    blt   1b
+    str   r0, [r4, #BEGIN]
+2:  pop   {r4, lr}
+    ldr   r12, =0x0207BB4C
+    bx    r12
+
+@ After the picture in between is ready: how many lines this step used. r5 = VBlank counter's address.
+USED:
+    ldr   r0, [r5]
+    ldr   r1, [r4, #SV]            @ already the next step's
+    sub   r1, r1, #2
+    cmp   r0, r1
+    mov   r0, #264
+    bne   1f
+    mov   r2, #0x04000000
+    ldrh  r0, [r2, #6]
+    subs  r0, r0, #192
+    addmi r0, r0, #256
+    addmi r0, r0, #7
+1:  ldr   r1, [r4, #BEGIN]
+    sub   r0, r0, r1
+    ldr   r1, [r4, #PEAK]
+    ldr   r2, [r4, #TICK]
+    add   r2, r2, #1
+    str   r2, [r4, #TICK]
+    tst   r2, #3
+    subeq r1, r1, #1
+    cmp   r1, r0
+    movlt r1, r0
+    str   r1, [r4, #PEAK]
+    bx    lr
+
+@ SOUND: site 0x020798E4, was `bl 0x020D8814` (the sound driver's work of each step) in the game's VBlank work,
+@ which also runs for the picture in between: not twice.
+SOUND:
+    ldr   r0, =DATA
+    ldr   r0, [r0, #INHALF]
+    cmp   r0, #0
+    bxne  lr
+    ldr   r12, =0x020D8814
+    bx    r12
+
+@ GXWAIT: sites 0x0207FFC8 and 0x02080190, were `ldr r0, [r2]` (r2 = GXSTAT). In boss fights the VBlank handler gives the 3D
+@ to one screen or the other, if the 3D engine is not busy. It waits a fixed time for that, too short with ARM9 x4: then
+@ the bottom screen stood still, also in the original. Here: until it is free, at most two lines.
+GXWAIT:
+    ldr   r0, [r2]
+    tst   r0, #0x08000000
+    bxeq  lr
+    mov   r1, #0x04000000
+    ldrh  r1, [r1, #6]
+    cmp   r1, #195
+    bcc   GXWAIT
+    bx    lr
+
+@ Wait for the next VBlank, as the game does.
+WAITVB:
+    ldr   r12, =0x020E6A70
+    bx    r12
+
+@ PRESENT: site 0x02000C54, was `bl 0x02079974` (SWAP_BUFFERS and wait for the VBlank). After it the game's VBlank
+@ work shows the real state.
+PRESENT:
+    push  {r4-r11, lr}
+    ldr   r4, =DATA
+    ldr   r0, [r4, #REC]
+    cmp   r0, #0
+    bne   1f
+    ldr   r12, =0x02079974
+    blx   r12
+    ldr   r0, [r4, #DOWN]
+    cmp   r0, #0
+    movne r0, #0
+    strne r0, [r4, #DOWN]
+    blne  WAITVB
+    b     3f
+1:  bl    STREAM_END
+    ldr   r1, =GAME                @ SWAP_BUFFERS as the game would ask for it
+    ldr   r0, =0x04000304
+    ldrh  r0, [r0]
+    tst   r0, #0xC
+    ldrne r0, [r1, #4]
+    eorne r0, r0, #2
+    tstne r0, #2
+    ldrne r0, [r1, #0x28]
+    ldrne r2, [r1, #0x2C]
+    orrne r0, r0, r2, lsl #1
+    strne r0, [r4, #SWAPV]
+    movne r0, #1
+    strne r0, [r4, #SWAPREQ]
+    ldr   r5, =0x027FFC3C
+    ldr   r0, [r5]
+    ldr   r1, [r4, #SV]
+    add   r2, r1, #2
+    str   r2, [r4, #SV]            @ when the next step should start
+    cmp   r0, r1
+    bne   late
+    bl    PLACES                   @ backgrounds, sprites, water line: half way
+    bl    STREAM_HALF
+    bl    DOSWAP
+    bl    USED
+    bl    WAITVB
+    ldr   r6, =GAME
+    ldr   r7, [r6, #0x20]          @ steps shown: the VBlank work counts them
+    mov   r0, #1
+    str   r0, [r4, #INHALF]
+    ldr   r12, =0x02079684         @ the game's own VBlank work: registers, sprites, tiles and palettes
+    blx   r12
+    mov   r0, #0
+    str   r0, [r4, #INHALF]
+    str   r7, [r6, #0x20]
+    bl    PLACES_BACK
+    ldr   r0, [r4, #SENT]
+    cmp   r0, #0
+    bne   2f                       @ the real 3D is already on screen
+    ldr   r12, =0x0207A280         @ start of a 3D picture, as the game does before each step
+    blx   r12
+    bl    STREAM_REAL
+    bl    DOSWAP
+2:  mov   r0, #1
+    str   r0, [r4, #VALID]
+    bl    WAITVB
+3:  ldr   r1, =GAME                @ VBlanks waited for
+    mov   r0, #0
+    str   r0, [r1]
+    pop   {r4-r11, pc}
+late:                              @ the step used up the time of the picture in between: only the real one
+    bl    USED
+    bl    PLACES_KEEP
+    ldr   r0, [r4, #SENT]
+    cmp   r0, #0
+    bleq  STREAM_REAL
+    bl    DOSWAP
+    b     2b
+DOSWAP:
+    ldr   r0, [r4, #SWAPREQ]
+    cmp   r0, #0
+    ldrne r0, [r4, #SWAPV]
+    ldrne r1, =0x04000540
+    strne r0, [r1]
+    bx    lr
+    .ltorg

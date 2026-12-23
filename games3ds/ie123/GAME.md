@@ -6,7 +6,7 @@ versions) and IE3 (three versions), picked from a hexagon menu on the bottom scr
 
 Emulator: Azahar on the Retroid Pocket Duo, **New 3DS mode**. ROM: `roms/Inazuma Eleven 1-2-3.3ds`
 (temporary copy, 2.2 GB). `code.bin` (extracted with `games3ds/tools/ctr.py code`) loads at
-0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, MARM/INT_MAX/MSTEP 0x42F600-0x42F60B, BAN_AT 0x42F620-0x42F7A7, TOUCH_AT 0x42F7AC, STEP_AT 0x42F7B0, BAN_SHOWN 0x42F7C0-0x42F93F, HGATE (once SAVE) 0x42FA10, INTERP120 INT 0x42FC00-0x42FF67, DIV/FINE/D2 0x42FF80-0x42FFBF).
+0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, MARM/INT_MAX/MSTEP 0x42F600-0x42F60B, BAN_AT 0x42F620-0x42F7A7, STEP_AT 0x42F7B0, BAN_SHOWN 0x42F7C0-0x42F93F, HGATE (once SAVE) 0x42FA10, INTERP120 INT 0x42FC00-0x42FF67, DIV/FINE/D2 0x42FF80-0x42FFBF, TOUCHED 0x42FFC8).
 Ghidra export in `out/ie123/ghidra/` (`-processor ARM:LE:32:v6 -loader-baseAddr 0x00100000`, ~5 min,
 only 4379 functions found and `refs.tsv` empty: disassemble with capstone when needed).
 
@@ -44,7 +44,7 @@ User data on the Retroid:
 
 ## Current status
 - **Two bugs of the 120 mod in matches, fixed (2026-12-23), not on the Retroid yet**: the touch prompt before a match did nothing and the
-  special moves menu of a duel was scattered. Not the 16:9: the plain 120 mod has both. See "120 Hz, seventh round".
+  special moves menu of a duel was scattered. Not the 16:9: the plain 120 mod has both. See "120 Hz, seventh round" and "eighth round".
 - **Overworld in 16:9 on the top display, map on the bottom one in 4:3 (2026-12-23): full version, installed on the Retroid**
   (`IE_HZ120=1 IE_INTERP120=1 IE_WIDE=1`, mod `mod120w`; needs Azahar branch `wide-field`, 27fae50e0). Seen there: IE1 clubhouse
   area, a dialog and the pause menu, 120 FPS on the counter. Player check pending. See "Overworld in 16:9: full version".
@@ -54,8 +54,8 @@ User data on the Retroid:
   this layout: it writes code.ips and CROs in the base folder, under the switches.
 - **120 Hz, opt-in build (2026-12-22/23)** (`IE_HZ120=1 IE_INTERP120=1`, mod `mod120`). The player played the fifth-round build: matches
   much better; left were a line that throbs in the first pass, the way into a duel at 30, menus at 60, drops around fades. **Fixed in the
-  sixth round (2026-12-23)** except the drops, which are the game's own loading; see "120 Hz, sixth round". Built, NOT on the
-  Retroid yet (needs the player's yes). The default 60 fps build has the same words as before.
+  sixth round (2026-12-23)** except the drops, which are the game's own loading; see "120 Hz, sixth round". On the Retroid
+  since 2026-12-23 (checksums match). **The touch before a story match did not answer: fixed in the seventh round, that build is not on the Retroid yet.** The default 60 fps build has the same words as before.
 - **Where it stands (2026-12-16)**: IE1 and IE2 at a real 60 fps at the original speed (field, story scenes,
   matches, duels, special moves, menus, title screens, game selector), with the Spanish v3.2 translation layered
   as a mod; pre-match/pre-duel dialogs still at 30; IE3 not started. Session log below, newest last.
@@ -1197,25 +1197,50 @@ full, and touches no game code (the padding and pool are the 120 mod's).
    40 pixels. Show it whole with thin bars, or move those two in the mod.
 Swapping render targets in the game instead: worse. Both screens share the buffer, the 3DS targets are 400 and 320 wide, and all of
 it would be game code in two CROs next to the 120 mod.
-## 120 Hz, seventh round (2026-12-23, two bugs in matches found by the player)
 
-Reported with "120 fps + 16:9" on. Both come from the sixth round's code and are the same with 16:9 on, off, or the plain 120 build.
+## 120 Hz, eighth round (2026-12-23, special moves menu of a duel scattered, IE1 and IE2)
 
-| What | Cause | Fix |
-|---|---|---|
-| "Take out the stylus" before a match ignores every touch (IE1 and IE2) | The text window notes a finished touch (IE1 +0x3F8C) and the *next* input read turns it into the key 0x4000 (0xAD0F4C), the only thing this prompt looks at. INPUTI wiped the note on the draw-only pass in between. Hidden until INTD (`IE_INTRODLG`) made this screen run at 120 | INPUTI puts the note away (TOUCH_AT) on draw-only passes and gives it back right before the next input read |
-| Special moves menu of a duel scattered, and the commands after going back (IE1 and IE2) | BAN shows the 48 elements of the 2D layer manager half way and puts the true places back before each update. The touch swaps the elements outside that update, and BAN then wrote the old elements' places over the new ones | BAN remembers what it left in each element (BAN_SHOWN) and restores only those still holding it; any other place is the game's and stays |
+Reported in IE1 with "120 fps + 16:9" on; the plain 120 build does the same (0 pixels of difference), the original is right.
+**Cause**: BAN (`IE_INTRO120`, sixth round) shows the 48 elements of the 2D layer manager half way and puts the true places back before each
+update. The touch on the lightning swaps the elements outside that update, and BAN then wrote the old elements' places over the new ones.
+**Fix**: BAN remembers what it left in each element (BAN_SHOWN) and restores only those still holding it; any other place is the game's.
 
-Checked at 120 VBlanks/s (`refresh` = 2), IE1: club house -> friendly -> stylus prompt by touch -> line-ups -> Empezar -> kick-off -> duel ->
-moves menu open, back, open, move used. Encounter -> Escapar -> back in the overworld with the screens in place. Prompt: taps of 2, 4, 8 and
-16 VBlanks at 4 phases, 16 of 16 as in the original (12 VBlanks before the fix: 0 of 4, IE2 the same). One touch still completes a text without closing it. IE2: prompt 12 of 12
-(4, 8, 16), moves menu open and back.
-Not checked: IE2 encounter from the overworld and back (no state found), a match played to the end, the Retroid.
+Checked on the bench at 120 VBlanks/s before the merge with the seventh round (with an equal touch fix of its own, dropped for TOUCHED): IE1 club house ->
+friendly -> stylus picture by touch -> kick-off -> duel -> menu open, back, open, move used; encounter -> Escapar -> overworld; IE2 menu open and back.
+Not checked: IE2 encounter from the overworld and back, a match played to the end, the Retroid.
 
-**Lessons**: a bench run without the mod's `refresh` file runs at 60 VBlanks/s, where there are no draw-only passes: this prompt worked there and
-cost hours. Check HALF (0x42FFAC) first. A saved place may only be put back if nobody moved it since. An input "clear" on a pass
-that reads no input must also keep what the next read would have used. `ie2_match`'s cache now has every `IE_*` switch in its key: before, a
-bisect of IE2 could silently get the previous build.
+**Lessons**: a saved place may only be put back if nobody moved it since. A bench run without the mod's `refresh` file runs at 60 VBlanks/s, with no
+draw-only passes: check HALF (0x42FFAC) first. `ie2_match`'s cache now has every `IE_*` switch in its key: an IE2 bisect could silently
+get the previous build.
+
+## 120 Hz, seventh round (2026-12-23, "take out your stylus" took no touch)
+
+**Fault** (player, on the Retroid, IE2; IE1 has it too): the full-screen "take out your stylus" picture before a story match never answered with
+the 120 mod on, so the match could not start. **Cause: INPUTI.** The text window keeps a mark of the last touch (IE1 0x861C738, IE2
+0x8579D84). An ordinary dialog reads it on the same pass; this picture waits for bit 0x4000 of the pressed keys, which the key reader
+(IE1 0xAD0F4C, IE2 0xA3A554) sets on the *next* update if the mark is still there. INPUTI wiped the mark on the draw-only pass in between (the
+third round's fix for presses that counted twice), so the bit never came. **Fix**: the draw-only pass still wipes the mark but keeps it
+in TOUCHED (0x42FFC8), and it is put back right before the next read.
+
+Measured with `notes/tap120.py` at that picture (IE2, bench, answer in 1/60 s after the touch; every start inside an update tried gives the same):
+| touch | original | 60 build | 120, sixth round | 120 now |
+|---|---|---|---|---|
+| 33 ms | none | - | none | 23-24.5 |
+| 67 ms | 31-32 | 31-32 | none | 25-26.5 |
+| 200 ms | 39-40 | 39-40 | none | 33-34.5 |
+| 500 ms | 57-58 | - | none | 51-52.5 |
+
+IE1: no state at that picture; checked that the bit follows a touch in a dialog (original yes, sixth round never, now yes).
+The sixth round's files as installed, cold boot at a 120 Hz refresh, the player's IE2 save: stuck at the picture, touches of 83, 200 and 667 ms
+ignored, the same as on the Retroid (77 touches there, 41-669 ms, both screens unchanged). The game keeps running: it only waits for the bit.
+Built mod, cold boot at a 120 Hz refresh: IE2 from the player's save, talking, the picture, one 100 ms touch, the match starts; IE1 reaches the
+field and walks. Touch in dialogs still counts once (`press.py --touch`: boxes at IE1 6.5, 86.5 and IE2 7, 87; original 10, 90 and 11, 91).
+Logic (`exact30.py`): IE1 play 151 updates and duel 26, all equal; IE2 44 equal, then the known double update on the way out of a duel, which
+the sixth round's build has at the same place. 60 build: same words. `code.ips` is the sixth round's.
+Not checked: the picture itself in IE1, IE3, the 16:9 build (it has the same fault until it is rebuilt from this), the Retroid.
+In the table "-" = not measured, "none" = no answer within 1 s.
+
+Why the bench missed it: its prompts (VS, "Empezar", icon, dialogs) read touches elsewhere, and dialogs were tested with A or by the mark.
 
 ## 120 Hz, sixth round (2026-12-23, after playing the fifth: way into a duel, menus, throbbing line)
 The player: matches much better; the frame rate falls to 60 in the fade around collisions and special moves; a line already drawn throbs in the first
@@ -1908,6 +1933,8 @@ writes them right after load_state (before the JIT compiles them).
 - A state or picture that lacks something in the software renderer may be an emulator bug, not the bench: the portraits and the pause
   fade were blank because a shader never writes a W it uses (0 on the CPU, 1 in the generated shaders). Fixed in Azahar 27fae50e0.
 - Always check a real cold boot on the device: the bright sides of the pause fade could not be seen on the bench.
+- Input that is wiped on draw-only passes may be read one update later: look at every reader of the word, not only at the one that fails.
+- A prompt that fails for the player: ask for its exact text and a save next to it first; hours of tests on other prompts proved nothing.
 - A bench cave must not share a guest page with data it writes every call (e.g. a ring buffer in the bss tail): the
   JIT sees the store as self-modifying code, recompiles, and the run crawls (minutes per VBlank). Put the cave in dead
   code.bin (patch60 POOL) and the buffer in the bss tail. Likewise compute patch words before the core starts.
@@ -2070,7 +2097,7 @@ writes them right after load_state (before the JIT compiles them).
 - Do not skip updates of a dialog screen (EventDummy): the match jumped over the presentation after it. Ask for the refresh only.
 - A state only loads in the console mode it was made in (`OLD3DS=1` or 0); the wrong one dies without a message.
 - Keep bench tools and states in `out/`, not in the temporary folder: a restart of the computer empties it.
-- `gpulog.BUF` is at 0x42F7C0: since the seventh round 0x42F7C0-0x42F93F is the mod's (BAN_SHOWN), so do not log with it over a banner or a duel.
+- `gpulog.BUF` is at 0x42F7C0: since the eighth round 0x42F7C0-0x42F93F is the mod's (BAN_SHOWN), so do not log with it over a banner or a duel.
 - States do not hold code.bin: a state of the built mod needs a bench save folder with the mod installed (`IE_SAVEDIR=modtest/save_n1|n2`), or
   the shared code is the original's and everything runs at half the rate. `modboot.py` can also lose the page table when it loads its own state
   at the end ("all unmapped"): load that state in a new process and check there.

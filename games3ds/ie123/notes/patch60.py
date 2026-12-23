@@ -213,6 +213,7 @@ TOUCH_WORDS = {
 }
 M30 = INTERP120 and os.environ.get("IE_M30", "1") == "1"
 D2 = DIV + 0x20                # D2, carry, system tick of the last main-loop pass, HALF, MASK, OFS (virtual - real)
+TOUCHED = D2 + 0x28            # INPUTI: the text window's touched mark, kept over the draw-only passes
 M30N, KF = D2 + 0x20, D2 + 0x24       # M30: passes the mode still holds; part of the way this picture adds
 
 
@@ -234,7 +235,6 @@ LINES_AT = 0x42FA20            # LSCR: scroll shown for the lines (2 words); LST
 #                                update count, x, y shown), then LTIP2's points (11 x, y)
 STEP_AT = 0x42F7B0             # STB: quarters of a step kept
 BAN_AT = 0x42F620              # BAN: VBlank of the last pass, then from +8 the true x, y of the 48 elements of the 2D layer manager
-TOUCH_AT = 0x42F7AC            # INPUTI: the text window's "touched" word while a draw-only pass hides it
 BAN_SHOWN = 0x42F7C0           # BAN: the x, y it left in each of them (to 0x42F940; bench buffers of gpulog.py and hook.py overlap it)
 SLIDE_AT = 0x42F9D0            # SLIDE: per moving stage model (2): 3 words shown last, 3 true ones
 INT_LIM = 0x4000               # larger moves in 1/60 s (warps, cuts) are not interpolated
@@ -400,21 +400,22 @@ if INTERP120:
         ldr ip, =0x{TXTTOUCH:X}
         ldr r1, [ip]
         str r0, [ip]
-        ldr ip, =0x{TOUCH_AT:X}
+        ldr ip, =0x{TOUCHED:X}
         cmp r1, #0
         strne r1, [ip]
         movs ip, #1                     @ Z clear = skip the input
-        pop {{r0, r1}}
-        bx lr
-    2:  ldr ip, =0x{TOUCH_AT:X}
+        b 2f
+        @ The next read of the keys (0xAD0F58) looks at the touched mark of the update before (-> pressed bit 0x4000, all
+        @ that the "take out your stylus" text waits for): put it back
+    1:  ldr ip, =0x{TOUCHED:X}
         ldr r1, [ip]
-        mov r0, #0
-        str r0, [ip]
         cmp r1, #0
+        movne r0, #0
+        strne r0, [ip]
         ldrne ip, =0x{TXTTOUCH:X}
         strne r1, [ip]
-        cmp r4, #0                      @ Z set: read the input
-        pop {{r0, r1}}
+        cmp ip, ip                      @ Z set = read the input
+    2:  pop {{r0, r1}}
         bx lr
         .ltorg""")
 

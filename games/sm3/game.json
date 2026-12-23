@@ -5,7 +5,7 @@
   "folder": "60 FPS",
   "status": "wip",
   "completion": 85,
-  "summary": "Runs the game at 60 fps instead of 30. The engine scales its own physics; extra fixes keep jumps, combat, touch gestures, enemy waits, animations and timers as in the original, and the characters' animations, stored at 30 poses a second, are smoothed.",
+  "summary": "Runs the game at 60 fps instead of 30. The engine scales its own physics; extra fixes keep jumps, combat, touch gestures, enemy waits, animations and timers as in the original, and the characters' animations, stored at 30 poses a second, are smoothed, and so are the web lines.",
   "known_issues": [
     "Moves answer about 1/60 s sooner than in the original.",
     "After some attacks characters end up slightly closer or further than in the original.",

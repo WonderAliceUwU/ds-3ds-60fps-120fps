@@ -1,0 +1,21 @@
+{
+  "name": "Mario Kart DS (USA)",
+  "public_name": "Mario Kart DS (USA) for WideMelon 120",
+  "rom": "roms/Mario Kart DS.nds",
+  "gameid": "AMCE 59604513",
+  "folder": "120 FPS",
+  "widescreen_3d": true,
+  "status": "wip",
+  "original_60": true,
+  "status_text": "Work in progress: tried on a device (races run well and the kart no longer shakes); the fix for flickering sparks and smoke, and menus and everything else at 120, are measured on a computer, not yet tried there",
+  "completion": 95,
+  "summary": "Runs the whole game at 120 pictures a second in WideMelon 120 instead of 60: grand prix, time trials, VS, battles, missions, replays, menus, the map on the lower screen and results. The game's own logic is untouched, so the same buttons give the same race, lap times and ghosts, and no delay is added. In other emulators it plays as the original.",
+  "known_issues": [
+    "Menus, map, results, fly-over and award at 120, and the fix for drift sparks and smoke that flickered, still have to be tried on a device.",
+    "The fly-over before a race and the award scene draw 3D on both screens, so each screen gets 60 pictures a second (30 in the original). Wireless and Wi-Fi play stay at 60 and are untested.",
+    "Characters' animations and moving textures still change 60 times a second.",
+    "Set the emulator's ARM9 clock to x2 or more: at x1 the race is the same, but some of the pictures in between are skipped in busy moments.",
+    "Compared with the original in 50cc on all 32 courses, in 100cc and 150cc on a few, one battle and one mission; mirror, whole cups and boss missions have not been played."
+  ],
+  "blocks": true
+}
