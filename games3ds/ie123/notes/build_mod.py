@@ -131,6 +131,10 @@ def build():
         # azahar-rf fork (docs/3DS.md "azahar-rf fork (external refresh)"): 120 emulated VBlanks/s. Stock azahar-rf
         # ignores it and runs at 60, where the VSync divider is a no-op: the build is right on both.
         open(os.path.join(mod, "refresh"), "w").write("2\n")
+    if P.WIDE:
+        # Azahar fork, branch `wide-field`: the overworld in 16:9 on the wide display. Any other build ignores these lines.
+        open(os.path.join(mod, "widescreen.txt"), "w").write(
+            f"field = bottom\nfield_flag = {P.WORLD:08X} {P.VBL_COUNT:08X}\nfield_map = 4:3\n")
     return report
 
 

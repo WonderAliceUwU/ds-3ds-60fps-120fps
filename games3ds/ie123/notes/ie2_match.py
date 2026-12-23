@@ -173,6 +173,8 @@ ADV_VT2 = [
 # IE2 adventure phase (field, pause menu and the menu screens behind it) at 60 (session 10, port of patch60
 # HOOKS["ADV"]): adventure screen-manager dispatcher 0xB3624C (same bytes as IE1's 0xB926BC; the other copy,
 # 0xA2F0B0, is the base class used by the other phase managers), called from the main loop at 0xBF3314.
+if P.MENU60 and P.WIDE:
+    HOOKS["WORLD"] = (None, None, None, P.world_text(0xC17188, 0xC15EBC, 0xC185E0, 0xB36250))
 if P.MENU60:
     HOOKS["ADV"] = (0xB3624C, 0xE3510000, "b", f"""
         ldr r2, [r0, #0x2C]             @ main screen
@@ -191,7 +193,7 @@ if P.MENU60:
         str r2, [ip]{P.ADVFINE}
     done:
         cmp r1, #0
-        b 0xB36250
+        b {"@@WORLD@@" if P.WIDE else "0xB36250"}
     table:
         .word {", ".join(f"0x{v:X}" for v in ADV_VT2)}, 0
         .ltorg""")
@@ -808,7 +810,7 @@ def _cached(name, fn):
     here = os.path.dirname(os.path.abspath(__file__))
     key = "|".join(f"{os.path.getmtime(os.path.join(here, f))}" for f in
                    ("ie2_match.py", "ie2_field.py", "compact.py", "patch60.py", "hook.py"))
-    key += "|" + os.environ.get("IE2_ONLY", "") + "|" + str(ON) + "|" + str(P.LIVE60) + "|" + str(FADE60) + "|" + str(CAM3D) + "|" + str(VM30) + "|" + str(P.TEXTW) + "|" + str(P.FINE120) + "|" + str(P.INTERP120) + "|" + str(P.HZ120) + "|" + str(P.M30)
+    key += "|" + os.environ.get("IE2_ONLY", "") + "|" + str(ON) + "|" + str(P.LIVE60) + "|" + str(FADE60) + "|" + str(CAM3D) + "|" + str(VM30) + "|" + str(P.TEXTW) + "|" + str(P.FINE120) + "|" + str(P.INTERP120) + "|" + str(P.HZ120) + "|" + str(P.M30) + ("|wide" if P.WIDE else "")
     cache = os.path.join(here, "..", "..", "..", "out", "ie123", f"ie2_match.{name}.json")
     try:
         c = json.load(open(cache))

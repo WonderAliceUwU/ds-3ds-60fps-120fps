@@ -43,7 +43,12 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
-- **Overworld in 16:9 on the top display (2026-12-23): feasible, prototype only**, see "Overworld in 16:9". Not in any build.
+- **Overworld in 16:9 on the top display, map on the bottom one in 4:3 (2026-12-23): full version, installed on the Retroid**
+  (`IE_HZ120=1 IE_INTERP120=1 IE_WIDE=1`, mod `mod120w`; needs Azahar branch `wide-field`, 27fae50e0). Seen there: IE1 clubhouse
+  area, a dialog and the pause menu, 120 FPS on the counter. Player check pending. See "Overworld in 16:9: full version".
+- **Mods on the Retroid are now switches** (game > Mods, External mods): `external/ie123-120fps` and `external/ie123-120fps-16x9`
+  (on), one at a time; both off = the original game. The translation is the base folder. **Do not use `build_mod.py --push`** with
+  this layout: it writes code.ips and CROs in the base folder, under the switches.
 - **120 Hz, opt-in build (2026-12-22/23)** (`IE_HZ120=1 IE_INTERP120=1`, mod `mod120`). The player played the fifth-round build: matches
   much better; left were a line that throbs in the first pass, the way into a duel at 30, menus at 60, drops around fades. **Fixed in the
   sixth round (2026-12-23)** except the drops, which are the game's own loading; see "120 Hz, sixth round". Built, NOT on the
@@ -1110,6 +1115,27 @@ User data on the Retroid:
   - Not covered (other renderers, TEXTW does not touch them): letter-spaced names in the pause/status menus ("Ma rk",
     "1 3 1 8 8 P") and the DUELO banner's player tags; the translation's -1 mode gaps. A session of its own.
 
+## Overworld in 16:9: full version (2026-12-23, `IE_WIDE=1`)
+**Mod.** WORLD 0x42FA0C = `VBL_COUNT|1` while the world is on, 0 when it is off, stale in matches (VBL_COUNT 0x2B3AFC). Written at the
+adventure dispatcher's return (IE1 0xB926C0, IE2 0xB36250): main vt IE1 0xC34044 / IE2 0xC17188 with sub vt map 0xC33024 / 0xC15EBC
+or pause panel 0xC3503C / 0xC185E0. Menus after the pause menu use other screens, so they stay as they were.
+`widescreen.txt`: `field = bottom`, `field_flag = <WORLD> <VBL_COUNT>`, `field_map = 4:3`.
+**4:3 drawing of the map and the panel**, in code.bin (shared by IE1 and IE2), only while WORLD is fresh (`patch60.LABELS`):
+- LABT 0x1A14BC: x of the texts (sign, goal, player names and numbers). The goal is squeezed to 0.92.
+- LABS 0x21B7EC: sprites. The map is drawn x1.25 (current matrix, MTX 0x2DD12C) so it fills 4:3, the backdrop is left out; the
+  panel's cells and box are drawn in pieces so their frames stay whole.
+- LABP 0x1A0730: portraits.
+**Emulator** (`wide-field`): `field_screen_policy.h` decides from the stamp of the buffer that is shown, so the swap has no in-between
+frame; touches go to where the world is shown; `widescreen.txt` is also read from an enabled external mod.
+
+**Measured.** Bench: IE1 and IE2 field, IE1 clubhouse, IE2 caravan dialog, pause menu and back in both; an encounter into its duel in
+both, IE1 match and formation screen keep the normal layout; bag icon by touch in both; longest goals of the scripts (306 / 336 px)
+fit; without IE_WIDE the build is byte-identical to the sixth round. Azahar policy tests: 228 assertions pass.
+Retroid: IE1 from a cold boot, saves unchanged. **Not measured**: IE2 on the Retroid, a door crossing, other maps, matches there.
+
+**Matches in 16:9**: asked for by the player, not studied. Forcing `field = bottom` over match1 did not swap anything (WORLD is stale
+in matches), so it says nothing about the pitch yet.
+
 ## Overworld in 16:9: feasibility (2026-12-23, bench only, branch `ie123-widefield`; nothing built into the mod)
 **Verdict: worth doing.** The world is real 3D through one clean projection, the game never culls by the sides, and the scenery
 goes on past the 4:3 edges. Prototype: azahar-rf-framegen branch `wide-field` (`field = bottom` in `widescreen.txt`).
@@ -1842,6 +1868,9 @@ writes them right after load_state (before the JIT compiles them).
   watchpoint; `fpsobj.py` cSysFPS dump.
 
 ## Lessons
+- A state or picture that lacks something in the software renderer may be an emulator bug, not the bench: the portraits and the pause
+  fade were blank because a shader never writes a W it uses (0 on the CPU, 1 in the generated shaders). Fixed in Azahar 27fae50e0.
+- Always check a real cold boot on the device: the bright sides of the pause fade could not be seen on the bench.
 - A bench cave must not share a guest page with data it writes every call (e.g. a ring buffer in the bss tail): the
   JIT sees the store as self-modifying code, recompiles, and the run crawls (minutes per VBlank). Put the cave in dead
   code.bin (patch60 POOL) and the buffer in the bss tail. Likewise compute patch words before the core starts.
