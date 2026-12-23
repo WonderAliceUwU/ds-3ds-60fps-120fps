@@ -17,12 +17,14 @@ from asm import assemble  # noqa: E402
 
 GAME = os.path.join(ROOT, "games/nsmb120")
 BASE, END = 0x020019C0, 0x02002E00
-DATA = 0x02002E00  # what lasts from one step to the next: 0x1B0 bytes of the same gap, below 0x02003000
+DATA = 0x02002E00  # what lasts from one step to the next: 0x1B4 bytes of the same gap, below 0x02003000
 BUF = 0x023D8000   # buffers: end of the main heap's last free block, looked at each step (frame.s)
 FIELDS = ["MODE", "HZ", "SV", "LINES", "AFTER", "ORDP", "ORD", "SCUR", "", "", "", "", "MCUR", "", "", "", "",
-          "TABP", "", "", "", "CAMID", "OVER", "EARLY", "TLAST", "TNEW", "CORX", "CORY", "CDX", "CDY"]
+          "TABP", "", "", "", "CAMID", "OVER", "EARLY", "TLAST", "TNEW", "CORX", "CORY", "CDX", "CDY",
+          "START", "WAITED"]
 SYM = {n: 4 * i for i, n in enumerate(FIELDS) if n}
 SYM |= {"DATA": DATA, "BUF": BUF, "CAMNOW": 0x80, "CAMLAST": 0x98, "BGNOW": 0xB0, "BGLAST": 0x120, "BGMTX": 0x190,
+        "USED": 0x1B0, "LATELINE": 2, "ROOM": 165,
         "SMAX": 256, "MMAX": 64, "SAVEMAX": 0x2400, "SCUT": 24, "MCUT": 0x20000, "TAB": BUF}
 assert 4 * len(FIELDS) <= SYM["CAMNOW"]
 SYM["SBUF"] = SYM["TAB"] + 0x480
@@ -31,7 +33,8 @@ SYM["SAVE"] = SYM["MBUF"] + 2 * 72 * SYM["MMAX"]
 SYM["DATAEND"] = SYM["SAVE"] + SYM["SAVEMAX"]
 FILES = [("frame.s", "120 pictures a second: the picture in between, and the display's rate"),
          ("interp.s", "What is drawn half way between two steps")]
-SITES = [(0x0204D5EC, "bl {RENDER}", 0xEBFFFF9E), (0x0200B8C8, "b {SPR0}", 0), (0x0200BED4, "b {SPR1}", 0),
+SITES = [(0x0204D5EC, "bl {RENDER}", 0xEBFFFF9E), (0x02004F18, "bl {LATER}", 0xEB002C5D),
+         (0x0200B8C8, "b {SPR0}", 0), (0x0200BED4, "b {SPR1}", 0),
          (0x0200C32C, "b {SPR2}", 0), (0x0200C7D4, "b {SPR3}", 0), (0x0200CE10, "b {SPR4}", 0),
          (0x0200D2A4, "b {SPR5}", 0), (0x02019864, "b {MODA}", 0), (0x020198C4, "b {MODB}", 0)]
 

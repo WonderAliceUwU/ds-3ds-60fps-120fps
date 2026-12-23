@@ -4,9 +4,10 @@ Game ID `A2DE 77DAD131`. Target: WideMelon 120, whose display refreshes at 120 H
 0x04FFFA80). `codes.txt` is **generated** by `notes/build_codes.py` from `caves/*.s`: never edit it by hand.
 
 ## Current status
-- 2026-12-23: 876 codes, exported as 27 parts of block writes (that form was compared too, in 12 levels). Levels (all worlds, bosses' rooms, every power-up) and the world map draw 120
-  different pictures a second while something moves across the screen. Measured on the Mac in WideMelon 120's core only:
-  **not tried on a device**.
+- 2026-12-23: 968 codes, exported as 29 parts of block writes (that form was compared too, in 12 levels). Levels (all
+  worlds, bosses' rooms, every power-up) and the world map draw 120 different pictures a second while something moves
+  across the screen. Measured on the Mac in WideMelon 120's core only: **not tried on a device**.
+- Buttons answer in 16.5 ms on average instead of the original's 41.6 (X and Y 24.9): see "Answer to the buttons".
 - The game itself is untouched: 60 steps a second, as the original. The same buttons give the same game, step by step.
 - Still at 60: title, file select, menus, minigames, the lower screen, fades, the "World x-y" screen and Mario vs. Luigi;
   and inside a level: characters' poses, animated tiles, the shape of small effects.
@@ -25,7 +26,36 @@ Drawing half way usually costs delay. Here it does not, because at 120 Hz a step
 | work | logic, draw half way | draw the real state | next step |
 | screen | | half way | the real state |
 
-In three levels each picture of the original appeared 8.4 to 16.7 ms earlier in the 120 version, never later.
+Each picture of the original appears no later in the 120 version.
+
+## Answer to the buttons
+Milliseconds from a press to the start of the first picture that shows it: mean and range of 8 moments of the press, 2.1
+ms apart (`host_checks.py buttons`). Right and A (jump) in 1-1, 2-4, 4-1 and 8-1, right on the map; Y while walking.
+
+| | Original | First 120 version | Now |
+|---|---|---|---|
+| Right, A in levels, ARM9 x4 and x2 | 41.6 (34-49) | 24.9 (18-32) | **16.5 (9-24)** |
+| X, Y | 41.6 | 24.9 | 24.9 |
+| Map, x4 / x2 | 41.6 | 24.9 / 24.9 | **16.5** / 24.9 |
+| Levels at x1 | 41.6 | 24.9 | 16.5, or 24.9 in busy ones |
+| Map, x1 (no picture in between) | 41.6 | 33.2 | 33.2 |
+| Codes on without 120 Hz | 41.6 | 41.6 | 41.6 |
+
+No press was answered later than in the original.
+- The picture in between is the first to show the press: 16.7 ms less.
+- `caves/frame.s`, LATER: the game read the buttons right after the VBlank, and the emulator renews them 71 lines later, at
+  the start of the next picture. The step now waits for that and is still on time for the same VBlank: 8.4 ms less. It only
+  waits when the last steps left room for it (99 % of the steps
+  at x4 and x2, except the map at x2); after a step that was late for it, not for 4 seconds.
+- X and Y are looked at by the ARM7, every 4 ms, so at the start of a picture they are still the old ones. Making its alarm
+  (period at 0x03808524, in the ARM7's memory) 0.25 ms while at 120 Hz, and reading at line 10, gave them 16.5 ms as well.
+  It is not done: `tools/codes.py check` only takes codes for main RAM.
+
+### The logic itself at 120?
+Not with the same game. What it could still gain is 4.2 ms on average (buttons read every 8.4 ms instead of 16.7).
+- Speeds change once a step by whole numbers. A jump from a standstill starts at 14720 (1/4096 pixel a step) and loses 256,
+  1024 or 1408 a step: 67.41 pixels high. The same numbers in half steps give 66.48. Jumps, gaps and enemies would differ.
+- Timers, animations and random numbers count steps, in 131 overlays with 2.7 MB of code; each would need its own change.
 
 ## How it works
 - `caves/frame.s`, RENDER replaces the call to the main loop's drawing phase, which runs the draw function of every object
@@ -43,25 +73,25 @@ In three levels each picture of the original appeared 8.4 to 16.7 ms earlier in 
 
 ## Measured (WideMelon 120's core on the Mac)
 "Equal" = all of RAM at the top of the main loop, at every step, with the same random buttons, except sound buffers, the
-draw list, buffers of what is sent to the screen, and this patch. 144 places: the 96 first areas the level loader accepts
-for 8 worlds x 12, 42 further areas (bosses' rooms, underground and bonus rooms) and the 6 power-up states.
+draw list, buffers of what is sent to the screen, a field of some objects that the game never sets (+0x264), and this
+patch. 147 places: the 96 first areas the level loader accepts
+for 8 worlds x 12, 42 further areas (bosses' rooms, underground and bonus rooms), the 6 power-up states and 3
+levels with the mega mushroom.
 
 | What | Result |
 |---|---|
-| ARM9 x4, 144 places, 3 s | equal but for 15 runs, one or two steps each, all of them right after a division read too early (lesson 1): 25900 steps |
-| ARM9 x2, the same | equal but for 9 runs, for the same reason: 25920 steps |
-| ARM9 x1, 2.5 s | equal, 21600 steps |
-| Codes on without 120 Hz, x4, 2 s | equal but for 2 runs, for the same reason: 17280 steps; pictures equal too (12 levels) |
-| The original at x4 against itself at x2 | 5 runs of 144 differ, for the same reason (10 with other buttons) |
-| Steps with a division read too early | original 8 of 21557, with the codes 12 of 21559 |
-| Mega mushroom in three levels, 8 s, x4 and x2 | equal, 2874 steps |
-| Real pictures against the original's, 144 places, half a second each | all 4320 the same, pixel by pixel |
-| The same with the mega mushroom, going through a pipe and a door, pause, map to level | the same; on the map, waves differ by up to 218 pixels |
-| Pictures in between, 3648: pixels unlike anything near them in both neighbours | at most 14 of 49152 |
+| ARM9 x4, 147 places, 3 s | equal but for 14 steps, all of them right after a division read too early (lesson 1): 26313 steps |
+| ARM9 x2, the same | equal but for 11 steps, for the same reason: 26290 steps |
+| ARM9 x1, the same | equal, 26368 steps |
+| Codes on without 120 Hz, x4 | equal but for 4 steps, for the same reason: 26460 steps |
+| The original at x4 against itself at x2 | 11 steps differ, for the same reason: 26460 steps |
+| Real pictures against the original's, 147 places, half a second each | x4: 4245 of 4263 the same, pixel by pixel; x2: 4214. In the others some animated tiles and coins (up to 872 pixels) show their next shade one picture (8.4 ms) later than the rest: the logic writes them to the screen directly, and now runs after the picture has begun |
+| The same going through a pipe and a door, pause | the same, but for 4 such pictures of 414 |
+| Pictures in between: pixels unlike anything near them in both neighbours | at most 14 of 49152 |
 | ... still parts that change in the picture in between | none to speak of, except the drifting mist of three areas of world 7 and 8, whose dots shift by a pixel |
 | Steps with a picture in between, at x2 | 99-100 % everywhere |
 | The same at x1 | 98-100 % in 126 of 145 places; 12 levels and 7 other areas 25-96 %; the map 0 % |
-| Random buttons for 120 s, five starts, x1, x2 and x4: deaths, map, entering levels | steps within 10 of the original's 6250-6620, same longest stop (1.34 s or less), sound 48003 samples a second against 48006 |
+| Random buttons for 120 s, four starts, x1, x2 and x4: deaths, map, entering levels | no freeze: 6508-6816 steps against 6501-6809, same longest stop (1.37 s or less), sound 48003 samples a second against 48006 |
 | From power-on: title, file select, map, level | 60 Hz, 60, 120, 120 |
 
 Different pictures a second, ARM9 x2:
@@ -85,6 +115,7 @@ Different pictures a second, ARM9 x2:
 |---|---|
 | 0x02004EC8, 0x02004F0C, 0x020058C0 | top of the main loop, swap, wait for the VBlank |
 | 0x0204D46C | drawing phase (called at 0x0204D5EC): runs the draw function of every object of a list |
+| 0x02010094 | reads the buttons (called at 0x02004F18) |
 | 0x0208B668 | steps since power-on |
 | 0x0203BD34 | scene (u16): 3 level, 9 world map, 13 "World x-y" |
 | 0x0200696C | level loader (scene, versus, world, level; the stack: area, ...) |
@@ -92,7 +123,7 @@ Different pictures a second, ARM9 x2:
 | 0x02085A7C | player shown on this console |
 | 0x0208FB38, 0x0208FB08 | draw list and its current node: next +4, object +8 |
 | object | size -0xC, id +0xC (u16), position +0x60, position in the last step +0x70 (vtable 0x02039208 at +0x5C and +0x6C) |
-| 0x021B69DC | the player's object. +0x264 is never set: it holds what the stack had |
+| 0x021B69DC | the player's object. +0x264 is never set: it holds what the stack had (other objects' too) |
 | objects 0x13C, 0x142 | camera of a level, of the map: target +0xD0, eye +0xE0 |
 | 0x02085BE4 | layers' offsets: y, x, shake |
 | 0x020CAC94, 0x020CAD18/34, 0x020CAD20/1C | tables that move layers 1 and 3 line by line: which one, and the two of each |

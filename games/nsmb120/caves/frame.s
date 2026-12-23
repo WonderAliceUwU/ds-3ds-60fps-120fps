@@ -95,8 +95,28 @@ RENDER:
     str   r8, [r4, #MODE]
     bl    BGNOTE
     cmp   r8, #1
+    movne r0, #0                  @ LATER does not wait after a step without its picture in between, nor for a while
+    strne r0, [r4, #START]        @ after one that left it out for having waited
+    ldrne r1, [r4, #WAITED]
+    ldrne r2, [r4, #EARLY]
+    cmpne r1, r2                  @ (waited, and nothing was drawn early)
+    movhi r0, #400
+    strhi r0, [r4, #USED]
+    cmp   r8, #1
     bne   4f
     bl    RUN
+    bl    CLOCK
+    ldr   r1, [r4, #START]
+    sub   r0, r0, r1              @ lines from the buttons to here: the most of late, forgotten line by line
+    ldr   r1, [r4, #USED]
+    sub   r1, r1, #1
+    cmp   r0, #264                @ (more is no count: START is not of this step, as after loading a state)
+    movhs r0, r1
+    cmp   r0, r1
+    movlt r0, r1
+    str   r0, [r4, #USED]
+    mov   r0, #1
+    str   r0, [r4, #START]
     bl    SHOW
     mov   r0, #0
     str   r0, [r4, #MODE]
@@ -123,6 +143,8 @@ RENDER:
     str   r0, [r4, #SV]
     pop   {r4-r11, pc}
 off:
+    mov   r0, #0
+    str   r0, [r4, #START]
     ldr   r0, [r4, #HZ]
     cmp   r0, #0
     movne r0, #0
@@ -276,4 +298,78 @@ SHOW:
     mov   r1, #2
     str   r1, [r0]
     pop   {r4, pc}
+
+@ LATER: site 0x02004F18 (ARM bl), was `bl 0x02010094`: right after the VBlank that ends a step the main loop reads
+@ the buttons. WideMelon 120 renews them when it starts a picture, at line 0, 71 lines later; and the logic and the
+@ picture in between take less than half of what is left up to the next VBlank. So the rest of the loop's end is done
+@ first (sound, and what goes to the screen in the VBlank), and the buttons are read at LATELINE (at line 0 they may
+@ still be the old ones). The picture is shown at the same time as without waiting, from buttons 8.4 ms newer.
+@ X and Y come from the ARM7, which looks at them every 4 ms: they are as new as its last look.
+@ Only if the last step had its picture in between, and what steps take (USED) leaves room for it.
+@ START: 1 when the last step had it; then, the clock at the start of this one. WAITED: this step has waited.
+LATER:
+    push  {r4-r8, lr}
+    ldr   r4, =DATA
+    ldr   r6, =0x027FFC3C
+    mov   r5, #0
+    ldr   r0, [r4, #START]
+    cmp   r0, #1
+    bne   1f
+    ldr   r0, [r4, #USED]
+    cmp   r0, #ROOM
+    movle r5, #1
+1:  str   r5, [r4, #WAITED]
+    cmp   r5, #0
+    bne   2f
+    bl    CLOCK
+    str   r0, [r4, #START]
+    pop   {r4-r8, lr}
+    ldr   pc, =0x02010094
+2:  ldr   r12, =0x02014A30        @ the three calls that follow this one
+    blx   r12
+    ldr   r12, =0x02006F6C
+    blx   r12
+    ldr   r12, =0x020123D8
+    blx   r12
+    ldr   r5, =0x04000006         @ line of the screen
+    ldr   r7, =0x04000210         @ interrupts wanted, and pending
+    mrs   r8, cpsr
+    orr   r0, r8, #0x80
+    msr   cpsr_c, r0              @ held between the question and the halt, which they end all the same
+    ldrh  r2, [r5, #-2]
+    ldr   r1, =0x0028 + (LATELINE << 8)   @ one at that line too, besides the VBlank's
+    strh  r1, [r5, #-2]
+    mov   r1, #4
+    str   r1, [r7, #4]
+    ldr   r3, [r7]
+    orr   r1, r3, #4
+    str   r1, [r7]
+3:  ldrh  r1, [r5]
+    sub   r1, r1, #LATELINE
+    cmp   r1, #192 - LATELINE     @ from that line to 191 (those before go below 0)
+    blo   4f
+    mov   r1, #0
+    mcr   p15, 0, r1, c7, c0, 4
+    ldrh  r1, [r5]
+    sub   r1, r1, #LATELINE
+    cmp   r1, #192 - LATELINE     @ from that line to 191 (those before go below 0)
+    blo   4f
+    str   r3, [r7]                @ another one: it is served (and may change what is wanted)
+    msr   cpsr_c, r8
+    nop
+    msr   cpsr_c, r0
+    ldr   r3, [r7]
+    orr   r1, r3, #4
+    str   r1, [r7]
+    b     3b
+4:  str   r3, [r7]
+    strh  r2, [r5, #-2]
+    mov   r1, #4
+    str   r1, [r7, #4]
+    msr   cpsr_c, r8
+    bl    CLOCK
+    str   r0, [r4, #START]
+    pop   {r4-r8, lr}
+    add   lr, lr, #12             @ what was after this call is done
+    ldr   pc, =0x02010094
     .ltorg

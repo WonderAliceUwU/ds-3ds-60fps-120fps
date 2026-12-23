@@ -2,6 +2,7 @@
 
     HOST=<host binary> .venv/bin/python games/nsmb120/notes/host_checks.py memory   [level ...]
     HOST=<host binary> .venv/bin/python games/nsmb120/notes/host_checks.py pictures [level ...]
+    HOST=<host binary> .venv/bin/python games/nsmb120/notes/host_checks.py buttons  [level ...]
 
 HOST is widemelon-120/tools/host, built from a copy of that repo with host_checks.diff (this folder) applied:
     patch -p1 < host_checks.diff
@@ -17,7 +18,10 @@ memory    random keys, the same in both. All of RAM must be equal at every step,
           up to 3 steps after an early division is the game's own fault, see "Lessons" in GAME.md: the original against
           itself at another ARM9X (OTHER=2) shows it as well.
 pictures  half a second. Every picture of the original must be in the 120 run, pixel by pixel; and the pictures between
-          two of them: pixels further than 40 of 255 from everything within 6 pixels in both neighbours ("strange")."""
+          two of them: pixels further than 40 of 255 from everything within 6 pixels in both neighbours ("strange").
+buttons   milliseconds from a press to the start of the first picture that differs from a run without it: right, A (jump)
+          and Y (X and Y come through the other processor; pressed while walking), in 8 moments 2.1 ms apart. "map" is a
+          place too. What is not explained is what came later than in the original."""
 import os
 import random
 import subprocess
@@ -38,10 +42,9 @@ SAMPLE = "0.0.0 0.1.0 0.3.0 1.3.0 1.7.0 2.6.0 3.0.0 4.8.0 6.2.0 7.0.0 7.1.0 7.10
 NOBEAT = "0.01:204DBE8:E3A00000"
 # sound buffers and the driver's state, this patch, the draw list and its nodes, the 3D and sprite buffers to send
 SKIP = [(0x02087600, 0x02088900), (0x020019C0, 0x02003000), (0x0208FB00, 0x02098000), (0x021C8488, 0x022894A0),
-        (0x023D8000, 0x02400000),
-        (0x021B6C40, 0x021B6C44)]     # the player's +0x264: whatever the stack held
+        (0x023D8000, 0x02400000)]
 SKIP += [(a, a + 4) for a in (0x200B8C8, 0x200BED4, 0x200C32C, 0x200C7D4, 0x200CE10, 0x200D2A4, 0x2019864, 0x20198C4,
-                              0x204D5EC)]       # instructions the codes replace
+                              0x204D5EC, 0x2004F18)]       # instructions the codes replace
 
 
 def host(args, codes=False, speed=SPEED):
@@ -58,6 +61,8 @@ def branch(at, to):
 
 def state(level):
     """A state some seconds into the level, made with the original game."""
+    if level == "map":
+        return os.path.join(OUT, "map.mln")
     f, m = os.path.join(OUT, f"{level}.mln"), os.path.join(OUT, "map.mln")
     if os.path.exists(f):
         return f
@@ -81,25 +86,48 @@ def keys(seed, steps=4000):
     return ",".join(k)
 
 
+def unset(ram, address):
+    """Is it the +0x264 of an object (or the player)? The game never sets it: it holds whatever the stack held."""
+    at = address - 0x264 - 16
+    return ram[at - 0x02000000:][:2].tobytes() == b"DU"      # the heap's header of a block in use
+
+
 def memory(level, seed):
-    runs = []
-    for new in (0, 1):
+    def run(new, skip, step=None):
         f = os.path.join(OUT, f"{level}_{new}.sums")
         other = new and os.environ.get("OTHER")
         host(["--state-in", state(level), "--skeys", keys(seed), "--secs", str(SECS), "--poke", NOBEAT, "--steps", f,
-              "--skip", ",".join(f"{a:x}-{b:x}" for a, b in SKIP)], new and not other, other or SPEED)
-        runs.append(np.fromfile(f, "<u4").reshape(-1, 1026))
+              "--skip", ",".join(f"{a:x}-{b:x}" for a, b in skip)] + (["--stepram", str(step)] if step is not None else []),
+             new and not other, other or SPEED)
+        sums = np.fromfile(f, "<u4").reshape(-1, 1026)
         os.remove(f)
-    n = min(map(len, runs))
-    a, b = (r[:n] for r in runs)
-    bad = np.nonzero((a[:, 2:] != b[:, 2:]).any(1))[0]
-    early = np.nonzero(a[:, 1] + b[:, 1])[0]
-    own = [s for s in bad if any(0 <= s - e <= 3 for e in early)]
+        if step is None:
+            return sums
+        ram = np.fromfile(f + ".ram", "u1")
+        os.remove(f + ".ram")
+        return ram
+
+    skip = list(SKIP)
+    for _ in range(8):
+        a, b = (run(new, skip) for new in (0, 1))
+        n = min(len(a), len(b))
+        a, b = a[:n], b[:n]
+        bad = np.nonzero((a[:, 2:] != b[:, 2:]).any(1))[0]
+        early = np.nonzero(a[:, 1] + b[:, 1])[0]
+        rest = [s for s in bad if not any(0 <= s - e <= 3 for e in early)]
+        if not rest:
+            break
+        x, y = (run(new, skip, a[rest[0], 0]) for new in (0, 1))
+        words = [0x02000000 + 4 * int(w) for w in np.nonzero(x.view("<u4") != y.view("<u4"))[0]]
+        more = [(w, w + 4) for w in words if not any(l <= w < h for l, h in skip) and unset(x, w)]
+        if not more:
+            break
+        skip += more
     line = f"{level:8} steps {n}, equal {n - len(bad)}"
     if len(bad):
         pages = [f"{0x02000000 + 4096 * int(p):08X}" for p in np.nonzero(a[bad[0], 2:] != b[bad[0], 2:])[0][:4]]
-        line += f"; first unequal {bad[0]} in {' '.join(pages)}; after an early division {len(own)}"
-    return line, n, len(bad), len(bad) - len(own)
+        line += f"; first unequal {bad[0]} in {' '.join(pages)}; after an early division {len(bad) - len(rest)}"
+    return line, n, len(bad), len(rest)
 
 
 def near(x, f):
@@ -135,8 +163,39 @@ def pictures(level, seed):
             f"{moves[1]}/{len(b) - 1}; strange pixels at most {max(strange, default=0)}"), len(a), missing, missing
 
 
+def buttons(level, seed):
+    def run(new, press, name):
+        f = os.path.join(OUT, f"{level}_{new}_{name}.clip")
+        host(["--state-in", state(level), "--secs", "1.15", "--keys", press, "--poke", NOBEAT, "--clipout", f,
+              "--clip", "0.95:1.14"], new)
+        a = np.fromfile(f, np.dtype([("t", "<f8"), ("p", "<u4", (384, 256))]))
+        os.remove(f)
+        return a["t"], a["p"][:, :192]
+
+    out, times = [], {}
+    for what, held, mask in (("right", "5:1:.1", "10"), ("A", "5:1:.1", "1"), ("Y", "0.2:10:3", "800")):
+        if level == "map" and what != "right":
+            continue
+        for new in (0, 1):
+            base, ms = run(new, held, what)[1], []
+            for i in range(8):
+                at = 1 + i / 480
+                t, p = run(new, f"{held},{at:.5f}:{mask}:.3", what)
+                d = np.nonzero((p != base).any((1, 2)))[0]
+                ms.append(1000 * (t[d[0]] - at) if len(d) else float("nan"))
+            times[new] = ms
+        if np.isnan(times[0]).all() and np.isnan(times[1]).all():
+            out.append(f"{level:8} {what:6} changes nothing here: 0")
+            continue
+        late = sum(b > a + .1 for a, b in zip(times[0], times[1]))
+        out.append(f"{level:8} {what:6} original {np.mean(times[0]):5.1f} ({min(times[0]):.0f}-{max(times[0]):.0f}), at 120 "
+                   f"{np.mean(times[1]):5.1f} ({min(times[1]):.0f}-{max(times[1]):.0f}); later than the original: {late}")
+    return "\n".join(out), 16 * len(out), 0, sum(int(x.split()[-1]) for x in out)
+
+
 if __name__ == "__main__":
-    if sys.argv[1:2] not in (["memory"], ["pictures"]):
+    checks = {f.__name__: f for f in (memory, pictures, buttons)}
+    if len(sys.argv) < 2 or sys.argv[1] not in checks:
         sys.exit(__doc__)
     os.makedirs(OUT, exist_ok=True)
     levels = sys.argv[2:] or SAMPLE
@@ -144,7 +203,7 @@ if __name__ == "__main__":
         host(["--save", ROM[:-3] + "sav", "--secs", "19", "--keys", "8:8:.1,11:1:.1,14:1:.1", "--state-out",
               os.path.join(OUT, "map.mln")], speed="1")
     with ThreadPoolExecutor(int(JOBS)) as pool:
-        rows = list(pool.map(memory if sys.argv[1] == "memory" else pictures, levels,
+        rows = list(pool.map(checks[sys.argv[1]], levels,
                              [int(SEED) * 1000 + i for i in range(len(levels))]))
     print("\n".join(r[0] for r in rows))
     print(f"{sum(r[1] for r in rows)} in all, {sum(r[2] for r in rows)} unequal, {sum(r[3] for r in rows)} not explained")
