@@ -7,7 +7,8 @@ Game ID `AMCE 59604513`. Target: WideMelon 120, whose display refreshes at 120 H
 - 2026-12-23: 808 codes in guarded parts of up to 18 lines. Races, time trials, battles, missions, the replay and the title's demo draw 120
   different pictures a second.
 - The player tried the first version (569 codes) on the Retroid: it runs very well, but Mario's model shook in drifts and in
-  the view after the finish. Cause found and fixed (see "The shake"); **the fix has only been measured on the Mac**.
+  the view after the finish. Cause found and fixed (see "The shake"); the player
+  confirmed on the Retroid that it no longer shakes, in drifts and after the finish (by eye, version 61875fb).
 - The player then saw drift sparks (blue and orange) and smoke flicker. Cause found and fixed (see "The flicker of sparks
   and smoke"), **measured on the Mac only**.
 - The game itself is untouched: 60 steps a second, as the original. The same buttons give the same race, step by step.
@@ -68,6 +69,9 @@ shadow together. On a device that draws several times the original size it is se
 The first two rows were driven with hardly any real drift (the automatic driver held R without hopping again). With real
 drifts in both directions: 0.04-0.09 on average, 99 of 100 under 0.24-0.51.
 
+Checked again after the changes to the particles, 6 drives (Mario, Toad, Bowser; 50, 100, 150cc): the kart's parts are off by
+the same 0.06-0.07 on average as in 61875fb, so the shake did not come back. Repeat this whenever `interp.s` changes.
+
 What is left is mostly the characters' poses, which change once a step as in the original.
 
 ## The flicker of sparks and smoke, and its fix
@@ -124,7 +128,7 @@ polygons within a few (1640 at most, the limit is 2048). What is missing from on
 | From power-on: menus, fly-over, race, pause, quit, menus | 60 Hz, 60, 120, 120, 60 |
 
 ## Not checked
-- The fixes for the shake and for sparks and smoke on a real device. (The first version was tried there.)
+- The fix for sparks and smoke on a real device. (The one for the shake is confirmed there, by eye.)
 - Particles that the game updates every other step were only seen in the desert (sand); mini-turbos of CPU karts were not
   told apart from the player's.
 - Wireless and Wi-Fi: they are meant to stay as the original, by a condition that was never run. The WFC guard was only tried
