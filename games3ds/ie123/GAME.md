@@ -45,7 +45,7 @@ User data on the Retroid:
 ## Current status
 - **120 Hz, opt-in build (2026-12-22/23)** (`IE_HZ120=1 IE_INTERP120=1`, mod `mod120`). The player has the fourth-round build on the Retroid:
   better, but in matches the drawn lines, a whole shot prompt and the fades still ran at 30. **Fixed in the fifth round (2026-12-23)**, see "120 Hz,
-  fifth round"; that build is not on the Retroid yet. Match logic is the original's, update by update. The default 60 fps build has the
+  fifth round"; on the Retroid since 2026-12-23 (checksums match), not played yet. Match logic is the original's, update by update. The default 60 fps build has the
   same words as before.
 - **Where it stands (2026-12-16)**: IE1 and IE2 at a real 60 fps at the original speed (field, story scenes,
   matches, duels, special moves, menus, title screens, game selector), with the Spanish v3.2 translation layered
