@@ -9,11 +9,11 @@ a relative of Sonic Rush's, but rewritten: no address and few functions are the 
 ## Current status
 - 2026-12-23: first codes for the platform stages. Measured on a computer in WideMelon 120's core, never on a device.
 - 38 stage numbers of 0-45 (all but the bosses 3, 6, 10, 13, 16, 20, 23, 24) plus one act already under way, 240 steps each,
-  the same random buttons, ARM9 x4: a picture in between in every step. The real picture is the original's, pixel by pixel,
-  in 15 of them, apart from the first step (the rate changes there).
-- **Open fault**: in the other 24, from about step 131 of that run on, the real picture differs in up to about 50 pixels of the
-  player's 3D model while it rolls (about 45 steps). Taking out the MODEL, TRAIL or DRAW_A hook does not change it. Not
-  explained yet. The first step's difference is not counted.
+  the same random buttons, ARM9 x4: a picture in between in every step. The first step is left out below: the rate changes there.
+- The real picture is the original's, pixel by pixel, in 12 of the 39 runs (2, 4, 7, 9, 14, 15, 19, 31, 34, 39, 40, 45).
+- **Open fault**: in the other 27 it differs in some steps, most from step 131 on (26 to 46 steps; 107 in stage 12). Looked at closely
+  only in stage 29: 44-57 pixels of the player's 3D model while it rolls. The size in the others was not separated from the first
+  step's. Taking out the MODEL, TRAIL or DRAW_A hook does not change it in stage 29. Not explained yet.
 - Main RAM after each step differs from the original only in drawing buffers, as far as was looked at; stages 9 and 19 show
   differences at 0214F000 and up, and 7, 8, 33 and 41 in a buffer near 0230xxxx/022Fxxxx, not yet explained one by one.
 - Not checked: that ground, sprites and 3D are really half way (as in Sonic Rush, "The shaking"), ARM9 x1 and x2, codes from
