@@ -11,15 +11,6 @@ Pocket Duo.
 need [WideMelon 120](https://github.com/WonderAliceUwU/widemelon-120fps), our fork of WideMelon for Android whose
 emulated screen can refresh at 120 Hz, and a 120 Hz display.
 
-**Are they real frames?** Yes. Each one is a full picture drawn by the game, not a blend of two finished ones. What changes
-from game to game is how the 120 fps codes get there:
-- **The game itself takes 120 steps a second:** Spider-Man: Web of Shadows, Spider-Man 3, Sonic Chronicles, and the
-  overworld of Pokemon Platinum and SoulSilver. In Spider-Man 3, moves also answer 1/60 to 1/30 of a second sooner.
-- **The game keeps its original steps and draws 120 pictures:** Pokemon Black and White 2, Spider-Man: Friend or Foe,
-  Ultimate Spider-Man and Mario Kart DS. The pictures in between show the camera and the characters part of the way from
-  one step to the next, as many PC games do. In Mario Kart DS, a button press still shows up about 17 ms sooner than in the
-  original.
-
 ## Cheats
 
 Pick your game in the table and open the link in the last column: each one explains, step by step,
