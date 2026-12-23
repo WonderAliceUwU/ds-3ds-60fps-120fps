@@ -23,6 +23,8 @@ def child(st, n, m, g, out):
     for a, v in E.words(g).items():
         if e.host(a):
             e.write(a, v, 4)
+    for x in filter(None, os.environ.get("EV_ORIG", "").split(",")):       # put these sites back: which hook does it?
+        e.write(*(int(y, 16) for y in x.split(":")), 4)
     R = lambda a, t="u32": e.read(a, t) if a and e.host(a) else 0  # noqa: E731
     rows, top = [], []
     for _ in range(n * m):

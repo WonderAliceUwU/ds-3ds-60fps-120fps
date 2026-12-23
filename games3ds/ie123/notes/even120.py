@@ -51,8 +51,13 @@ def view(rd, game):
 
 
 
+CALC = {"1": (0xC18438, 0xEBF9C9A0), "2": (0xBF3628, 0xEBF7E95A)}     # states made with the build that skipped this call still do
+
+
 def words(game):
     """Current build's words, cached by the sources' content and the IE_* environment."""
+    if os.environ.get("IE_WORDS" + game):       # another build's words (a file of this cache), for before/after
+        return {int(a): v for a, v in json.load(open(os.environ["IE_WORDS" + game])).items()}
     h = hashlib.md5(game.encode())
     for f in ("patch60.py", "ie2_match.py", "ie2_field.py", "compact.py", "hook.py"):
         h.update(open(os.path.join(HERE, f), "rb").read())
@@ -67,7 +72,7 @@ def words(game):
             p = patch60.patches()
         json.dump({str(a): v[1] for a, v in p.items()}, open(c + ".tmp", "w"))
         os.replace(c + ".tmp", c)
-    return {int(a): v for a, v in json.load(open(c)).items()}
+    return {CALC[game][0]: CALC[game][1], **{int(a): v for a, v in json.load(open(c)).items()}}
 
 
 def child(st, n60, script, m, game, tag):

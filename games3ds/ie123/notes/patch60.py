@@ -212,6 +212,7 @@ INT = 0x42FC00                 # +0 field L marker (FIELDI), +4 restore pending,
 INT_N = 52                     # nodes, up to DIV (towns can have more than the 24 of the first version)
 INT_MAX = 0x42F604             # limit of this pass's midpoints: INT_LIM, or 0 = only remember the true values
 AN_MARK = 0x5AA5               # ANIM: half a step of this 3D animation is held back
+SLIDE_AT = 0x42F9D0            # SLIDE: per moving stage model (2): 3 words shown last, 3 true ones
 INT_LIM = 0x4000               # larger moves in 1/60 s (warps, cuts) are not interpolated
 if INTERP120:
     # copy r1 words from [r3] to [r2] (r0, r1, r2, r3 clobbered)
@@ -377,21 +378,9 @@ if INTERP120:
         bx lr
         .ltorg""")
 
-    # The first layout manager's per-pass calculation (0x162EC0) is a fifth of a pass, and S passes skip it: with delta 0
-    # their pictures are identical without it. Its only trace is on the next L picture, where some characters keep their
-    # sprite frame one picture (1/120 s) longer, still with S and L together 1/60 s (notes/cmpimg.py). A pass has to fit
-    # in 1/120 s of emulated CPU time: the field took 84-90 % of it before this, so any load made it miss VBlanks
-    # (notes/prof120.py). The second call (0xC18450) costs nothing and stays.
-    HOOKS["CALC"] = (0xC18438, 0xEBF9C9A0, "bl", f"""
-        ldr ip, =0x{D2:X}
-        ldr r1, [ip]
-        ldr ip, [ip, #0xC]              @ HALF
-        cmp r1, #0
-        movne ip, #0
-        cmp ip, #0
-        bxne lr
-        b 0xA8AAC0
-        .ltorg""")
+    # Every pass must run the scene calculation (0x162EC0, called at 0xC18438, a fifth of a pass). A version of this build skipped
+    # it on S passes: node matrices the draw already uses stayed one step back, so 3D characters changed size (8 px) and
+    # running ones shifted 1 px sideways on every other picture, over a background that moved evenly (notes/relmove.py).
 
     # Field characters keep their size on screen: every pass scales each one by its depth from the camera (0xC14F2C ->
     # 0xABA82C), rounded to 1/176. An S pass sees the camera the L picture was drawn with, half an update nearer than the
@@ -450,6 +439,47 @@ if INTERP120:
         ldr ip, =0x{AN_MARK:X}
         strh ip, [r4, #0x42]
         bx lr
+        .ltorg""")
+    # Event3D also moves up to two models by itself, a constant step per update (0xAC7FF4, IE2 0xA30DD8: entry r4, step +0x10, updates
+    # left +0xC): a stage that slides under characters running on the spot. Its position would step at 60 under a camera at 120, so it
+    # is shown like the animations: half a step held back on L, given on S. What was shown and what is true are kept aside, per
+    # coordinate: when the position read back is not the one shown (a script moved the model), nothing is given.
+    HOOKS["SLIDE"] = (0xAC8110, 0xEB022C20, "bl", f"""
+        push {{r0, r1, r4, r5, r6, r7, r8, lr}}
+        ldr ip, =0x{D2:X}
+        ldr r0, [ip]
+        ldr r1, [ip, #0xC]              @ HALF
+        ldrh r6, [r4, #0xC]             @ r6 != 0: hold half a step (an L pass, and not the last step)
+        cmp r0, #1
+        movne r6, #0
+        cmp r1, #0
+        moveq r6, #0
+        ldr r5, =0x{SLIDE_AT:X}
+        add r7, r7, r7, lsl #1
+        add r5, r5, r7, lsl #3
+        add r7, sp, #0x24               @ the caller's new x, y, z (the ones it read are 12 bytes on)
+        mov r8, #3
+    1:  ldr r0, [r7, #12]
+        ldr r1, [r7]
+        ldr r2, [r5]
+        ldr r3, [r5, #12]
+        cmp r0, r2
+        subeq r3, r3, r2
+        addeq r1, r1, r3
+        str r1, [r5, #12]
+        cmp r6, #0
+        ldrne r3, [r4, #0x10]
+        subne r1, r1, r3, asr #1
+        str r1, [r5], #4
+        str r1, [r7], #4
+        add r4, r4, #4
+        subs r8, r8, #1
+        bne 1b
+        str r1, [sp, #0x20]
+        ldr r2, [sp, #0x24]
+        ldr r3, [sp, #0x28]
+        pop {{r0, r1, r4, r5, r6, r7, r8, lr}}
+        b 0xB53198
         .ltorg""")
     # Event3D (special moves): GATE's EVENT3D cave for 120. L: the same FLAG 2/3 count, plus both fine countdowns; S:
     # FLAG kept through the GATE's step of this pass, no clock tick (Z clear).
@@ -1979,7 +2009,7 @@ if INTERP120:
     for _k in ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "MLOG", "BLINK", "RIPD", "RIPF"]:
         if _k in HOOKS:
             HOOKS[_k] = HOOKS.pop(_k)
-    for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "CALC", "SIZE", "EYE", "ANIM2", "ANIM", "EV120B", "EV120", "D2E", "D2N", "D2M", "D2C", "D2B", "D2"]:
+    for _k in ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "SIZE", "EYE", "ANIM2", "ANIM", "SLIDE", "EV120B", "EV120", "D2E", "D2N", "D2M", "D2C", "D2B", "D2"]:
         if _k in HOOKS:
             HOOKS[_k] = HOOKS.pop(_k)
 

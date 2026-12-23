@@ -46,8 +46,9 @@ User data on the Retroid:
 - **120 Hz taken up again (2026-12-22)**: opt-in build (`IE_HZ120=1 IE_INTERP120=1`), tried by the player on
   the Retroid once (field at 120, but running characters looked double; IE1 goal shot at 30). Both fixed since, one press of A no longer
   counts twice in dialogs, and matches now
-  run **the original's own logic** (see "120 Hz, third round"); that build has not been on the Retroid yet. The default 60 fps
-  build changed by 6 words (IE1 goal shot).
+  run **the original's own logic** (see "120 Hz, third round"). The player tried that build: running sideways and special moves were
+  blurry. **Cause found and fixed 2026-12-23** (scene matrices at 60 under a camera at 120, "120 Hz, fourth round"); the fixed build is
+  not on the Retroid yet. The default 60 fps build changed by 6 words (IE1 goal shot) and was never affected by this.
 - **Where it stands (2026-12-16)**: IE1 and IE2 at a real 60 fps at the original speed (field, story scenes,
   matches, duels, special moves, menus, title screens, game selector), with the Spanish v3.2 translation layered
   as a mod; pre-match/pre-duel dialogs still at 30; IE3 not started. Session log below, newest last.
@@ -1110,6 +1111,46 @@ User data on the Retroid:
   - Not covered (other renderers, TEXTW does not touch them): letter-spaced names in the pause/status menus ("Ma rk",
     "1 3 1 8 8 P") and the DUELO banner's player tags; the translation's -1 mode gaps. A session of its own.
 
+## 120 Hz, fourth round (2026-12-23, blurry sideways running and special moves on the Retroid)
+**Cause: CALC, a saving of ours.** To make draw-only (S) passes cheaper the build skipped the call at IE1 0xC18438 / IE2 0xBF3628 on them. That
+call rebuilds the scene's list of draws with every model x view and bone matrix in it (double-buffered). Without it an S pass sent the list
+of the pass before again, byte for byte, under the new camera: camera at 120, characters, shadows, ball and scenery matrices at 60. In a
+special move the view matrix moved -0.273 on every picture and the models -0.547, 0, -0.547, 0. Characters came and went by up to
+8 px there and about 1 px (5 on the device) when running sideways. **CALC is gone** from both games.
+**Second one: SLIDE.** Event3D can also move up to two models itself, a constant step per update (IE1 0xAC7FF4, IE2 0xA30DD8): a stage that slides
+under characters who run on the spot. It went at 60. SLIDE (IE1 0xAC8110, IE2 0xA30EF4) holds half a step on L and gives it on S, like ANIM. The same
+function can also turn a model (flag 0x200, IE1 0xAC819C, IE2 0xA30F80): left at 60, no scene that uses it was found.
+
+**Measured** (bench). Matrix steps sent to the GPU that go long, short, long, short (`gpulog.py`), before -> after:
+| | before | after |
+|---|---|---|
+| IE1 field, right | 24 118 of 50 570 | 0 |
+| IE2 field, right | 31 620 of 66 300 | 0 |
+| IE1 special move, 60 pictures | 304 314 of 409 405 | 0 of 409 893 |
+| IE2 special move, 120 pictures | 16 650 of 2 197 732 without CALC, the sliding stage | 133 of 2 201 540 (463 of 948 427 in the 60 build) |
+
+Blocks of the final picture that come and go (`relmove.py`), before -> after: IE1 special move 857 -> 56 (60 build 44); IE2 422 -> 48 (60 build 33 in
+half the pictures); running right IE1 196 -> 0, IE2 486 -> 33 (scenery at the edge of the screen; the 60 build has them too); left IE1 80 -> 4.
+- Eight running directions in both games: 0 uneven, but for the two passes where the player hits something and stops (the whole scene, camera included).
+- Matches (IE1 and IE2 play, IE1 and IE2 duels, players, ball, pitch, shadows): 0 uneven. They were right before too.
+- Whole special moves from the duel to the end, IE1 and IE2: nothing held at 60. What is left is the camera's own shake, under 0.1 px, everything together.
+- **Room in 1/120 s**: at 85 % of the emulated clock both fields and both special moves still send all 120 pictures; at 70 % they begin to miss some. At 70 %
+  and 55 % no picture had scenery and camera of different moments: a missed pass is shown late, then the next step is double. The old build had
+  that mismatch on half of its pictures with CPU to spare. The host's speed (the Retroid's own) cannot be measured here.
+- Logic: `exact30.py` IE1 play and duel, IE2 play, all updates equal to the original. A in dialogs as in the third round (`press.py`: IE1 1.5 and 82, IE2 1.5 and 81.5).
+- Cold boots of the built `mod120`: IE1 11 695 and IE2 11 823 words, all present; walking from there at 120: scenery and camera of the same moment
+  on 94 of 94 pictures in both.
+- Default 60 build: same words (md5).
+
+**Why the tests of the earlier rounds passed**: they counted new pictures (one is new if only the camera moved), compared positions and animation
+counters in the game's memory (right, but calculated into matrices later) and logged billboard matrices before that calculation. `cmpimg.py`'s comparison was on
+S pictures; the wrong ones came out one pass later.
+**Tools**: `gpulog.py` (reads the command lists: every matrix of every draw, also match players, which the software renderer does not draw; judges evenness),
+`relmove.py` (the same question on the final pictures). `IE_WORDS1` / `IE_WORDS2` = words file of another build, for before/after.
+**Lessons**: judge what reaches the GPU or the screen, not the state it comes from. Always compare character against background. A state saved with
+an older build keeps that build's hooks at sites the new one no longer patches: the old CALC branch landed in the middle of a new cave (scene frozen in
+IE1, hang in IE2); `even120.words` puts that site back.
+
 ## 120 Hz, third round (2026-12-22, after the player's first try)
 Build as below (`IE_HZ120=1 IE_INTERP120=1 IE_MOD_OUT=mod120 build_mod.py`). Works on a 60 Hz screen too.
 
@@ -1213,7 +1254,7 @@ update passes (L) show the state half an update back. IE1 and IE2 share the sour
 **What changed**
 - *Placement by time* (D2T_A/B/C): a pass is placed by the system tick of the last VBlank, in halves of 1/60 s, so a late pass still
   shows the right moment. After 30 passes in a row of 2 halves (a 60 Hz display) it shows true states, no midpoints.
-- *Cheaper passes*: CALC (the first layout calculation is skipped on S), EYE (no right eye with the 3D slider at 0). IE1 field:
+- *Cheaper passes*: CALC (the first layout calculation is skipped on S; **wrong, removed in the fourth round**), EYE (no right eye with the 3D slider at 0). IE1 field:
   S 45 % (max 55), L 75 % (max 81); IE2: S 54 % (max 61), L 81 % (max 88).
 - *Matches* (HMID and the H* hooks): what the pitch view places is averaged with what is on screen, at the setters, in 1/4096 px. Nothing
   is put back and the logic never sees a midpoint. The replay ring and the camera are no longer touched.
