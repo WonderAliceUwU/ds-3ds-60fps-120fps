@@ -12,7 +12,7 @@ The acts in 16:9: the game draws 43 more pixels of level at each side, 342 x 192
 **Known issues:**
 
 - Needs WideMelon 120 with OpenGL and its widescreen setting on. In other emulators the game plays as the original.
-- With the 120 FPS codes, this folder has to come after that one in the list, as it does in our lists.
+- The `.xml` file also has the 120 FPS codes, before these: import only that one and turn on both folders, or just this one to play at 60. If you copy the codes by hand, put these after the 120 FPS ones.
 - Title card, bosses, menus, map and special stages keep the original width.
 - Before the start and after the end of an act there is no more level: the last piece is repeated.
 - The sky of zones 2 and 7 is only as wide as the original screen: the sides show it reflected.

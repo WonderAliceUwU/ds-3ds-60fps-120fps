@@ -10,12 +10,13 @@
   "summary": "The acts in 16:9: the game draws 43 more pixels of level at each side, 342 x 192 instead of 256 x 192. Nothing is stretched or zoomed, and the run is the same. Each screen gets wider only where it has room, so on a console with a 4:3 display for the bottom screen only the top one does. Works with the 120 FPS codes or alone at 60.",
   "known_issues": [
     "Needs WideMelon 120 with OpenGL and its widescreen setting on. In other emulators the game plays as the original.",
-    "With the 120 FPS codes, this folder has to come after that one in the list, as it does in our lists.",
+    "The `.xml` file also has the 120 FPS codes, before these: import only that one and turn on both folders, or just this one to play at 60. If you copy the codes by hand, put these after the 120 FPS ones.",
     "Title card, bosses, menus, map and special stages keep the original width.",
     "Before the start and after the end of an act there is no more level: the last piece is repeated.",
     "The sky of zones 2 and 7 is only as wide as the original screen: the sides show it reflected.",
     "Rings start to exist 43 pixels sooner, so that they do not appear suddenly.",
     "Screens wider than 16:9 keep the original width."
   ],
-  "blocks": true
+  "blocks": true,
+  "after": "sonicrush120"
 }

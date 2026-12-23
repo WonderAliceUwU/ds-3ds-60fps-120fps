@@ -15,6 +15,7 @@ export the public per-game cheat files.
      "status_text": "optional: replaces the generic status line on the public page",
      "public_name": "optional: title of the public page, for a 2nd code set of a game (e.g. 120 fps)",
      "original_60": true,                 # optional: the original already runs at 60 (shown in the 60 fps column)
+     "after": "sonicrush120",             # optional: the public .xml also has that game's folder, before this one
      "widescreen_3d": true,               # optional: 3D game checked with WideMelon's own widescreen (needs no code)
      "guard": ["02000DF8", "F0096325"],   # optional, see below
      "blocks": true}                      # optional: deliver runs of writes as block writes (type E)
@@ -364,6 +365,11 @@ def render_md(short: str, g: dict, groups) -> str:
 
 def render_xml(short: str, g: dict, codes: List[Code], extras=()) -> str:
     folder = build_folder(codes, g.get("folder", "60 FPS"), extras, g.get("guard"), g.get("blocks", False))
+    if g.get("after"):   # codes that must be applied after another set: one file with both folders, in that order
+        d = os.path.join(ROOT, "games", g["after"])
+        first, (main, ex) = load_game(d), split_groups(read_groups(os.path.join(d, "codes.txt")))
+        folder = build_folder([c for _, cs in main for c in cs], first.get("folder", "60 FPS"), ex,
+                              first.get("guard"), first.get("blocks", False)) + "\n" + folder
     return (f"<?xml version='1.0' encoding='UTF-8'?>\n<!-- {GENERATED.format(short=short)} -->\n"
             f"<codelist>\n  <name>{escape(public_title(g))} {g.get('folder', '60 FPS').lower()}</name>\n  <game>\n"
             f"    <name>{escape(g['name'])}</name>\n    <gameid>{g['gameid']}</gameid>\n"

@@ -36,8 +36,8 @@ how to install it.
 - **DS games (melonDS):** a cheat. Import the `.xml` in melonDS (Cheats > Import) or copy the code
   parts, then enable **every part** (in WideMelon 120, one switch turns on the whole folder).
 - **60 and 120 fps codes of the same game: only one at a time.** Turn one folder off before turning on the other.
-- **Widescreen codes** are a folder of their own. To use them with the 120 fps codes, import both, with the widescreen folder
-  after the 120 fps one.
+- **Widescreen codes** are a folder of their own. Their `.xml` also brings the 120 fps codes, in the right order: import only
+  that one, and turn on both folders, or just the widescreen one to play at 60.
 - **3DS games (Azahar):** a mod. You copy one folder into Azahar's mods folder
   (`Azahar/load/mods/` on Android; on PC right-click the game > Open Mods Location). Some games need
   a short preparation on a PC first: their page says so.
