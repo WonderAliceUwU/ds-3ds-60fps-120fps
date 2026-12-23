@@ -322,6 +322,8 @@ STREAM_HALF:
     ldr   r0, [r4, #SWAPREQ]       @ nothing to show: a second copy would pile up
     cmp   r0, #0
     popeq {r4-r11, pc}
+    mov   r0, #0
+    str   r0, [r4, #TURNN]
     ldr   r11, =0x04000400
     mov   r9, #0
     mov   r10, #0
@@ -586,12 +588,23 @@ MATRIX:
     bne   2f
     ldr   r1, =3041                @ 10 degrees
     cmp   r0, r1
-    bge   2f
+    bge   8f
+    mov   r1, #3072
+    sub   r1, r1, r0               @ (grows with the square of the turn)
+    mov   r9, r1
+    bl    LASTTURN
+    cmp   r9, r1, lsl #2           @ over twice the turn of the step before: not turning, a movement that starts again
+    bhi   turned                   @ (rays of light that turn 44 degrees back once a second, seen as a flash)
+    ldr   r0, [r4, #TURNSUM]
     ldr   r1, =668                 @ 100 degrees
     cmp   r0, r1
     blt   turned
     bl    HALFTURN
     pop   {r2-r4, r6, r8-r10, pc}
+8:  mov   r1, #3072
+    subs  r1, r1, r0
+    movmi r1, #0
+    bl    LASTTURN
 2:  tst   r3, #1
     bne   turned
     bl    AVGWORDS
@@ -622,6 +635,19 @@ turned:
     moveq r12, #3
     bleq  AVGWORDS
     pop   {r2-r4, r6, r8-r10, pc}
+
+@ Turns of the last step, by the order of the matrices: r1 = this one's; returns the last one's in r1. Changes r0, r2.
+LASTTURN:
+    ldr   r0, [r4, #TURNN]
+    ldr   r2, =TURNS
+    add   r2, r2, r0, lsl #1
+    cmp   r0, #255
+    addcc r0, r0, #1
+    str   r0, [r4, #TURNN]
+    ldrh  r0, [r2]
+    strh  r1, [r2]
+    mov   r1, r0
+    bx    lr
 
 @ The turn half way between two. Their average M is the turn R squashed by c = cos(half of the turn) across the axis,
 @ and then R = (c M + cof M) / (c (1 + c)), cof M = the cross products of its rows. r0 = 1 + 2 cos(turn) (1.0 is 1024),

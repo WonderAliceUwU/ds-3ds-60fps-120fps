@@ -25,6 +25,9 @@ VB:
     ldr   r1, [r0, #PHASE]
     eors  r1, r1, #1
     str   r1, [r0, #PHASE]
+    streq r0, [r0, #SHOWN]         @ the game's own VBlank work runs now: sprites of this step may be on the screen already
+    moveq r1, #0
+    streq r1, [r0, #HREADY]        @ a picture in between that came too late is not shown any more
     bxeq  lr
     ldr   r1, [r0, #HREADY]        @ the half VBlank: the sprites half way, and wake up who waits in PRESENT
     cmp   r1, #0
@@ -213,6 +216,7 @@ STEP:
     beq   run
     mov   r0, #0
     str   r0, [r4, #REC]
+    str   r0, [r4, #SHOWN]
     str   r0, [r4, #SWAPREQ]
     ldr   r5, =0x04FFFA80
     ldr   r0, =0x020C06E0          @ the wireless library is on: the original, at 60
@@ -270,6 +274,8 @@ run:
     cmp   r0, r1                   @ that changes, a stroke's samples would not be 1/60 s apart and the throw not the same.
     ldreq r0, [r4, #HZ]
     cmpeq r0, #2
+    ldreq r0, [r4, #LONG]          @ Not after a long step (a load): then the game may make the screen black right at the
+    cmpeq r0, #0                   @ start of the step, and one picture got out before it.
     bne   2f
     mov   r1, #0x04000000
 1:  ldrh  r0, [r1, #6]             @ VCOUNT
@@ -327,6 +333,8 @@ RESET:
 PRESENT:
     push  {r0, r4-r11, lr}
     ldr   r4, =DATA
+    ldr   r0, [r4, #SHOWN]
+    str   r0, [r4, #LONG]
     ldr   r0, [r4, #HZ]
     cmp   r0, #0
     ldreq r0, [r4, #REC]
@@ -355,6 +363,8 @@ PRESENT:
     bne   5f
     ldr   r0, [r4, #PHASE]
     cmp   r0, #0                   @ the time of the picture in between is over
+    ldreq r0, [r4, #SHOWN]         @ (a step of more than two VBlanks: going back to half way was seen as a flash)
+    cmpeq r0, #0
     bne   5f
     bl    OTHER
     ldr   r0, [r4, #DUAL]
@@ -366,10 +376,14 @@ PRESENT:
     blne  DUALOAM
     bl    STREAM_HALF
     bl    DOSWAP
-    mov   r0, #1
-    str   r0, [r4, #HREADY]
-    bl    HALFWAIT
-5:  ldr   r0, [r4, #DUAL]
+    ldr   r0, [r4, #PHASE]
+    cmp   r0, #0
+    moveq r0, #1
+    streq r0, [r4, #HREADY]
+5:  ldr   r0, [r4, #HZ]            @ (with no picture in between too: else the scene is seen before the game's VBlank
+    cmp   r0, #2                   @ work of this step, which may make the screen black)
+    bleq  HALFWAIT
+    ldr   r0, [r4, #DUAL]
     cmp   r0, #0
     bleq  OAMKEEP
     ldr   r0, [r4, #SENT]

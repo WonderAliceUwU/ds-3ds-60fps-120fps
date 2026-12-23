@@ -1,8 +1,10 @@
 @ Sprites half way between two steps. The game fills two copies of the OAM (0x020C26C4 upper screen, 0x020C2ACC lower)
 @ and hands them over in its VBlank work, so when a step ends both are complete.
 @
-@ An entry goes on from the last step's entry with the same drawing (tile, size, mode): the one in the same place of the
-@ list or, if it has another drawing, the nearest one among its neighbours. Moves over LIMIT pixels are jumps.
+@ What is on the screen (the last step's entries) moves half of the way to this step's entry with the same drawing (tile,
+@ size, mode): the one in the same place of the list or, if it has another drawing, the nearest one among its neighbours.
+@ What has none, or is over LIMIT pixels away, stays. New sprites come with the real picture: their drawing, colours and
+@ transparency only get to the video memory then (a card that fades in was seen whole for one picture).
 .equ LIMIT, 24
 
 @ Fills HALFOAM. r4 = DATA.
@@ -10,17 +12,17 @@ OAMHALF:
     ldr   r3, =OLDOAM
 OAMMIX:                            @ r3 = the last step's
     push  {r5-r11, lr}
-    ldr   r5, =0x020C26C4
-    mov   r6, r3
+    mov   r5, r3
+    ldr   r6, =0x020C26C4
     ldr   r7, =HALFOAM
     bl    oamscreen
-    ldr   r5, =0x020C2ACC
-    add   r6, r6, #0x400
+    add   r5, r5, #0x400
+    ldr   r6, =0x020C2ACC
     ldr   r7, =HALFOAM+0x400
     bl    oamscreen
     pop   {r5-r11, pc}
 
-@ r5 = this step's 128 entries, r6 = the last step's, r7 = result.
+@ r5 = the last step's 128 entries, r6 = this step's, r7 = result.
 oamscreen:
     push  {lr}
     mov   r8, #0
@@ -50,7 +52,7 @@ around:
     cmp   lr, #9
     bne   around
 move:
-    sub   r2, r0, r11, asr #1      @ y: the current place minus half of the move, always rounded the same way
+    sub   r2, r0, r11, asr #1      @ y: its place minus half of the move, always rounded the same way
     and   r2, r2, #0xFF
     bic   r0, r0, #0xFF
     orr   r0, r0, r2
@@ -101,7 +103,7 @@ group:
     bne   group
     pop   {pc}
 
-@ r0, r1 = entry, r12 = place in the last step's list. r3 = 1 if it has the same drawing; then, if it is nearer than r9,
+@ r0, r1 = entry, r12 = place in this step's list. r3 = 1 if it has the same drawing; then, if it is nearer than r9,
 @ r9-r11 are its. Changes r2, r12.
 try:
     mov   r3, #0
@@ -112,6 +114,8 @@ try:
     ldmia r12, {r4, r5}
     eor   r12, r4, r0
     ldr   r2, =0xC000FF00          @ size, mode, shape: all but the place and the group of rotation or mirror
+    tst   r0, #0x100               @ mirrored in the same way (with rotation those bits are its group)
+    orreq r2, r2, #0x30000000
     tst   r12, r2
     bne   1f
     eor   r5, r5, r1

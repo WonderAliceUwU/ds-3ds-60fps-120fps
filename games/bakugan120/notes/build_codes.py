@@ -20,15 +20,16 @@ from asm import assemble  # noqa: E402
 TOP, RES = 0x02396A60, 0x18000
 BASE = TOP - RES
 DATA = BASE + 0x2400
-STREAMA = DATA + 0x1A00
+STREAMA = DATA + 0x1C00
 MAIN = (0x02020A48, 0xE92D4FF0)     # first word of the main loop's function
 HEAP = (0x023FFDA0, BASE)           # the heap ends where the caves start
 READY = (DATA, 0x424B3132)          # STEP has cleared the fields: until then they hold what the game left there
 FIELDS = """MAGIC HZ PHASE HREADY REC REC3 SWAPREQ SWAPV VALID SENT MIX CUR PREV WP WEND MODE
-CAM _1 _2 _3 _4 _5 _6 _7 _8 _9 _10 _11 TURNSUM TURNKIND DUAL NEXT SCR LAYOBJ LAYOLD""".split()
+CAM _1 _2 _3 _4 _5 _6 _7 _8 _9 _10 _11 TURNSUM TURNKIND DUAL NEXT SCR LAYOBJ LAYOLD TURNN SHOWN LONG""".split()
 SYM = {"DATA": DATA, **{n: i * 4 for i, n in enumerate(FIELDS)},
        "CUT": 0x20000, "MAXSEG": 250, "MAXDL": 256, "STRDL": 0x800, "STRPROJ": 0xC00, "STRWORDS": 0xC40, "MAXWORDS": 0x2200,
-       "DLMARK": 0xFE, "PROJ": 0x100, "PROJSRC": 0x0221137C, "OLDOAM": DATA + 0x180, "HALFOAM": DATA + 0x1180, "STREAMA": STREAMA}
+       "DLMARK": 0xFE, "PROJ": 0x100, "PROJSRC": 0x0221137C, "OLDOAM": DATA + 0x180, "HALFOAM": DATA + 0x1180, "TURNS": DATA + 0x1980,
+       "STREAMA": STREAMA}
 SYM["STREAMB"] = STREAMA + SYM["STRWORDS"] + SYM["MAXWORDS"] * 4
 BUFEND = SYM["STREAMB"] + SYM["STRWORDS"] + SYM["MAXWORDS"] * 4
 FILES = [("frame.s", "120 pictures a second: the picture in between, and the display's rate"),
@@ -69,7 +70,7 @@ def build():
     table = [w for a, text, w in ITCMSITES for w in (a, w, assemble(a, text.format(**{k: hex(v) for k, v in c.items()}))[0][1])]
     at = c["PATCHES"]
     words = [(k, table[(k - at) // 4] if at <= k < at + len(table) * 4 else v) for k, v in words[:n]]
-    if c["CODEEND"] > DATA or DATA + 0x1980 > STREAMA or BUFEND > TOP:
+    if c["CODEEND"] > DATA or DATA + 0x1B80 > STREAMA or BUFEND > TOP:
         raise SystemExit(f"does not fit: code to {c['CODEEND']:08X}, data to {BUFEND:08X}")
     marks = [c[f"MARK_{n[:-2]}"] for n, _ in FILES] + [c["CODEEND"]]
     out = ["# Action Replay codes for this game: \"ADDRESS VALUE\" in hex, one per line.",
