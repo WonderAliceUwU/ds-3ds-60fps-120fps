@@ -39,14 +39,8 @@ RENDER:
     ldr   r0, [r0]
     ldr   r1, [r0, #8]            @ mode: 5 = Wi-Fi
     cmp   r1, #5
-    ldrne r1, [r0, #0xC]          @ display: 0 race, 1 title, 2 replay, others: intros, award, credits
-    cmpne r1, #3
-    bhs   plain
-    ldr   r0, =0x0217AA4C         @ current camera
-    ldr   r0, [r0]
-    ldr   r1, [r0, #CAMMODE]
-    cmp   r1, #0
-    bne   plain
+    beq   plain
+    bl    TWOCAM
     ldr   r7, =0x027FFC3C         @ VBlanks since power-on
     ldr   r0, [r4, #HZ]
     cmp   r0, #0
@@ -73,10 +67,13 @@ RENDER:
     beq   late
     mov   r9, #1
     bl    WALK
+    bl    SIDE
+    bl    SIGN
     bl    SAVE
     ldr   r12, =0x02062284
     blx   r12
     bl    UNDO
+    bl    SIGNBACK
     mov   r9, #2
     bl    WALK
     ldr   r0, [r7]
@@ -107,23 +104,31 @@ RENDER:
     mov   r1, #1
     ldr   r12, =0x0200C894        @ wait for the VBlank
     blx   r12
-1:  bl    GATE
+1:  bl    SCREENS
+    bl    GATE
     ldreq r12, =RACE2D
     blxeq r12
     ldr   r12, =0x0214A9D0        @ G3X_Reset, as at the start of a step
     blx   r12
     bl    SETBIT
-    pop   {r4-r11, lr}
-    ldr   pc, =0x02062284
+    b     last
 late:
     bl    SETBIT
 full:
     mov   r9, #0
     bl    WALK
-    pop   {r4-r11, lr}
-    ldr   pc, =0x02062284
+last:
+    bl    SIDE
+    ldr   r12, =0x02062284
+    blx   r12
+    bl    SIDEBACK
+    b     out
 setbit:
     bl    SETBIT
+out:
+    ldr   r0, [r4, #OLDCAM]
+    cmp   r0, #0
+    blne  SETCAM
     pop   {r4-r11, pc}
 plain:
     ldr   r0, [r4, #HZ]
@@ -134,6 +139,146 @@ plain:
     strne r0, [r5]
     pop   {r4-r11, lr}
     ldr   pc, =0x02062284
+
+@ Two screens with one 3D engine (the fly-over before a race): the game draws the upper view in one step and the lower
+@ one in the next, 30 a second each; the other screen shows a copy. At 120 both are drawn in every step. The views have
+@ the same camera and differ in the window's top and bottom (+0x78, +0x7C: one is the other's complement).
+@ TWOCAM: the upper view's camera (+0x24C = 1) stands for both; the lower one's is copied to it.
+TWOCAM:
+    push  {r4, lr}
+    mov   r1, #0
+    str   r1, [r4, #OLDCAM]
+    ldr   r0, =0x0217AA4C         @ current camera
+    ldr   r0, [r0]
+    ldr   r1, [r0, #CAMMODE]
+    str   r1, [r4, #TWO]
+    cmp   r1, #2
+    popne {r4, pc}
+    str   r0, [r4, #OLDCAM]
+    mov   r3, r0
+    ldr   r0, =UPCAM
+    ldr   r0, [r0]
+    mov   r1, #0
+1:  cmp   r1, #0x60               @ all but the lens (+0x60 to +0x8C)
+    moveq r1, #0x90
+    ldr   r2, [r3, r1]
+    str   r2, [r0, r1]
+    add   r1, r1, #4
+    cmp   r1, #0xA8
+    bne   1b
+    ldr   r1, [r3, #0x78]
+    ldr   r2, [r3, #0x7C]
+    mvn   r1, r1
+    mvn   r2, r2
+    str   r2, [r0, #0x78]
+    str   r1, [r0, #0x7C]
+    bl    SETCAM
+    pop   {r4, pc}
+SETCAM:                            @ r0 becomes the current camera
+    ldr   r1, =0x0217AA4C
+    str   r0, [r1]
+    add   r0, r0, #0x30
+    str   r0, [r1, #0x10]
+    bx    lr
+
+@ SIDE: before a picture is drawn: the view of the screen that will show it (bit 0 of the flags, turned over by
+@ 0x02055E54 at every picture). SIDEBACK: the upper one again.
+SIDE:
+    mov   r0, #0
+    str   r0, [r4, #SIDED]
+    ldr   r0, [r4, #TWO]
+    cmp   r0, #0
+    bxeq  lr
+    ldr   r0, =0x0217A9E4
+    ldr   r0, [r0]
+    ldrh  r0, [r0, #8]
+    tst   r0, #1
+    bxne  lr
+    mov   r0, #1
+    str   r0, [r4, #SIDED]
+flip:
+    ldr   r0, =0x0217AA4C
+    ldr   r0, [r0]
+    ldr   r1, [r0, #0x78]
+    ldr   r2, [r0, #0x7C]
+    mvn   r1, r1
+    mvn   r2, r2
+    str   r2, [r0, #0x78]
+    str   r1, [r0, #0x7C]
+    bx    lr
+SIDEBACK:
+    ldr   r0, [r4, #SIDED]
+    cmp   r0, #0
+    bne   flip
+    bx    lr
+
+@ SIGN: the big signs (3, 2, 1, GO, GOAL) are a model with an animation of whole frames. The library can also work
+@ out the poses between two frames, when its flag says so. SIGNBACK: as it was.
+SIGN:
+    mov   r3, #0
+    str   r3, [r4, #SIGNED]
+    ldr   r0, =0x021759A0
+    ldr   r0, [r0]
+    ldr   r0, [r0, #0xC]
+    cmp   r0, #0
+    bxne  lr
+    ldr   r0, =0x0217B014
+    ldr   r0, [r0]
+    cmp   r0, #0
+    bxeq  lr
+    ldr   r0, [r0, #0x20]         @ list of models: the first one
+    ldrh  r1, [r0, #0x10]
+    cmp   r1, #0
+    bxeq  lr
+    ldr   r0, [r0]
+    ldr   r0, [r0, #0x10]         @ animation of the joints: frame (20.12), ratio, data
+    cmp   r0, #0
+    bxeq  lr
+    ldr   r1, [r0]
+    ldr   r2, [r4, #SIGNF]
+    str   r1, [r4, #SIGNF]
+    sub   r2, r1, r2
+    cmp   r2, #0x1000
+    bxne  lr
+    str   r0, [r4, #SIGNED]
+    sub   r1, r1, #0x800
+    str   r1, [r0]
+    ldr   r0, [r0, #8]
+    ldr   r1, [r0, #8]
+    str   r1, [r4, #SIGNFL]
+    orr   r1, r1, #1
+    str   r1, [r0, #8]
+    bx    lr
+SIGNBACK:
+    ldr   r0, [r4, #SIGNED]
+    cmp   r0, #0
+    bxeq  lr
+    ldr   r1, [r4, #SIGNF]
+    str   r1, [r0]
+    ldr   r0, [r0, #8]
+    ldr   r1, [r4, #SIGNFL]
+    str   r1, [r0, #8]
+    bx    lr
+
+@ SCREENS: at the VBlank in the middle of a step, what the loop's VBlank work does to change the screens over.
+SCREENS:
+    push  {r3, lr}
+    ldr   r0, [r4, #TWO]
+    cmp   r0, #0
+    beq   1f
+    ldr   r0, =0x0217A9E4
+    ldr   r0, [r0]
+    ldr   r0, [r0]
+    cmp   r0, #1
+    ldreq r12, =0x02055E54
+    blxeq r12
+    ldr   r0, =0x021759A0
+    ldr   r0, [r0]
+    ldr   r0, [r0, #0xC]
+    cmp   r0, #3
+    ldreq r12, =0x020C4E48
+    blxeq r12
+1:  pop   {r3, pc}
 
 SETBIT:
     ldr   r0, =0x02175580

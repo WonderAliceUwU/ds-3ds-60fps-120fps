@@ -472,6 +472,11 @@ OAMSWAP:
 @ sprites are the ones already shown, moved half of the way to their next place (RACE2 = 1: SPRITES the other way round).
 RACE2D:
     push  {r3-r11, lr}
+    ldr   r0, =0x021759A0
+    ldr   r0, [r0]
+    ldr   r0, [r0, #0xC]           @ display: from 3 on it has no map nor marks
+    cmp   r0, #3
+    popcs {r3-r11, pc}
     ldr   r5, =DATA2
     ldr   r6, =0x0217B330          @ race display
     ldr   r6, [r6]
@@ -490,6 +495,7 @@ RACE2D:
 1:  str   r1, [r0], #4
     subs  r2, r2, #1
     bne   1b
+    bl    PANELS
     ldr   r0, [r6, #0x828]         @ 1-3: map of the course
     sub   r0, r0, #1
     cmp   r0, #3
@@ -523,6 +529,76 @@ RACE2D:
     str   r0, [r5, #PVEL]
     str   r1, [r5, #CVEL]
     pop   {r3-r11, pc}
+
+@ Panels that slide in after the finish: the results on the lower screen (display 4 and 5 of it) and, in a grand prix,
+@ the bar on the upper one. The game works their places out again in the VBlank's work (0x020B0B8C); here they are known
+@ from memory. Rounded as the sprites on them. r6 = race display.
+PANELS:
+    push  {r3, r4, r7-r9, lr}
+    ldr   r4, [r6, #0x828]
+    ldr   r0, [r5, #SLM]
+    str   r4, [r5, #SLM]
+    ldr   r8, [r5, #SLV]
+    ldr   r1, =0x0217B3C0
+    ldr   r1, [r1]
+    cmp   r1, #0
+    beq   1f
+    ldr   r7, [r1, #0xA0]
+    str   r7, [r5, #SLV]
+    cmp   r0, r4
+    bne   1f
+    cmp   r7, #0x100
+    bge   1f
+    cmp   r8, #0x100
+    bgt   1f
+    add   r2, r7, r8
+    add   r3, r2, #1
+    asr   r3, r3, #1
+    rsb   r3, r3, #0
+    ldr   r1, =0x1FF
+    ldr   r12, =0x04001018
+    and   r3, r3, r1
+    cmp   r4, #4
+    streq r3, [r12]
+    streq r3, [r12, #4]
+    cmp   r4, #5
+    bne   1f
+    str   r3, [r12, #4]
+    and   r2, r1, r2, asr #1
+    str   r2, [r12]
+1:  ldr   r9, [r5, #TOPM]
+    mov   r0, #0
+    str   r0, [r5, #TOPM]
+    ldr   r0, =0x021759A0
+    ldr   r0, [r0]
+    ldr   r0, [r0, #8]
+    cmp   r0, #0                   @ grand prix
+    ldreq r0, [r6, #0x84C]
+    cmpeq r0, #1
+    popne {r3, r4, r7-r9, pc}
+    str   r0, [r5, #TOPM]
+    ldr   r12, =0x020C5DB0
+    blx   r12
+    mov   r3, r0
+    sub   sp, sp, #8
+    mov   r0, #20
+    str   r0, [sp]
+    mov   r0, #1
+    mvn   r1, #0x3F
+    mov   r2, #0
+    ldr   r12, =0x020AE4C1        @ (Thumb)
+    blx   r12
+    add   sp, sp, #8
+    ldr   r1, [r5, #TOPV]
+    str   r0, [r5, #TOPV]
+    cmp   r9, #0
+    addne r0, r0, r1
+    lslne r0, r0, #15
+    ldrne r1, =0x1FF0000
+    andne r0, r0, r1
+    ldrne r1, =0x0400001C
+    strne r0, [r1]
+    pop   {r3, r4, r7-r9, pc}
 
 COPY1K:                            @ r0 -> r1. Changes r0-r3, r7-r9, r12
     mov   r12, #64

@@ -28,8 +28,8 @@ SYM["BUFEND"] = SYM["BUFPART"] + SYM["PARTROOM"]
 # Second block: the menus (caves/menu.s) and their buffers, between overlay 1 and where overlay 2 would end.
 BASE2, END2 = 0x021CA440, 0x021D04E0
 MAXW = 1500
-SYM.update({"REC": 0xF0, "HUDDONE": 0xF4, "SENT": 0xA500, "MAGIC": 0x4D4B0001, "DLMARK": 0xD1000000, "MAXW": MAXW})
-for i, n in enumerate("INIT M120 HALFON REAL3D COK POK WP WEND PEND CUR PREV COAM POAM CVEL PVEL OAMOK VOFF STAND S0 RACE2 MAPOK".split()):
+SYM.update({"REC": 0xF0, "HUDDONE": 0xF4, "TWO": 0xE8, "OLDCAM": 0xEC, "SIDED": 0xF8, "SIGNED": 0xDC, "SIGNF": 0xE0, "SIGNFL": 0xE4, "UPCAM": 0x0217AC98, "SENT": 0xA500, "MAGIC": 0x4D4B0001, "DLMARK": 0xD1000000, "MAXW": MAXW})
+for i, n in enumerate("INIT M120 HALFON REAL3D COK POK WP WEND PEND CUR PREV COAM POAM CVEL PVEL OAMOK VOFF STAND S0 RACE2 MAPOK SLM SLV TOPM TOPV".split()):
     SYM[n] = 4 * i
 # Words of the game that hold the address of a background's place or a window's edge, in what the menus use. From a
 # search of the whole program and overlay 1; left out: the start of a scene, the race and G3X_Reset.
@@ -77,8 +77,8 @@ def build():
     for _ in range(3):
         words, c = asm(BASE, FILES, {**SYM, "MENU": c2["MENU"], "MENUEND": c2["CODEEND"] - 4, "RECSTOP": c2["RECSTOP"], "RACE2D": c2["RACE2D"]})
         d2 = c2["CODEEND"] + 15 & ~15
-        m = {"DATA2": d2, "SHADOW": d2 + 0x60, "LASTR": d2 + 0x60 + 144, "LATE": d2 + 0x60 + 288, "VELR": d2 + 0x60 + 432,
-             "FADEV": d2 + 0x60 + 576, "USED": d2 + 0x60 + 592, "MAPREG": d2 + 0x60 + 720, "OAMA": d2 + 0x60 + 752}
+        m = {"DATA2": d2, "SHADOW": d2 + 0x70, "LASTR": d2 + 0x70 + 144, "LATE": d2 + 0x70 + 288, "VELR": d2 + 0x70 + 432,
+             "FADEV": d2 + 0x70 + 576, "USED": d2 + 0x70 + 592, "MAPREG": d2 + 0x70 + 720, "OAMA": d2 + 0x70 + 752}
         m["STREAMA"] = m["OAMA"] + 0x1800
         m["STREAMB"] = m["STREAMA"] + 4 * MAXW
         m["END3"] = m["STREAMB"] + 4 * MAXW
