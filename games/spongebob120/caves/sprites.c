@@ -28,20 +28,28 @@ static s32 dy(const u16* a, const u16* b) { return (((b[0] & 255) - (a[0] & 255)
 static u32 away(const u16* a, const u16* b) { s32 x = dx(a, b), y = dy(a, b); return (x < 0 ? -x : x) + (y < 0 ? -y : y); }
 static int hidden(const u16* a) { return (a[0] & 0x300) == 0x200; }
 
+// Equal drawings are common (two eyes, letters), and one sprite more or less moves all the others in the list. So first
+// come those that hardly moved: at the same place of the list, then anywhere. Larger moves count only at the same place
+// of a list with as many sprites as before; last, one that changed its drawing.
 static void match(int e, const u16* n)
 {
+    static const u8 reach[4] = { 6, 10, 48, 16 };
     const u16* o = OLDOAM[e];
     u8 used[128];
-    for (int i = 0; i < 128; i++) { TO[e][i] = NONE; used[i] = hidden(n + i * 4); }
-    for (int pass = 0; pass < 3; pass++)                     // same place in the list; anywhere; another drawing
+    int count = 0;
+    for (int i = 0; i < 128; i++) {
+        TO[e][i] = NONE; used[i] = hidden(n + i * 4);
+        count += used[i] - hidden(o + i * 4);
+    }
+    for (int pass = 0; pass < (count ? 2 : 4); pass++)
         for (int i = 0; i < 128; i++) {
             const u16* a = o + i * 4;
             if (TO[e][i] != NONE || hidden(a)) continue;
-            u32 best = pass == 2 ? 17 : 49; int to = NONE;
+            u32 best = reach[pass] + 1; int to = NONE;
             for (int j = pass == 1 ? 0 : i; j < 128; j++) {
                 const u16* b = n + j * 4;
                 if (!used[j] && !((a[0] ^ b[0]) & 0xFF00) && !((a[1] ^ b[1]) & 0xC000)
-                    && !((a[2] ^ b[2]) & (pass == 2 ? 0xFC00 : 0xFFFF))) {
+                    && !((a[2] ^ b[2]) & (pass == 3 ? 0xFC00 : 0xFFFF))) {
                     u32 d = away(a, b);
                     if (d < best) { best = d; to = j; if (!d) break; }
                 }
