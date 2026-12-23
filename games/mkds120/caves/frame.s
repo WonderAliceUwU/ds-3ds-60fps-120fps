@@ -21,6 +21,10 @@ RENDER:
     ldr   r0, [r4, #STEP]
     add   r10, r0, #1
     str   r10, [r4, #STEP]
+    ldr   r0, [r4, #REC]          @ first turn after a menu: its 3D is not written down (menu.s)
+    cmp   r0, #0
+    ldrne r12, =RECSTOP
+    blxne r12
     ldr   r5, =0x04FFFA80
     ldr   r0, [r5]
     cmp   r0, #2
@@ -90,10 +94,22 @@ RENDER:
     orr   r1, r1, r2, lsl #1
     ldr   r0, =0x04000540
     str   r1, [r0]
+    ldr   r12, =0x020AE824        @ sprites of the race, and those of the pause (Thumb): the loop does it after RENDER
+    blx   r12
+    ldr   r12, =0x020B255D
+    blx   r12
+    mov   r0, #1
+    str   r0, [r4, #HUDDONE]
+    ldr   r0, [r7]
+    cmp   r0, r6
+    bne   1f                      @ the VBlank came meanwhile
     mov   r0, #1
     mov   r1, #1
     ldr   r12, =0x0200C894        @ wait for the VBlank
     blx   r12
+1:  bl    GATE
+    ldreq r12, =RACE2D
+    blxeq r12
     ldr   r12, =0x0214A9D0        @ G3X_Reset, as at the start of a step
     blx   r12
     bl    SETBIT
@@ -128,7 +144,7 @@ SETBIT:
     bx    lr
 
 @ START: site 0x02037A40 (ARM b), was `push {r4, lr}`: the start of every turn of every scene's loop. A turn
-@ without RENDER is not a race: back to 60 Hz, and nothing kept from before is used (STEP jumps).
+@ without RENDER is not a race: nothing kept from before is used (STEP jumps). Its rate is menu.s's business.
 START:
     ldr   r0, =DATA
     ldr   r1, [r0, #RACING]
@@ -139,13 +155,42 @@ START:
     ldr   r2, [r0, #STEP]
     add   r2, r2, #2
     str   r2, [r0, #STEP]
-    ldr   r2, [r0, #HZ]
-    cmp   r2, #0
-    beq   1f
-    str   r1, [r0, #HZ]
-    ldr   r2, =0x04FFFA80
-    mov   r1, #1
-    str   r1, [r2]
 1:  push  {r4, lr}
     ldr   pc, =0x02037A44
+
+@ CALLB: the function the scene loop calls at four points of a turn (pointer 0x02175584), r0 = which. menu.s is in
+@ memory that overlay 2 (download play) also uses: only with overlay 1 there and menu.s whole.
+CALLB:
+    push  {r3, lr}
+    bl    GATE
+    pop   {r3, lr}
+    bxne  lr
+    ldr   pc, =MENU
+GATE:                              @ eq: menu.s can be used. Changes r1, r2
+    ldr   r1, =0x021804C0
+    ldr   r1, [r1]
+    ldr   r2, =0xB089B530
+    cmp   r1, r2
+    ldreq r1, =MENUEND
+    ldreq r1, [r1]
+    ldreq r2, =MAGIC
+    cmpeq r1, r2
+    bx    lr
+
+@ HUD1, HUD2: sites 0x0203A37C and 0x0203A380 (ARM bl), the race's sprites after RENDER. Not twice in a step.
+HUD1:
+    ldr   r0, =DATA
+    ldr   r0, [r0, #HUDDONE]
+    cmp   r0, #0
+    bxne  lr
+    ldr   pc, =0x020AE824
+HUD2:
+    ldr   r0, =DATA
+    ldr   r1, [r0, #HUDDONE]
+    cmp   r1, #0
+    movne r1, #0
+    strne r1, [r0, #HUDDONE]
+    bxne  lr
+    ldr   r12, =0x020B255D
+    bx    r12
     .ltorg
