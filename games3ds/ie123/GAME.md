@@ -1207,6 +1207,8 @@ update. The touch on the lightning swaps the elements outside that update, and B
 
 Checked on the bench at 120 VBlanks/s before the merge with the seventh round (with an equal touch fix of its own, dropped for TOUCHED): IE1 club house ->
 friendly -> stylus picture by touch -> kick-off -> duel -> menu open, back, open, move used; encounter -> Escapar -> overworld; IE2 menu open and back.
+Final files of the merge: `mod120w` cold boot, the player's IE2 save, talk, stylus picture, one 100 ms touch, the match starts; lightning button in an IE1
+duel right, also after going back; `mod120` cold boot to the IE2 field.
 Not checked: IE2 encounter from the overworld and back, a match played to the end, the Retroid.
 
 **Lessons**: a saved place may only be put back if nobody moved it since. A bench run without the mod's `refresh` file runs at 60 VBlanks/s, with no

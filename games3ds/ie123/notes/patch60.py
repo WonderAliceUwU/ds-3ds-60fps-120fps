@@ -388,15 +388,13 @@ if INTERP120:
         cmp r0, #0
         movne ip, #0
         cmp ip, #0
-        beq 2f
+        beq 1f
         @ S pass: the text window keeps its own copy of the keys pressed on the last update (0xAD0F4C: +0x3F68 pressed,
         @ +0x3F6A repeat, +0x3F8C touched) and reads it on every pass: one press completed the text and closed it too
         ldr ip, =0x{TXTKEY:X}
         mov r0, #0
         strh r0, [ip]
         strh r0, [ip, #2]
-        @ The touch word is put away, not lost: the next input read (0xAD0F4C) turns it into the key 0x4000, which is all that
-        @ "take out the stylus" before a match looks at
         ldr ip, =0x{TXTTOUCH:X}
         ldr r1, [ip]
         str r0, [ip]
