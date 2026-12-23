@@ -165,8 +165,14 @@ RENDER:
     mov   r0, #1
     str   r0, [r5, #HALF]
     bl    KHALF
+    ldr   r7, =0x020EDCFC          @ over 20 sprites, the ones of the same depth change order with this counter: the two
+    ldr   r8, [r7]                 @ pictures of a step get the same one, the original's
+    ldr   r9, =0x02176B3C          @ and the same number for the next see-through model (polygon ID, 32 to 63 in turns)
+    ldr   r10, [r9]
     mov   r0, r4
     bl    ORIG
+    str   r8, [r7]
+    str   r10, [r9]
     mov   r0, #0
     str   r0, [r5, #HALF]
     bl    KBACK
