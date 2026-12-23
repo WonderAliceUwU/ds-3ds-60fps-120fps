@@ -25,6 +25,9 @@ GUARD = (0x021475C8, 0x023C2EEC)
 SITES = [   # (address, cave, original instruction, note)
     (0x02000D24, "frame", "bl 0x01FFD748", "main loop: a step, then the extra picture"),
     (0x02083414, "send_wait", "bl 0x01FFF214", "3D lists: one moment per picture"),
+    (0x0207D8A4, "start_reset", "ldr r12, [pc]", "3D engine: not reset when nothing is sent"),
+    (0x020833E4, "start_send", "stmdb sp!, {lr}", "3D lists: not sent again when they are on the screen"),
+    (0x0207D890, "step_swap", "ldr r0, [pc, #8]", "end of the step: the halfway picture"),
     (0x02085B34, "pose_note", "bl 0x01FFE38C", "bones of the last step"),
     (0x0208DE30, "div_ready", "bx lr", "divider restored: wait for its result (ARM9 at x3, x4)"),
 ]
