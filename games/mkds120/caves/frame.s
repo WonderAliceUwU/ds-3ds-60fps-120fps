@@ -226,11 +226,15 @@ SIGN:
     ldr   r0, [r0]
     cmp   r0, #0
     bxeq  lr
-    ldr   r0, [r0, #0x20]         @ list of models: the first one
+    ldr   r0, [r0, #0x20]         @ list of models: the first one. There is none between two signs
+    cmp   r0, #0
+    bxeq  lr
     ldrh  r1, [r0, #0x10]
     cmp   r1, #0
     bxeq  lr
     ldr   r0, [r0]
+    cmp   r0, #0
+    bxeq  lr
     ldr   r0, [r0, #0x10]         @ animation of the joints: frame (20.12), ratio, data
     cmp   r0, #0
     bxeq  lr
