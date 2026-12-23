@@ -1,0 +1,327 @@
+// The 3D of a step. The game writes it into lists and sends them all through one function (01FFF1DC): words of its own
+// (matrices, materials) and, after them, the list of a model, which does not change. RECORD writes that down; the
+// pictures in between send the same lists with other matrices.
+#include "sb.h"
+
+void wait_dma(void) { while (R32(0x040000D0) & 0x80000000) ; }
+
+static void dma(const void* p, u32 bytes)                    // DMA 2 to the geometry FIFO, as the game does
+{
+    if (!bytes) return;
+    wait_dma();
+    R32(0x040000C8) = (u32)p;
+    R32(0x040000CC) = 0x04000400;
+    R32(0x040000D0) = 0xBC400000 | (bytes >> 2);
+}
+
+static u32 sum(u32 p, u32 bytes)                          // tells whether a list is still the same one
+{
+    return bytes < 16 ? 0 : R32(p) ^ R32(p + 4) * 3 ^ R32(p + (bytes >> 1 & ~3u)) * 5 ^ R32(p + bytes - 4) * 7;
+}
+
+int record(u32 key, u32 ptr, u32 bytes)
+{
+    Buf* b = &B[D.cur];
+    u32 n = bytes >> 2;
+    if (!b->full) {
+        if (key & 0x10000) {
+            if (b->n < MAXENT - 1) {
+                Ent* e = &b->e[b->n++];
+                e->key = key; e->ring = D.pend; e->nring = D.pendn; e->ext = ptr; e->bytes = bytes;
+                e->sum = sum(ptr, bytes);
+                D.pend = b->nw; D.pendn = 0;
+                return 1;
+            }
+        } else if (b->nw + n <= MAXWORDS) {
+            const u32* s = (const u32*)ptr; u32* d = &b->w[b->nw];
+            for (u32 i = 0; i < n; i++) d[i] = s[i];
+            b->nw += n; D.pendn += n;
+            return 1;
+        }
+        b->full = 1;                                         // no room: this step goes as in the original
+        for (u32 i = 0; i < b->n; i++) { dma(&b->w[b->e[i].ring], b->e[i].nring * 4); dma((void*)b->e[i].ext, b->e[i].bytes); }
+        dma(&b->w[D.pend], D.pendn * 4);
+    }
+    dma((void*)ptr, bytes);
+    return 1;
+}
+
+u32 node(u32 node, const s32* view)                          // name of a renderable: which node made it, and for which camera
+{
+    if (D.hz != 2 || !D.rec) return 0;
+    Buf* b = &B[D.cur];
+    u32 i;
+    for (i = 0; i < b->ncam; i++) if (b->cam[i].ptr == (u32)view) break;
+    if (i == b->ncam) {
+        if (i == NCAM || !view) i = NCAM;
+        else { b->ncam++; b->cam[i].ptr = (u32)view; for (int k = 0; k < 12; k++) b->cam[i].v[k] = view[k]; }
+    }
+    return ((node >> 5) & 0x3FFF) | i << 14;
+}
+
+static const u8 NP[0x73] = {
+    [0x10]=1,[0x12]=1,[0x13]=1,[0x14]=1,[0x16]=16,[0x17]=12,[0x18]=16,[0x19]=12,[0x1A]=9,[0x1B]=3,[0x1C]=3,
+    [0x20]=1,[0x21]=1,[0x22]=1,[0x23]=2,[0x24]=1,[0x25]=1,[0x26]=1,[0x27]=1,[0x28]=1,[0x29]=1,[0x2A]=1,[0x2B]=1,
+    [0x30]=1,[0x31]=1,[0x32]=1,[0x33]=1,[0x34]=32,[0x40]=1,[0x50]=1,[0x60]=1,[0x70]=3,[0x71]=2,[0x72]=1 };
+
+// ---- numbers
+
+static s32 round12(s64 x) { return (s32)((x + 0x800) >> 12); }
+
+static u32 root(u32 x)                                       // square root of a number under 2^26
+{
+    u32 r = 0;
+    for (u32 b = 0x1000; b; b >>= 1) if ((r + b) * (r + b) <= x) r += b;
+    return r;
+}
+
+static void cross(const s32* a, const s32* b, s32* o)
+{
+    o[0] = round12((s64)a[1] * b[2] - (s64)a[2] * b[1]);
+    o[1] = round12((s64)a[2] * b[0] - (s64)a[0] * b[2]);
+    o[2] = round12((s64)a[0] * b[1] - (s64)a[1] * b[0]);
+}
+
+// The turn from a to b, f of the way. The mix of both, m, is the turn squashed by c across its axis; its cross products
+// are the same turn squashed otherwise, and (c m + cof m) / (c (1 + c)) is exact. Turns under 4 degrees and matrices
+// with a scale: the mix. Over 100 degrees nothing says which way it went: the last one stays until the real picture.
+static void turn(const s32* a, const s32* b, s32 f, s32* o)
+{
+    s32 ab = 0, unit = 1, far = 0;
+    for (int r = 0; r < 9; r += 3) {
+        s32 x = round12((s64)a[r] * b[r] + (s64)a[r+1] * b[r+1] + (s64)a[r+2] * b[r+2]);
+        s32 aa = round12((s64)a[r] * a[r] + (s64)a[r+1] * a[r+1] + (s64)a[r+2] * a[r+2]);
+        s32 bb = round12((s64)b[r] * b[r] + (s64)b[r+1] * b[r+1] + (s64)b[r+2] * b[r+2]);
+        if (aa < 4000 || aa > 4192 || bb < 4000 || bb > 4192) unit = 0;
+        if (x < 0 && !unit) far = 1;
+        ab += x;
+    }
+    if (unit) far = ab < 2670 ? 1 : 0;                       // 1 + 2 cos(100 degrees) = 0.65
+    if (far) { for (int i = 0; i < 9; i++) o[i] = a[i]; return; }
+    for (int i = 0; i < 9; i++) o[i] = lerp(a[i], b[i], f);
+    if (!unit || ab > 12268) return;                         // 1 + 2 cos(4 degrees)
+    s32 cosm = (3 * ONE - ab) >> 1;                          // 1 - cos
+    s32 ff = (f * (ONE - f)) >> 12;
+    u32 c = root((u32)(ONE - ((2 * ff * cosm) >> 12)) << 12);
+    s32 k[9];
+    cross(o + 3, o + 6, k); cross(o + 6, o, k + 3); cross(o, o + 3, k + 6);
+    s64 det = (s64)o[0] * k[0] + (s64)o[1] * k[1] + (s64)o[2] * k[2];
+    s32 s = det < 0 ? -1 : 1;                                // a mirrored part
+    u32 d = (c * (ONE + c)) >> 12, inv = 0;                  // inv = 2^26 / d
+    for (u32 q = 0x10000; q; q >>= 1) if ((u64)(inv + q) * d <= 0x4000000) inv += q;
+    for (int i = 0; i < 9; i++) o[i] = (s32)(((((s64)o[i] * (s32)c) >> 12) + s * k[i]) * (s64)inv + 0x2000 >> 14);
+}
+
+// ---- cameras: from the view of the last step (p) or of this one (c) to the one in between
+
+typedef struct { s32 same; s32 rc[9], rp[9]; s32 tc[3], tp[3]; } Delta;      // tc, tp: 24 bits of fraction
+static Delta DELTA[NCAM + 1];
+
+static const s32* last_view(u32 i)
+{
+    Buf *c = &B[D.cur], *p = &B[D.cur ^ 1];
+    if (i < p->ncam && p->cam[i].ptr == c->cam[i].ptr) return p->cam[i].v;
+    for (u32 k = 0; k < p->ncam; k++) if (p->cam[k].ptr == c->cam[i].ptr) return p->cam[k].v;
+    return 0;
+}
+
+static void eye_move(const s32* p, const s32* c, s32* d)     // how far the camera went, 20 bits of fraction
+{
+    for (int i = 0; i < 3; i++) {
+        s64 e = 0;
+        for (int k = 0; k < 3; k++) e += (s64)p[9 + k] * p[i * 3 + k] - (s64)c[9 + k] * c[i * 3 + k];
+        d[i] = (s32)(e >> 4);
+    }
+}
+
+int camera_cut(void)
+{
+    Buf* c = &B[D.cur];
+    for (u32 i = 0; i < c->ncam; i++) {
+        const s32 *a = last_view(i), *b = c->cam[i].v;
+        if (!a) continue;
+        s64 t = 0;
+        for (int k = 0; k < 9; k++) t += (s64)a[k] * b[k];
+        if (round12(t) < 11500) return 1;                    // over 25 degrees in a step
+        s32 d[3]; eye_move(a, b, d);
+        for (int k = 0; k < 3; k++) if (d[k] > (2 << 20) || d[k] < -(2 << 20)) return 1;
+    }
+    return 0;
+}
+
+static void views(s32 f)
+{
+    Buf* b = &B[D.cur];
+    DELTA[NCAM].same = 1;
+    for (u32 i = 0; i < NCAM; i++) {
+        Delta* d = &DELTA[i];
+        d->same = 1;
+        const s32 *c = b->cam[i].v, *p = i < b->ncam ? last_view(i) : 0;
+        if (!p) continue;
+        for (int k = 0; k < 12; k++) if (p[k] != c[k]) d->same = 0;
+        if (d->same) continue;
+        s32 r[9], m[3];
+        turn(p, c, f, r);
+        eye_move(p, c, m);
+        for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) {
+            s64 u = 0, v = 0;
+            for (int k = 0; k < 3; k++) { u += (s64)c[k * 3 + y] * r[k * 3 + x]; v += (s64)p[k * 3 + y] * r[k * 3 + x]; }
+            d->rc[y * 3 + x] = round12(u); d->rp[y * 3 + x] = round12(v);
+        }
+        for (int x = 0; x < 3; x++) {
+            s64 t = 0;
+            for (int k = 0; k < 3; k++) t += (s64)m[k] * r[k * 3 + x];
+            t >>= 8;                                         // 24 bits
+            d->tc[x] = (s32)((t * (ONE - f)) >> 12);
+            d->tp[x] = (s32)(-((t * f) >> 12));
+        }
+    }
+}
+
+static void see(const s32* m, const s32* r, const s32* t, s32* o)            // o = m seen from the camera in between
+{
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 3; x++) {
+        s64 u = (s64)m[y * 3] * r[x] + (s64)m[y * 3 + 1] * r[3 + x] + (s64)m[y * 3 + 2] * r[6 + x];
+        if (y == 3) u += t[x];
+        o[y * 3 + x] = round12(u);
+    }
+}
+
+// ---- which piece of the last step is which one of this step
+
+static int place(const Buf* b, const Ent* e)                 // where its last matrix 4x3 to load is, or -1
+{
+    const u32* w = &b->w[e->ring];
+    int at = -1;
+    for (u32 i = 0; i < e->nring;) {
+        u32 c = w[i++];
+        for (; c; c >>= 8) {
+            u32 op = c & 0xFF;
+            if (op == 0x17) at = e->ring + i;
+            i += op < 0x73 ? NP[op] : 0;
+        }
+    }
+    return at;
+}
+
+void match_streams(void)
+{
+    Buf *c = &B[D.cur], *p = &B[D.cur ^ 1];
+    static u8 taken[MAXENT];
+    for (u32 j = 0; j < p->n; j++) taken[j] = 0;
+    u32 j = 0;
+    for (u32 i = 0; i < c->n; i++) {
+        Ent* e = &c->e[i];
+        MATCH[i] = 0xFFFF;
+        for (u32 k = 0; k < p->n; k++) {
+            Ent* q = &p->e[j];
+            if (q->ext == e->ext && q->key == e->key && !taken[j]) {
+                taken[j] = 1; MATCH[i] = j;
+                if (++j >= p->n) j = 0;
+                break;
+            }
+            if (++j >= p->n) j = 0;
+        }
+    }
+    // Pieces of the scenery that left the view in this step: still seen at the border in the pictures in between.
+    D.nextra = 0;
+    u32 on = 0;
+    for (j = 0; j < p->n; j++) {
+        Ent* q = &p->e[j];
+        if (taken[j] || !q->ext) { on = 0; continue; }
+        u32 cam = q->key >> 14;
+        int at = q->nring > 8 && cam < p->ncam ? place(p, q) : -1;
+        if (at >= 0) {
+            on = 1;
+            for (int k = 0; k < 12; k++) if ((s32)p->w[at + k] != p->cam[cam].v[k]) on = 0;
+        } else if (j && p->e[j - 1].key != q->key) on = 0;
+        if (on && q->sum == sum(q->ext, q->bytes)) EXTRA[D.nextra++] = j;
+    }
+}
+
+// ---- the picture in between
+
+static u32* room(u32 n)                                      // n words of the output ring that nobody is sending
+{
+    if (D.out + n > OUTWORDS) D.out = 0;
+    return &OUT[D.out];
+}
+
+static u32 MODE;
+
+// Words of a piece: w of this step, q of the last one (0: it is new, or has other commands).
+static void mix(const u32* w, const u32* q, u32 n, u32 cam, s32 f, u32* o, int old)
+{
+    const Delta* d = &DELTA[cam > NCAM ? NCAM : cam];
+    for (u32 i = 0; i < n;) {
+        u32 c = o[i] = w[i];
+        if (q && q[i] != c) q = 0;
+        i++;
+        for (; c; c >>= 8) {
+            u32 op = c & 0xFF, k = op < 0x73 ? NP[op] : 0;
+            for (u32 a = 0; a < k; a++) o[i + a] = w[i + a];
+            const s32 *cw = (const s32*)w + i, *pw = q ? (const s32*)q + i : 0;
+            s32* t = (s32*)o + i;
+            if (op == 0x10) MODE = w[i] & 3;
+            else if (op == 0x17 && (MODE == 1 || MODE == 2)) {
+                s32 a[12], b[12];
+                if (d->same) { for (int x = 0; x < 12; x++) b[x] = cw[x]; }
+                else if (old) see(cw, d->rp, d->tp, b);
+                else see(cw, d->rc, d->tc, b);
+                if (pw) {
+                    if (d->same) { for (int x = 0; x < 12; x++) a[x] = pw[x]; }
+                    else see(pw, d->rp, d->tp, a);
+                    s32 near = 1;
+                    for (int x = 9; x < 12; x++) { s32 y = a[x] - b[x]; if (y > 2 * ONE || y < -2 * ONE) near = 0; }
+                    if (near) {
+                        turn(a, b, f, t);
+                        for (int x = 9; x < 12; x++) t[x] = lerp(a[x], b[x], f);
+                    } else for (int x = 0; x < 12; x++) t[x] = a[x];         // it jumped: where it was, until the real picture
+                } else for (int x = 0; x < 12; x++) t[x] = b[x];
+            } else if (pw && (op == 0x19 || op == 0x17) && MODE != 3) {
+                turn(pw, cw, f, t);
+                for (int x = 9; x < 12; x++) t[x] = lerp(pw[x], cw[x], f);
+            } else if (pw && op == 0x1A) turn(pw, cw, f, t);
+            else if (pw && ((op == 0x16 && MODE == 0) || op == 0x1B || op == 0x1C)) {
+                for (u32 x = 0; x < k; x++) t[x] = lerp(pw[x], cw[x], f);
+            } else if (pw && op == 0x23) {
+                s32 x = lerp((s16)pw[0], (s16)cw[0], f), y = lerp(pw[0] >> 16, cw[0] >> 16, f), z = lerp((s16)pw[1], (s16)cw[1], f);
+                t[0] = (x & 0xFFFF) | y << 16; t[1] = z & 0xFFFF;
+            }
+            i += k;
+        }
+    }
+}
+
+static void piece(const Buf* b, const Ent* e, const u32* q, s32 f, int old)
+{
+    if (e->nring) {
+        u32* o = room(e->nring);
+        mix(&b->w[e->ring], q, e->nring, e->key >> 14, f, o, old);
+        D.out += e->nring;
+        dma(o, e->nring * 4);
+    }
+    dma((void*)e->ext, e->bytes);
+}
+
+void send_between(s32 f)
+{
+    Buf *c = &B[D.cur], *p = &B[D.cur ^ 1];
+    views(f);
+    MODE = 0;
+    for (u32 i = 0; i < c->n; i++) {
+        if (i + 1 == c->n)                                   // before the last words, which hold the swap
+            for (u32 k = 0; k < D.nextra; k++) piece(p, &p->e[EXTRA[k]], 0, f, 1);
+        const Ent* e = &c->e[i];
+        u32 m = MATCH[i];
+        const u32* q = 0;
+        if (m != 0xFFFF && p->e[m].nring == e->nring) q = &p->w[p->e[m].ring];
+        piece(c, e, q, f, 0);
+    }
+}
+
+void send_real(void)
+{
+    Buf* b = &B[D.cur];
+    for (u32 i = 0; i < b->n; i++) { dma(&b->w[b->e[i].ring], b->e[i].nring * 4); dma((void*)b->e[i].ext, b->e[i].bytes); }
+}

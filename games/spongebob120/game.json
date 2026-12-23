@@ -1,0 +1,9 @@
+{
+  "name": "SpongeBob SquarePants - The Yellow Avenger (Europe)",
+  "public_name": "SpongeBob SquarePants - The Yellow Avenger (Europe) for WideMelon 120",
+  "rom": "roms/SpongeBob SquarePants The Yellow Avenger.nds",
+  "gameid": "AS9X 92455D59",
+  "folder": "120 FPS",
+  "status": "wip",
+  "blocks": true
+}
