@@ -75,13 +75,13 @@ SPRC:
     str   r0, [r8, #12]
     cmp   r4, #1
     bxne  lr
-    push  {r9, r10, lr}
+    push  {r9-r11, lr}
     ldr   r6, [r3, #SCUR + 4]     @ look for it from where the last one was, once around
     ldr   r9, [r3, #SCUR + 12]
     ldr   r4, [r3, #SCUR + 16]
     mov   r10, r6
 1:  subs  r10, r10, #1
-    popmi {r9, r10, pc}
+    bmi   2f
     cmp   r4, r6
     movhs r4, #0
     add   r8, r9, r4, lsl #4
@@ -92,21 +92,65 @@ SPRC:
     cmpeq lr, r7
     bne   1b
     str   r4, [r3, #SCUR + 16]
+    ldr   lr, [r8, #12]           @ the same cells in the same place: still
+    cmp   lr, r0
+    ldreq lr, [r8, #8]
+    ldreq r4, [r3, #SCUR + 8]
+    ldreq r7, [r3, #SCUR]
+    addeq r4, r4, r7, lsl #4
+    ldreq r4, [r4, #-8]
+    cmpeq lr, r4
+    popeq {r9-r11, pc}
+    b     3f
+2:  mov   r8, #0
+3:  mov   r7, #0                  @ what the object draws may have changed in number: the nearest with the same cells
+    mov   r12, #SCUTNEAR + 1
+    add   r9, r9, r6, lsl #4
+4:  subs  r6, r6, #1
+    bmi   6f
+    ldr   r4, [r9, #-16]!
+    cmp   r4, r5
+    ldreq r4, [r9, #12]
+    cmpeq r4, r0
+    bne   4b
+    ldrsh r4, [r9, #8]
+    ldrsh lr, [r9, #10]
+    subs  r4, r4, r1
+    rsbmi r4, r4, #0
+    subs  lr, lr, r2
+    rsbmi lr, lr, #0
+    adds  r4, r4, lr
+    popeq {r9-r11, pc}            @ one was right here: it is that one, and still
+    cmp   r4, r12
+    movlt r12, r4
+    movlt r7, r9
+    b     4b
+6:  mov   r12, #SCUTSAME
+    cmp   r8, #0
+    ldrne r4, [r8, #12]
+    cmpne r4, r0                  @ (the same number and cells is better than nearer: rows of equal things)
+    beq   7f
+    cmp   r7, #0
+    movne r8, r7
+    movne r12, #SCUTNEAR
+    moveq r12, #SCUT
+7:  cmp   r8, #0
+    popeq {r9-r11, pc}
     ldrsh r5, [r8, #8]
     ldrsh r6, [r8, #10]
     subs  r7, r1, r5
     rsbmi r7, r7, #0
-    cmp   r7, #SCUT
-    popgt {r9, r10, pc}
+    cmp   r7, r12
+    popgt {r9-r11, pc}
     subs  r7, r2, r6
     rsbmi r7, r7, #0
-    cmp   r7, #SCUT
-    popgt {r9, r10, pc}
+    cmp   r7, r12
+    popgt {r9-r11, pc}
     add   r1, r1, r5
     mov   r1, r1, asr #1
     add   r2, r2, r6
     mov   r2, r2, asr #1
-    pop   {r9, r10, pc}
+    pop   {r9-r11, pc}
 
 @ MODA: start of 0x02019864, draw a model: r0 model, r1 its matrix (9 words turn, 3 place), r2 its size (3 words) or 0.
 @ MODB: start of 0x020198C4, the same with the matrix in the model (+0x60): r0 model, r1 its size.
@@ -429,6 +473,8 @@ BGNOTE:
     mov   r1, #0                  @ until the camera is drawn
     str   r1, [r0, #CDX]
     str   r1, [r0, #CDY]
+    str   r1, [r0, #CORX]
+    str   r1, [r0, #CORY]
     pop   {r4-r8, pc}
 
 @ BGHALF: writes the layers' registers with the half way place.
@@ -503,6 +549,7 @@ BGHALF:
     mov   r2, #16
     bl    COPY
     pop   {r4-r8, pc}
+
 @ MEAN: r0 this step's place, r1 the last one's: half way, up to the pixel. r0 again if too far.
 MEAN:
     mov   r2, r0, asr #12

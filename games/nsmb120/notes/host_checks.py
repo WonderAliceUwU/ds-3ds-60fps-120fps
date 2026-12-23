@@ -41,10 +41,10 @@ SAMPLE = "0.0.0 0.1.0 0.3.0 1.3.0 1.7.0 2.6.0 3.0.0 4.8.0 6.2.0 7.0.0 7.1.0 7.10
 # The beat of the music makes enemies hop and is not tied to the steps: two runs of the original differ. It is held still.
 NOBEAT = "0.01:204DBE8:E3A00000"
 # sound buffers and the driver's state, this patch, the draw list and its nodes, the 3D and sprite buffers to send
-SKIP = [(0x02087600, 0x02088900), (0x020019C0, 0x02003000), (0x0208FB00, 0x02098000), (0x021C8488, 0x022894A0),
+SKIP = [(0x02087600, 0x02088900), (0x02000B84, 0x02001000), (0x020019C0, 0x02003000), (0x0208FB00, 0x02098000), (0x021C8488, 0x022894A0),
         (0x023D8000, 0x02400000)]
 SKIP += [(a, a + 4) for a in (0x200B8C8, 0x200BED4, 0x200C32C, 0x200C7D4, 0x200CE10, 0x200D2A4, 0x2019864, 0x20198C4,
-                              0x204D5EC, 0x2004F18)]       # instructions the codes replace
+                              0x204D5EC, 0x2004F18, 0x2008324, 0x2005188, 0x20234F8, 0x2023C78, 0x2023C7C)]       # instructions the codes replace
 
 
 def host(args, codes=False, speed=SPEED):

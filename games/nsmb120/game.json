@@ -7,11 +7,11 @@
   "status": "wip",
   "original_60": true,
   "status_text": "Work in progress: measured on a computer, not yet tried on a device",
-  "completion": 85,
-  "summary": "Draws the levels and the world map at 120 pictures a second in WideMelon 120 instead of 60. The game's own logic is untouched, so the same buttons give the same jumps, enemies, timers and lives, and the buttons answer in 16.5 ms on average instead of 41.6. The title, menus and minigames stay at 60. In other emulators it plays as the original.",
+  "completion": 90,
+  "summary": "Draws the whole one-player game at 120 pictures a second in WideMelon 120 instead of 60: title, menus, world map, levels, both screens and minigames. The game's own logic is untouched, so the same buttons give the same jumps, enemies, timers and lives, and minigames count the same; the buttons answer in 16.5 ms on average instead of 41.6. In other emulators it plays as the original.",
   "known_issues": [
     "Not tried on a device yet.",
-    "The title, file select, menus, minigames, the lower screen, fades and Mario vs. Luigi stay at 60.",
+    "Fades to black, two minigames with 3D on both screens, the 3D dealer and balls in four other minigames, and wireless play stay at 60.",
     "Characters' poses, animated tiles and small effects still change 60 times a second: what is smoother is everything that moves across the screen.",
     "Set the emulator's ARM9 clock to x2 or more: at x1 the world map stays at 60 and some busy levels fall to it at times.",
     "Compared with the original for some seconds in every level, including the bosses' rooms and each power-up; the game has not been played from start to end."
