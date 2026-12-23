@@ -4,8 +4,8 @@
 @ between is the current one moved back half of what each sprite and background moved, always rounded the same
 @ way: a sprite that stands still in the level moves exactly like the background.
 @
-@ Table of a step and engine: +0 how many, +4 records of 12 bytes: animator, x | y << 16, first entry of the
-@ game's sprite pool | WORLD if it is placed with the camera.
+@ Table of a step and engine: +0 how many, +4 records of 16 bytes: animator, x | y << 16, first entry of the
+@ game's sprite pool | WORLD if it is placed with the camera, how far it moved in the level (or on the screen).
 
 .equ WORLD, 0x10000
 
@@ -77,9 +77,10 @@ ADDREC:                            @ r0 = animator, r1 = engine, r3 = place, r4 
     bxcs  lr
     add   r1, r2, #1
     str   r1, [r12], #4
-    add   r2, r2, r2, lsl #1
-    add   r12, r12, r2, lsl #2
+    add   r12, r12, r2, lsl #4
+    mov   r1, #0
     stmia r12, {r0, r3, r4}
+    str   r1, [r12, #12]
     bx    lr
 
 @ ENTRY: entry of 0x02036BFC (new entry in the sprite pool; r0 = engine). The score, time and rings at the top
@@ -142,7 +143,8 @@ OAM:
 record:
     subs  r9, r9, #1
     bmi   order
-    ldmia r8!, {r0, r2, r3}        @ animator, place, first entry
+    ldmia r8, {r0, r2, r3}         @ animator, place, first entry
+    add   r8, r8, #16
     cmp   r9, #0
     ldrne r12, [r8, #8]
     moveq r12, r7
@@ -153,6 +155,8 @@ record:
     beq   record
     push  {r1, r12}
     bl    MATCH
+    ldr   r1, [r4, #MOVED]
+    str   r1, [r8, #-4]
     pop   {r1, r12}
     ldr   r2, =ENTRYMOVE
 2:  str   r0, [r2, r1, lsl #2]
@@ -297,6 +301,23 @@ MAPMIX:
     cmp   r0, #0
     beq   3f
     ldmia r7, {r0, r1}
+    add   r9, r6, #0x30            @ do the backgrounds show the ground? While an act presents itself they do not
+    and   r2, r0, #7
+    and   r3, r1, #7
+    lsl   r2, r2, #8
+    lsl   r3, r3, #8
+    mov   r10, #0
+1:  ldmia r9, {r8, r12}
+    cmp   r8, r2
+    cmpeq r12, r3
+    moveq r10, #1
+    add   r9, r9, #16
+    add   r8, r6, #0x40
+    cmp   r9, r8
+    beq   1b
+    cmp   r10, #0
+    streq r10, [r7, #MON]          @ (nor is there a last place for the next step)
+    beq   3f
     ldr   r2, [r7, #MHX]
     ldr   r3, [r7, #MHX+4]
     asr   r8, r2, #3               @ from the real part to the one half way, in bytes of the map
@@ -406,10 +427,10 @@ MATCH:
     mvn   r9, #0x80000000          @ best distance
 1:  subs  r2, r2, #1
     bmi   3f
-    ldr   r12, [r1], #12
+    ldr   r12, [r1], #16
     cmp   r12, r0
     bne   1b
-    ldr   r12, [r1, #-8]
+    ldr   r12, [r1, #-12]
     lsl   r5, r12, #16
     sub   r5, r6, r5, asr #16      @ moved in x
     sub   r12, r7, r12, asr #16    @ moved in y
@@ -427,13 +448,38 @@ MATCH:
     pop   {r5, r12}
     str   r5, [r4, #BESTX]
     str   r12, [r4, #BESTY]
+    ldr   r5, [r1, #-4]
+    str   r5, [r4, #BESTMOVE]
     b     1b
-3:  cmp   r8, #0
+3:  mov   r5, #0
+    str   r5, [r4, #MOVED]
+    cmp   r8, #0
     beq   level
     ldr   r5, [r4, #BESTX]
     ldr   r12, [r4, #BESTY]
+    add   r1, r5, r10              @ in the level, or on the screen
+    lsl   r1, r1, #16
+    add   r2, r12, r11
+    lsl   r2, r2, #16
+    orr   r2, r2, r1, lsr #16
+    str   r2, [r4, #MOVED]
     cmp   r8, #1
     bhi   many
+    cmp   r9, #8
+    ble   alone
+    ldr   r6, [r4, #BESTMOVE]      @ a longer move goes on from the last one: at least half of it, the same way. If not,
+    asr   r1, r1, #16              @ it is another use of the same picture (the digits of a clock)
+    lsl   r7, r6, #16
+    asr   r7, r7, #16
+    asr   r6, r6, #16
+    asr   r2, r2, #16
+    mul   r0, r1, r7
+    mla   r0, r2, r6, r0           @ now . before
+    mul   r9, r1, r1
+    mla   r9, r2, r2, r9           @ now . now
+    cmp   r9, r0, lsl #1
+    bgt   level
+alone:
     add   r1, r5, #48              @ alone: any move that is not a jump
     cmp   r1, #96
     addls r1, r12, #48
@@ -458,7 +504,19 @@ out:
 
 @ Cameras (world place / 256, one per engine) and whether this step can be mixed with the last one at all.
 CAMERAS:
-    push  {r5-r8, lr}
+    ldr   r0, [r4, #MENU]          @ the menus have no camera: what is there is not one
+    cmp   r0, #0
+    beq   1f
+    mov   r0, #0
+    add   r1, r4, #CAMD
+    str   r0, [r1]
+    str   r0, [r1, #4]
+    str   r0, [r1, #8]
+    str   r0, [r1, #12]
+    ldr   r0, [r4, #VALID]
+    str   r0, [r4, #MIX]
+    bx    lr
+1:  push  {r5-r8, lr}
     ldr   r5, =0x0236AAD8
     add   r6, r4, #CAMP
     add   r7, r4, #CAMD
@@ -690,6 +748,8 @@ WATER:
     str   r0, [r4, #WOBJ]
     ldr   r0, [r4, #MIX]
     cmp   r0, #0
+    ldrne r0, [r4, #MENU]
+    eorsne r0, r0, #1
     bxeq  lr
     ldr   r1, =0x0236AC18
     ldr   r1, [r1]
@@ -784,8 +844,11 @@ PLACES_KEEP:
     ldr   r0, [r0]
     str   r0, [r4, #OLDFLAGS]
     mov   r2, #0
-    ldr   r1, =0x0236AC18
-    ldr   r1, [r1]
+    ldr   r1, [r4, #MENU]
+    cmp   r1, #0
+    ldreq r1, =0x0236AC18
+    ldreq r1, [r1]
+    movne r1, #0
     lsr   r0, r1, #22
     cmp   r0, #0x02000000 >> 22
     ldrheq r2, [r1, #4]

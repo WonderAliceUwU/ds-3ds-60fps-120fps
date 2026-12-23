@@ -4,13 +4,16 @@ Game ID `ASCE 5DAD0049`. Target: WideMelon 120, whose display refreshes at 120 H
 0x04FFFA80). `codes.txt` is **generated** by `notes/build_codes.py` from `caves/*.s`: never edit it by hand.
 
 ## Current status
-- 2026-12-23: acts and bosses of the eight zones draw up to 120 different pictures a second on both screens. Measured on the
-  Mac in WideMelon 120's core only: **not tried on a device**.
+- 2026-12-23: acts, bosses, title, menus, map and special stages draw up to 120 different pictures a second.
+- The first version was tried on the Retroid: the world shook during play, and menus and much of the play looked like 60. The
+  shaking was a mistake in these codes (see "The shaking") and is fixed; the menus are at 120 now. **This version has been
+  measured on the Mac only**, in WideMelon 120's core.
 - **Use ARM9 x2 or more.** At x1 the DS has no time left for the picture in between in 6-99 % of the steps (zone 8's acts almost
   never get it); the game is still right, but it looks like 60 there.
 - The buttons answer sooner than in the original: see "Buttons".
 - The game itself is untouched: 60 steps a second, as the original.
-- Still at 60: menus, map, special stages, wireless. Tails' screen in boss fights keeps its own ~26 a second.
+- Still at 60: the credits, wireless, and the time between two scenes while the game loads. Tails' screen in boss fights keeps
+  its own ~26 a second.
 - Without the register, or with the emulator set to 60 Hz, the game is the original.
 
 ## Why this way
@@ -48,15 +51,46 @@ step, jump or run from standing still, ms (mean, and range):
   would wait 4.2), but speeds, timers, animations and boss patterns all count steps, so every one would have to be rescaled and
   rounding would change the runs. Not worth the original behaviour.
 
+## The shaking
+The ground (backgrounds 2 and 3) keeps only the place inside a tile, 0 to 7, in its scroll registers; the rest of the camera's
+place is in which part of a map in main RAM is copied to VRAM. The first version moved the registers half way but not the map, so
+at each tile the picture in between put the ground several pixels away from the sprites. Now the map has its own half-way part
+(MAPX, MAPY, MAPTILE, MAPMIX in `places.s`).
+
+Each layer measured against the others in every picture in between (registers, maps in VRAM, OAM), random buttons, 400 pictures:
+
+| | before | now |
+|---|---|---|
+| ground out of place, 16 acts, both screens, ARM9 x4 | 49-91 % of the pictures in between | **0 %** |
+| the same after steps that lost theirs (x1, 8 stages) | not measured | **0 %** |
+| parallax, line by line, over 1 pixel from the middle | not measured | 0 % in 22 stages, 0.1 % in one; 12.8 % of 156 lines in zone 2 act 2 (see Not checked) |
+| sprites that stand still in the level | not measured | at most 1 out of place per stage (x4) |
+
+Also found and fixed on the way: loose vertices reached the 3D engine during the logic and made stray triangles; parts of bosses
+that are put away (128 units in one step) were drawn half way there; so were digits that change place.
+
+With an odd camera speed the ground moves for example 2, 1, 2, 1 pixels: the DS has no half pixels.
+
+## When it looks like 60
+- With ARM9 x2 and x4 at most 1 % of the steps lose their picture in between, never more than 4 in a row (24 stages).
+- With x1, 9-99 % lose it.
+- After a very slow step no more pictures are lost: only the late start (buttons) is off, about 11 s, as PEAK comes down.
+- The emulator needs about twice the host CPU of the original (per emulated second on the Mac's JIT: zone 1 act 1 86-98 ms
+  against 194; boss of zone 5 190 against 370). Mario Kart DS's 120 codes need 350-420 there. A device that cannot keep up shows
+  fewer pictures or runs slowly, and nothing here can see it.
+- Halting instead of watching the line counter while a step waits to start saved nothing measurable.
+
 ## How it works
-- `caves/frame.s`: STEP asks for 120 Hz while the stages' overlay is loaded. PRESENT replaces the wait for the VBlank: half-way
+- `caves/frame.s`: STEP asks for 120 Hz while the stages' overlay or the menus' (title, map, special stages, last
+  stage) is loaded. PRESENT replaces the wait for the VBlank: half-way
   picture, wait, the game's own VBlank work, real places back, real 3D, wait. If the logic took more than a VBlank the
   half-way picture is skipped. The sound driver's part of the VBlank work runs once per step.
 - `caves/stream.s`: during the logic the 3D commands are written down instead of sent (matrices are also sent, the game reads
   them back). Then they are sent twice: first with each matrix and vertex averaged with the last step's (models matched by
-  their work area, command by command), then as they are. An axis that turned over 60 degrees is not averaged.
+  their work area, command by command), then as they are. An axis that turned over 60 degrees is not averaged, nor
+  a place more than 64 units away (nothing moves over 50 in a step), nor models drawn a different number of times.
 - `caves/places.s`: backgrounds, the per-line table of the parallax, sprites and zone 2's water line. Sprites are matched by
-  the object that draws them. Rounding is always to the same side, so what stands still in the level moves with it.
+  the object that draws them; a move over 8 pixels only counts if it goes on from the last one. Rounding is always to the same side, so what stands still in the level moves with it.
 - Nothing is mixed when the camera jumps more than 64 pixels in a step or the screens change places.
 - Guards: the main program's codes check the main loop's first word; the stages' ones the overlay's **first** word (see Lessons).
 
@@ -65,23 +99,30 @@ Random buttons, 24 stages (two acts and the boss of each zone), states made by w
 
 | What | Result |
 |---|---|
-| All of main RAM after each step's logic, 24 stages, two runs of 1000-1500 steps, with pause and screen swap, ARM9 x4 | equal but for sound, VBlank count, timer records and stack leftovers, until an act is reloaded |
+| All of main RAM after each step's logic, 24 stages, two runs of 1000-1500 steps, with pause and screen swap, ARM9 x4 | equal but for sound, VBlank count, timer records and stack leftovers, until an act is reloaded. The ground's maps and the nodes of the copy queue differ on purpose |
 | After losing a life | everything one step later than the original; compared with that shift, equal again (8 cases) |
 | ARM9 x1 and x2 at 120 Hz | equal too, same number of steps a second; at x1 many steps without the picture in between |
 | Real pictures against the original's, 400 steps per stage, ARM9 x4 | same pixels in 16 stages; in the others only the water flashes below, a few palette animations or loads (1-22 pictures), and the one-step shift after losing a life (2 stages) |
+| Title, menus, character choice, map, special stage, last stage, records, 400 steps | logic as equal as the original's at two ARM9 speeds; same real pictures in 13 of 19 scenes. The rest differ after a load of another length, or as the original does between ARM9 speeds; special stage: 4 pictures of 300, transparency only |
+| Special stage, 30 s with a random stylus | same rings as the original; 120 pictures a second on the lower screen against 60 |
 | Different pictures a second while moving | 1.9-2.0 per step on the screen where Sonic runs; less when a background moves under 1 pixel a step |
 | 3D parts in half-way pictures, distance to the middle | median 0.01 pixel |
 | Codes on, 60 Hz only | RAM equal (sound and water leftovers in two of four runs) |
 | 40 s of random buttons, 24 stages, interpreter and JIT | no freeze |
-| Power-on, menus, act, pause, back to the map, act again, L+R+START+SELECT | works; 60 Hz in menus |
+| Power-on, menus, act, pause, back to the map, act again, L+R+START+SELECT | works |
 | Sound, 20 s | same length and loudness curve (correlation 0.91-0.98) |
 
 The original flashes the wrong palette above the water about ten times a second with ARM9 x2; these codes do not (LATER in
 `frame.s`).
 
 ## Not checked
-- Any real device, and how it feels.
-- Ends of acts, results, defeating a boss, Blaze's story, the final battle, time attack menus.
+- This version on any real device, and how it feels.
+- Ends of acts, results, defeating a boss, Blaze's story. The last stage only ran for a few seconds from a forced start.
+- The special stage was entered by changing the scene that follows an act, not through its own way in; its way out was not run.
+- Zone 2 act 2: 20 parallax lines under the water measure more than 1 pixel off. The pattern repeats there, so the measure may
+  be wrong; not settled.
+- Three pictures in between show a copy of Sonic too near when a special stage starts.
+- The emulator skipping 3D pictures (Vulkan's frame skip): the 3D would be one picture behind the backgrounds.
 - Wireless: meant to stay at 60 by a condition that was never run.
 - In 3D scenes a camera that turns over 60 degrees in one step can give one odd half-way picture.
 
@@ -91,6 +132,10 @@ The original flashes the wrong palette above the water about ten times a second 
 | 0x02000B24 | main loop: tasks 0x02037C60, sprites to OAM 0x02036A0C(engine), swap 0x02000C30, wait 0x02000C48, VBlank work 0x0203005C |
 | 0x02087CB8 / 0x02087CC4 | loop flags (0x400 << engine: per-line table on; 0x1000 << engine: new table) / copy for the VBlank handler |
 | [0x02072C78 + 4 * engine] | screen: background places +0, BG2/BG3 affine +0x28/+0x38, OAM +0x8A8, sprite pool +0x10A8, its lists +0x14A8 |
+| 0x02250440 / 0x0225043C | queue of copies to VRAM: first and last node; new node 0x02035C58, emptied by 0x020363F0 in the VBlank work |
+| 0x0236AAFC + 0x64 * engine | the ground's two maps (BG2, BG3), made by 0x0233B684 from the camera's block of 64 pixels on |
+| 0x02087CB0 / 0x02087CBC | function and overlay of the next scene; list of scenes at 0x02054DEC, 28 bytes each: overlay +4, function +8 |
+| 0x022C5C80 | first word of the overlay: 0xE92D4010 stages, 0x20001C01 menus |
 | 0x02087CDC + 0x14 * engine | per-line table: register +0, two buffers +4, bytes per line +0xC, index +0x10 |
 | 0x02032D2C, 0x02032480, 0x0206B244, 0x0206AA38 | draw a sprite (r0 = animator: engine +0, x +4, y +6) |
 | 0x0206B768 | draw an object's sprite (world place minus camera) |
@@ -108,3 +153,10 @@ The original flashes the wrong palette above the water about ten times a second 
 3. The VBlank work changes the loop's flags, and the loop then overwrites them with the handler's copy: update both when it
    runs twice.
 4. Test at every ARM9 speed: x2 alone looked perfect. Count pictures at x1 too, not only equal memory.
+5. A scroll register can hold only part of the place. Before moving it half way, find who fills the map it shows.
+6. Counting new pictures does not find shaking. Compare each layer's place with both neighbours, in every picture.
+7. Match by nearest place only while the move is believable: things that are recycled (tunnel parts, digits, parts put away)
+   must not be averaged.
+8. Registers written straight by the logic are overwritten by the second VBlank work of the step (the map's transparency).
+9. Starting a scene by force from another leaves its memory taken, and the new one can grow over the codes. Change the scene
+   that follows a normal exit instead.

@@ -21,6 +21,11 @@ STEP:
 2:  subs  r2, r2, #4
     str   r0, [r4, r2]
     bne   2b
+    ldr   r3, =MAPS                @ and the ground's tables
+    mov   r2, #0x44
+2:  subs  r2, r2, #4
+    str   r0, [r3, r2]
+    bne   2b
     str   r1, [r4, #MAGIC]
 1:  mov   r0, #0
     str   r0, [r4, #REC]
@@ -29,11 +34,26 @@ STEP:
     ldr   r0, [r5]
     cmp   r0, #2
     bne   to60
-    ldr   r0, =0x022C5C80          @ first word of the stages' overlay (the menus' one starts with another)
+    ldr   r0, =0x022C5C80          @ first word of the overlay: the stages' or the menus' (map, special stages, title)
     ldr   r0, [r0]
+    mov   r2, #0
     ldr   r1, =0xE92D4010
     cmp   r0, r1
+    beq   3f
+    mov   r2, #1
+    ldr   r1, =0x20001C01
+    cmp   r0, r1
     bne   to60
+    ldr   r0, [r4, #SCENE]         @ the credits scroll slowly and write their place straight to the display
+    ldr   r1, =0x022D3010
+    bic   r0, r0, #0xD
+    cmp   r0, r1
+    beq   to60
+3:  ldr   r0, [r4, #MENU]
+    cmp   r0, r2
+    str   r2, [r4, #MENU]
+    movne r0, #0
+    strne r0, [r4, #VALID]
     ldr   r0, =0x02087CB8          @ wireless: one exchange per VBlank
     ldr   r0, [r0]
     tst   r0, #0x100
@@ -81,9 +101,27 @@ on:
     bl    STREAM_NEW
     bl    SPR_NEW
 run:
+    mov   r0, #0
+    str   r0, [r4, #BLEND]
     ldr   r12, =0x02037C60
     blx   r12
+    ldr   r0, =0x02087CB0          @ a scene that is about to start
+    ldr   r0, [r0]
+    cmp   r0, #0
+    strne r0, [r4, #SCENE]
+    ldr   r0, [r4, #REC]
+    cmp   r0, #0
+    bleq  BLENDS
     pop   {r4-r6, pc}
+
+@ The map asks in each step for its transparency straight in the display's register, which the VBlank work writes
+@ again with another value. Its request comes here (see MENUSITES) and is put in place after each VBlank work.
+BLENDS:
+    ldr   r0, [r4, #BLEND]
+    cmp   r0, #0
+    movne r1, #0x04000000
+    strhne r0, [r1, #0x50]
+    bx    lr
 
 @ INPUT: site 0x02000B5C, was `bl 0x020105D0` (first call of the loop, just before it reads the buttons).
 @ The step does not need all the time up to the picture in between, so it starts later and its buttons are newer.
@@ -92,6 +130,9 @@ run:
 INPUT:
     push  {r4, lr}
     ldr   r4, =DATA
+    ldr   r0, [r4, #REC]
+    cmp   r0, #0
+    blne  BLENDS
     mov   r0, #0
     str   r0, [r4, #BEGIN]
     ldr   r0, [r4, #REC]
@@ -186,6 +227,10 @@ LATER:
     ldr   r0, [r0, #REC]
     cmp   r0, #0
     beq   2f
+    ldr   r0, =DATA
+    ldr   r0, [r0, #MENU]
+    cmp   r0, #0
+    bne   2f
     ldr   r0, =0x0236AC18          @ zone 2's water
     ldr   r0, [r0]
     cmp   r0, #0
@@ -242,6 +287,7 @@ PRESENT:
     str   r0, [r4, #INHALF]
     ldr   r12, =0x0203005C         @ the game's own VBlank work: registers, sprites, tiles and palettes
     blx   r12
+    bl    BLENDS
     mov   r0, #0
     str   r0, [r4, #INHALF]
     ldr   r1, =0x02087CB8          @ flags changed by that work: the game copies them the other way after the wait

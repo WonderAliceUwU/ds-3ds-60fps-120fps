@@ -94,6 +94,20 @@ TRAIL:
     ldr   r12, =0x02326748
     bx    r12
 
+@ TRAIL2: entry of 0x022EDE0C (the same ribbon in the menus' overlay, which also holds the last stage).
+TRAIL2:
+    ldr   r12, =DATA
+    ldr   r12, [r12, #REC3]
+    cmp   r12, #0
+    beq   1f
+    push  {r0-r3, lr}
+    mov   r0, #2
+    bl    MARK
+    pop   {r0-r3, lr}
+1:  push  {r4-r11, lr}
+    ldr   r12, =0x022EDE10
+    bx    r12
+
 @ OPN: entry of 0x02025268 (r0 = command word, r1 = its parameters, r2 = how many words).
 OPN:
     ldr   r12, =DATA
@@ -111,7 +125,7 @@ opn_game:
     cmp   r5, r4
     popcs {r4, r5}
     bcs   opn_over
-    ldr   r4, =0xC0C0C0C0          @ only matrices and attributes go out at once, never vertices
+    ldr   r4, =0xE0E0E0E0          @ only matrices go out at once: a vertex would make a polygon even here
     tst   r0, r4
     ldr   r4, =0x04000400
     streq r0, [r4]
@@ -242,6 +256,7 @@ ADDWORD:
     PORT T_BEGIN, 0x04000500, 0x40, r2
     PORT T_COLOR, 0x04000480, 0x20, r1
     PORT T_XY, 0x0400048C, 0x23, r0
+    PORT T_XY3, 0x0400048C, 0x23, r3
     PORT T_Z, 0x0400048C, 0, r4
     PORT T_END, 0x04000504, 0x41, r4
     .ltorg
@@ -333,7 +348,13 @@ seg:
     ldr   r0, [r4, #MIX]
     cmp   r0, #0
     beq   words
+    ldr   r3, [r4, #CUR]           @ a model drawn several times (copies that follow Sonic) is matched in order: only if
+    bl    COUNT                    @ there are as many as before
+    mov   r1, r12
     ldr   r3, [r4, #PREV]
+    bl    COUNT
+    cmp   r1, r12
+    bne   words
     ldr   r0, [r3, #4]
     mov   r1, r0                   @ look from the last one matched, all around
 1:  subs  r1, r1, #1
@@ -442,14 +463,55 @@ list:
     bl    SENDW
     b     words
 
-@ r12 words, average of both. Changes r0, r1, r12.
+@ r12 = how many models of the stream r3 have the key r2. Changes r0.
+COUNT:
+    push  {r1, r3}
+    ldr   r0, [r3, #4]
+    add   r3, r3, #0x10
+    mov   r12, #0
+1:  subs  r0, r0, #1
+    ldrpl r1, [r3], #8
+    popmi {r1, r3}
+    bxmi  lr
+    cmp   r1, r2
+    addeq r12, r12, #1
+    b     1b
+
+@ r12 words, average of both. Changes r0, r1, r12. A place (3 words, the last ones of a 4x3 matrix) that is more than
+@ 64 away did not move there: the parts of the special stages' tunnel are counted from the nearest one, and bosses
+@ put parts away. Nothing moves more than 50 in a step. Then all is the current one.
 AVGWORDS:
     cmp   r12, #0
     bxeq  lr
+    cmp   r12, #3
+    cmpne r12, #12
+    bne   1f
+    push  {r2, r3}
+    add   r3, r12, #-3
+    lsl   r3, r3, #2
+2:  ldr   r0, [r5, r3]
+    ldr   r1, [r7, r3]
+    subs  r0, r0, r1
+    rsbmi r0, r0, #0
+    cmp   r0, #0x40000
+    bcs   far
+    add   r3, r3, #4
+    cmp   r3, r12, lsl #2
+    bne   2b
+    pop   {r2, r3}
 1:  ldr   r0, [r5], #4
     ldr   r1, [r7], #4
     sub   r1, r0, r1
     sub   r0, r0, r1, asr #1
+    str   r0, [r11]
+    subs  r12, r12, #1
+    bne   1b
+    bx    lr
+
+far:
+    pop   {r2, r3}
+    add   r7, r7, r12, lsl #2
+1:  ldr   r0, [r5], #4
     str   r0, [r11]
     subs  r12, r12, #1
     bne   1b
