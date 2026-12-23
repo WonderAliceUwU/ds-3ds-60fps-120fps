@@ -174,6 +174,70 @@ SENDDL:
 
     .ltorg
 
+@ The reflection effect of the 3D library writes its matrices straight to the port, not through OPN: two functions,
+@ 0x020D1E00-0x020D2420. They are sent at once and written down too.
+@ ENVPUSH: sites 0x020D1EE4 and 0x020D2270, were `str r2, [r1]`, followed by two words of 0 that the game writes itself.
+@ ENVW2, ENVW3: the other sites, were `str r2, [r1]` and `str r3, [r1]`. Their data go through COPYPORT.
+ENVPUSH:
+    str   r2, [r1]
+    push  {r3, r12}
+    ldr   r12, =DATA
+    ldr   r3, [r12, #REC3]
+    cmp   r3, #0
+    ldrne r3, [r12, #WP]
+    strne r2, [r3], #4
+    strne r0, [r3], #4
+    strne r0, [r3], #4
+    strne r3, [r12, #WP]
+    pop   {r3, r12}
+    bx    lr
+ENVW2:
+    str   r2, [r1]
+    push  {r3, r12}
+    mov   r3, r2
+    b     envw
+ENVW3:
+    str   r3, [r1]
+    push  {r3, r12}
+envw:
+    push  {r4}
+    ldr   r12, =DATA
+    ldr   r4, [r12, #REC3]
+    cmp   r4, #0
+    ldrne r4, [r12, #WP]
+    strne r3, [r4], #4
+    strne r4, [r12, #WP]
+    pop   {r4}
+    pop   {r3, r12}
+    bx    lr
+
+@ COPYPORT: entry of 0x020E7824 (r0 = from, r1 = port, r2 = bytes; all the words to the same address). While the 3D is
+@ written down only the functions above use it with the geometry port.
+COPYPORT:
+    ldr   r3, =0x04000400
+    cmp   r1, r3
+    bne   2f
+    ldr   r12, =DATA
+    ldr   r3, [r12, #REC3]
+    cmp   r3, #0
+    beq   2f
+    push  {r4}
+    add   r2, r0, r2
+    ldr   r3, [r12, #WP]
+1:  cmp   r0, r2
+    ldrlt r4, [r0], #4
+    strlt r4, [r3], #4
+    strlt r4, [r1]
+    blt   1b
+    str   r3, [r12, #WP]
+    pop   {r4}
+    bx    lr
+2:  add   r12, r0, r2              @ the instruction replaced
+    ldr   r3, =0x020E7828
+    bx    r3
+
+    .ltorg
+
 @ r0 = words, r2 = how many, r1 = FIFO. Changes r0, r2, r3, r12. In blocks of 24 words, each when the FIFO is
 @ less than half full: a fast ARM9 that keeps writing to a full one loses commands in the emulator.
 SENDW:
