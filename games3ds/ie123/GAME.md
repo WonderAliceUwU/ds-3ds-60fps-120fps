@@ -6,7 +6,7 @@ versions) and IE3 (three versions), picked from a hexagon menu on the bottom scr
 
 Emulator: Azahar on the Retroid Pocket Duo, **New 3DS mode**. ROM: `roms/Inazuma Eleven 1-2-3.3ds`
 (temporary copy, 2.2 GB). `code.bin` (extracted with `games3ds/tools/ctr.py code`) loads at
-0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, MARM/INT_MAX/MSTEP 0x42F600-0x42F60B, HGATE (once SAVE) 0x42FA10, INTERP120 INT 0x42FC00-0x42FF67, DIV/FINE/D2 0x42FF80-0x42FFBF).
+0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, MARM/INT_MAX/MSTEP 0x42F600-0x42F60B, BAN_AT 0x42F620-0x42F7A7, TOUCH_AT 0x42F7AC, STEP_AT 0x42F7B0, BAN_SHOWN 0x42F7C0-0x42F93F, HGATE (once SAVE) 0x42FA10, INTERP120 INT 0x42FC00-0x42FF67, DIV/FINE/D2 0x42FF80-0x42FFBF).
 Ghidra export in `out/ie123/ghidra/` (`-processor ARM:LE:32:v6 -loader-baseAddr 0x00100000`, ~5 min,
 only 4379 functions found and `refs.tsv` empty: disassemble with capstone when needed).
 
@@ -43,6 +43,8 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
+- **Two bugs of the 120 mod in matches, fixed (2026-12-23), not on the Retroid yet**: the touch prompt before a match did nothing and the
+  special moves menu of a duel was scattered. Not the 16:9: the plain 120 mod has both. See "120 Hz, seventh round".
 - **Overworld in 16:9 on the top display, map on the bottom one in 4:3 (2026-12-23): full version, installed on the Retroid**
   (`IE_HZ120=1 IE_INTERP120=1 IE_WIDE=1`, mod `mod120w`; needs Azahar branch `wide-field`, 27fae50e0). Seen there: IE1 clubhouse
   area, a dialog and the pause menu, 120 FPS on the counter. Player check pending. See "Overworld in 16:9: full version".
@@ -1195,6 +1197,26 @@ full, and touches no game code (the padding and pool are the 120 mod's).
    40 pixels. Show it whole with thin bars, or move those two in the mod.
 Swapping render targets in the game instead: worse. Both screens share the buffer, the 3DS targets are 400 and 320 wide, and all of
 it would be game code in two CROs next to the 120 mod.
+## 120 Hz, seventh round (2026-12-23, two bugs in matches found by the player)
+
+Reported with "120 fps + 16:9" on. Both come from the sixth round's code and are the same with 16:9 on, off, or the plain 120 build.
+
+| What | Cause | Fix |
+|---|---|---|
+| "Take out the stylus" before a match ignores every touch (IE1 and IE2) | The text window notes a finished touch (IE1 +0x3F8C) and the *next* input read turns it into the key 0x4000 (0xAD0F4C), the only thing this prompt looks at. INPUTI wiped the note on the draw-only pass in between. Hidden until INTD (`IE_INTRODLG`) made this screen run at 120 | INPUTI puts the note away (TOUCH_AT) on draw-only passes and gives it back right before the next input read |
+| Special moves menu of a duel scattered, and the commands after going back (IE1 and IE2) | BAN shows the 48 elements of the 2D layer manager half way and puts the true places back before each update. The touch swaps the elements outside that update, and BAN then wrote the old elements' places over the new ones | BAN remembers what it left in each element (BAN_SHOWN) and restores only those still holding it; any other place is the game's and stays |
+
+Checked at 120 VBlanks/s (`refresh` = 2), IE1: club house -> friendly -> stylus prompt by touch -> line-ups -> Empezar -> kick-off -> duel ->
+moves menu open, back, open, move used. Encounter -> Escapar -> back in the overworld with the screens in place. Prompt: taps of 2, 4, 8 and
+16 VBlanks at 4 phases, 16 of 16 as in the original (12 VBlanks before the fix: 0 of 4, IE2 the same). One touch still completes a text without closing it. IE2: prompt 12 of 12
+(4, 8, 16), moves menu open and back.
+Not checked: IE2 encounter from the overworld and back (no state found), a match played to the end, the Retroid.
+
+**Lessons**: a bench run without the mod's `refresh` file runs at 60 VBlanks/s, where there are no draw-only passes: this prompt worked there and
+cost hours. Check HALF (0x42FFAC) first. A saved place may only be put back if nobody moved it since. An input "clear" on a pass
+that reads no input must also keep what the next read would have used. `ie2_match`'s cache now has every `IE_*` switch in its key: before, a
+bisect of IE2 could silently get the previous build.
+
 ## 120 Hz, sixth round (2026-12-23, after playing the fifth: way into a duel, menus, throbbing line)
 The player: matches much better; the frame rate falls to 60 in the fade around collisions and special moves; a line already drawn throbs in the first
 pass when players collide; the first dialogs and the duel animation at 30; menus at 60.
@@ -2048,7 +2070,7 @@ writes them right after load_state (before the JIT compiles them).
 - Do not skip updates of a dialog screen (EventDummy): the match jumped over the presentation after it. Ask for the refresh only.
 - A state only loads in the console mode it was made in (`OLD3DS=1` or 0); the wrong one dies without a message.
 - Keep bench tools and states in `out/`, not in the temporary folder: a restart of the computer empties it.
-- `gpulog.BUF` is at 0x42F7C0 now: 0x42F620-0x42F7BF belongs to the banner and step caves.
+- `gpulog.BUF` is at 0x42F7C0: since the seventh round 0x42F7C0-0x42F93F is the mod's (BAN_SHOWN), so do not log with it over a banner or a duel.
 - States do not hold code.bin: a state of the built mod needs a bench save folder with the mod installed (`IE_SAVEDIR=modtest/save_n1|n2`), or
   the shared code is the original's and everything runs at half the rate. `modboot.py` can also lose the page table when it loads its own state
   at the end ("all unmapped"): load that state in a new process and check there.

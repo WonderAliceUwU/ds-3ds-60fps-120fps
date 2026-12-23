@@ -640,7 +640,7 @@ if P.INTERP120:
         "MID": [("b 0xB5B5C8", "b 0xAF20FC", 1)], "MIDE": [("b 0xB5B5C8", "b 0xAF20FC", 1)],
         "MIDS": [("=0x86099E0", "=0x85662A8", 1)],
         "EYE": [("b 0xA8AA78", "b 0x9EDB50", 1)],
-        "INPUTI": [("=0x861C714", "=0x8579D5E", 1), ("=0x861C738", "=0x8579D84", 1)],   # text window +0x3F6E, +0x3F94
+        "INPUTI": [("=0x861C714", "=0x8579D5E", 1), ("=0x861C738", "=0x8579D84", 2)],   # text window +0x3F6E, +0x3F94
         "SIZE": [("b 0xABA82C", "b 0xA22060", 1)], "SLIDE": [("b 0xB53198", "b 0xAE9E50", 1)],
         "HPIT": [("bl 0xB383B8", "bl 0xAC8940", 1)] + ([("=0x8609BA8", "=0x85664BC", 1), ("=0x8609BAC", "=0x85664C0", 1)] if P.M30 else []),
         "STQ": [(f"=0x{P.DELTA:X}", "=0x8566468", 1)],
@@ -811,6 +811,7 @@ def _cached(name, fn):
     key = "|".join(f"{os.path.getmtime(os.path.join(here, f))}" for f in
                    ("ie2_match.py", "ie2_field.py", "compact.py", "patch60.py", "hook.py"))
     key += "|" + os.environ.get("IE2_ONLY", "") + "|" + str(ON) + "|" + str(P.LIVE60) + "|" + str(FADE60) + "|" + str(CAM3D) + "|" + str(VM30) + "|" + str(P.TEXTW) + "|" + str(P.FINE120) + "|" + str(P.INTERP120) + "|" + str(P.HZ120) + "|" + str(P.M30) + ("|wide" if P.WIDE else "")
+    key += "|" + ",".join(f"{k}={v}" for k, v in sorted(os.environ.items()) if k.startswith("IE_") and k not in ("IE_MOD_OUT", "IE_SAVESRC", "IE_SAVEDIR"))
     cache = os.path.join(here, "..", "..", "..", "out", "ie123", f"ie2_match.{name}.json")
     try:
         c = json.load(open(cache))
@@ -819,7 +820,9 @@ def _cached(name, fn):
     except (OSError, ValueError, KeyError):
         pass
     p = fn()
-    json.dump({"key": key, "p": p}, open(cache, "w"))
+    with open(f"{cache}.{os.getpid()}", "w") as f:       # (builds with other options may run at the same time)
+        json.dump({"key": key, "p": p}, f)
+    os.replace(f"{cache}.{os.getpid()}", cache)
     return p
 
 

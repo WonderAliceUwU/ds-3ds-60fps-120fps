@@ -234,6 +234,8 @@ LINES_AT = 0x42FA20            # LSCR: scroll shown for the lines (2 words); LST
 #                                update count, x, y shown), then LTIP2's points (11 x, y)
 STEP_AT = 0x42F7B0             # STB: quarters of a step kept
 BAN_AT = 0x42F620              # BAN: VBlank of the last pass, then from +8 the true x, y of the 48 elements of the 2D layer manager
+TOUCH_AT = 0x42F7AC            # INPUTI: the text window's "touched" word while a draw-only pass hides it
+BAN_SHOWN = 0x42F7C0           # BAN: the x, y it left in each of them (to 0x42F940; bench buffers of gpulog.py and hook.py overlap it)
 SLIDE_AT = 0x42F9D0            # SLIDE: per moving stage model (2): 3 words shown last, 3 true ones
 INT_LIM = 0x4000               # larger moves in 1/60 s (warps, cuts) are not interpolated
 if INTERP120:
@@ -379,24 +381,40 @@ if INTERP120:
     HOOKS["INPUTI"] = (0xC17E68, 0xE3540000, "bl", f"""
         cmp r4, #0
         bxne lr
-        push {{r0}}
+        push {{r0, r1}}
         ldr ip, =0x{D2:X}
         ldr r0, [ip]                    @ D2 (this pass's delta)
         ldr ip, [ip, #0xC]              @ HALF
         cmp r0, #0
         movne ip, #0
         cmp ip, #0
-        beq 1f
+        beq 2f
         @ S pass: the text window keeps its own copy of the keys pressed on the last update (0xAD0F4C: +0x3F68 pressed,
         @ +0x3F6A repeat, +0x3F8C touched) and reads it on every pass: one press completed the text and closed it too
         ldr ip, =0x{TXTKEY:X}
         mov r0, #0
         strh r0, [ip]
         strh r0, [ip, #2]
+        @ The touch word is put away, not lost: the next input read (0xAD0F4C) turns it into the key 0x4000, which is all that
+        @ "take out the stylus" before a match looks at
         ldr ip, =0x{TXTTOUCH:X}
+        ldr r1, [ip]
         str r0, [ip]
+        ldr ip, =0x{TOUCH_AT:X}
+        cmp r1, #0
+        strne r1, [ip]
         movs ip, #1                     @ Z clear = skip the input
-    1:  pop {{r0}}
+        pop {{r0, r1}}
+        bx lr
+    2:  ldr ip, =0x{TOUCH_AT:X}
+        ldr r1, [ip]
+        mov r0, #0
+        str r0, [ip]
+        cmp r1, #0
+        ldrne ip, =0x{TXTTOUCH:X}
+        strne r1, [ip]
+        cmp r4, #0                      @ Z set: read the input
+        pop {{r0, r1}}
         bx lr
         .ltorg""")
 
@@ -2441,7 +2459,8 @@ if INTRO120:
         .ltorg""")
     # The 2D layer manager 0x8614AF0 (48 elements of 0x48 at +0x24: screen +0, group +1, visible +5) steps in whole tiles (10 px) or
     # more per update. Its elements are drawn from objects of 0x10B8 bytes, x, y (floats, px) at +0xFEC: every picture shows
-    # them on the way from the last update to this one (KF). BAN_AT keeps the true places, put back before each update.
+    # them on the way from the last update to this one (KF). BAN_AT keeps the true places, put back before each update
+    # unless the game has put the element somewhere else meanwhile (the commands of a duel change on a touch, outside the update).
     # BAN1: one axis. r0 = true place, r1 = place to start from (floats), r3 = limit -> r0 = place to show.
     HOOKS["BAN1"] = (None, None, None, f"""
         vmov s0, r1
@@ -2477,7 +2496,7 @@ if INTRO120:
         cmp r10, #0
         stmne r5, {{r0, r1}}
         cmp r4, #0x80000000             @ not there on the last update
-        popeq {{pc}}
+        beq 4f
         cmp r10, #0
         movne r3, r4                    @ update: from the last true place, or else from the one shown last
         moveq r3, r0
@@ -2495,36 +2514,52 @@ if INTRO120:
         mov r3, #64
         bl @@BAN1@@
         str r0, [r2, #0x10]
+    4:  ldr r0, [r2, #0xC]
+        ldr r1, [r2, #0x10]
+        add ip, r5, #0x{BAN_SHOWN - BAN_AT - 8:X}
+        stm ip, {{r0, r1}}              @ what is shown
         pop {{pc}}
         .ltorg""")
     # BAN: r0 = 0 before the screens' updates, 1 after them
     HOOKS["BANL"] = (None, None, None, f"""
-    1:  ldrb r0, [r6, #1]
-        ldrb r1, [r6, #5]
-        cmp r0, #0
-        cmpne r1, #0
-        cmpne r9, #0                    @ wipe
-        moveq r0, #0x80000000
-        streq r0, [r5]
-        beq 3f
-        ldrb r2, [r6]
+    1:  ldrb r2, [r6]
+        cmp r2, #1
+        bhi 4f
         add r2, r8, r2, lsl #4
         ldr r2, [r2, #0x400]
         cmp r2, #0
-        beq 3f
+        beq 4f
         add r2, r2, fp
         add r2, r2, #0xFE0
         ldr r0, [sp]                    @ 0 = before
         cmp r0, #0
         beq 2f
+        ldrb r0, [r6, #1]
+        ldrb r1, [r6, #5]
+        cmp r0, #0
+        cmpne r1, #0
+        beq 4f
         bl @@BANE@@
         b 3f
-    2:  cmp r10, #0
-        beq 3f
-        ldm r5, {{r0, r1}}
+    2:  ldm r5, {{r0, r1}}
         cmp r0, #0x80000000
-        strne r0, [r2, #0xC]
-        strne r1, [r2, #0x10]
+        beq 3f
+        ldr r3, [r5, #0x{BAN_SHOWN - BAN_AT - 8:X}]
+        ldr r4, [r5, #0x{BAN_SHOWN - BAN_AT - 4:X}]
+        ldr ip, [r2, #0xC]
+        cmp ip, r3
+        ldreq ip, [r2, #0x10]
+        cmpeq ip, r4
+        bne 4f                          @ the game placed it anew since it was shown (another button): that is its place
+        cmp r10, #0
+        cmpeq r9, #1
+        beq 3f
+        str r0, [r2, #0xC]
+        str r1, [r2, #0x10]
+        cmp r9, #0
+        bne 3f
+    4:  mov r0, #0x80000000             @ no place known (or BAN did not run for a while)
+        str r0, [r5]
     3:  add r5, r5, #8
         add r6, r6, #0x48
         add fp, fp, #0x1000
