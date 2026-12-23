@@ -27,9 +27,9 @@ FIRST = 0x02000E10                  # the end of the program's start: main() nev
 FLAG = FIRST - 4
 RUNNING = (0x021D1DF8, 0x01)        # the main loop has been entered (byte)
 OK = 0x42313031
-FIELDS = """HZ PHASE MODE STEP NEST SCENECAM CAMSTEP CAMCUT CAMD _1 CAMBACK _2 MODELKEY JOINTN RINGN _3""".split()
+FIELDS = """HZ PHASE MODE STEP _0 SCENECAM CAMSTEP CAMCUT CAMD _1 CAMBACK _2 MODELKEY JOINTN _3 _4""".split()
 SYM = {"DATA": DATA, "NODES": NODES, "JOINTS": JOINTS, "PARTS": PARTS, **{n: i * 4 for i, n in enumerate(FIELDS)},
-       "CAM": 0x80, "LAY": 0xA0, "RING": 0x100, "TMP": 0x1C0, "JUMP": 48 << 12,
+       "CAM": 0x80, "LAY": 0xA0, "TMP": 0x1C0, "JUMP": 48 << 12,
        "TOP": TOP, "RES": RES, "BASE": BASE, "FLAG": FLAG, "OK": OK}
 FILES = [("frame.s", "Two pictures in each step of the game"),
          ("half.s", "Half way: camera, 2D layers and objects"),
@@ -37,8 +37,9 @@ FILES = [("frame.s", "Two pictures in each step of the game"),
 VTABLE = 0x0217F618
 VENEER = 0x47184B00                 # Thumb: ldr r3, [pc]; bx r3; address
 ITCMSITES = [(0x01FFA34C, VENEER, 0x4D0AB570), (0x01FFA350, "{VBL}", 0x24004E0A),
-             (0x01FFDC40, "b {POS}", 0xE92D4010), (0x01FF8000, "b {JOINT}", 0xE92D4010)]
+             (0x01FF8000, "b {JOINT}", 0xE92D4010)]
 SITES = [(0x020180B0, VENEER), (0x020180B4, "{LAYERS}"), (0x020CCB8C, "blx {SCENE}"),
+         (0x02023A7C, "bl {OBJ}"), (0x02023B48, "bl {OBJ}"),
          (VTABLE + 0x2C, "{DRAW}"), (VTABLE + 0xA8, "{IN}")]
 
 

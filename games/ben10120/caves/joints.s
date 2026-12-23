@@ -1,6 +1,6 @@
 @ JOINT: entry of 0x01FF8000 (the 3D library sends the matrix of one part of a model; r0 = flags, +4 scale (3 words),
 @ +0x28 turn (3x3), +0x4C place (3)). While drawing half way it gets a copy half of the way back to the last step's.
-@ A part is known by the last object that asked for its place (its model is drawn next) and its number in that model.
+@ A part is known by the object being drawn (OBJ) and its number in that model.
 @ An entry of JOINTS (80 bytes): object, number, step, flags, turn (9), place (3), scale (3).
 JOINT:
     push  {r4, lr}                 @ the instructions replaced

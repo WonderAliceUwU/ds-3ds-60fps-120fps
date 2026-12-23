@@ -60,7 +60,6 @@ DRAW:
     str   r0, [r4, #STEP]
     mov   r0, #0
     str   r0, [r4, #SCENECAM]
-    str   r0, [r4, #NEST]
     str   r0, [r4, #MODELKEY]
     str   r0, [r4, #CAMCUT]
     str   r0, [r4, #CAMD]

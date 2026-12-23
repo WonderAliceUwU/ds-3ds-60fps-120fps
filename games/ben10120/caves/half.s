@@ -22,12 +22,8 @@ SCENE:
     ldr   r2, [r4, #MODE]
     cmp   r2, #2
     beq   real
-    mov   r3, #1
-    str   r3, [r4, #NEST]
     ldr   r12, =0x020CD295
     bl    CALL
-    mov   r3, #0
-    str   r3, [r4, #NEST]
     ldr   r2, [r4, #MODE]
     cmp   r2, #1
     popne {r4-r8, pc}
@@ -182,34 +178,26 @@ LAYERSHALF:
     bne   3b
     pop   {r4-r10, pc}
 
-@ POS: entry of 0x01FFDC40 (r0 = object; returns where its place in the world is). Every draw function asks it. While
-@ drawing half way the answer is a copy half of the way back to the last step's.
+@ OBJ: the two calls of the draw list (0x02023938) to an object's draw function (r0 = object, r1 = function). While
+@ drawing half way the object really is half of the way back to where it was in the last step: some draw functions ask for
+@ its place (vtable + 0x40), others read it themselves, and its children and the models it places follow it.
+@ Of an object: +0x44 its place, +0x5C the same with its parent's added, +0x68 bit 15 = that one is old (0x01FFE158).
 @ An entry of NODES: object, step, last place (3), place (3).
-POS:
-    push  {r4, lr}                 @ the instructions replaced
-    mov   r4, r0
+OBJ:
     ldr   r12, =DATA
     ldr   r2, [r12, #MODE]
     cmp   r2, #1
-    ldreq r2, [r12, #NEST]
-    cmpeq r2, #0
-    beq   1f
-    ldr   r12, =0x01FFDC48
-    bx    r12
-1:  push  {r5-r11}
+    bxne  r1
+    push  {r1, r4-r11, lr}
     mov   r11, r12
-    mov   r2, #1                   @ (it may ask for the place of the object that carries it: the real one)
-    str   r2, [r11, #NEST]
-    adr   lr, 2f
-    push  {r4, lr}
-    ldr   r12, =0x01FFDC48
-    bx    r12
-2:                                 @ r0 = the place (its pop took r4 and the address)
-    mov   r2, #0
-    str   r2, [r11, #NEST]
+    mov   r4, r0
     str   r4, [r11, #MODELKEY]
+    mov   r2, #0
     str   r2, [r11, #JOINTN]
-    mov   r5, r0
+    ldr   r12, [r0]
+    ldr   r12, [r12, #0x40]
+    bl    CALL
+    mov   r5, r0                   @ its place in the world
     ldr   r6, [r11, #STEP]
     ldr   r7, =NODES
     eor   r8, r4, r4, lsr #9
@@ -233,7 +221,7 @@ POS:
     beq   8f
     str   r4, [r1]
     mov   r3, #0
-4:  cmp   r3, r6                   @ asked again in this step
+4:  cmp   r3, r6                   @ drawn again in this step
     beq   5f
     str   r6, [r1, #4]
     add   r3, r3, #1
@@ -250,9 +238,11 @@ POS:
     stmia r10, {r2, r3, r12}
 5:  add   r1, r1, #8
     ldmia r1, {r2, r3, r7, r8, r9, r10}
-    sub   r2, r2, r8
+    subs  r2, r2, r8
     sub   r3, r3, r9
     sub   r7, r7, r10
+    orreqs r12, r3, r7
+    beq   8f                       @ it did not move
     add   r12, r2, #JUMP
     cmp   r12, #JUMP*2
     addcc r12, r3, #JUMP
@@ -260,28 +250,48 @@ POS:
     ldrcc r12, [r11, #CAMCUT]
     cmpcc r12, #1
     bcs   8f                       @ it was put somewhere else
+    asr   r7, r7, #1
     ldr   r12, [r11, #CAMD]        @ its place on the screen is exactly half way; but what does not move in the world
     cmp   r2, #0                   @ stays where the 2D layers have it, and those only move in whole pixels
     subne r2, r2, r12
     ldrne r12, [r11, #CAMBACK]
-    addne r8, r8, r12
+    addne r2, r12, r2, asr #1
     ldr   r12, [r11, #CAMD+4]
     cmp   r3, #0
     subne r3, r3, r12
     ldrne r12, [r11, #CAMBACK+4]
-    addne r9, r9, r12
-    add   r8, r8, r2, asr #1
-    add   r9, r9, r3, asr #1
-    add   r10, r10, r7, asr #1
-    ldr   r1, [r11, #RINGN]
-    add   r1, r1, #1
-    and   r1, r1, #15
-    str   r1, [r11, #RINGN]
-    add   r1, r1, r1, lsl #1
-    add   r5, r11, #RING
-    add   r5, r5, r1, lsl #2
-    stmia r5, {r8, r9, r10}
-8:  mov   r0, r5
-    pop   {r5-r11}
-    pop   {r4, pc}
+    addne r3, r12, r3, asr #1
+    add   r1, r4, #0x44
+    ldmia r1, {r8, r9, r10}
+    push  {r8, r9, r10}
+    add   r8, r8, r2
+    add   r9, r9, r3
+    add   r10, r10, r7
+    stmia r1, {r8, r9, r10}
+    push  {r8, r9, r10}
+    mov   r0, r4
+    ldr   r12, =0x01FFE159
+    bl    CALL
+    mov   r0, r4
+    ldr   r12, [sp, #24]
+    bl    CALL
+    pop   {r8, r9, r10}
+    pop   {r1, r2, r3}
+    ldr   r5, [r4, #0x44]
+    ldr   r6, [r4, #0x48]
+    ldr   r7, [r4, #0x4C]
+    cmp   r5, r8                   @ (unless its draw function moved it)
+    streq r1, [r4, #0x44]
+    cmp   r6, r9
+    streq r2, [r4, #0x48]
+    cmp   r7, r10
+    streq r3, [r4, #0x4C]
+    mov   r0, r4
+    ldr   r12, =0x01FFE159
+    bl    CALL
+    pop   {r1, r4-r11, pc}
+8:  mov   r0, r4
+    ldr   r12, [sp]
+    bl    CALL
+    pop   {r1, r4-r11, pc}
     .ltorg
