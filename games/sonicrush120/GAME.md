@@ -66,6 +66,10 @@ Each layer measured against the others in every picture in between (registers, m
 | parallax, line by line, over 1 pixel from the middle | not measured | 0 % in 22 stages, 0.1 % in one; 12.8 % of 156 lines in zone 2 act 2 (see Not checked) |
 | sprites that stand still in the level | not measured | at most 1 out of place per stage (x4) |
 
+Zone 1 with the first version, ARM9 on automatic: 52-67 % of the moving pictures in between had the ground more than 1 pixel
+off, by 4 pixels on average, and 6-15 % moved it backwards. Now 0-2 %, and those are the game's own shake of the screen, in
+even steps.
+
 Also found and fixed on the way: loose vertices reached the 3D engine during the logic and made stray triangles; parts of bosses
 that are put away (128 units in one step) were drawn half way there; so were digits that change place.
 
@@ -74,6 +78,13 @@ With an odd camera speed the ground moves for example 2, 1, 2, 1 pixels: the DS 
 ## When it looks like 60
 - With ARM9 x2 and x4 at most 1 % of the steps lose their picture in between, never more than 4 in a row (24 stages).
 - With x1, 9-99 % lose it.
+- **Automatic ARM9** (x2 while the game is at 60 Hz, x4 at 120): nothing is lost by the change. Zone 1 from power-on, map, act,
+  pause, restart, leaving, coming back and losing two lives: 97-100 % of the pictures in between, at most 2 missing in a
+  row (during loads), and the rate changes once, at start-up. The first version was the same in play, but went to 60 in the
+  menus and the map. With the speed changed at random during play (x1, x2, x4) it recovers by itself.
+- **Saved states** do not keep the display's rate, only these codes' memory of having asked for it. With the first versions, a
+  stage state loaded just after starting the emulator ran at 60 Hz and half speed until the next change of scene, and a menu
+  state could run at double speed. Now the rate is asked for in every step.
 - After a very slow step no more pictures are lost: only the late start (buttons) is off, about 11 s, as PEAK comes down.
 - The emulator needs about twice the host CPU of the original (per emulated second on the Mac's JIT: zone 1 act 1 86-98 ms
   against 194; boss of zone 5 190 against 370). Mario Kart DS's 120 codes need 350-420 there. A device that cannot keep up shows
@@ -160,3 +171,6 @@ The original flashes the wrong palette above the water about ten times a second 
 8. Registers written straight by the logic are overwritten by the second VBlank work of the step (the map's transparency).
 9. Starting a scene by force from another leaves its memory taken, and the new one can grow over the codes. Change the scene
    that follows a normal exit instead.
+10. Ask for the display's rate in every step, not only when it changes: a saved state brings back the codes' fields but not the
+    emulator's rate.
+11. Test from power-on through the menus too, not only from states made inside an act.

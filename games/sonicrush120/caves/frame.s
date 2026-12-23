@@ -61,21 +61,25 @@ STEP:
     ldr   r6, =0x027FFC3C          @ VBlanks since power-on
     ldr   r6, [r6]
     ldr   r0, [r4, #HZ]
+    mov   r1, #2                   @ asked in every step: a saved state brings these fields back, but not the display's rate
+    str   r1, [r5]
     cmp   r0, #2
     beq   on
     mov   r0, #2                   @ the display changes at the next VBlank: this step is a normal one
-    str   r0, [r5]
     str   r0, [r4, #HZ]
     str   r0, [r4, #FIRST]
     mov   r0, #0
     str   r0, [r4, #VALID]
     b     run
 to60:
+    ldr   r0, [r5]
+    cmp   r0, #2
+    moveq r0, #1
+    streq r0, [r5]
     ldr   r0, [r4, #HZ]
     cmp   r0, #2
     bne   run
     mov   r0, #1
-    str   r0, [r5]
     str   r0, [r4, #HZ]
     str   r0, [r4, #DOWN]          @ the current VBlank is still a short one: wait for two
     mov   r0, #0
