@@ -8,9 +8,7 @@ diff adds keys and memory dumps by game step instead of by time, and raw frames,
 The ROM's .sav (17 % of the game or more) is copied to out/usm120/, where the states of each level are made too, with
 the original game. Without it only the football field (a new game) can be reached.
 
-For each scene:  steps and different images a second, share of refreshes at 120 Hz.
-  memory   words that differ in the game's heap (0x02160000-0x023C0000) at the same step, the best of a few steps in a
-           row (a dump may fall in the middle of a step): 0 = the logic is the original's, bit by bit
+(The memory is compared by same_state.py.) For each scene:  steps and different images a second, share of refreshes at 120 Hz.
   whole    pictures of the 120 run that must be the original's: how many are, pixel by pixel, and the pixels of 49152
            that differ, median and worst. They are the pointer to the next goal and other sprites, half a step away on
            purpose (sprites.s), textures that change one refresh sooner or later, and the web line
@@ -53,7 +51,7 @@ SCENES = {  # name: (state, seconds, keys by step, from, to: seconds of pictures
 }
 
 
-def host(name, secs, *args, codes=None, arm9="1"):
+def host(name, secs, *args, codes=None, arm9="1", refresh=None):
     os.makedirs(OUT, exist_ok=True)
     sav, copy = ROM[:-4] + ".sav", os.path.join(OUT, name + ".sav")
     cmd = [HOST, ROM, "--secs", str(secs), "--out", os.path.join(OUT, name), *args]
@@ -62,7 +60,7 @@ def host(name, secs, *args, codes=None, arm9="1"):
         cmd += ["--save", copy]
     if codes:
         cmd += ["--codes", codes]
-    env = dict(os.environ, REFRESH="0" if codes else "1", ARM9X=arm9, REP=str(secs))
+    env = dict(os.environ, REFRESH=refresh or ("0" if codes else "1"), ARM9X=arm9, REP=str(secs))
     text = subprocess.run(cmd, env=env, capture_output=True, text=True).stdout
     if os.path.exists(copy):
         os.remove(copy)
@@ -84,24 +82,17 @@ def stats(text):
 
 def scene(name):
     st, secs, keys, t0, t1, screen, what = SCENES[name]
-    dumps = list(range(150, 162))
     res = {}
     for ver, codes, arm9 in (("o", None, "1"), ("x", CODES, "4")):
         tag, raw = name + ver, os.path.join(OUT, name + ver + ".raw")
-        text = host(tag, secs, "--state-in", state(st), "--gkeys", keys, "--gdump", ",".join(map(str, dumps)),
-                    "--watch", STEPS, "--raw", raw, "--raw0", str(t0), "--raw1", str(t1), codes=codes, arm9=arm9)
+        text = host(tag, secs, "--state-in", state(st), "--gkeys", keys, "--watch", STEPS,
+                    "--raw", raw, "--raw0", str(t0), "--raw1", str(t1), codes=codes, arm9=arm9)
         rows = [ln.split() for ln in text.splitlines() if ln.startswith("W ")]
         pics = np.fromfile(raw, dtype=[("t", "<f8"), ("k", "<u4"), ("s", "<u4", (2, 192, 256))])["s"][:, screen]
         os.remove(raw)
-        heap = {}
-        for d in dumps:
-            p = os.path.join(OUT, f"{tag}_g{d}.ram")
-            heap[d] = np.fromfile(p, "<u4")[0x160000 // 4:0x3C0000 // 4]
-            os.remove(p)
         rgb = np.stack([pics >> 16 & 255, pics >> 8 & 255, pics & 255], -1).astype("i2")
-        res[ver] = ((int(rows[-1][3]) - int(rows[0][3])) / secs, stats(text), heap, rgb)
-    (so, io, ho, o), (sx, ix, hx, x) = res["o"], res["x"]
-    mem = min(int((ho[a] != hx[b]).sum()) for a in dumps for b in dumps if abs(a - b) < 2)
+        res[ver] = ((int(rows[-1][3]) - int(rows[0][3])) / secs, stats(text), rgb)
+    (so, io, o), (sx, ix, x) = res["o"], res["x"]
     near = lambda f: min(int((f != g).any(-1).sum()) for g in o)     # noqa: E731
     par = min((0, 1), key=lambda p: sum(near(f) for f in x[p::2][5:12]))
     whole = x[par::2]
@@ -111,7 +102,7 @@ def scene(name):
             for i in range(par + 1, len(x) - 1, 2)]
     ratio = np.mean([(a + b) / 2 / max(c, 1e-6) for a, b, c in half])
     out = sum(c > .05 and max(a, b) > 1.02 * c for a, b, c in half)
-    return (f"| {name}: {what} | {so:.1f} / {sx:.1f} | {io[1]} / {ix[1]} | {ix[2]} % | {mem} | "
+    return (f"| {name}: {what} | {so:.1f} / {sx:.1f} | {io[1]} / {ix[1]} | {ix[2]} % | "
             f"{px.count(0)} of {len(px)}, {int(np.median(px))}, {max(px)} | {ratio:.2f}, {out} of {len(half)} |")
 
 
@@ -155,8 +146,8 @@ def main():
     names = sys.argv[1:] or list(SCENES)
     for n in names:
         state(SCENES[n][0])
-    print("| Scene | Steps/s, original / 120 | Different images/s | At 120 Hz | Memory | Whole | Halfway |")
-    print("|---|---|---|---|---|---|---|")
+    print("| Scene | Steps/s, original / 120 | Different images/s | At 120 Hz | Whole | Halfway |")
+    print("|---|---|---|---|---|---|")
     with ThreadPoolExecutor(int(os.environ.get("JOBS", "3"))) as pool:
         for r in pool.map(scene, names):
             print(r)
