@@ -6,8 +6,9 @@ Game ID `ASCE 5DAD0049`. Target: WideMelon 120, whose display refreshes at 120 H
 ## Current status
 - 2026-12-23: acts, bosses, title, menus, map and special stages draw up to 120 different pictures a second.
 - The first version was tried on the Retroid: the world shook during play, and menus and much of the play looked like 60. The
-  shaking was a mistake in these codes (see "The shaking") and is fixed; the menus are at 120 now. **This version has been
-  measured on the Mac only**, in WideMelon 120's core.
+  shaking was a mistake in these codes (see "The shaking") and is fixed; the menus are at 120 now.
+- **This version was tried on the Retroid** by the player, by eye, with ARM9 on automatic: it feels very smooth. The earlier
+  faults were not gone through one by one, nor every scene. All figures here are from the Mac, in WideMelon 120's core.
 - **Use ARM9 x2 or more.** At x1 the DS has no time left for the picture in between in 6-99 % of the steps (zone 8's acts almost
   never get it); the game is still right, but it looks like 60 there.
 - The buttons answer sooner than in the original: see "Buttons".
@@ -127,7 +128,8 @@ The original flashes the wrong palette above the water about ten times a second 
 `frame.s`).
 
 ## Not checked
-- This version on any real device, and how it feels.
+- On a device: figures (pictures a second, time per picture), which renderer was used, and each scene and earlier fault one by
+  one.
 - Ends of acts, results, defeating a boss, Blaze's story. The last stage only ran for a few seconds from a forced start.
 - The special stage was entered by changing the scene that follows an act, not through its own way in; its way out was not run.
 - Zone 2 act 2: 20 parallax lines under the water measure more than 1 pixel off. The pattern repeats there, so the measure may

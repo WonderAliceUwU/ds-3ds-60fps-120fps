@@ -6,11 +6,11 @@
   "folder": "120 FPS",
   "status": "wip",
   "original_60": true,
-  "status_text": "Work in progress: the first version shook on a device; fixed and measured on a computer, not yet tried again",
+  "status_text": "Work in progress: tried by eye on a Retroid Pocket Duo with ARM9 on automatic, very smooth; not every scene checked",
   "completion": 90,
   "summary": "Draws the acts, bosses, menus, map and special stages at 120 pictures a second on both screens in WideMelon 120 instead of 60: level, parallax, sprites, 3D and the water line move half way together. The game's own logic is untouched, so the same buttons give the same run, and the buttons answer sooner than in the original (about 14-17 ms instead of 29 on average, ARM9 x4). In other emulators it plays as the original.",
   "known_issues": [
-    "This version has not been tried on a device yet.",
+    "Tried on a device by eye only: not every scene has been checked there.",
     "Needs ARM9 x2 or more: at x1 many or all of the extra pictures are missing, most of all in zone 8.",
     "The credits and wireless play stay at 60.",
     "Sprite animation frames, counters and moving textures still change 60 times a second, and Tails' screen in boss fights about 26, as in the original.",
