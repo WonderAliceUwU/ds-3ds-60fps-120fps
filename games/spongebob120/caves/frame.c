@@ -58,6 +58,17 @@ static u32 lines(void)                                       // lines since the 
     return v >= 192 ? v - 192 : v + 71;
 }
 
+// Waits for the game's VBlank `e` and returns the one it got: another thread (loading) may have held us, and the game
+// writes the layers' registers next: never in the middle of a picture.
+static u32 until(u32 e)
+{
+    for (;;) {
+        halt_until_tick(e);
+        if (D.tick == e && lines() <= 35) return e;
+        e = (D.tick + 2) & ~1u;
+    }
+}
+
 int present(void)
 {
     if (D.hz != 2) return 0;
@@ -70,8 +81,7 @@ int present(void)
         if ((s32)(end - e) > 0) e = end;
         halt_until_tick(e - 1);
         finish(0);
-        halt_until_tick(e);
-        end = e;
+        end = until(e);
     } else {
         finish(0);
         Buf* c = &B[D.cur];
@@ -97,7 +107,7 @@ int present(void)
                     wait_dma();
                     D.cost = lines() + (D.tick - now) * 263 - l;
                     halt_until_tick(t);
-                    if (D.tick == t) { layers_between(f); D.shown++; }
+                    if (D.tick == t && lines() <= 35) { layers_between(f); D.shown++; }
                 }
             }
         }
@@ -108,15 +118,13 @@ int present(void)
             send_real();
             wait_dma();
             if ((s32)(D.tick - e) >= 0) e = (D.tick + 2) & ~1u;
-            halt_until_tick(e);
-            end = e;
+            end = until(e);
             D.valid = 1;
         } else {
             u32 e = (D.tick + 2) & ~1u;
             if ((s32)(end - e) > 0) e = end;
             wait_dma();
-            halt_until_tick(e);
-            end = e;
+            end = until(e);
             D.valid = 0;
         }
         sprites_keep();
