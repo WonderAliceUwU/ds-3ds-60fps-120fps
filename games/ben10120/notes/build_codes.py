@@ -27,7 +27,7 @@ FIRST = 0x02000E10                  # the end of the program's start: main() nev
 FLAG = FIRST - 4
 RUNNING = (0x021D1DF8, 0x01)        # the main loop has been entered (byte)
 OK = 0x42313031
-FIELDS = """HZ PHASE MODE STEP _0 SCENECAM CAMSTEP CAMCUT CAMD _1 CAMBACK _2 MODELKEY JOINTN _3 _4""".split()
+FIELDS = """HZ PHASE MODE STEP DUAL SCENECAM CAMSTEP CAMCUT CAMD _1 CAMBACK _2 MODELKEY JOINTN COUNT _4""".split()
 SYM = {"DATA": DATA, "NODES": NODES, "JOINTS": JOINTS, "PARTS": PARTS, **{n: i * 4 for i, n in enumerate(FIELDS)},
        "CAM": 0x80, "LAY": 0xA0, "TMP": 0x1C0, "JUMP": 48 << 12,
        "TOP": TOP, "RES": RES, "BASE": BASE, "FLAG": FLAG, "OK": OK}

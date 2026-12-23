@@ -66,8 +66,23 @@ DRAW:
     str   r0, [r4, #CAMD+4]
     str   r0, [r4, #CAMBACK]
     str   r0, [r4, #CAMBACK+4]
+    str   r0, [r4, #DUAL]
+    add   r1, r5, #0x100           @ menus with 3D on both screens: known by what the scene's second engine does at VBlank
+    ldr   r1, [r1]
+    cmp   r1, #0
+    ldrne r1, [r1, #0x80]
+    cmpne r1, #0
+    ldrne r1, [r1]
+    ldrne r1, [r1, #0xB0]
+    ldr   r2, =0x0204220D
+    ldr   r3, =0x02048681
+    cmp   r1, r2
+    cmpne r1, r3
+    moveq r0, #1
+    streq r0, [r4, #DUAL]
     mov   r0, #1
     str   r0, [r4, #MODE]
+    bl    SIDE
     ldmia sp, {r0-r3}
     ldr   r12, =0x02040CE5
     bl    CALL
@@ -97,11 +112,17 @@ DRAW:
     strb  r0, [r1, #2]
     mov   r0, #2
     str   r0, [r4, #MODE]
+    bl    SIDE
     ldmia sp, {r0-r3}
     ldr   r12, =0x02040CE5
     bl    CALL
     mov   r0, #0
     str   r0, [r4, #MODE]
+    ldr   r0, [r4, #DUAL]
+    cmp   r0, #0
+    ldrne r0, [r4, #COUNT]
+    ldrne r1, =0x021D85D4
+    strne r0, [r1]
     pop   {r0-r11, pc}
 9:  mov   r0, #0
     str   r0, [r4, #MODE]
@@ -111,6 +132,23 @@ DRAW:
     pop   {r0-r11, pc}
 CALL:
     bx    r12
+
+@ SIDE: menus with 3D on both screens draw one screen per picture and copy it to show it again in the next one; the
+@ lowest bit of the count of steps (0x021D85D4) says which, for the draw functions and at the VBlank (VBL). The two
+@ pictures of a step go one to each: the half-way one with the bit set, the real one without. 60 a second for both, not 30.
+SIDE:
+    ldr   r0, [r4, #DUAL]
+    cmp   r0, #0
+    bxeq  lr
+    ldr   r1, =0x021D85D4
+    ldr   r0, [r1]
+    ldr   r2, [r4, #MODE]
+    cmp   r2, #1
+    streq r0, [r4, #COUNT]
+    orr   r0, r0, #1
+    subne r0, r0, #1
+    str   r0, [r1]
+    bx    lr
 
 @ HALFAC: the end of a picture (0x020408B8), without what counts time (sound, fades, sleep mode) and the
 @ scene's part (vtable + 0xB0), which deletes the objects that are over. r5 = app.
@@ -166,9 +204,24 @@ VBL:
     ldr   r0, =0x020409BD
     cmp   r0, r1
     bne   3f
-4:  ldr   r0, [r5]
+4:  ldr   r0, [r4, #DUAL]
+    ldr   r2, [r4, #HZ]
+    cmp   r0, #1
+    cmpeq r2, #3
+    ldr   r8, =0x021D85D4
+    ldr   r3, [r8]
+    push  {r3, r8}
+    bne   5f
+    ldr   r2, [r4, #MODE]
+    orr   r3, r3, #1
+    cmp   r2, #1
+    subne r3, r3, #1
+    str   r3, [r8]
+5:  ldr   r0, [r5]
     mov   r12, r1
     bl    CALL
+    pop   {r3, r8}
+    str   r3, [r8]
     cmp   r0, #0
     streq r0, [r5, #4]
 3:  add   r5, r5, #8
