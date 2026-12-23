@@ -30,11 +30,6 @@ STEP:
     ldr   r0, [r5]
     cmp   r0, #2
     bne   to60
-    ldr   r0, =0x02152968          @ a word that only the stages' overlay has
-    ldr   r0, [r0]
-    ldr   r1, =0xE59F0078
-    cmp   r0, r1
-    bne   to60
     ldr   r1, =GAME
     ldr   r0, [r1, #0x1C]          @ steps of more than one VBlank
     cmp   r0, #0
@@ -87,6 +82,7 @@ on:
     str   r0, [r4, #REC]
     bl    STREAM_NEW
     bl    SPR_NEW
+    bl    SHOWN
 run:
     ldr   r12, =0x0207DAA8
     blx   r12
@@ -160,6 +156,19 @@ SOUND:
     bxne  lr
     ldr   r12, =0x020D8814
     bx    r12
+
+@ GXWAIT: sites 0x0207FFC8 and 0x02080190, were `ldr r0, [r2]` (r2 = GXSTAT). In boss fights the VBlank handler gives the 3D
+@ to one screen or the other, if the 3D engine is not busy. It waits a fixed time for that, too short with ARM9 x4: then
+@ the bottom screen stood still, also in the original. Here: until it is free, at most two lines.
+GXWAIT:
+    ldr   r0, [r2]
+    tst   r0, #0x08000000
+    bxeq  lr
+    mov   r1, #0x04000000
+    ldrh  r1, [r1, #6]
+    cmp   r1, #195
+    bcc   GXWAIT
+    bx    lr
 
 @ Wait for the next VBlank, as the game does.
 WAITVB:

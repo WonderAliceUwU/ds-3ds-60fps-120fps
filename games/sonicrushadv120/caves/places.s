@@ -506,7 +506,8 @@ engine:
     add   r7, r7, r5, lsl #5
     add   r8, r7, #SAVE-OLD
     ldmia r6, {r0-r3}              @ x, y of the four backgrounds, 16 bits each
-    stmia r8, {r0-r3}
+    stmia r8!, {r0-r3}
+    stmia r8, {r0-r3}              @ SAVE + 0x10: what the picture in between uses
     ldr   r0, [r4, #MIX]
     cmp   r0, #0
     beq   sprites
@@ -516,11 +517,22 @@ engine:
     sub   r1, r0, r1
     lsl   r1, r1, #23
     asr   r1, r1, #23              @ they repeat every 512
+    add   r12, r7, #0x10           @ OLD + 0x10: how much each one moved in the last step
+    ldrsh r2, [r12, r3]
+    cmp   r1, #0
+    beq   2f
+    eors  r10, r1, r2              @ a pattern that starts again (7, 0): it seems to go back, by its length less a step
+    bpl   2f
+    sub   r10, r1, r2
+    tst   r10, #7
+    moveq r1, r2
+2:  strh  r1, [r12, r3]
     add   r2, r1, #64
     cmp   r2, #128
     addls r1, r1, #1
     subls r0, r0, r1, asr #1
     strlsh r0, [r6, r3]
+    strlsh r0, [r8, r3]
     add   r3, r3, #2
     cmp   r3, #16
     bne   1b
@@ -722,8 +734,16 @@ PLACES_BACK:
     ldr   r6, [r6, r5, lsl #2]
     ldr   r7, =SAVE
     add   r7, r7, r5, lsl #5
-    ldmia r7, {r0-r3}
-    stmia r6, {r0-r3}
+    mov   r3, #0
+    add   r12, r7, #0x10
+3:  ldrh  r0, [r6, r3]             @ some scenes scroll in a task of the VBlank work: that is newer
+    ldrh  r1, [r12, r3]
+    cmp   r0, r1
+    ldreqh r0, [r7, r3]
+    streqh r0, [r6, r3]
+    add   r3, r3, #2
+    cmp   r3, #16
+    bne   3b
     ldr   r0, =REALOAM
     add   r0, r0, r5, lsl #10
     ldr   r1, =POOLS
@@ -767,17 +787,25 @@ PLACES_KEEP:
     bl    KEEP
     pop   {pc}
 
-@ Remember this step's real places for the next one.
+@ Start of a step, before its logic: the backgrounds' places on the screen now. (Not at the end of the last step: some
+@ scenes scroll in a task of the VBlank work.)
+SHOWN:
+    push  {r4-r7, lr}
+    ldr   r4, =SCREENS
+    ldr   r5, =OLD
+    ldmia r4, {r6, r7}
+    ldmia r6, {r0-r3}
+    stmia r5, {r0-r3}
+    add   r5, r5, #0x20
+    ldmia r7, {r0-r3}
+    stmia r5, {r0-r3}
+    pop   {r4-r7, pc}
+
+@ Remember where the ground was in this step for the next one.
 KEEP:
     push  {r5-r7, lr}
     mov   r5, #0
-1:  ldr   r6, =SCREENS
-    ldr   r6, [r6, r5, lsl #2]
-    ldr   r7, =OLD
-    add   r7, r7, r5, lsl #5
-    ldmia r6, {r0-r3}
-    stmia r7, {r0-r3}
-    ldr   r7, =GP
+1:  ldr   r7, =GP
     add   r7, r7, r5, lsl #5
     ldmia r7, {r0-r3}
     add   r7, r7, #0x10

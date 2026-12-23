@@ -7,24 +7,28 @@ a relative of Sonic Rush's, but rewritten: no address and few functions are the 
 **No spoilers**: the player has not played this game. Notes and reports speak of stage numbers only.
 
 ## Current status
-- 2026-12-23: first codes for the platform stages. Measured on a computer in WideMelon 120's core, never on a device.
-- 38 stage numbers of 0-45 (all but the bosses 3, 6, 10, 13, 16, 20, 23, 24) plus one act already under way, 240 steps each,
-  the same random buttons, ARM9 x4: a picture in between in every step. The first step is left out below: the rate changes there.
-- The real picture is the original's, pixel by pixel, in 12 of the 39 runs (2, 4, 7, 9, 14, 15, 19, 31, 34, 39, 40, 45).
-- **Open fault**: in the other 27 it differs in some steps, most from step 131 on (26 to 46 steps; 107 in stage 12). Looked at closely
-  only in stage 29: 44-57 pixels of the player's 3D model while it rolls. The size in the others was not separated from the first
-  step's. Taking out the MODEL, TRAIL or DRAW_A hook does not change it in stage 29. Not explained yet.
-- Main RAM after each step differs from the original only in drawing buffers, as far as was looked at; stages 9 and 19 show
-  differences at 0214F000 and up, and 7, 8, 33 and 41 in a buffer near 0230xxxx/022Fxxxx, not yet explained one by one.
-- Not checked: that ground, sprites and 3D are really half way (as in Sonic Rush, "The shaking"), ARM9 x1 and x2, codes from
-  power-on, menus, map and boats, whole stages, a real device.
-- Bosses and everything that is not a platform stage stay at 60: STEP's guard asks for a word of the stages' overlay.
+2026-12-23, all measured on a computer in WideMelon 120's core (interpreter, refresh rate automatic), never on a device.
+- **Stages** (38 numbers of 0-45, all but the bosses, plus one act already under way): a picture in between in every step. The real
+  pictures are the original's, pixel by pixel, in all 39 runs (240 steps of random buttons each).
+- Pictures in between, 39 runs: the ground is half way everywhere, and so are the sprites that keep still in the level. In
+  stage 18, during a shake, the original itself jumps 8 pixels. 3D models that turn fast are up to a few pixels off: the matrices
+  are averaged number by number.
+- ARM9 x1, x2 and x4: 97-100 % of the pictures differ from the one before, and 98-100 % of the steps are on time.
+- **Menus, title and map** go to 120 too where the game runs 60 steps a second. Scenes were entered by number (Lessons). Their real
+  pictures are the original's but for loads that end a few steps earlier or later. In most of those scenes the original does the
+  same between ARM9 speeds; in scene 37 it does not, and there a load ends about 4 steps earlier with the codes.
+- **Bosses** (3, 6, 10, 13, 16, 20, 23, 24) stay at 60: 240 of 240 pictures equal to the original's at every ARM9 speed. The original
+  has a fault at x4, which WideMelon 120 uses at 120: the lower screen stands still. GXWAIT mends it.
+- **Boats** (scenes 27 and 43) stay as they are: the original runs 30 steps a second there. Equal to it at x2 and x4; at x1 a few
+  pictures differ, as they do in the original between speeds.
+- A paused stage stays at 60: nothing moves.
+- Not checked: a real device, the JIT, whole stages from start to end and their results, boats beyond their first seconds, long runs.
 
 ## Next
-1. Compare the geometry commands of the original's picture and of the real one in a step with the roll (writes to
-   0x04000400-0x04000600). Suspect, not proven: state left by the picture in between, or by the matrices sent during the logic.
-2. Layers against each other in the pictures in between; then ARM9 x1/x2, power-on, long runs.
-3. Bosses: they have their own frame and swap (below). Then menus, map, boats. Widescreen is a later piece of work.
+1. A device.
+2. Bosses above 60: each screen's 3D is new 30 times a second (one screen a step, with display capture). It needs averages per
+   screen and care with the captures: a large, separate piece of work. The boats are another one (30 steps a second).
+3. Widescreen is a later piece of work.
 
 ## How a step goes
 Main loop 0x02000C34 (from 0x02000C44): step 0x020795BC, wait 0x02079974, VBlank work 0x02079684.
@@ -38,6 +42,9 @@ Main loop 0x02000C34 (from 0x02000C44): step 0x020795BC, wait 0x02079974, VBlank
 | 020798E4 | bl 020D8814, sound driver | SOUND: not twice in a step |
 | 02009BE4 | bl 0200895C, the ground | GROUND: called later, half way and then real |
 | 020D36BC, 020D37AC | send a 3D command / a display list | OPN, SENDDL: written down |
+| 020D1EE4, 020D2270; 020D2010, 020D205C, 020D2340, 020D238C; 020D2034, 020D2080, 020D2364, 020D23B0 | reflection effect: matrices straight to the port | ENVPUSH; ENVW2; ENVW3: written down |
+| 020E7824 | copy to the geometry port | COPYPORT: written down |
+| 0207FFC8, 02080190 | ldr r0,[r2] in the bosses' VBlank work | GXWAIT: waits for the 3D engine, line 195 at most |
 | 02083C94, 02030A3C | draw a model / the ribbon | MODEL, TRAIL: marks for the matching |
 | 0208067C, 02080B5C, 020815D0, 02081D34 | draw a sprite (one engine x2, both engines x2) | DRAW_A to DRAW_D |
 | 0207D578 | new entry in the sprite pool | ENTRY |
@@ -65,6 +72,17 @@ with the camera half way and with the real one. The water line is a VBlank task 
 - Free: 023A9000-023E0000 did not change in 48 states. Used: see `notes/build_codes.py`.
 
 ## Lessons
+- Backgrounds: the place "before" is read at the start of a step (SHOWN), not at the end of the last one. Some scenes scroll in a
+  VBlank task, so the end of a step is too early: the picture in between flickered with nothing moving. For the same reason the
+  real place is put back only if nobody wrote a newer one.
+- A pattern that repeats every 8 pixels scrolls 6, 7, 0, 1: a jump back whose length less one step is a multiple of 8 counts as
+  that step.
+- Only two functions of the 3D library wrote matrices past the hooks (020D1E00-020D2420). Missing them left the rolling player's
+  model some 50 pixels different.
+- Test menus with the refresh rate on automatic: forced to 120, the original runs them at double speed.
+- When comparing polygons, pair them by texture and corners, not by place in the list: clipping changes the list, and an equal
+  total does not mean equal members. Scene 28 looked 33 % wrong and is 0.4 %.
+- Scenes by number, from the map: 0205CD50 = E3A00000 | number (test only). Some numbers need data that is not there and stop.
 - For tests, any stage can be entered from the map: 0205CD48 = E3A02000 | stage number (test only, not in the codes).
 - In a step with a picture in between, the picture shown when the step ends is the one in between; the real one comes a VBlank
   later. Labels crossed in a test look like a fault in every picture.

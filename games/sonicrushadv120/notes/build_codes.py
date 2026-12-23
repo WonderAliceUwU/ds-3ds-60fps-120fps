@@ -36,6 +36,7 @@ FILES = [("frame.s", "120 pictures a second: the picture in between, and the dis
 MAINSITES = [
     (0x020795D4, "bl {INPUT}"), (0x02079618, "bl {STEP}"), (0x02079634, "bl {OAM}"), (0x0207963C, "bl {OAM}"),
     (0x02000C54, "bl {PRESENT}"), (0x020798E4, "bl {SOUND}"), (0x02009BE4, "bl {GROUND}"),
+    (0x0207FFC8, "bl {GXWAIT}"), (0x02080190, "bl {GXWAIT}"),
     (0x020D36BC, "b {OPN}"), (0x020D37AC, "b {SENDDL}"), (0x02083C94, "b {MODEL}"), (0x02030A3C, "b {TRAIL}"),
     (0x0208067C, "b {DRAW_A}"), (0x02080B5C, "b {DRAW_B}"), (0x020815D0, "b {DRAW_C}"), (0x02081D34, "b {DRAW_D}"),
     (0x0207D578, "b {ENTRY}"), (0x020E7824, "b {COPYPORT}"), (0x020D1EE4, "bl {ENVPUSH}"), (0x020D2270, "bl {ENVPUSH}"),
