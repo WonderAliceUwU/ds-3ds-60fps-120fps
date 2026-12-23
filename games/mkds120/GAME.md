@@ -4,16 +4,19 @@ Game ID `AMCE 59604513`. Target: WideMelon 120, whose display refreshes at 120 H
 0x04FFFA80). `codes.txt` is **generated** by `notes/build_codes.py` from `caves/*.s`: never edit it by hand.
 
 ## Current status
-- 2026-12-23: 808 codes in guarded parts of up to 18 lines. Races, time trials, battles, missions, the replay and the title's demo draw 120
-  different pictures a second.
-- The player tried the first version (569 codes) on the Retroid: it runs very well, but Mario's model shook in drifts and in
-  the view after the finish. Cause found and fixed (see "The shake"); the player
-  confirmed on the Retroid that it no longer shakes, in drifts and after the finish (by eye, version 61875fb).
-- The player then saw drift sparks (blue and orange) and smoke flicker. Cause found and fixed (see "The flicker of sparks
-  and smoke"), **measured on the Mac only**.
-- The game itself is untouched: 60 steps a second, as the original. The same buttons give the same race, step by step.
-- Still at 60: menus, the fly-over before a race and before a battle (it draws 3D on both screens), the map on the lower
-  screen, wireless and Wi-Fi.
+- 2026-12-23: 2639 codes in guarded parts of up to 18 lines. The whole game asks for 120 Hz, not only the races.
+- **At 120, with a real half-way picture**: races of every kind, replay, title demo; title, main menu, class, character, kart
+  and cup selection, records, options, emblem editor; pause; the lower screen's map; the race display; results panels; the
+  countdown and GOAL signs; credits (upper screen).
+- **60 on each screen (30 in the original)**: the fly-over before a race or battle and the award scene. They draw 3D on
+  both screens with one 3D engine, which takes turns: 120 / 2 is the most it can do.
+- **Still at 60**: characters' animations and moving textures; sprites that change their drawing or color instead of
+  moving; the clock's digits; what jumps from place to place; the credits' text (it moves less than a pixel a step).
+  Wireless and Wi-Fi are left as the original on purpose (never run).
+- Confirmed by the player on the Retroid: it runs well and the kart no longer shakes (61875fb). Everything after that
+  (sparks and smoke, menus and all of the above) is **measured on the Mac only**.
+- The game itself is untouched: 60 steps a second. The same buttons give the same race, step by step.
+- Known: after a screen with a kart loads, the kart's idle turning starts one step (17 ms) later than in the original.
 - Without the register, or with the emulator set to 60 Hz, the game is the original.
 
 ## Why this way
@@ -35,7 +38,17 @@ Time from a key press to the start of the first picture that shows it, 8 phases 
 ## How it works
 - `caves/frame.s`, RENDER replaces the call to race_render: asks for 120 Hz, draws the half-way picture, swaps, waits for the
   VBlank, draws the real one. If the logic alone took more than one VBlank, the half-way picture is skipped.
-- `caves/frame.s`, START runs at every turn of every scene's loop: a turn that did not reach RENDER goes back to 60 Hz.
+- `caves/menu.s`, MENU is called at four points of every turn of the scene loop (the game's own pointer 0x02175584, never set
+  by it). In a menu the turn's 3D is written down and sent twice, half way and real; background and window registers go
+  through SHADOW (103 words of the game that hold their addresses, TABLE) and sprites are matched with the last step's
+  (SPRITES). Slides of up to 18 pixels a step are halved; bigger ones only if the last one went the same way (a cursor
+  jumping 20 is not a slide).
+- `caves/menu.s`, RACE2D: the same for a race's sprites and the lower screen's map (its matrix and center are halved);
+  PANELS does the results panels and the upper bar. The clock's digits and the time trial's trail are never halved.
+- `caves/frame.s`, TWOCAM: scenes with 3D on both screens draw both views in each step instead of one.
+- `caves/frame.s`, SIGN: 3, 2, 1, GO and GOAL are a model with an animation of whole frames; for the half-way picture its
+  frame goes back half and the library's own interpolation flag is set. The list of models is null between two signs.
+- 120 Hz is asked for in every turn, so a save state cannot leave the game at 60.
 - `caves/interp.s`: before the half-way picture the drawn values of the camera, karts, course objects, items and particles
   are replaced by the average of the last two steps; after it they are put back. What moved more than CUT (64 units) on an
   axis (respawn) is drawn as it is; when the camera cuts, everything is. Angles are averaged the short way round.
@@ -125,15 +138,37 @@ polygons within a few (1640 at most, the limit is 2048). What is missing from on
 | Different pictures a second, 32 courses, 21 s, ARM9 x2 | 119.3-119.7; less only while the screen is black after a fall |
 | Real pictures against the original's | same pixels, except up to some hundreds around objects such as Lakitu |
 | Half-way pictures: pixels unlike anything near them in both neighbours | usually 0-20 of 49152, worst seen 448 (texture shimmer) |
-| From power-on: menus, fly-over, race, pause, quit, menus | 60 Hz, 60, 120, 120, 60 |
+| From power-on: menus, fly-over, race, pause, quit, menus; a battle; the title's demo | 120 Hz from the second second on |
+
+### The whole game at 120 (races measured again with the final build)
+| What | Result |
+|---|---|
+| Races 60 s: Figure-8, Bowser, Waluigi, Delfino, VS, mission, ghost | equal, 3590 steps each |
+| Battle, Rainbow Road 60 s | equal but 1 and 2 steps where a kart's flicker word was sampled while drawing |
+| Time trial 60 s | only the word of the kart that does not exist, as before |
+| Kart's parts away from half way (Figure-8, Delfino); sparks and smoke (Figure-8, desert) | the same figures as before the menus |
+| Menus: title, records, options, emblem editor's menus | every picture of the original is there, on both screens; as many steps (1-3 more in 30 s) |
+| Drawing an emblem | 3 of 1733 pictures of the upper screen and 14 of the lower are not identical |
+| Menus with a kart | equal until a load; then only the kart's turning is a step late (polygons: exactly the original's) |
+| Sprites in the options, steps where they moved | 4421 half way, 200 whole (jumps, new ones) |
+| Map: Figure-8, Delfino | 1610 and 308 moves half way, 0 whole |
+| Key or touch to the first picture that shows it, class menu, 8 phases | original 40.9 ms, 120 version 24.2 (x4 and x2 alike) |
+| Key in a race | 41.4 ms and 24.7 |
+| A route by touch, with taps while panels slide | same screens; the lower screen has every picture of the original |
+| Sound of 16 s of menus | same length and level, loudness follows with 0.991 (original x4 against x1: 0.998) |
+| Codes on without 120 Hz: options, 25 s of race | every picture identical. Grand prix menus: identical until the race, which has another random seed |
+| ARM9 at x1 in menus | loads take longer in the original as well: as many steps (options 998 and 996) |
+| Fly-over, award scene | same state in every step; only leftovers of the spare camera differ |
 
 ## Not checked
-- The fix for sparks and smoke on a real device. (The one for the shake is confirmed there, by eye.)
+- On a real device: the fix for sparks and smoke, menus, map, signs, results, fly-over, award and credits.
+- The award was reached by poking memory, not by winning a cup; the trophy page after it was not seen.
+- The time trial's results menu was not seen to slide; course previews of VS and battle were only run, not measured one by one.
 - Particles that the game updates every other step were only seen in the desert (sand); mini-turbos of CPU karts were not
   told apart from the player's.
 - Wireless and Wi-Fi: they are meant to stay as the original, by a condition that was never run. The WFC guard was only tried
   by making its comparison fail.
-- Whole cups, the award ceremony, credits, mirror (not unlocked in the save used), shine runners, the other battle stages, missions other
+- Whole cups, mirror (not unlocked in the save used), shine runners, the other battle stages, missions other
   than 1-1 (bosses included).
 - Emulated ghost download, and other regions of the game.
 
@@ -153,8 +188,13 @@ polygons within a few (1640 at most, the limit is 2048). What is missing from on
 | particle set | emitters +4, free +0x10; numbers of emitters +0x34 and particles +0x36; the emitters start at +0x5C, the particles 0x10 after the last one |
 | emitter (0x9C) | resource +0x20 (its first word's first word: flags, bit 15 = particles follow; +0x3C: 0 = endless), position +0x28, age +0x4C |
 | particle (0x44) | position from its origin +8, rotation +0x20, life +0x24, age +0x26, texture +0x2C, alpha and polygon id +0x2E, size +0x30 (fixed), scale +0x34, origin +0x38 |
+| 0x02175584 | function called at four points of a turn of the scene loop (r0 = 0-3); [0x02175580]+0 = VBlanks a turn, +0xA = 3D on |
+| [0x0217B330] | race display: OAM tables +4 and +0x408, lower screen's type +0x828, upper bar +0x84C, map matrices +0x858 and +0x878 |
+| [0x0217B3C0]+0xA0 | slide of the results panel (255 to 0) |
+| [0x0217B014] | big signs: list of models +0x20 (**0 when there is none**), its first's joint animation +0x10 (frame, ratio, data) |
+| [0x0217AC98], [0x0217AC84] | cameras of the upper and lower view when both screens have 3D |
 | [0x021755FC] | race status: random seed +0x47C, +0x494, +0x498 |
-| [0x021759A0] | race configuration: course +0, mode +8 (0 GP, 1 TT, 2 battle, 3 VS, 4 mission, 5 Wi-Fi), display +0xC |
+| [0x021759A0] | race configuration: course +0, mode +8 (0 GP, 1 TT, 2 battle, 3 VS, 4 mission, 5 Wi-Fi), display +0xC (0 race, 1 title demo, 2 replay, 3 fly-over, 4 other demo, 5 award, 6 credits) |
 | 0x023CDEC0 | next race: course +0, mode +8, class +0x10 (0-2: 50, 100, 150cc), player's character +0x68, kart +0x6C (poke in the menu) |
 
 ## Lessons
@@ -173,3 +213,7 @@ polygons within a few (1640 at most, the limit is 2048). What is missing from on
 7. `notes/scenes.py` makes the states (needs the core's test host in HOST): course, class, character and kart.
 8. Check that the automatic driver does what is being tested: its first "drifts" were straight driving with R held (no spark
    was ever drawn), so the flicker was not seen before the player saw it.
+9. Run a race from the countdown after every change, not only the scene being worked on: the signs' code was tried at the
+   finish, and it froze every race as soon as there was no sign on screen.
+10. "All the original's pictures are there" depends on how strict the match is. When pictures are missing, compare with the
+   original at another ARM9 clock too (loads), and compare polygons: they tell a late animation from a wrong half.
