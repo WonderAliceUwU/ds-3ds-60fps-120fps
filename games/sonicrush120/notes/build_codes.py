@@ -17,7 +17,7 @@ ROOT = os.path.abspath(__file__ + "/../../../..")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from asm import assemble  # noqa: E402
 
-BASE, DATA, STREAMA, END = 0x023B0000, 0x023B1800, 0x023B4000, 0x023DF000
+BASE, DATA, STREAMA, END = 0x023B0000, 0x023B2600, 0x023B4000, 0x023DF000
 MAIN = (0x02000B24, 0xE92D4FF0)     # first word of the main loop's function
 STAGE = (0x022C5C80, 0xE92D4010)    # first word of the stages' overlay (the menus' is shorter: the end of this one stays)
 FIELDS = """MAGIC HZ REC REC3 FIRST DOWN VALID MIX SV SWAPREQ SWAPV SENT INHALF CUR PREV WP WEND PAR SPRCUR SPRPREV
@@ -25,7 +25,7 @@ BESTX BESTY OLDFLAGS OLDWATER WOBJ WLINE LINEPTR _1 CAMP _2 _3 _4 CAMD _5 _6 _7 
 SYM = {"DATA": DATA, **{n: i * 4 for i, n in enumerate(FIELDS)},
        "MARGIN": 48, "MAXSEG": 120, "MAXDL": 1024, "STRDL": 0x400, "STRWORDS": 0x1400, "MAXWORDS": 0x4000, "MAXSPR": 340,
        "DLMARK": 0xFE, "OLD": DATA + 0x100, "SAVE": DATA + 0x140, "ENTRYMOVE": DATA + 0x200, "SLOTS": DATA + 0x400,
-       "REALOAM": DATA + 0x900, "LINETAB": DATA + 0x1100, "STREAMA": STREAMA}
+       "REALOAM": DATA + 0x900, "LINETAB": DATA + 0x1100, "MAPS": DATA + 0x1900, "NODES": DATA + 0x1940, "STREAMA": STREAMA}
 SYM["STREAMB"] = STREAMA + SYM["STRWORDS"] + SYM["MAXWORDS"] * 4
 SYM["SPRTAB"] = SYM["STREAMB"] + SYM["STRWORDS"] + SYM["MAXWORDS"] * 4
 BUFEND = SYM["SPRTAB"] + 0x4000
@@ -51,6 +51,8 @@ MAINSITES += [(a, "bl {BLOCK}", assemble(a, "bl 0x02008348")[0][1]) for a in (
     0x02023B40, 0x02023B50, 0x02023B68, 0x02023B8C, 0x02023B9C, 0x02023BB4, 0x02023BC8,
     0x02023E78, 0x02023E88, 0x02023EA0, 0x02023EC4, 0x02023ED4, 0x02023EEC, 0x02023F00)]
 STAGESITES = [
+    (0x0233B6E0, "bl {MAPX}", 0xE0811442), (0x0233B72C, "bl {MAPY}", 0xE0830440),
+    (0x0233B8E4, "bl {MAPTILE}", 0xE2012007), (0x0233B8E8, "mov r0, r0", 0xE2001007),
     (0x02326744, "b {TRAIL}", 0xE92D4FF0), (0x02326944, "bl {T_ATTR}", 0xE5801000),
     (0x023269BC, "bl {T_BEGIN}", 0xE5812000), (0x023269E8, "bl {T_COLOR}", 0xE5801000),
     (0x02326A48, "bl {T_XY}", 0xE5850000), (0x02326A50, "bl {T_Z}", 0xE5854000),
@@ -69,7 +71,7 @@ def build():
     src += "CODEEND:\n" + "".join(f"    .word {n}\n" for n in names)
     words = assemble(BASE, src)
     c = dict(zip(names, (v for _, v in words[-len(names):])))
-    if c["CODEEND"] > DATA or DATA + 0x1900 > STREAMA or BUFEND > END:
+    if c["CODEEND"] > DATA or DATA + 0x19C0 > STREAMA or BUFEND > END:
         raise SystemExit(f"does not fit: code to {c['CODEEND']:08X}, data to {BUFEND:08X}")
     marks = [c[f"MARK_{n[:-2]}"] for n, _ in FILES] + [c["CODEEND"]]
     out = ["# Action Replay codes for this game: \"ADDRESS VALUE\" in hex, one per line.",
@@ -83,7 +85,7 @@ def build():
         out += ["", f"## {title} (caves/{n})"]
         group(MAIN, [f"{k:08X} {v:08X}" for k, v in words if a <= k < b])
     for g, sites, title in ((MAIN, MAINSITES, "Calls to the code above"),
-                            (STAGE, STAGESITES, "Calls to the code above from the stages (the ribbon behind Sonic)")):
+                            (STAGE, STAGESITES, "Calls to the code above from the stages (the ground's map and the ribbon behind Sonic)")):
         out += ["", f"## {title}"]
         group(g, [f"{a:08X} {assemble(a, t.format(**{k: hex(v) for k, v in c.items()}))[0][1]:08X}" for a, t, _ in sites])
     return "\n".join(out) + "\n", c

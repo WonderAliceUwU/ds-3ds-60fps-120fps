@@ -192,6 +192,201 @@ oam_game:
     ldr   r12, =0x02036A0C
     bx    r12
 
+@ The ground (backgrounds 2 and 3). Its scroll is only the place inside a tile, 0 to 7: the rest is which part of a
+@ map in main RAM (64 x 64 tiles, made in each step from the camera's block of 64 pixels on) is copied to VRAM.
+@ So the picture in between needs its own part of the map as well as its own scroll.
+@ MAPS + 0x20 * engine: x, y of this step in pixels; of the last one; half way; ON | first block x << 8 | y << 16;
+@ ON of the last step.
+.equ MPX, 0
+.equ MQX, 8
+.equ MHX, 16
+.equ MON, 24
+.equ MQON, 28
+
+@ MAPX, MAPY: sites 0x0233B6E0 and 0x0233B72C, were `add r1, r1, r2, asr #8` and `add r0, r3, r0, asr #8` (place in
+@ pixels, from which the first block comes). The map begins at the first block of the place half way if it is before.
+MAPX:
+    add   r1, r1, r2, asr #8
+    push  {r0, r2-r4, lr}
+    ldr   r2, [sp, #0x20+20]       @ engine
+    ldr   r4, =MAPS
+    add   r4, r4, r2, lsl #5
+    mov   r0, #1
+    str   r0, [r4, #MON]
+    bl    MAPHALF
+    mov   r1, r0
+    pop   {r0, r2-r4, pc}
+MAPY:
+    add   r0, r3, r0, asr #8
+    push  {r1-r4, lr}
+    ldr   r2, [sp, #0x20+20]
+    ldr   r4, =MAPS+4
+    add   r4, r4, r2, lsl #5
+    mov   r1, r0
+    bl    MAPHALF
+    pop   {r1-r4, pc}
+
+@ r1 = place, r4 = its axis in MAPS. Returns the lowest of it and the one half way.
+MAPHALF:
+    str   r1, [r4, #MPX]
+    str   r1, [r4, #MHX]
+    mov   r0, r1
+    ldr   r2, =DATA
+    ldr   r3, [r2, #REC]
+    cmp   r3, #0
+    ldrne r3, [r2, #VALID]
+    cmpne r3, #0
+    bxeq  lr
+    ldr   r2, =MAPS
+    tst   r4, #0x20
+    addne r2, r2, #0x20
+    ldr   r3, [r2, #MQON]          @ also made in the last step
+    cmp   r3, #0
+    bxeq  lr
+    ldr   r2, [r4, #MQX]
+    sub   r2, r1, r2
+    add   r3, r2, #64
+    cmp   r3, #128
+    bxhi  lr
+    add   r2, r2, #1
+    subs  r2, r1, r2, asr #1
+    bxmi  lr
+    str   r2, [r4, #MHX]
+    cmp   r2, r1
+    movlt r0, r2
+    bx    lr
+
+@ MAPTILE: site 0x0233B8E4, was `and r2, r1, #7` and, after it, `and r1, r0, #7` (first tile to copy, from the
+@ place in tiles: r1, r0). r6 = engine. The game looks at the flags after it.
+MAPTILE:
+    push  {r3-r5, lr}
+    mrs   r3, cpsr
+    push  {r3}
+    ldr   r3, =MAPS
+    add   r3, r3, r6, lsl #5
+    and   r2, r1, #7
+    and   r12, r0, #7
+    ldr   r4, [r3, #MPX]           @ how many blocks after the first one of the map
+    ldr   r5, [r3, #MHX]
+    cmp   r4, #0
+    cmpge r5, #0
+    blt   1f
+    asr   r4, r4, #6
+    subs  r4, r4, r5, asr #6
+    addgt r2, r2, r4, lsl #3
+1:  ldr   r4, [r3, #MPX+4]
+    ldr   r5, [r3, #MHX+4]
+    cmp   r4, #0
+    cmpge r5, #0
+    blt   2f
+    asr   r4, r4, #6
+    subs  r4, r4, r5, asr #6
+    addgt r12, r12, r4, lsl #3
+2:  mov   r1, r12
+    pop   {r3}
+    msr   cpsr_f, r3
+    pop   {r3-r5, pc}
+
+@ In PLACES: the copies that wait for the VBlank take the part half way, and are kept to be asked for again.
+@ r5 = engine, r6 = screen. The backgrounds' places inside a tile too.
+MAPMIX:
+    push  {r5-r11, lr}
+    ldr   r7, =MAPS
+    add   r7, r7, r5, lsl #5
+    ldr   r0, [r7, #MON]
+    cmp   r0, #0
+    beq   3f
+    ldmia r7, {r0, r1}
+    ldr   r2, [r7, #MHX]
+    ldr   r3, [r7, #MHX+4]
+    asr   r8, r2, #3               @ from the real part to the one half way, in bytes of the map
+    sub   r8, r8, r0, asr #3
+    asr   r9, r3, #3
+    sub   r9, r9, r1, asr #3
+    add   r8, r8, r9, lsl #6
+    lsl   r8, r8, #1
+    and   r0, r0, #7
+    and   r2, r2, #7
+    sub   r0, r2, r0
+    and   r1, r1, #7
+    and   r3, r3, #7
+    sub   r1, r3, r1
+    add   r9, r6, #0x30
+    mov   r10, #2
+1:  ldmia r9, {r2, r3}
+    add   r2, r2, r0, lsl #8
+    add   r3, r3, r1, lsl #8
+    stmia r9, {r2, r3}
+    add   r9, r9, #16
+    subs  r10, r10, #1
+    bne   1b
+    ldr   r9, =0x0236AAD8
+    mov   r0, #0x64
+    mla   r9, r5, r0, r9
+    add   r9, r9, #0x24
+    ldmia r9, {r9, r10}            @ the two maps
+    ldr   r11, =0x02250440         @ list of copies
+2:  ldr   r11, [r11]
+    cmp   r11, #0
+    beq   3f
+    ldrh  r0, [r11, #4]
+    cmp   r0, #0
+    bne   2b
+    ldr   r0, [r11, #0x14]
+    cmp   r0, r9
+    cmpne r0, r10
+    bne   2b
+    ldr   r12, =NODES
+    ldr   r3, [r12]
+    cmp   r3, #4
+    bcs   3f
+    add   r2, r3, #1
+    str   r2, [r12], #4
+    rsb   r3, r3, r3, lsl #3       @ 7 words each
+    add   r12, r12, r3, lsl #2
+    add   lr, r11, #4
+    ldmia lr, {r0-r3, r5-r7}
+    stmia r12, {r0-r3, r5-r7}
+    add   r7, r7, r8
+    str   r7, [r11, #0x1C]
+    b     2b
+3:  pop   {r5-r11, pc}
+
+@ In PLACES_BACK: the same copies again, of the real part.
+MAPAGAIN:
+    push  {r4-r9, lr}
+    ldr   r8, =NODES
+    ldr   r9, [r8]
+    mov   r0, #0
+    str   r0, [r8], #4
+1:  subs  r9, r9, #1
+    bmi   2f
+    ldr   r12, =0x02035C58         @ a new place in the list
+    blx   r12
+    cmp   r0, #0
+    beq   2f
+    ldmia r8!, {r1-r7}
+    add   r0, r0, #4
+    stmia r0, {r1-r7}
+    b     1b
+2:  pop   {r4-r9, pc}
+
+@ In PLACES_KEEP: this step's places are the last ones for the next.
+MAPKEEP:
+    ldr   r12, =MAPS
+    mov   r3, #2
+1:  ldmia r12, {r0, r1}
+    add   r2, r12, #MQX
+    stmia r2, {r0, r1}
+    ldr   r0, [r12, #MON]
+    str   r0, [r12, #MQON]
+    mov   r0, #0
+    str   r0, [r12, #MON]
+    add   r12, r12, #0x20
+    subs  r3, r3, #1
+    bne   1b
+    bx    lr
+
 @ How far a sprite moved. r0 = animator, r2 = place, r3 & WORLD, r5 = engine, r10, r11 = camera's move.
 @ Returns x/2 | y/2 << 16. Several sprites can share an animator (rings, the parts of the boost gauge, digits): the
 @ one whose place fits best, counting that the camera moved if it is placed with it. If none is near, or it is
@@ -246,7 +441,10 @@ MATCH:
     bls   out
     b     level
 many:
-    cmp   r9, #32
+    tst   r3, #WORLD
+    movne r1, #12                  @ (rings are 16 apart or more)
+    moveq r1, #5                   @ the boost gauge's parts, 6 apart
+    cmp   r9, r1
     ble   out
 level:
     rsb   r5, r10, #0
@@ -324,6 +522,12 @@ engine:
     add   r3, r3, #2
     cmp   r3, #16
     bne   1b
+    bl    MAPMIX
+    ldr   r3, =MAPS
+    add   r3, r3, r5, lsl #5
+    ldr   r3, [r3, #MON]
+    cmp   r3, #0
+    bne   sprites                  @ done
     mov   r3, #0
 2:  add   r9, r6, #0x30            @ backgrounds 2 and 3: x, y with 8 bits of fraction
     tst   r3, #8
@@ -553,12 +757,14 @@ PLACES_BACK:
     cmp   r1, #0
     ldrne r0, [r4, #WLINE]
     strhne r0, [r1, #8]
+    bl    MAPAGAIN
     pop   {r5-r11, lr}
 
 
 @ Remember this step's real places for the next one.
 PLACES_KEEP:
     push  {r5-r8, lr}
+    bl    MAPKEEP
     mov   r5, #0
 1:  ldr   r6, =0x02072C78
     ldr   r6, [r6, r5, lsl #2]
