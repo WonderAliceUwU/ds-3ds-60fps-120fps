@@ -91,12 +91,14 @@ differ. The others:
 "web pull" of the game's own hints (hold Y to web, up while webbing). The codes do not change it:
 - Same buttons in the original, 0480dd7 and 8c11599: up alone, with A, B or Y, left, down after webbing, webbing twice, blows after
   the fall, from the air, indoors with one enemy and in a street with several (12 runs of random webs, pulls, jumps and blows),
-  and three boss fights. The only words that differ are the bones the game computes while sending (previous list), one step
-  ahead, and 1-8 of the cartridge cache. One run differed in about 700 against the original at x2: so did the original at x4. At
+  and three boss fights (these only with 8c11599). The only words that differ are the bones the game computes while sending (previous list), one step
+  ahead (or left at their last pose when it is no longer drawn), and 1-8 loose ones, cartridge cache where traced. One run differed in about 700 against the original at x2: so did the original at x4. At
   the same speed, 0.
-- The flight: the animation lifts the enemy's body from 1680 to 3648 (over twice its height standing), the top 36 steps after the
-  press, on the floor behind after 0.9 s. The same figures in the three; the enemy's position in the game does not move with it.
-- The enemy gets up, takes blows, is beaten and the level goes on, at the same step as in the original.
+- The flight: it starts 13 steps after the press, rises 4004 units (about 2.4 times the height of the enemy's root standing), the
+  highest 20 steps after the press, and is back on the floor 33 steps after it (0.55 s), 4578 units away,
+  on the other side of the player. The same figures in the original and here. The picture shows it one step sooner, as everything else.
+- The enemy gets up, takes blows, is beaten and the level goes on. At steps 300, 400 and 480 of two such fights 2-4 words
+  differ, no enemy data seen among them. Same enemies left at the end, also in the street.
 - Before this, no comparison had webbed or thrown an enemy on purpose (only random Y presses).
 
 **Pictures** (`notes/host_scenes.py`): original at ARM9 x1, this at x4. "Whole": pictures that must be the original's: equal
