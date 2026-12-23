@@ -1,11 +1,12 @@
-@ The acts in widescreen: more level at both sides, not a stretched picture. An extra apart from the 120 codes,
+@ The acts in widescreen: more level at both sides of the top screen, not a stretched picture. An extra apart from the 120 codes,
 @ which works with them or without them. See "Widescreen" in GAME.md.
 @
 @ WideMelon draws the sides if the game asks for it (0x04FFFA84: reads how many pixels more there are at each
 @ side, 0 without widescreen; what is written: that number | how far the ground's map begins to the left << 8
 @ | rows of the background's map with a picture that ends at the sides, to be shown reflected there << 16).
 @ The game does the rest: the ground's map begins BEFORE pixels to the left and more of it is copied, sprites are
-@ drawn up to the new edges, and the marker goes to the left one. The camera, and with it the logic, is untouched.
+@ drawn up to the new edges, and the marker goes to the left one if it is on the top screen. The camera, and with it the
+@ logic, is untouched.
 @
 @ WDATA: +0 how far to the left the map begins, or 0; +4 the map in VRAM was made that way, or 0; +8 pixels at each side;
 @ +12 the same while the sides are being drawn, else 0.
@@ -104,26 +105,53 @@ W_BLOCK:
     bx    lr
 
 @ W_HUDX1: site 0x02032CDC, was `strh r2, [r0, #4]`, and W_HUDX2: site 0x02032428, the same (x of a sprite of the kind that
-@ is drawn on both screens). Those that the marker's code draws go to the left edge.
+@ is drawn by both engines; r6 and r5 = which one). Those that the marker's code draws go to the left edge on the top screen.
 W_HUDX1:
-    push  {r1}
-    ldr   r12, [sp, #4+0x54+16]    @ who asked for it
-    ldr   r1, =MARKER
-    sub   r12, r12, r1
+    push  {r3, lr}
+    ldr   r12, [sp, #8+0x54+16]    @ who asked for it
+    ldr   r3, =MARKER
+    sub   r12, r12, r3
     cmp   r12, #0x1200
-    ldrcc r1, =WDATA
-    ldrcc r1, [r1, #12]
-    subcc r2, r2, r1
+    bcs   1f
+    mov   r3, r6
+    bl    W_TOP
+    sub   r2, r2, r3
+1:
     strh  r2, [r0, #4]
-    pop   {r1}
-    bx    lr
+    pop   {r3, pc}
 W_HUDX2:                           @ (lr is in use here: a jump there and back)
     ldr   r3, [sp, #0x54+32]
     ldr   sl, =MARKER
     sub   r3, r3, sl
     cmp   r3, #0x1200
-    ldrcc r3, =WDATA
-    ldrcc r3, [r3, #12]
-    subcc r2, r2, r3
+    bcs   1f
+    push  {lr}
+    mov   r3, r5
+    bl    W_TOP
+    pop   {lr}
+    sub   r2, r2, r3
+1:
     strh  r2, [r0, #4]
     b     0x0203242C
+
+@ W_TOP: r3 = engine -> how far to the left its marker goes: only in the picture of the top screen, as the bottom one is never
+@ wide. When the screens are about to change places (0x200 in the camera's flags) the picture being made is for after the
+@ change, and 0x400 says how it will be (the game's own 0x02338728); else they stay as the hardware has them.
+W_TOP:
+    push  {r0, r1, lr}
+    ldr   r0, =WDATA
+    ldr   r0, [r0, #12]
+    ldr   r1, =0x0236AAD8
+    ldr   r1, [r1, #0xC8]
+    tst   r1, #0x200
+    bne   1f
+    ldr   r1, =0x04000304
+    ldrh  r1, [r1]
+    mvn   r1, r1, lsr #5           @ bit 15 (engine A on top) -> bit 10, the other way round
+1:
+    mov   r1, r1, lsr #10
+    and   r1, r1, #1               @ the engine on top
+    cmp   r1, r3
+    moveq r3, r0
+    movne r3, #0
+    pop   {r0, r1, pc}
