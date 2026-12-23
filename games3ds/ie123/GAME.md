@@ -1127,6 +1127,8 @@ Measured with `notes/tap120.py` at that picture (IE2, bench, answer in 1/60 s af
 | 500 ms | 57-58 | - | none | 51-52.5 |
 
 IE1: no state at that picture; checked that the bit follows a touch in a dialog (original yes, sixth round never, now yes).
+The sixth round's files as installed, cold boot at a 120 Hz refresh, the player's IE2 save: stuck at the picture, touches of 83, 200 and 667 ms
+ignored, the same as on the Retroid (77 touches there, 41-669 ms, both screens unchanged). The game keeps running: it only waits for the bit.
 Built mod, cold boot at a 120 Hz refresh: IE2 from the player's save, talking, the picture, one 100 ms touch, the match starts; IE1 reaches the
 field and walks. Touch in dialogs still counts once (`press.py --touch`: boxes at IE1 6.5, 86.5 and IE2 7, 87; original 10, 90 and 11, 91).
 Logic (`exact30.py`): IE1 play 151 updates and duel 26, all equal; IE2 44 equal, then the known double update on the way out of a duel, which
