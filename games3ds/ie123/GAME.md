@@ -43,6 +43,7 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
+- **Overworld in 16:9 on the top display (2026-12-23): feasible, prototype only**, see "Overworld in 16:9". Not in any build.
 - **120 Hz, opt-in build (2026-12-22/23)** (`IE_HZ120=1 IE_INTERP120=1`, mod `mod120`). The player played the fifth-round build: matches
   much better; left were a line that throbs in the first pass, the way into a duel at 30, menus at 60, drops around fades. **Fixed in the
   sixth round (2026-12-23)** except the drops, which are the game's own loading; see "120 Hz, sixth round". Built, NOT on the
@@ -1109,6 +1110,50 @@ User data on the Retroid:
   - Not covered (other renderers, TEXTW does not touch them): letter-spaced names in the pause/status menus ("Ma rk",
     "1 3 1 8 8 P") and the DUELO banner's player tags; the translation's -1 mode gaps. A session of its own.
 
+## Overworld in 16:9: feasibility (2026-12-23, bench only, branch `ie123-widefield`; nothing built into the mod)
+**Verdict: worth doing.** The world is real 3D through one clean projection, the game never culls by the sides, and the scenery
+goes on past the 4:3 edges. Prototype: azahar-rf-framegen branch `wide-field` (`field = bottom` in `widescreen.txt`).
+
+**How the field is drawn** (`gpulog.py`, now with viewport, blend and depth of each draw)
+- Both screens go to one 240x512 buffer (VRAM 0x180C4E00), viewport corner y = 112; top 240x400, then bottom 240x320.
+- Field: 409 draws in IE1 `walk.st`, 534 in IE2 `ie2field.st`, all with the projection in c86-c89, turned:
+  (0, 7.116, 0, 0) (-5.337, 0, 0, 0) (0, 0, 1.002, 1.002) (0, 0, -1, 0) = 16 degrees high, 4:3, near 1, far 513. View in c90-c92.
+- Flat (orthographic, w = 1), after it: the bag (2 draws), dialogs and choices, pause menu, fades.
+- Aspect source: NW4C `setPerspective(camera, fovy, aspect, near, far)` **0x1FE4A4** (code.bin, both games), one caller per game:
+  LR 0xC13128 (IE1), 0xBED738 (IE2), aspect in fx32. Seen: 1.3333 in the field, its story dialogs and the pause menu, 1.6665 in
+  matches and before them. The projection itself is written by 0x1F6C24 (updater; aspect at [obj+0x1C]+0xC) on every pass.
+- **Sides**: nothing is culled. Same draws and vertices with the aspect x1, x1.333 and x2.5 (IE1 419/6433, IE2 536/6701 at the end
+  of a 90 VBlank walk): the whole map and its characters are sent every time, so nothing can appear late at the sides.
+
+**Two ways to widen, same scene**: `widefield.py game` (aspect x 4/3 in the game) and `widefield.py core` (the emulator recognises
+the matrix). The emulator's is the better one: it also keeps the bag and dialogs in shape and centred, leaves full-screen fades
+full, and touches no game code (the padding and pool are the 120 mod's).
+
+**Measured**
+- Heap 0x08000000-0x08A00000 identical with and without (IE1 RIGHT, IE2 DOWN, an IE2 choice, IE1 street, IE1 entering the
+  clubhouse). One original run of the clubhouse differed from three other original runs: host load timing; the wide run equals those three.
+- With mod120: IE2 field 120 VBlanks and a new picture on each of the 60 runs looked at (every other VBlank); IE1 only at 60
+  VBlanks a second (60/60 new pictures). IE1 at 120 with it: not measured.
+- Empty areas (clear colour 0x7B7B7B): walks through IE1's clubhouse area and street and IE2's Raimon entrance, one sample every
+  6-8 VBlanks: 3 of 71 playing samples in IE1 with over 1 % of the new side bands empty (worst 11 %, a street corner whose end the
+  original shows too), 0 of 37 in IE2. Interiors have black around them, as the original has below: in the clubhouse, a strip at the right.
+- Not measured: other maps (a few of dozens), the Retroid, the Vulkan renderer (the bench is the software one), GPU cost.
+
+**Full version**
+1. Emulator: factor 3/4 for the bottom screen while a flag is on; show that screen on the 16:9 display and the other on the 4:3 one;
+   the swap must happen with the frame that has the new content (transfers of both screens), not when the flag changes.
+2. Mod: the flag, from the adventure dispatcher (hook ADV: IE1 0xB926BC, IE2 0xB3624C), on when main = CMainAdventureScreenMap and
+   sub = **CSubAdventureScreen**; the pause menu has CSubAdventureScreenCmdMenu. Manager IE1 0x15646F20 (vt 0xC33FEC), IE2 0x156557C0
+   (vt 0xC17130), [+0x2C] main, [+0x30] sub. The manager keeps those pointers during matches: set the flag only when it is dispatched
+   and let it run out, as FLAG does.
+3. Story dialogs in the world use the same screens and projection: they would be wide too. Keeping them as they are needs another
+   signal (not looked for); swapping for every dialog would be worse.
+4. Touch: display x -> 160 + (u - 0.5) * 426.7 in guest pixels, clamped to 0-319. Right in the middle 3/4 (bag and dialogs
+   included); on the new sides a touch lands on the edge. Read from the numbers, not tried.
+5. Map: the top screen's 256-wide map fits a centred 4:3 crop, but the place name (from x = 2) and the goal bar lose their first
+   40 pixels. Show it whole with thin bars, or move those two in the mod.
+Swapping render targets in the game instead: worse. Both screens share the buffer, the 3DS targets are 400 and 320 wide, and all of
+it would be game code in two CROs next to the 120 mod.
 ## 120 Hz, sixth round (2026-12-23, after playing the fifth: way into a duel, menus, throbbing line)
 The player: matches much better; the frame rate falls to 60 in the fade around collisions and special moves; a line already drawn throbs in the first
 pass when players collide; the first dialogs and the duel animation at 30; menus at 60.
@@ -1748,6 +1793,8 @@ writes them right after load_state (before the JIT compiles them).
 (shot "Disparo con rebotes" ~40 frames in) come from `notes/autoplay.py duel1.st 6000`.
 
 ## Tools (notes/)
+- 16:9 overworld: `widefield.py core|game <state> <tag> <0|1 or K> "<script>" <frames>` pictures of the bottom screen widened by the
+  emulator or by the game, and the heap's md5.
 - `drive.py <state|boot> <out|-> "<KEYS*n,mash:K:n,touch:X:Y*n>" [shot_every]` (env OLD3DS=1 for
   the Old 3DS states). Touch coordinates are bottom-screen pixels (320x240).
 - `encounter.py` random-walk until the screen changes; `autoplay.py` lets a match run tapping the

@@ -78,7 +78,7 @@ def draws(data, st, mem=None):
             elif a in (0x22E, 0x22F, 0x222) and v:
                 out.append(dict(tex=r.get(0x85, 0) * 8, n=r.get(0x228, 0), base=r.get(0x200, 0) * 8, off=r.get(0x203, 0) & 0xFFFFFFF,
                                 entry=r.get(0x2BA, 0) & 0xFFFF, first=r.get(0x22A, 0), idx=r.get(0x227, 0), fb=r.get(0x11D, 0) * 8, u=u.copy(),
-                                fmt=(r.get(0x201, 0), r.get(0x202, 0), r.get(0x204, 0), r.get(0x205, 0)), kind=a))
+                                vp=(f24(r.get(0x41, 0)&0xFFFFFF), f24(r.get(0x43, 0)&0xFFFFFF), r.get(0x68, 0)), blend=r.get(0x101, 0), depth=r.get(0x107, 0), fmt=(r.get(0x201, 0), r.get(0x202, 0), r.get(0x204, 0), r.get(0x205, 0)), kind=a))
         i += n + (n & 1)
     return out
 
