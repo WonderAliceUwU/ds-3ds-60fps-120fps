@@ -1,0 +1,12 @@
+{
+  "name": "Code Lyoko (USA)",
+  "public_name": "Code Lyoko (USA) for WideMelon 120",
+  "rom": "roms/Code Lyoko.nds",
+  "gameid": "AL5E 3391BDF5",
+  "folder": "120 FPS",
+  "status": "wip",
+  "completion": 0,
+  "summary": "",
+  "known_issues": [],
+  "blocks": true
+}
