@@ -1,0 +1,75 @@
+Only in b/tools/host: CMakeLists.txt
+--- a/tools/host/host.cpp
++++ b/tools/host/host.cpp
+@@ -58,6 +58,12 @@
+ struct Null3D:SoftRenderer{void RenderFrame(GPU&)override{} void VCount144(GPU&)override{} void RestartFrame(GPU&)override{}};
+ struct NullGL:Renderer3D{NullGL():Renderer3D(true){} u32 line[1024]{}; void Reset(GPU&)override{} void RenderFrame(GPU&)override{} u32*GetLine(int)override{return line;}};
+ #endif
++// Tools for games/nsmb120: what happens at the top of the game's main loop
++extern unsigned StepPC; extern void (*StepHook)(); unsigned EarlyReads=0;
++namespace Step { constexpr u32 COUNTER=0x0208B668,TOP=0x02004EC8; NDS*N; u32 now=0,first=0; int dump=-1; FILE*F=nullptr; std::string out; std::vector<u32> skip;
++ void Top(){ now=N->ARM9Read32(COUNTER)-first; if(!F)return; const u32*m=(const u32*)N->MainRAM; std::vector<u32> h(1026); h[0]=now; h[1]=EarlyReads; EarlyReads=0;  // a sum of each 4 KB page
++  const auto K=[](u32 i){return 0x9E3779B1u*(2*i+1);}; for(u32 p=0;p<1024;p++)for(u32 i=0;i<1024;i++)h[p+2]+=m[p*1024+i]*K(i); for(u32 k:skip)h[k/1024+2]-=m[k]*K(k%1024);
++  fwrite(h.data(),4,h.size(),F); fflush(F); if((int)now==dump){FILE*f=fopen((out+".ram").c_str(),"wb");fwrite(m,1,0x400000,f);fclose(f);} } }
+ int main(int c,char**v){
+  std::map<std::string,std::string> o; for(int i=2;i+1<c;i+=2)o[v[i]]=v[i+1];
+  std::ifstream f(v[1],std::ios::binary); std::vector<u8> rom((std::istreambuf_iterator<char>(f)),{});
+@@ -80,11 +86,21 @@
+  long samples=0,lag=0; double energy=0; std::vector<u32> prev(256*192*2); long same=0,frames=0,wsame=0,wn=0; auto t0=std::chrono::steady_clock::now();
+  FILE*wav=o.count("--wav")?fopen(o["--wav"].c_str(),"wb"):nullptr;
+  double rep=atof(getenv("REP")?getenv("REP"):"5"),nextrep=rep,clock_=0; long fast=0,fr0=0,fa0=0;
++ // --skeys step:mask:steps  --poke seconds:address:value  --steps FILE (--skip from-to,.. --stepram step)  --clip from:to --clipout FILE
++ Step::N=nds.get(); Step::first=nds->ARM9Read32(Step::COUNTER); StepPC=Step::TOP; StepHook=Step::Top; Step::out=o["--steps"]; if(!Step::out.empty())Step::F=fopen(Step::out.c_str(),"wb"); if(o.count("--stepram"))Step::dump=atoi(o["--stepram"].c_str());
++ const auto Each=[&](const char*n,auto f){std::stringstream q(o[n]);std::string x;while(getline(q,x,','))f(x.c_str());};
++ struct SK{u32 t,m,d;}; std::vector<SK> sk; Each("--skeys",[&](const char*x){SK k;if(sscanf(x,"%u:%x:%u",&k.t,&k.m,&k.d)==3)sk.push_back(k);});
++ struct PK{double t;u32 a,v;}; std::vector<PK> pk; Each("--poke",[&](const char*x){PK k;if(sscanf(x,"%lf:%x:%x",&k.t,&k.a,&k.v)==3)pk.push_back(k);}); size_t pi=0;
++ Each("--skip",[&](const char*x){u32 a,b;if(sscanf(x,"%x-%x",&a,&b)==2)for(;a<b;a+=4)Step::skip.push_back((a&0x3FFFFF)/4);});
++ double c0=0,c1=0; sscanf(o["--clip"].c_str(),"%lf:%lf",&c0,&c1); FILE*cf=o.count("--clipout")?fopen(o["--clipout"].c_str(),"wb"):nullptr;
+  for(;;){ double t=clock_;if(t>=secs)break; u32 m=0xFFF; bool touch=false; for(auto&k:ks)if(t>=k.t&&t<k.t+k.d){ if(k.m&0x80000000u){nds->TouchScreen((k.m>>8)&0xFF,k.m&0xFF);touch=true;} else m&=~k.m; }
++  for(auto&k:sk)if(Step::now>=k.t&&Step::now<k.t+k.d)m&=~k.m;
++  for(;pi<pk.size()&&t>=pk[pi].t;pi++)nds->ARM9Write32(pk[pi].a,pk[pi].v);
+   if(!touch)nds->ReleaseScreen(); nds->SetKeyMask(m); nds->RunFrame(); frames++; clock_+=1/(59.8260982880808*Platform::Now); if(Platform::Now==2)fast++; lag=nds->NumLagFrames;
+   s16 b[8192]; int n; while((n=nds->SPU.ReadOutput(b,4096))>0){samples+=n; if(sum)Mix(b,4*n); if(wav)fwrite(b,4,n,wav);}
+   int fb=nds->GPU.FrontBuffer; auto*A=nds->GPU.Framebuffer[fb][0].get(),*B=nds->GPU.Framebuffer[fb][1].get();
+   bool eq=!memcmp(prev.data(),A,256*192*4)&&!memcmp(prev.data()+256*192,B,256*192*4); same+=eq; wsame+=eq; wn++; if(sum){Mix(A,256*192*4);Mix(B,256*192*4);if(frames%600==0)printf("S %ld %016llx\n",frames,(unsigned long long)hash);} memcpy(prev.data(),A,256*192*4);memcpy(prev.data()+256*192,B,256*192*4);
++  if(cf&&t>=c0&&t<c1){fwrite(&t,8,1,cf);fwrite(prev.data(),4,prev.size(),cf);}
+   for(auto x:w)printf("W %.4f %08X %d\n",t,x,(int)nds->ARM9Read32(x));
+   for(;di<dumps.size()&&t>=dumps[di];di++){char p[300];snprintf(p,300,"%s_%05.1f.ram",o["--out"].c_str(),dumps[di]);FILE*g=fopen(p,"wb");fwrite(nds->MainRAM,1,0x400000,g);fclose(g);}
+   if(si<shots.size()&&t>=shots[si]){char p[300];snprintf(p,300,"%s_%05.1f.ppm",o["--out"].c_str(),shots[si]);FILE*g=fopen(p,"wb");fprintf(g,"P6 256 384 255\n");for(u32 x:prev){u8 q[3]={u8(x>>16),u8(x>>8),u8(x)};fwrite(q,3,1,g);}fclose(g);si++;}
+Only in b/tools/host: stubs.cpp
+--- a/melonDS-android-lib/src/ARM.cpp
++++ b/melonDS-android-lib/src/ARM.cpp
+@@ -22,6 +22,7 @@
+ #include "NDS.h"
+ #include "DSi.h"
+ #include "ARM.h"
++unsigned StepPC = 0; void (*StepHook)() = nullptr; // tools: called when the ARM9 reaches StepPC in ARM code
+ #include "ARMInterpreter.h"
+ #include "AREngine.h"
+ #include "ARMJIT.h"
+@@ -684,6 +685,7 @@
+                 NextInstr[0] = NextInstr[1];
+                 NextInstr[1] = CodeRead32(R[15], false);
+ 
++                if (R[15] - 8 == StepPC && StepHook) StepHook();
+                 // actually execute
+                 if (CheckCondition(CurInstr >> 28))
+                 {
+--- a/melonDS-android-lib/src/CP15.cpp
++++ b/melonDS-android-lib/src/CP15.cpp
+@@ -25,6 +25,7 @@
+ #include "ARMJIT_Memory.h"
+ #include "ARMJIT.h"
+ 
++extern unsigned EarlyReads; // tools: results of a division or a root read before they are ready
+ namespace melonDS
+ {
+ using Platform::Log;
+@@ -880,6 +881,7 @@
+ 
+ void ARMv5::DataRead32(u32 addr, u32* val)
+ {
++    if ((addr & ~0xFu) == 0x040002A0 ? NDS.ARM9IORead16(0x04000280) & 0x8000 : addr == 0x040002B4 && (NDS.ARM9IORead16(0x040002B0) & 0x8000)) EarlyReads++;
+     if (!(PU_Map[addr>>12] & 0x01))
+     {
+         DataAbort();

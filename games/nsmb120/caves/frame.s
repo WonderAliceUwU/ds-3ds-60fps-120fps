@@ -1,0 +1,279 @@
+@ The picture in between. The game keeps its 60 steps a second; at 120 Hz a step lasts two VBlanks:
+@
+@   VBlank S                      S+1                       S+2
+@   | step, draw it half way      | draw the real state     |
+@   |                             | shows: half way         | shows: the real state (as the original)
+@
+@ RENDER: site 0x0204D5EC (ARM bl), was `bl 0x0204D46C`: the main loop's drawing phase, which calls the draw
+@ function of every object in the list r0. It is run twice: first with what is drawn half way (MODE 1), and then as
+@ it is (MODE 0). What objects change in themselves while they draw is put back after the first time.
+@ - Register 0x04FFFA80 (WideMelon 120) reads 2 where 120 Hz can be had. Anywhere else the game is the original.
+@ - A step that has no time left for two drawings before the VBlank leaves the first one out (MODE 2: only takes note).
+RENDER:
+    push  {r4-r11, lr}
+    ldr   r4, =DATA
+    ldr   r5, =0x04FFFA80
+    mov   r7, r0
+    ldr   r0, [r5]
+    cmp   r0, #2
+    bne   off
+    ldr   r1, =0x0203BD34         @ scene
+    ldrh  r1, [r1]
+    cmp   r1, #3                  @ a level
+    ldreq r2, =0x13C              @ and the object that is its camera
+    beq   1f
+    cmp   r1, #9                  @ the world map
+    bne   off
+    ldr   r2, =0x142
+1:  str   r2, [r4, #CAMID]
+    ldr   r1, =0x02085A7C         @ which player this console shows, and wireless
+    ldr   r1, [r1]
+    cmp   r1, #0
+    bne   off
+    ldr   r1, =0x02088F48 + 0x5BE @ a fade: its 3D and its windows are made once a step, for one VBlank
+    ldrb  r1, [r1]
+    cmp   r1, #0
+    bne   off
+    ldr   r1, =0x0208FE90         @ the main heap: its last free block has to hold the buffers (270 KB free or more in
+    ldr   r1, [r1]                @ every level, where 32 are needed). What they hold may be lost between two steps
+    cmp   r1, #0
+    ldrne r1, [r1, #0x28]
+    cmpne r1, #0
+    beq   off
+    ldr   r2, [r1, #4]
+    add   r1, r1, #16
+    add   r2, r2, r1
+    ldr   r3, =0x023E0000
+    cmp   r2, r3
+    bne   off
+    ldr   r2, =BUF
+    cmp   r1, r2
+    bhi   off
+    ldr   r6, =0x027FFC3C         @ VBlanks since power-on
+    mov   r0, #2
+    ldr   r1, [r4, #HZ]
+    cmp   r1, #0
+    bne   1f
+    mov   r1, #1                  @ first step: the display changes at the next VBlank, and there is nothing before it
+    str   r1, [r4, #HZ]
+    str   r0, [r5]
+    str   r1, [r4, #LINES]
+    mov   r1, #40
+    str   r1, [r4, #OVER]
+    ldr   r1, [r6]                @ (still at 60: this step ends at the next VBlank)
+    sub   r1, r1, #1
+    str   r1, [r4, #SV]
+    mov   r1, #0
+    str   r1, [r4, #SCUR]
+    str   r1, [r4, #MCUR]
+    b     3f
+1:  ldr   r1, [r6]
+    ldr   r2, [r4, #SV]
+    cmp   r1, r2                  @ the step alone took more than one VBlank
+    bne   3f
+    ldr   r1, [r4, #EARLY]        @ something was drawn before its time (new objects do): it would be in one drawing only
+    cmp   r1, #0
+    bne   3f
+    bl    CLOCK                   @ lines left to the VBlank, against what the drawing took last time
+    ldr   r1, [r4, #SV]
+    add   r1, r1, #1
+    ldr   r2, =263
+    mul   r3, r1, r2
+    sub   r3, r3, r0
+    ldr   r1, [r4, #LINES]
+    add   r1, r1, #12
+    cmp   r1, r3
+    ldrle r3, [r4, #OVER]         @ and the second drawing has one VBlank less what showing the first one takes
+    addle r1, r1, r3
+    ldrle r3, =263
+    cmple r1, r3
+    mov   r0, #2
+    bgt   3f
+    mov   r0, #1
+3:  mov   r8, r0                  @ 1: half way first. 2: only take note of this step
+    bl    SWAPREC
+    str   r8, [r4, #MODE]
+    bl    BGNOTE
+    cmp   r8, #1
+    bne   4f
+    bl    RUN
+    bl    SHOW
+    mov   r0, #0
+    str   r0, [r4, #MODE]
+    bl    CLOCK
+    ldr   r1, [r4, #SV]
+    add   r1, r1, #1
+    ldr   r2, =263
+    mul   r3, r1, r2
+    sub   r0, r0, r3
+    str   r0, [r4, #OVER]
+4:  bl    RUN
+    mov   r0, #0
+    str   r0, [r4, #MODE]
+    str   r0, [r4, #EARLY]
+    cmp   r8, #2                  @ a step without its picture in between lasts whole 1/60ths, as in the original: it
+    bne   5f                      @ has to end after an odd number of VBlanks, as the loop waits for one more
+    ldr   r0, [r6]
+    ldr   r1, [r4, #SV]
+    sub   r0, r0, r1
+    tst   r0, #1
+    bleq  WAITVB
+5:  ldr   r0, [r6]                @ the loop now waits for the next VBlank: the next step starts there
+    add   r0, r0, #1
+    str   r0, [r4, #SV]
+    pop   {r4-r11, pc}
+off:
+    ldr   r0, [r4, #HZ]
+    cmp   r0, #0
+    movne r0, #0
+    strne r0, [r4, #HZ]
+    strne r0, [r4, #MODE]
+    movne r0, #1
+    strne r0, [r5]
+    mov   r0, r7
+    pop   {r4-r11, lr}
+    ldr   pc, =0x0204D46C
+
+@ RUN: calls every object's draw function, as 0x0204D46C does with the list r7. In MODE 1 the object's memory is kept
+@ before and put back after (all of it, or the end of those over SAVEMAX bytes: the size is in the heap's header of its block).
+RUN:
+    push  {r4-r6, r8-r11, lr}
+    bl    CLOCK
+    mov   r11, r0
+    ldr   r5, [r7]
+1:  ldr   r1, =0x0208FB08         @ object being called
+    str   r5, [r1]
+    cmp   r5, #0
+    bne   4f
+    bl    CLOCK
+    sub   r0, r0, r11
+    str   r0, [r4, #LINES]        @ what it took, for the next step
+    pop   {r4-r6, r8-r11, pc}
+4:  ldr   r8, [r5, #8]
+    ldr   r10, [r5, #4]
+    mov   r9, #0
+    ldr   r0, [r4, #MODE]
+    cmp   r0, #0
+    beq   3f
+    ldrh  r1, [r8, #0xC]
+    ldr   r2, [r4, #CAMID]        @ the camera
+    cmp   r1, r2
+    bne   2f
+    bl    CAMERA
+2:  ldr   r0, [r4, #MODE]
+    cmp   r0, #1
+    bne   3f
+    ldrh  r1, [r8, #-0x10]
+    ldr   r2, =0x5544             @ "DU": a block in use
+    cmp   r1, r2
+    ldreq r9, [r8, #-0xC]
+    mov   r5, r8
+    cmp   r9, #SAVEMAX
+    addhi r5, r8, r9              @ the scene and the map of tiles are bigger: only their end has what drawing counts
+    subhi r5, r5, #0x400
+    movhi r9, #0x400
+    mov   r0, r5
+    ldr   r1, =SAVE
+    mov   r2, r9
+    bl    COPY
+    cmp   r9, #0x78               @ kept from its start?
+    cmphs r8, r5
+    ldreq r0, [r4, #CAMID]
+    ldreq r1, =0x13C
+    cmpeq r0, r1
+    bleq  ACTOR
+3:  ldr   r2, [r7, #0xC]          @ pointer to member: the list's own
+    ldr   r1, [r7, #8]
+    add   r0, r8, r2, asr #1
+    tst   r2, #1
+    ldrne r2, [r0]
+    ldrne r1, [r2, r1]
+    blx   r1
+    ldr   r0, =SAVE
+    mov   r1, r5
+    mov   r2, r9
+    bl    COPY
+    ldrh  r1, [r8, #0xC]
+    ldr   r2, [r4, #CAMID]
+    cmp   r1, r2
+    ldreq r0, [r4, #MODE]
+    cmpeq r0, #1
+    bleq  CAMBACK
+    mov   r5, r10
+    b     1b
+
+@ CLOCK: r0 now, in lines of the screen (263 to a VBlank), from the count of VBlanks at r6. Changes r0-r3.
+CLOCK:
+    ldr   r3, =0x04000006
+1:  ldr   r0, [r6]
+    ldrh  r1, [r3]
+    ldr   r2, [r6]
+    cmp   r0, r2
+    bne   1b
+    subs  r1, r1, #192            @ the count goes up at line 192
+    addmi r1, r1, #256
+    addmi r1, r1, #7
+    ldr   r2, =263
+    mla   r0, r2, r0, r1
+    bx    lr
+
+@ COPY: r2 bytes (a multiple of 4) from r0 to r1.
+COPY:
+    push  {r3-r10}
+1:  subs  r2, r2, #32
+    ldmiahs r0!, {r3-r10}
+    stmiahs r1!, {r3-r10}
+    bhs   1b
+    adds  r2, r2, #32
+2:  ldrne r3, [r0], #4
+    strne r3, [r1], #4
+    subsne r2, r2, #4
+    bne   2b
+    pop   {r3-r10}
+    bx    lr
+
+@ WAITVB: waits for the next VBlank.
+WAITVB:
+    push  {r5, lr}
+    ldr   r5, =0x020859A4         @ what to do after the wait: it belongs to the step
+    ldr   r0, [r5]
+    str   r0, [r4, #AFTER]
+    mov   r0, #0
+    str   r0, [r5]
+    ldr   r12, =0x020058C0        @ wait for the VBlank
+    blx   r12
+    ldr   r0, [r4, #AFTER]
+    str   r0, [r5]
+    pop   {r5, pc}
+
+@ SHOW: the picture half way goes on screen, as the end of the main loop does (0x02004EFC-0x02004F24), without what
+@ belongs to a step: keys, wireless, music, and the level's new tiles.
+SHOW:
+    push  {r4, lr}
+    ldr   r12, =0x01FF9010        @ the rest of the geometry commands
+    blx   r12
+    ldr   r0, =0x02085A74         @ swap
+    ldr   r1, [r0, #4]
+    ldr   r0, [r0]
+    orr   r0, r0, r1, lsl #1
+    ldr   r1, =0x04000540
+    str   r0, [r1]
+    bl    TABLES
+    bl    WAITVB
+    bl    TABLEBACK
+    bl    BGHALF
+    ldr   r12, =0x0200DA60        @ sprites to the screen
+    blx   r12
+    ldr   r12, =0x02006FAC        @ no sprites yet
+    blx   r12
+    ldr   r12, =0x02007278        @ start of the 3D picture, as in 0x02006FB8
+    blx   r12
+    ldr   r0, =0x04000440
+    mov   r1, #3
+    str   r1, [r0]
+    mov   r1, #0
+    str   r1, [r0, #0x14]
+    mov   r1, #2
+    str   r1, [r0]
+    pop   {r4, pc}
+    .ltorg
