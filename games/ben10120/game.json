@@ -1,0 +1,8 @@
+{
+  "name": "Ben 10 Protector of Earth",
+  "rom": "roms/Ben 10 Protector of Earth.nds",
+  "gameid": "AWOE F20C5776",
+  "folder": "60 FPS",
+  "status": "wip",
+  "summary": "Runs the game at 60 fps instead of 30."
+}
