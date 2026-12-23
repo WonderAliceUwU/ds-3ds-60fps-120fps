@@ -46,6 +46,7 @@ User data on the Retroid:
 - **Overworld in 16:9 on the top display, map on the bottom one in 4:3 (2026-12-23): full version, installed on the Retroid**
   (`IE_HZ120=1 IE_INTERP120=1 IE_WIDE=1`, mod `mod120w`; needs Azahar branch `wide-field`, 27fae50e0). Seen there: IE1 clubhouse
   area, a dialog and the pause menu, 120 FPS on the counter. Player check pending. See "Overworld in 16:9: full version".
+- **Matches in 16:9 (2026-12-23): feasible, study only**, see "Matches in 16:9: feasibility".
 - **Mods on the Retroid are now switches** (game > Mods, External mods): `external/ie123-120fps` and `external/ie123-120fps-16x9`
   (on), one at a time; both off = the original game. The translation is the base folder. **Do not use `build_mod.py --push`** with
   this layout: it writes code.ips and CROs in the base folder, under the switches.
@@ -1133,8 +1134,22 @@ both, IE1 match and formation screen keep the normal layout; bag icon by touch i
 fit; without IE_WIDE the build is byte-identical to the sixth round. Azahar policy tests: 228 assertions pass.
 Retroid: IE1 from a cold boot, saves unchanged. **Not measured**: IE2 on the Retroid, a door crossing, other maps, matches there.
 
-**Matches in 16:9**: asked for by the player, not studied. Forcing `field = bottom` over match1 did not swap anything (WORLD is stale
-in matches), so it says nothing about the pitch yet.
+**Matches in 16:9**: see the next section.
+
+## Matches in 16:9: feasibility (2026-12-23, bench only, `IE_WIDEMATCH=1`, IE1 touches only; not in any installed build)
+**Verdict: feasible.** With `field = bottom` alone (no `field_flag`, so always on) the pitch is widened as the world is.
+- **Picture**: IE1 `match1`, `zeus_ko`, `zeus_play`, `duel1`; IE2 `ie2_ko`, `ie2_duel`: more pitch at both sides, with the players that
+  are there; hand icon, Empezar / Menu and duel buttons keep their shape and place. Scoreboard and duel panel are whole on the 4:3 display.
+- **Touch**: in the middle 320 px it lands where the finger is. At the new sides the emulator clamped it to the edge. Sending x < 0 and
+  x > 319 instead (`emu_window.cpp` without the clamp, `hid.cpp` through s16) is right at the right side at once; the left one needs
+  x read with sign: `patch60.TOUCH_WORDS` (HID to DS x 0x14B954/68/7C; IE1 match 0xB85C10, 0xB85C1C, 0xB85C88; "no last point"
+  0xB7AB04-10, from < 0 to == -1) and our own LTIP. Lines drawn to x = 5, 12 and 392 of 400 end under the finger.
+- By touch on the wide display: Empezar starts, duel buttons answer (IE1 and IE2), lines are drawn.
+- **Special moves and goals** are on the original top screen: with the swap always on they go to the 4:3 display. They need the swap off.
+**Left for the real thing**: a flag for live play and duels, off in special moves, goals and menus (both ends seen in black in the IE2
+sample, so the change should not show); the same touch words in IE2 (its match code differs, no byte match for two of the three places);
+commit the emulator's side, only while a match is on; check the overworld does not get x out of 0-319.
+**Not measured**: Retroid, speed, a whole match, the match menu, whether seeing more pitch changes how it plays.
 
 ## Overworld in 16:9: feasibility (2026-12-23, bench only, branch `ie123-widefield`; nothing built into the mod)
 **Verdict: worth doing.** The world is real 3D through one clean projection, the game never culls by the sides, and the scenery

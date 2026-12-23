@@ -196,6 +196,21 @@ FINE120 = HZ120 and os.environ.get("IE_FINE120", "0") == "1"
 INTERP120 = HZ120 and not FINE120 and os.environ.get("IE_INTERP120", "0") == "1"
 # M30 (INTERP120, matches): the match engine runs exactly as the original, one update of delta 2 per 1/30 s with the
 # original constants (no LIVE60 rescaling), and the passes in between only draw: see "M30" at D2T_M.
+WIDE = os.environ.get("IE_WIDE", "0") == "1"
+# Matches in 16:9 (WIDEM, `IE_WIDEMATCH=1`, IE1 only, study): the emulator sends touches past the sides of the 320 px screen as
+# x < 0 and x > 319; the game reads x without sign, and a negative last point as "no point yet"
+WIDEM = WIDE and os.environ.get("IE_WIDEMATCH", "0") == "1"
+TOUCH_WORDS = {
+    0x14B954: (0xE1DD00B0, 0xE1DD00F0),         # HID x -> DS x (code.bin, both games): ldrh -> ldrsh,
+    0x14B968: (0xEEB80A40, 0xEEB80AC0),         # vcvt from s32,
+    0x14B97C: (0xEEBC0AC0, 0xEEBD0AC0),         # vcvt to s32
+    0xB85C10: (0xE1D510B0, 0xE1D510F0),         # IE1 match, touch held: ldrh -> ldrsh
+    0xB85C1C: (0xE1D510B0, 0xE1D510F0),
+    0xB85C88: (0xE1D510B0, 0xE1D510F0),
+    0xB7AB04: (0xE3500000, 0xE3700001),         # last point: "< 0" -> "== -1"
+    0xB7AB08: (0xB2840034, 0x02840034),
+    0xB7AB10: (0xB8800060, 0x08800060),
+}
 M30 = INTERP120 and os.environ.get("IE_M30", "1") == "1"
 D2 = DIV + 0x20                # D2, carry, system tick of the last main-loop pass, HALF, MASK, OFS (virtual - real)
 M30N, KF = D2 + 0x20, D2 + 0x24       # M30: passes the mode still holds; part of the way this picture adds
@@ -833,7 +848,7 @@ if INTERP120 and LIVE60:
         rsb r3, r3, #0
         add ip, sp, #8
         bl @@HMID@@
-        ldrh r2, [sp]
+        {"ldrsh" if WIDEM else "ldrh"} r2, [sp]
         rsb r2, r3, r2, lsl #12         @ stylus in the world as this picture shows it
         ldr r3, [r5, #4]
         lsl r3, r3, #12
@@ -1769,7 +1784,6 @@ ADV_VT1 = [
 # team panel, the world still under the orders), each pass of the adventure dispatcher leaves the VBlank count here;
 # with any other pair (menu screens, story 3D scenes) it leaves 0; while a screen is being replaced (a null pointer)
 # it leaves the word alone. When the phase ends (match) nobody writes it and it goes stale.
-WIDE = os.environ.get("IE_WIDE", "0") == "1"
 WORLD = 0x42FA0C
 VBL_COUNT = 0x2B3AFC           # code.bin: the VBlank count every VSync wait is built on (60 a second on a 120 Hz display too)
 
@@ -3106,6 +3120,8 @@ def patches():
         p[0xAD8A28] = (0xC1A07005, 0xE320F000)                # nop: MOVE2 does the movgt
     if WIDE:
         p.update(label_words(p))
+    if WIDEM:
+        p.update(TOUCH_WORDS)
     return p
 
 
