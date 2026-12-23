@@ -139,6 +139,9 @@ LATER:
     movmi r1, #1                  @ with the stylus up: wait, unless the steps are slow
     cmp   r7, #4                  @ a step in which this changes is a picture longer or shorter: not in a stroke, nor
     movlo r1, r6                  @ while the logic can still be using the end of one
+    ldr   r0, [r5, #KIND]
+    cmp   r0, #1                  @ only in the field and its menus: other scenes write fades straight to the
+    movne r1, #0                  @ registers, which would show in the middle of a picture
     cmp   r1, #0
     beq   3f
     ldr   r0, [r5, #PENON]
@@ -358,6 +361,17 @@ FRAME:
     bleq  CAMBACK
     mov   r0, #0
     str   r0, [r5, #PASS]
+    bl    LINES
+    ldr   r1, =0x04000600         @ the drawing goes through a queue: until it is through, or it is too late
+0:  ldr   r0, [r1]
+    tst   r0, #0x08000000
+    beq   0f
+    ldr   r0, [r7]
+    ldr   r2, [r5, #SV]
+    sub   r0, r0, r2
+    tst   r0, #1
+    beq   0b
+0:
     ldr   r0, [r7]
     ldr   r1, [r5, #SV]
     sub   r0, r0, r1
@@ -374,8 +388,7 @@ FRAME:
     strne r1, [r0, #0xB4]
     pop   {r4-r10, lr}
     b     BGLATE
-2:  bl    LINES
-    add   r0, r4, #0x14000        @ swap, as the main loop does
+2:  add   r0, r4, #0x14000        @ swap, as the main loop does
     ldr   r1, [r0, #0x6E4]
     ldr   r0, [r0, #0x6E8]
     orr   r1, r1, r0, lsl #1
