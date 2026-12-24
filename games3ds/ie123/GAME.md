@@ -43,6 +43,12 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
+- **Inazuma Eleven 3 (2026-12-24): field, story scenes, dialogs and the pause menu at 60 and at 120, bench only, not on the Retroid.**
+  One file (`ina_main3ogre.cro`) serves its three versions. Matches, duels and special moves stay at the original 30 in both builds and
+  have not been opened yet: they are the next stretch. See "Inazuma Eleven 3".
+- **Faults of the first two games found on the way (2026-12-24), not on the Retroid**: a character's hop in a scene ended at once at 120
+  (IE1, IE2, one byte each); in IE2's menus the glow of the chosen row and the repeat of a held touch ran too fast, at 60 too. So
+  `ina_main2.cro` changes in **both** builds and `ina_main1.cro` in the 120 one. See "Inazuma Eleven 3", "Changes in IE1 and IE2".
 - **Two bugs of the 120 mod in matches, fixed (2026-12-23), not on the Retroid yet**: the touch prompt before a match did nothing and the
   special moves menu of a duel was scattered. Not the 16:9: the plain 120 mod has both. See "120 Hz, seventh round" and "eighth round".
 - **Overworld in 16:9 on the top display, map on the bottom one in 4:3 (2026-12-23): full version, installed on the Retroid**
@@ -1128,6 +1134,68 @@ User data on the Retroid:
   - Not covered (other renderers, TEXTW does not touch them): letter-spaced names in the pause/status menus ("Ma rk",
     "1 3 1 8 8 P") and the DUELO banner's player tags; the translation's -1 mode gaps. A session of its own.
 
+## Inazuma Eleven 3 (2026-12-24, bench only)
+`notes/ie3.py` holds every word; `build_mod.py` puts them in `romfs/cro/ina_main3ogre.cro` (`IE_IE3=0` leaves the file out). 120 build
+9556 words, 60 build 2213 (most are functions packed by `compact.py` to make room). In the 60 build the gate keeps matches at 30.
+
+**One CRO, three versions.** Spark, Bomber and Ogre all load `ina_main3ogre` at 0x939000 (size 0x352000, code 0x939180-0xBD4F48, data
+0x87EB000, bss 0x87EF034). It is IE2's engine recompiled: `align3.py` aligns the two (243482 words, 22431 literals, cached), so an IE2 cave
+is translated address by address; `MANUAL` in ie3.py has the few the alignment misses.
+
+**Addresses**: delta 0x87EB378; camera manager 0x87EB120; node manager 0x87EB260; match camera 0x87EB3DC/3E0; match manager = heap object,
+pointer at [0x87EB0FC] (fixed address in IE2); main loop 0xBC8554 (delta test), 0xBC84B4 (forced delta), 0xBC76A4 (auto-repeat); 2D layers
+0x87F7790; event animations 0x87EB140; fader 0xAA2D94, its data 0x8811080; text window 0x87FB378; adventure manager vt 0xBF83C8, dispatcher
+0xA287A0, object [0x87EB4CC]; title manager vt 0xBF6F64, dispatcher 0x964DAC; field update 0x97EEF4; object of the player list = heap, glow
+counter at +0x8BC4.
+
+**What differed from IE2**
+- The script VM has three copies of its update: 0x981550, **0x992270** (the field scenes of IE3 run here) and 0x996D20. With only the first
+  hooked a scene ran 34 refreshes ahead at 120. IE2 has the other two as well (0xA54A90, 0xA560AC), never seen running.
+- A hop (script command 0x3067, height [obj+0x30], 0x969FEC) with 0 steps in the pass ends at once, so four gestures of 14 refreshes took 2
+  at 120 and the scene ran 50 ahead. Found by listing when each script command starts and ends in both builds.
+- Menu counters of one step per update: glow of the chosen row (`mod 15`, period 30 refreshes, was 15 and 7.5) and the wait and repeat of a
+  held touch (7, 10, 15 or 30 updates, then every 5). `pace_hooks` in ie2_match.py, for IE2 and IE3; `IE_PACE=0` turns it off.
+
+**Measured** (original / 60 / 120, in refreshes of 1/60 s)
+| Place | Result |
+|---|---|
+| Field, walking | new pictures/s 22-30 / 36-60 / 66-110; same place at the end within 3 %, 60 and 120 end in the same place |
+| Scene with two dialogs, A | boxes on at 166, 452 / 162, 448 / 160, 446; text grows at the original speed |
+| The same by touch, taps of 6 and of 40 | one box per tap in the three; 4-6 sooner than the original |
+| Pause menu: 20 presses over players, objects, strategies, data, resources, save | same final picture after every press; answers 1-3 sooner |
+| Player list, page arrow held 6-60 | same page after each |
+| Glow of the chosen row | rises every 30 / 30 / 30 |
+| Title | 5 new pictures/s in the three: almost a still picture |
+| Cold boot of the built mod | 120: all words in RAM in the three versions; Ogre from the selector to the field with a new game. 60: Spark up to its title |
+
+**Stays at the original rate**: matches, duels and special moves (hooks not ported); title, logo and name entry (still pictures; the hooks of
+IE2's title are not ported). The glow steps 30 times a second also at 120.
+
+**Not checked**: a match, duel or special move of IE3 (the only way tried was about 15 s of walking in the first field, no encounter); random
+encounters and their rate; shops, equipment and technique lists with something in them; the hold delays in IE3's own screens (none of those
+opened uses one; the shared code was measured on IE2's technique list); the stylus prompt; other fields than the first; a scene in Spark and
+Bomber; the fades against the original frame by frame; anything on the Retroid.
+
+**Hand-resolved match sites for the next stretch** (IE2 -> IE3): HBB A29D00 -> 95E610; BLINK AA5B64 -> 9F42A8; MSTATE AA6280 -> 9F4AD8; CNTA
+AC8FE0 -> A78510 (`add r2, r2, #1`: other registers); CNTB AC9004 -> A78538; EVENT3D B2F8E0 -> A1DA40; TAIL B25FFC -> A05C2C; B05F10 ->
+A428A4; CONDK B67768 -> AF0AC4; NAMEK B6781C -> AF0C04; NAMEK2 AF2130; literal C01EB0 -> BF01E4; AE9E50 -> AA0F88. Match process: logic call
+0xA05BA4, banner 0xA05BBC, tail 0xA05C2C, render 0x9F2DC0. Plan: only the 120 build, with the original logic at 30 and pictures in between
+(the `*_2` table of ie2_match.py). First job: a state in a match.
+
+**For 16:9 (not started)**: the field is on the bottom screen and the map on the top one, as in IE1 and IE2; bag at the top right corner,
+pause menu at the left, points panel at the bottom right.
+
+### Changes in IE1 and IE2
+- IE1 0xAC9A7C and IE2 0xA32914 (120 build only): the hop above. One byte each.
+- IE2, both builds: five glows and five held-touch counters (`PULSE2`, `DELAY2`, `HOLD2`). Hold counter of the technique list after 20, 40 and
+  60 refreshes held: original 7, 17, 27; 60 build 8, 18, 28; 120 build 9, 19, 29; before the fix at 120: 17, 37, 57.
+- The new caves moved packed functions, so 4181 (120) and 3313 (60) bytes of `ina_main2.cro` differ. Compared with the words before
+  (`regress.py`): a scene at 120 576/576 equal pictures; field at 120, live match at 120 and at 60: no more different than the old words run
+  twice, and the same match clock.
+- `code.ips` of both builds and IE1's file of the 60 build are byte for byte the same as before.
+- Not checked: a hop on screen in IE1 or IE2; whether IE1's lists have the same fault (its code has no such counter; the 30-update wait at
+  0xBC69E8 was not looked at).
+
 ## Overworld in 16:9: full version (2026-12-23, `IE_WIDE=1`)
 **Mod.** WORLD 0x42FA0C = `VBL_COUNT|1` while the world is on, 0 when it is off, stale in matches (VBL_COUNT 0x2B3AFC). Written at the
 adventure dispatcher's return (IE1 0xB926C0, IE2 0xB36250): main vt IE1 0xC34044 / IE2 0xC17188 with sub vt map 0xC33024 / 0xC15EBC
@@ -2006,6 +2074,10 @@ writes them right after load_state (before the JIT compiles them).
 (shot "Disparo con rebotes" ~40 frames in) come from `notes/autoplay.py duel1.st 6000`.
 
 ## Tools (notes/)
+- IE3 and both later games: `align3.py` (IE2 -> IE3 address map), `port3.py` (pattern site finder), `dis3.py <1|2|3> <addr> <n>` (disassembler,
+  `lit`, `to` queries), `vt3.py` (class name -> vtable), `run3.py` (one build: pictures/s, delta, watch), `tour3.py` (a key script in the three
+  builds, pictures compared), `cyc3.py` (counters that go round once per update, patched or not), `regress.py` (two sets of words, picture by
+  picture), `boot3.py` (cold boot of the built mod into a version of IE3).
 - 16:9 overworld: `widefield.py core|game <state> <tag> <0|1 or K> "<script>" <frames>` pictures of the bottom screen widened by the
   emulator or by the game, and the heap's md5.
 - `drive.py <state|boot> <out|-> "<KEYS*n,mash:K:n,touch:X:Y*n>" [shot_every]` (env OLD3DS=1 for
@@ -2055,6 +2127,10 @@ writes them right after load_state (before the JIT compiles them).
   watchpoint; `fpsobj.py` cSysFPS dump.
 
 ## Lessons
+- Equal final pictures do not prove a menu: a glow at 4 times its speed passes. Measure the period of what moves by itself.
+- A counter gated to skip updates must also skip what hangs on "counter == 0", or that runs once per skipped update.
+- Before blaming a change for different pictures, run the same words twice: in matches the bench shows some pictures a refresh sooner or later.
+- When a scene drifts, list start and end of each script command in both builds: the command at fault shows at once.
 - To know if a blink or a loop is right at 120, count what it is *given* per VBlank by caller, original against mod: one hook on the common step
   function lists every faulty caller at once, also the ones nobody has seen yet. A period read from pictures misled (4x looked like 2x).
 - "As wide as the screen" does not tell a fade from a picture: look at what it draws (its texture) before stretching it.
