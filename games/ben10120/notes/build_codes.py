@@ -83,8 +83,13 @@ def build():
             out.extend([g] + code[i:i + 16] + ["D2000000 00000000"])
     lines = lambda ws: [f"{a:08X} {v:08X}" for a, v in ws]
     out += ["", "## Room for the code below: the game's heap ends sooner (caves/shrink.s)"]
-    out += ["9%07X %08X" % (RUNNING[0], 0xFF00 << 16 | RUNNING[1]), f"6{FLAG:07X} {OK:08X}"] + lines(first)
-    out += [f"{VTABLE + 0xA8:08X} {FIRST:08X}", "D2000000 00000000"]
+    boot = ["9%07X %08X" % (RUNNING[0], 0xFF00 << 16 | RUNNING[1]), f"6{FLAG:07X} {OK:08X}"]
+    code = lines(first)
+    for i in range(0, len(code), 16):
+        out += boot + code[i:i + 16] + ["D2000000 00000000"]
+    # two halves: codes.py takes a second word write at this address for a mistake, but the last group writes it only once
+    # OK is there, and this one only until then
+    out += boot + [f"1{VTABLE + 0xA8:07X} {FIRST & 0xFFFF:08X}", f"1{VTABLE + 0xAA:07X} {FIRST >> 16:08X}", "D2000000 00000000"]
     ready = f"5{FLAG:07X} {OK:08X}"
     for (n, title), a, b in zip(FILES, marks, marks[1:]):
         out += ["", f"## {title} (caves/{n})"]

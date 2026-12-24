@@ -1,8 +1,14 @@
 {
-  "name": "Ben 10 Protector of Earth",
+  "name": "Ben 10 Protector of Earth (USA)",
+  "public_name": "Ben 10 Protector of Earth (USA) for WideMelon 120",
   "rom": "roms/Ben 10 Protector of Earth.nds",
   "gameid": "AWOE F20C5776",
-  "folder": "60 FPS",
+  "folder": "120 FPS",
   "status": "wip",
-  "summary": "Runs the game at 60 fps instead of 30."
+  "original_60": true,
+  "status_text": "Work in progress: measured on a computer only",
+  "completion": 80,
+  "summary": "Draws levels, map and menus at 120 pictures a second in WideMelon 120 instead of 60, and answers buttons and stylus sooner. The game's own logic is untouched.",
+  "known_issues": [],
+  "blocks": true
 }
