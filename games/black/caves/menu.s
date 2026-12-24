@@ -4,6 +4,8 @@
 @ A and B. The game's own VBlank work (OAM, scroll registers, tiles, palettes, fades) runs after B, as in the
 @ original. At A this cave shows the 2D sprites and the scroll, rotation and size of the layers half way between the
 @ picture on screen and the one that B will bring. Then it all goes back to what the game expects.
+@ In the field the 2D also steps every other turn (30 times a second), so there it goes by quarters, as the field's own
+@ 3D does (field.s): 1/4 at A, 2/4 after the VBlank work, 3/4 at the next A, and the step itself at the next B.
 @ Entry points:
 @  m_loop   main loop's wait, in the turns where neither the field nor a battle drew
 @  m_swap   main loop's 3D buffer swap: in those same turns it goes after A, so the 3D picture appears at B with the 2D
@@ -14,8 +16,7 @@
 .equ MV,       0x023CE000   @ variables, zero until used
 .equ M_MODE,   0x00         @ 1 = running at 120 Hz
 .equ M_DEFER,  0x04         @ a 3D swap is waiting for A
-.equ M_CHG,    0x08         @ sprites changed in OUT
-.equ M_READY,  0x0C         @ OUT and the layers' halves belong to this turn
+.equ M_READY,  0x0C         @ 1 = the list and the layers' values for A belong to this turn, 2 = shown
 .equ M_PEND,   0x10         @ layers whose register write was put off, one bit each
 .equ M_A,      0x14         @ counters for the tests: turns, pictures at A
 .equ M_TURNS,  0x18
@@ -24,16 +25,30 @@
 .equ M_TASKS,  0x24         @ 1 = inside the game's VBlank work
 .equ M_MB,     0x28         @ main and sub brightness, last turn (value), and the ones to put back (+8)
 .equ MV_MB,    0x023CE028
-.equ BGT,      0x023CE100   @ 8 layers x 64: 7 values shown now, 7 last changes, flag, -
-.equ BGH,      0x023CE300   @ 8 layers x 32: 7 values half way
+.equ M_KIND,   0x08         @ this turn: 0 = the scene steps in every turn, 1 = the field's step, 2 = the turn after it
+.equ M_FA,     0x38         @ layers to show at A, one bit each
+.equ M_FT,     0x3C         @ and after the VBlank work (2/4)
+.equ M_FQ,     0x40         @ and at A of the next turn (3/4)
+.equ M_D60,    0x44         @ what moved in the last turn of kind 2: layers, and sprites of each screen (bits 8, 9)
+.equ BGT,      0x023CE100   @ 8 layers x 64: 7 values of the last turn, 7 last changes
+.equ BGD,      0x023CE300   @ 8 layers x 8: change of x, y in this turn
 .equ PS,       0x023CE400   @ the game's copy of the OAM as it was sent last (2 x 0x400)
-.equ OUT,      0x023CEC00   @ OAM for A
+.equ BGA,      0x023CEC00   @ 8 layers x 32: 7 values for A
+.equ BG2,      0x023CED00   @ the same for 2/4
+.equ BG3,      0x023CEE00   @ and 3/4
 .equ SAV,      0x023CF400   @ OAM on screen now
 .equ DLT,      0x023CFC00   @ last change of each sprite of the game's copy: 256 words, y | x << 16
 .equ DLN,      0x023CDC00   @ the same, being written
+@ lists of OAM words to write: how many (at -4), then address, value, value to put back
+.equ LA,       0x023C4010   @ at A
+.equ L2,       0x023C6010   @ 2/4, after the VBlank work
+.equ L3,       0x023C8010   @ 3/4, at A of the next turn
+.equ L_MAX,    600
 .equ FIELD_RAN, 0x023DFC70
 .equ BATTLE_DREW, 0x023DA000
-.equ NEAR,     8            @ pixels: a smaller change always goes half way, a bigger one only if it was moving already
+.equ NEAR,     8            @ pixels: a smaller change of a sprite always goes half way, a bigger one only if it was moving
+@ already or if it goes with a layer
+.equ BGNEAR,   64           @ the same for a layer
 
     b m_top
     b m_mid
@@ -64,6 +79,8 @@ m_loop2:
 ml_on:
     str r2, [r5]
     ldr r6, [r4, #M_MODE]
+    mov r0, #0
+    str r0, [r4, #M_KIND]
     bl m_calc
     mov r0, #1
     str r0, [r4, #M_MODE]
@@ -134,6 +151,17 @@ m_tasks:
     bx r12
     mov r0, #0
     str r0, [r4, #M_TASKS]
+@ 2/4 of the field's step
+    ldr r0, [r4, #M_FT]
+    cmp r0, #0
+    ldrne r1, =BG2
+    blne bg_some
+    ldr r0, =L2
+    bl oam_put
+    mov r0, #0
+    str r0, [r4, #M_FT]
+    ldr r1, =L2-4
+    str r0, [r1]
     pop {r4, pc}
 
 @ the 3D swap that was waiting
@@ -180,7 +208,15 @@ m_top:
     moveq r0, #1
     movne r0, #0
     str r0, [r4, #M_MODE]
-    bleq m_calc
+    bne mt_off
+    ldr r0, =FIELD_RAN
+    ldr r1, [r0]
+    cmp r1, #0
+    ldrne r1, [r0, #8]          @ 2 in the turn of the step, 4 in the next one
+    mov r1, r1, lsr #1
+    str r1, [r4, #M_KIND]
+    bl m_calc
+mt_off:
     pop {r0, r1, r4, lr}
     bx lr
 
@@ -196,18 +232,11 @@ m_mid:
     ldr r0, [r4, #M_A]
     add r0, r0, #1
     str r0, [r4, #M_A]
-    ldr r0, [r4, #M_CHG]
-    cmp r0, #0
-    ldrne r0, =OUT
-    blne oam_put
-    mov r7, #0
-mm_l:
-    mov r0, r7
-    mov r1, #1
-    bl bg_put
-    add r7, r7, #1
-    cmp r7, #8
-    blt mm_l
+    ldr r0, =LA
+    bl oam_put
+    ldr r0, [r4, #M_FA]
+    ldr r1, =BGA
+    bl bg_some
     bl mb_mid
 mm_end:
     pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
@@ -223,78 +252,74 @@ m_end:
     str r0, [r4, #M_READY]
     cmp r5, #2
     bne me_bg
-    ldr r0, [r4, #M_CHG]
-    cmp r0, #0
-    ldrne r0, =SAV
-    blne oam_put
+    ldr r0, =LA
+    bl oam_back
     bl mb_back
 me_bg:
-    ldr r8, [r4, #M_PEND]
-    mov r0, #0
-    str r0, [r4, #M_PEND]
-    mov r7, #0
-me_l:
-    ldr r1, =BGT
-    add r1, r1, r7, lsl #6
-    ldr r1, [r1, #56]
+    ldr r0, [r4, #M_PEND]
+    mov r1, #0
+    str r1, [r4, #M_PEND]
     cmp r5, #2
-    movne r1, #0
-    mov r2, #1
-    tst r8, r2, lsl r7
-    cmpeq r1, #0
-    movne r0, r7
-    movne r1, #0
-    blne bg_put
-    add r7, r7, #1
-    cmp r7, #8
-    blt me_l
+    ldreq r1, [r4, #M_FA]
+    orreq r0, r0, r1
+    mov r1, #0
+    bl bg_some
     pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 
-@ r0 = 2 x 0x400 bytes for the OAM
+@ r0 = list: write its values, or (oam_back) the ones to put back
 oam_put:
-    push {r4, r5, r6, r7, r8, r9, r10, r11, lr}
-    mov r12, #0x07000000
-    mov r11, #64
+    mov r12, #4
+    b op_go
+oam_back:
+    mov r12, #8
+op_go:
+    push {r4, lr}
+    ldr r1, [r0, #-4]
 op_l:
-    ldmia r0!, {r1, r2, r3, r4, r5, r6, r7, r8}
-    stmia r12!, {r1, r2, r3, r4, r5, r6, r7, r8}
-    subs r11, r11, #1
-    bne op_l
-    pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+    subs r1, r1, #1
+    popmi {r4, pc}
+    ldr r2, [r0]
+    ldr r3, [r0, r12]
+    str r3, [r2]
+    add r0, r0, #12
+    b op_l
 
 @ ---- layers ----
 @ values of a layer in the library's work, from its entry: x, y, angle, scale x, y, centre x, y
-@ r0 = layer, r1 = 1: show the half (if it has one), 0: show the work's own values
-bg_put:
+@ r0 = layers, one bit each, r1 = table with their values (32 bytes each), 0 = the work's own
+bg_some:
     push {r4, r5, r6, r7, r8, lr}
-    sub sp, sp, #28
-    mov r4, r0
+    sub sp, sp, #32
+    mov r7, r0
+    mov r8, r1
+    mov r4, #0
+bp_l:
+    mov r0, #1
+    tst r7, r0, lsl r4
+    beq bp_n
+    mov r0, r4
     bl bg_work
     cmp r5, #0
-    beq bp_end
-    cmp r1, #0
-    beq bp_go
-    ldr r2, =BGT
-    add r2, r2, r4, lsl #6
-    ldr r2, [r2, #56]
-    cmp r2, #0
-    beq bp_end
-    mov r8, r1
+    beq bp_n
+    cmp r8, #0
+    beq bp_own
     mov r0, sp
     bl bg_get
-    ldr r0, =BGH
-    add r0, r0, r4, lsl #5
+    add r0, r8, r4, lsl #5
     bl bg_store
     mov r0, r4
     bl bg_hw
     mov r0, sp
     bl bg_store
-    b bp_end
-bp_go:
+    b bp_n
+bp_own:
     mov r0, r4
     bl bg_hw
-bp_end:
-    add sp, sp, #28
+bp_n:
+    add r4, r4, #1
+    cmp r4, #8
+    blt bp_l
+    add sp, sp, #32
     pop {r4, r5, r6, r7, r8, pc}
 
 @ r0 = layer -> r5 = its entry (0 = the library is not running). Keeps r1
@@ -338,6 +363,7 @@ bg_store:
     str r3, [r5, #0x28]
     bx lr
 
+    .ltorg
 @ ---- fades by brightness ----
 @ The game works out each level in the VBlank work itself, too late for A. They are straight ramps: A gets half a step
 @ more of the last change, never past the ends, and only if that is a whole level (the level is -16 to 16)
@@ -410,110 +436,258 @@ mb_put:
     strh r2, [r5]
     bx lr
 
-@ ---- before A: work out the halves ----
+@ ---- before A: work out what to show ----
 m_calc:
     push {r4, r5, r6, r7, r8, r9, r10, r11, lr}
-    sub sp, sp, #28
+    sub sp, sp, #32
+    ldr r4, =MV
+    mov r0, #1
+    str r0, [r4, #M_READY]
+    mov r0, #0
+    str r0, [r4, #M_FA]
+    ldr r1, [r4, #M_KIND]
+    cmp r1, #0
+    streq r0, [r4, #M_D60]
+    cmp r1, #2
+    beq mc_go
+@ quarters that were left without their next turn: the layer gets its own place at B
+    ldr r1, [r4, #M_FQ]
+    ldr r2, [r4, #M_PEND]
+    orr r2, r2, r1
+    str r2, [r4, #M_PEND]
+    str r0, [r4, #M_FQ]
+mc_go:
     mov r7, #0
 mc_l:
     mov r0, r7
     bl bg_work
     cmp r5, #0
     beq mc_oam
+    bl layer
+    add r7, r7, #1
+    cmp r7, #8
+    blt mc_l
+mc_oam:
+    bl oam_calc
+    add sp, sp, #32
+    pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+
+@ r7 = layer, r5 = its entry, r4 = MV
+layer:
+    push {r7, lr}
+    sub sp, sp, #40             @ 28: the values now, +28: changed, +32: weight of A in quarters, +36: something to show
     mov r0, sp
     bl bg_get
     ldrb r11, [r5, #0x14]
     ldr r8, =BGT
     add r8, r8, r7, lsl #6
-    ldr r9, =BGH
-    add r9, r9, r7, lsl #5
-    mov r10, #0
+    mov r0, #0
+    str r0, [sp, #28]
+    str r0, [sp, #36]
+    mov r9, #1
+    mov r9, r9, lsl r7          @ its bit
+    ldr r1, [r4, #M_KIND]
+    mov r0, #2
+    cmp r1, #1
+    bne la_w
+    ldr r2, [r4, #M_D60]
+    tst r2, r9
+    moveq r0, #1
+la_w:
+    str r0, [sp, #32]
     mov r6, #0
-mc_v:
+la_v:
     ldr r0, [sp, r6, lsl #2]
-    ldr r1, [r8, r6, lsl #2]
+    ldr r1, [r8, r6, lsl #2]    @ in the last turn
     str r0, [r8, r6, lsl #2]
-    add r3, r8, #28
-    sub r2, r0, r1
+    subs r2, r0, r1
     cmp r6, #2
-    bgt mc_big
-    beq mc_ang
-@ place: a layer without rotation wraps at 512. Whole pixels: up, so that on screen it rounds as the sprites do
+    bgt la_big
+    beq la_ang
+@ place: a layer without rotation wraps at 512
     cmp r11, #0
     moveq r2, r2, lsl #23
     moveq r2, r2, asr #23
-    ldr r12, [r3, r6, lsl #2]
+    ldr r3, =BGD
+    add r3, r3, r7, lsl #3
     str r2, [r3, r6, lsl #2]
+    add r3, r8, #28
+    ldr r12, [r3, r6, lsl #2]
+    ldr r10, [r4, #M_KIND]
+    cmp r10, #2
+    strne r2, [r3, r6, lsl #2]
     push {r0, r1, r2}
     mov r0, r2
     mov r1, r12
+    mov r2, #BGNEAR
     bl moving
-    mov r3, r0
+    cmp r0, #0
     pop {r0, r1, r2}
-    cmp r3, #0
-    movne r3, #1
-    addne r2, r2, #1
+    ldr r3, [sp, #28]
+    orr r3, r3, r2
+    str r3, [sp, #28]
     moveq r2, #0
-    b mc_put
-mc_ang:
+    movne r3, #3                @ whole pixels: up, so that on screen it rounds as the sprites do
+    moveq r3, #0
+    beq la_jump
+    b la_put
+la_ang:
     mov r2, r2, lsl #16
     mov r2, r2, asr #16
     mov r3, #0x2000
-    b mc_lim
-mc_big:
+    b la_lim
+la_big:
     cmp r6, #5
     movlt r3, #0x1000
     movge r3, #32
-mc_lim:
+la_lim:
+    ldr r12, [sp, #28]
+    orr r12, r12, r2
+    str r12, [sp, #28]
     cmp r2, r3
     movgt r2, #0
     cmn r2, r3
     movlt r2, #0
-@ r1 = value on screen, r2 = change
-mc_put:
-    add r1, r1, r2, asr #1
-    movs r2, r2, asr #1
-    movne r10, #1
-    str r1, [r9, r6, lsl #2]
+    mov r3, #0
+@ a jump: the old value until B, whole from there on
+la_jump:
+    cmp r2, #0
+    movne r12, r1
+    moveq r12, r0
+    b la_put2
+@ r0 = value now, r1 = before, r2 = change, r3 = rounding. BGA, BG2, BG3 are 0x100 bytes apart
+la_put:
+    mov r12, r1
+la_put2:
+    ldr r10, =BGA
+    add r10, r10, r7, lsl #5
+    add r10, r10, r6, lsl #2
+    push {r12}
+    ldr r12, [sp, #36]
+    mul r12, r2, r12
+    add r12, r12, r3
+    add r12, r1, r12, asr #2
+    str r12, [r10]
+    cmp r12, r1
+    ldrne r12, [sp, #40]
+    orrne r12, r12, #1
+    strne r12, [sp, #40]
+    pop {r12}
+    push {r1}
+    add r1, r3, r2, lsl #1
+    add r1, r12, r1, asr #2
+    str r1, [r10, #0x100]
+    cmp r1, r0
+    ldrne r1, [sp, #40]
+    orrne r1, r1, #2
+    strne r1, [sp, #40]
+    add r1, r2, r2, lsl #1
+    add r1, r1, r3
+    add r1, r12, r1, asr #2
+    add r10, r10, #0x200
+    ldr r12, [r4, #M_KIND]
+    cmp r12, #2
+    strne r1, [r10]             @ (in the turn after, BG3 still holds the 3/4 to show)
+    pop {r1}
     add r6, r6, #1
     cmp r6, #7
-    blt mc_v
-    str r10, [r8, #56]
-    add r7, r7, #1
-    cmp r7, #8
-    blt mc_l
-mc_oam:
-    ldr r0, =MV
-    mov r1, #0
-    str r1, [r0, #M_CHG]
-    mov r1, #1
-    str r1, [r0, #M_READY]
-    bl oam_calc
-    add sp, sp, #28
-    pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+    blt la_v
+    ldr r0, [r4, #M_KIND]
+    cmp r0, #2
+    bne la_flags
+@ the turn after a step: did it move here too?
+    ldr r1, [sp, #28]
+    ldr r2, [r4, #M_D60]
+    cmp r1, #0
+    biceq r2, r2, r9
+    orrne r2, r2, r9
+    str r2, [r4, #M_D60]
+    ldr r1, [r4, #M_FQ]
+    tst r1, r9
+    beq la_flags
+    bic r1, r1, r9
+    str r1, [r4, #M_FQ]
+    ldr r1, [r4, #M_FA]
+    orr r1, r1, r9
+    str r1, [r4, #M_FA]
+    ldr r0, =BG3
+    add r0, r0, r7, lsl #5
+    sub r1, r0, #0x200
+    ldmia r0, {r2, r3, r5, r6, r8, r10, r12}
+    stmia r1, {r2, r3, r5, r6, r8, r10, r12}
+    b la_end
+la_flags:
+    ldr r1, [sp, #36]
+    tst r1, #1
+    ldrne r2, [r4, #M_FA]
+    orrne r2, r2, r9
+    strne r2, [r4, #M_FA]
+    ldr r0, [sp, #32]
+    cmp r0, #1
+    bne la_end
+    tst r1, #2
+    beq la_end
+    ldr r2, [r4, #M_FT]
+    orr r2, r2, r9
+    str r2, [r4, #M_FT]
+    ldr r2, [r4, #M_FQ]
+    orr r2, r2, r9
+    str r2, [r4, #M_FQ]
+la_end:
+    add sp, sp, #40
+    pop {r7, pc}
 
-@ r0 = change now, r1 = the change before: r0 = 1 if it is a movement and not a jump
+@ r0 = change now, r1 = the change before, r2 = always accepted up to here: r0 = 1 if it is a movement and not a jump
 moving:
-    rsbs r2, r0, #0
-    movmi r2, r0
-    cmp r2, #NEAR
+    push {r4, lr}
+    rsbs r4, r0, #0
+    movmi r4, r0
+    cmp r4, r2
     movle r0, #1
-    bxle lr
+    pople {r4, pc}
     teq r0, r1
     movmi r0, #0
-    bxmi lr
+    popmi {r4, pc}
     rsbs r3, r1, #0
     movmi r3, r1
-    cmp r2, r3, lsl #2
+    cmp r4, r3, lsl #2
     movle r0, #1
     movgt r0, #0
-    bx lr
+    pop {r4, pc}
 
+    .ltorg
 @ ---- sprites ----
-@ r4 = on screen (SAV), r5 = the game's copy, r6 = how it was sent last (PS), r7 = OUT, r8 = DLT, r9 = DLN,
-@ r10 = sprite, r11 = where its pair was, less r10
+@ r4 = on screen (SAV), r5 = the game's copy, r6 = how it was sent last (PS), r7 = 0 or 0x400 (screen),
+@ r8 = DLT, r9 = DLN, r10 = sprite, r11 = where its pair was, less r10
 oam_calc:
     push {r4, r5, r6, r7, r8, r9, r10, r11, lr}
+    ldr r1, =MV
+    ldr r0, [r1, #M_KIND]
+    mov r2, #0
+    ldr r12, =L2-4
+    str r2, [r12]
+    ldr r12, =LA-4
+    str r2, [r12]
+    ldr r12, =L3-4
+    ldr r3, [r12]
+    str r2, [r12]
+    cmp r0, #2
+    bne oc_all
+    bl oc_d60
+    cmp r3, #0
+    beq oc_all
+@ the turn after a step of the field: its 3/4
+    ldr r0, =LA-4
+    ldr r1, =L3
+    str r3, [r0], #4
+    add r3, r3, r3, lsl #1
+oc_q:
+    ldr r2, [r1], #4
+    str r2, [r0], #4
+    subs r3, r3, #1
+    bne oc_q
+    b oc_sent
+oc_all:
     ldr r12, =SAV
     mov lr, #0x07000000
     mov r11, #64
@@ -522,14 +696,6 @@ oc_c:
     stmia r12!, {r0, r1, r2, r3, r4, r5, r6, r7}
     subs r11, r11, #1
     bne oc_c
-    ldr r12, =SAV
-    ldr lr, =OUT
-    mov r11, #64
-oc_d:
-    ldmia r12!, {r0, r1, r2, r3, r4, r5, r6, r7}
-    stmia lr!, {r0, r1, r2, r3, r4, r5, r6, r7}
-    subs r11, r11, #1
-    bne oc_d
     ldr r9, =DLN
     mov r0, #0
     mov r1, #256
@@ -540,18 +706,31 @@ oc_z:
     ldr r4, =SAV
     ldr r5, =OAM_SHADOW
     ldr r6, =PS
-    ldr r7, =OUT
+    mov r7, #0
     ldr r8, =DLT
     ldr r9, =DLN
     bl oam_one
     add r4, r4, #0x400
     add r5, r5, #OAM_SHADOW_B
     add r6, r6, #0x400
-    add r7, r7, #0x400
+    mov r7, #0x400
     add r8, r8, #0x200
     add r9, r9, #0x200
     bl oam_one
-@ what is about to be sent, and the changes
+    ldr r0, =MV
+    ldr r0, [r0, #M_KIND]
+    cmp r0, #2
+    beq oc_sent
+    ldr r12, =DLT
+    ldr lr, =DLN
+    mov r11, #32
+oc_f:
+    ldmia lr!, {r0, r1, r2, r3, r4, r5, r6, r7}
+    stmia r12!, {r0, r1, r2, r3, r4, r5, r6, r7}
+    subs r11, r11, #1
+    bne oc_f
+@ what is about to be sent
+oc_sent:
     ldr r12, =PS
     ldr lr, =OAM_SHADOW
     mov r11, #64
@@ -562,21 +741,74 @@ oc_e:
     addeq lr, lr, #OAM_SHADOW_B-0x400
     subs r11, r11, #1
     bne oc_e
-    ldr r12, =DLT
-    ldr lr, =DLN
-    mov r11, #32
-oc_f:
-    ldmia lr!, {r0, r1, r2, r3, r4, r5, r6, r7}
-    stmia r12!, {r0, r1, r2, r3, r4, r5, r6, r7}
-    subs r11, r11, #1
-    bne oc_f
     pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 
+@ did sprites move in the turn after a step? One bit per screen. Keeps r3
+oc_d60:
+    push {r3, lr}
+    ldr r12, =MV
+    ldr r0, [r12, #M_D60]
+    bic r0, r0, #0x300
+    ldr r1, =PS
+    ldr r2, =OAM_SHADOW
+    mov r4, #256
+od_l:
+    ldr r5, [r1], #8
+    ldr r6, [r2], #8
+    cmp r5, r6
+    beq od_n
+    cmp r4, #128
+    orrgt r0, r0, #0x100
+    orrle r0, r0, #0x200
+od_n:
+    cmp r4, #129
+    addeq r2, r2, #OAM_SHADOW_B-0x400
+    subs r4, r4, #1
+    bne od_l
+    str r0, [r12, #M_D60]
+    pop {r3, pc}
+
+.equ S_GRP,   0     @ rotation groups already done
+.equ S_WA,    4     @ quarters of the way at A
+.equ S_Q,     8     @ 1 = quarters (2/4 and 3/4 follow)
+.equ S_LAY,   12    @ not 0 = a layer of this screen moves in this turn
+.equ PAIRED,  0x023CEF00   @ bytes: sprites of the game's copy that have a pair on screen
 oam_one:
     push {r8, r9, lr}
-    sub sp, sp, #4
+    sub sp, sp, #16
+    ldr r0, =PAIRED
+    mov r1, #0
+    mov r2, #32
+oo_z:
+    str r1, [r0], #4
+    subs r2, r2, #1
+    bne oo_z
+    ldr r0, =BGD
+    add r0, r0, r7, lsr #5
+    mov r2, #8
+oo_y:
+    ldr r3, [r0], #4
+    orr r1, r1, r3
+    subs r2, r2, #1
+    bne oo_y
+    str r1, [sp, #S_LAY]
     mov r0, #0
-    str r0, [sp]                @ rotation groups already done
+    str r0, [sp, #S_GRP]
+    mov r1, #2
+    ldr r3, =MV
+    ldr r2, [r3, #M_KIND]
+    cmp r2, #1
+    bne oo_w
+    ldr r2, [r3, #M_D60]
+    cmp r7, #0
+    moveq r3, #0x100
+    movne r3, #0x200
+    tst r2, r3
+    moveq r1, #1
+    moveq r0, #1
+oo_w:
+    str r1, [sp, #S_WA]
+    str r0, [sp, #S_Q]
     mov r10, #0
     mov r11, #0
 oo_l:
@@ -594,7 +826,16 @@ oo_l:
     cmp r2, r3
     bne oo_n
 @ its pair: first where the last one was
-    bl oo_mask
+    ldr r12, =0xFE00FF00        @ what must be the same (the rotation group may change)
+    tst r0, #0x100
+    bicne r12, r12, #0x3E000000
+    ldr r1, [sp, #S_LAY]
+    cmp r1, #0
+    beq oo_near
+    bl oo_lsearch
+    cmp r3, #0
+    bge oo_found
+oo_near:
     add r3, r10, r11
     cmp r3, #128
     bhs oo_scan
@@ -620,6 +861,9 @@ oo_found:
     sub r11, r3, r10
 @ r0 = attributes 0 and 1 on screen, r3 = its pair
 oo_pair:
+    ldr r1, =PAIRED
+    mov r2, #1
+    strb r2, [r1, r3]
     ldr r1, [r5, r3, lsl #3]
     push {r0, r1, r3}
     sub r2, r1, r0
@@ -635,35 +879,58 @@ oo_pair:
     mov r12, r12, lsr #16
     orr r12, r12, r1, lsl #16
     str r12, [r9, r3, lsl #2]
-    ldr r12, [r8, r10, lsl #2]  @ its change in the last turn
+    ldr r12, [r8, r10, lsl #2]  @ its change in the last step
     push {r1, r2}
     mov r0, r1
     mov r1, r12, asr #16
+    mov r2, #NEAR
     bl moving
     cmp r0, #0
     ldrne r0, [sp, #4]
     movne r1, r12, lsl #16
     movne r1, r1, asr #16
+    movne r2, #NEAR
     blne moving
-    pop {r1, r2}
     cmp r0, #0
-    beq oo_still
+    pop {r1, r2}
+    bne oo_go
+    bl with_layer
+    beq oo_go
+@ (a jump: the old place until B)
+    b oo_still
+oo_go:
     ldr r0, [sp]
-    add r3, r0, r2, asr #1
-    and r3, r3, #0xFF
-    bic r12, r0, #0xFF
-    orr r12, r12, r3
-    mov r3, r0, lsr #16
-    add r3, r3, r1, asr #1
-    mov r3, r3, lsl #23
-    bic r12, r12, #0x1000000
-    bic r12, r12, #0xFF0000
-    orr r12, r12, r3, lsr #7
-    cmp r12, r0
+    ldr r3, [sp, #12+S_WA]
+    mov r12, r0
+    bl place
+    ldr r3, [sp]
+    add lr, r7, r10, lsl #3
+    push {lr}
+    ldr r12, =LA
+    bl emit
+    ldr r3, [sp, #12+S_Q]
+    cmp r3, #0
     beq oo_still
-    str r12, [r7, r10, lsl #3]
-    ldr r3, =MV
-    str r3, [r3, #M_CHG]
+    mov r3, #2
+    ldr r0, [sp]
+    ldr r12, [sp, #4]
+    bl place
+    ldr r3, [sp, #8]
+    add lr, r7, r3, lsl #3
+    push {lr}
+    ldr r3, [sp, #8]
+    ldr r12, =L2
+    bl emit
+    mov r3, #3
+    ldr r0, [sp]
+    ldr r12, [sp, #4]
+    bl place
+    ldr r3, [sp, #8]
+    add lr, r7, r3, lsl #3
+    push {lr}
+    ldr r3, [sp, #8]
+    ldr r12, =L3
+    bl emit
 oo_still:
     pop {r0, r1, r3}
     tst r0, #0x100
@@ -673,26 +940,155 @@ oo_still:
     and r0, r0, #31
     mov r1, r1, lsr #25
     and r1, r1, #31
-    ldr r2, [sp]
+    ldr r2, [sp, #S_GRP]
     mov r3, #1
     tst r2, r3, lsl r0
     bne oo_n
     orr r2, r2, r3, lsl r0
-    str r2, [sp]
+    str r2, [sp, #S_GRP]
+    ldr r2, [sp, #S_WA]
+    ldr r3, [sp, #S_Q]
     bl oam_rot
 oo_n:
     add r10, r10, #1
     cmp r10, #128
     blt oo_l
-    add sp, sp, #4
+    ldr r0, [sp, #S_LAY]
+    ldr r1, [sp, #S_Q]
+    cmp r0, #0
+    cmpne r1, #0
+    blne oam_new
+    add sp, sp, #16
     pop {r8, r9, pc}
 
-@ r12 = bits of attributes 0 and 1 that must be the same (the rotation group may change)
-oo_mask:
-    ldr r12, =0xFE00FF00
-    tst r0, #0x100
-    bicne r12, r12, #0x3E000000
+@ quarters: sprites that came in from outside the screen with the layer that moves
+oam_new:
+    push {r10, r11, lr}
+    mov r10, #0
+on_l:
+    ldr r0, =PAIRED
+    ldrb r0, [r0, r10]
+    cmp r0, #0
+    bne on_n
+    ldr r0, [r5, r10, lsl #3]
+    and r1, r0, #0x300
+    cmp r1, #0x200
+    beq on_n
+    mov r1, r0, lsl #24
+    mov r1, r1, lsr #24         @ y
+    cmp r1, #192
+    bge on_n
+    ldr r3, =BGD
+    add r3, r3, r7, lsr #5
+    mov r11, #4
+on_y:
+    ldmia r3!, {r2, r12}
+    orrs lr, r2, r12
+    bne on_g
+    subs r11, r11, #1
+    bne on_y
+    b on_n
+on_g:
+@ r2, r12 = the layer's change: where the sprite was = its place + that. Out of the screen?
+    add r1, r1, r12
+    cmp r1, #192
+    bge on_go
+    cmn r1, #32
+    ble on_go
+    mov r1, r0, lsr #16
+    mov r1, r1, lsl #23
+    mov r1, r1, asr #23
+    add r1, r1, r2
+    cmp r1, #256
+    bge on_go
+    cmn r1, #32
+    bgt on_n
+on_go:
+    mov r11, r0
+@ what is left of the way: 2 and 1 quarters back
+    mov r1, r2
+    mov r2, r12
+    mov r12, r11
+    mov r3, #2
+    bl place
+    mov r3, r11
+    add lr, r7, r10, lsl #3
+    push {lr}
+    ldr r12, =L2
+    bl emit
+    mov r0, r11
+    mov r12, r11
+    mov r3, #1
+    bl place
+    mov r3, r11
+    add lr, r7, r10, lsl #3
+    push {lr}
+    ldr r12, =L3
+    bl emit
+on_n:
+    add r10, r10, #1
+    cmp r10, #128
+    blt on_l
+    pop {r10, r11, pc}
+
+
+@ r0 = attributes on screen, r1, r2 = dx, dy, r3 = quarters, r12 = attributes to use: r0 = those, in that place
+@ (keeps r1, r2)
+place:
+    push {r4, r5, lr}
+    mul r4, r2, r3
+    add r4, r0, r4, asr #2
+    and r4, r4, #0xFF
+    mul r5, r1, r3
+    mov lr, r0, lsr #16
+    add r5, lr, r5, asr #2
+    mov r5, r5, lsl #23
+    bic r0, r12, #0xFF
+    bic r0, r0, #0x1000000
+    bic r0, r0, #0xFF0000
+    orr r0, r0, r4
+    orr r0, r0, r5, lsr #7
+    pop {r4, r5, pc}
+
+@ r12 = list, on the stack = offset in the OAM (emit drops it), r0 = value, r3 = value to put back. Keeps r1, r2
+emit:
+    cmp r0, r3
+    addeq sp, sp, #4
+    bxeq lr
+    push {r1, r2, r4, lr}
+    ldr r4, [sp, #16]
+    add r4, r4, #0x07000000
+    ldr r1, [r12, #-4]
+    ldr r2, =L_MAX
+    cmp r1, r2
+    addlt r2, r1, #1
+    strlt r2, [r12, #-4]
+    addlt r1, r1, r1, lsl #1
+    addlt r12, r12, r1, lsl #2
+    strlt r4, [r12]
+    strlt r0, [r12, #4]
+    strlt r3, [r12, #8]
+    pop {r1, r2, r4, lr}
+    add sp, sp, #4
     bx lr
+
+    .ltorg
+@ Z = the sprite (r1, r2 = dx, dy) moves with a layer of its screen. (dy has 8 bits: 0x80 is either way)
+with_layer:
+    push {r1, r2, r4, r5, r6, lr}
+    ldr r4, =BGD
+    add r4, r4, r7, lsr #5
+    mov r5, #4
+wl_l:
+    ldmia r4!, {r3, r6}
+    adds r3, r3, r1
+    addseq r6, r6, r2
+    beq wl_end
+    subs r5, r5, #1
+    bne wl_l
+    movs r5, #1
+wl_end:
+    pop {r1, r2, r4, r5, r6, pc}
 
 @ r0, r2 = sprite, r3 = candidate: equal if it is the same drawing
 oo_same:
@@ -704,6 +1100,35 @@ oo_same:
     ldrh r1, [r1, #4]
     cmp r1, r2
     bx lr
+
+@ the same drawing, moved as a layer of its screen did: r3 = which, -1 = none
+oo_lsearch:
+    push {r2, r8, r9, lr}
+    mov r3, #0
+ol_l:
+    ldr r2, [sp]
+    bl oo_same
+    bne ol_n
+    ldr r1, [r5, r3, lsl #3]
+    sub r2, r1, r0
+    mov r2, r2, lsl #24
+    mov r2, r2, asr #24
+    mov r1, r1, lsr #16
+    sub r1, r1, r0, lsr #16
+    mov r1, r1, lsl #23
+    mov r1, r1, asr #23
+    orrs r8, r1, r2
+    beq ol_n
+    mov r8, r3
+    bl with_layer
+    mov r3, r8
+    popeq {r2, r8, r9, pc}
+ol_n:
+    add r3, r3, #1
+    cmp r3, #128
+    blt ol_l
+    mvn r3, #0
+    pop {r2, r8, r9, pc}
 
 @ the nearest with the same drawing, at most 24 pixels away: r3 = which, -1 = none
 oo_search:
@@ -738,42 +1163,79 @@ os_n:
     mov r3, r7
     pop {r4, r6, r7, r8, r9, pc}
 
-@ r0 = group on screen, r1 = group in the game's copy
+@ r0 = group on screen, r1 = group in the game's copy, r2 = quarters at A, r3 = 1: 2/4 and 3/4 too
 oam_rot:
-    push {r8, r9, r10, r11, lr}
-    add r0, r0, r0
-    mov r0, r0, lsl #4
-    add r0, r0, #6
-    mov r1, r1, lsl #5
-    add r1, r1, #6
-    add r8, r4, r0
-    add r9, r5, r1
-    add r10, r7, r0
+    push {r2, r3, r6, r8, r9, r10, r11, lr}
+    mov r10, r0, lsl #5
+    add r10, r10, #4
+    mov r6, r1, lsl #5
+    add r6, r6, #4
+    add r8, r4, r10
+    add r9, r5, r6
     mov r11, #4
 or_t:
-    ldrsh r2, [r8], #8
-    ldrsh r3, [r9], #8
+    ldrsh r2, [r8, #2]
+    ldrsh r3, [r9, #2]
     subs r3, r3, r2
     rsbmi r12, r3, #0
     movpl r12, r3
     cmp r12, #0x100
-    popgt {r8, r9, r10, r11, pc}
+    popgt {r2, r3, r6, r8, r9, r10, r11, pc}
+    add r8, r8, #8
+    add r9, r9, #8
     subs r11, r11, #1
     bne or_t
     sub r8, r8, #32
     sub r9, r9, #32
+    add r10, r10, r7
+    add r6, r6, r7
     mov r11, #4
 or_l:
-    ldrsh r2, [r8], #8
-    ldrsh r3, [r9], #8
-    subs r3, r3, r2
-    ldrne r12, =MV
-    strne r12, [r12, #M_CHG]
-    add r2, r2, r3, asr #1
-    strh r2, [r10], #8
+    ldrsh r1, [r8, #2]
+    ldrsh r2, [r9, #2]
+    subs r2, r2, r1             @ r1 = number on screen, r2 = change
+    beq or_n
+    ldr r3, [sp]
+    ldr r12, [r8]
+    bl mix
+    ldr r3, [r8]
+    push {r10}
+    ldr r12, =LA
+    bl emit
+    ldr r3, [sp, #4]
+    cmp r3, #0
+    beq or_n
+    mov r3, #2
+    ldr r12, [r9]
+    bl mix
+    ldr r3, [r9]
+    ldr r12, =L2
+    push {r6}
+    bl emit
+    mov r3, #3
+    ldr r12, [r9]
+    bl mix
+    ldr r3, [r9]
+    ldr r12, =L3
+    push {r6}
+    bl emit
+or_n:
+    add r8, r8, #8
+    add r9, r9, #8
+    add r10, r10, #8
+    add r6, r6, #8
     subs r11, r11, #1
     bne or_l
-    pop {r8, r9, r10, r11, pc}
+    pop {r2, r3, r6, r8, r9, r10, r11, pc}
+@ r0 = r12 with its upper half = r1 + r2 * r3 / 4
+mix:
+    push {r4, lr}
+    mul r4, r2, r3
+    add r4, r1, r4, asr #2
+    mov r0, r12, lsl #16
+    mov r0, r0, lsr #16
+    orr r0, r0, r4, lsl #16
+    pop {r4, pc}
 
 @ ---- the library's setter: r0, r1 = x, y (already in its work), r6 = layer ----
 .if !BGSET_THUMB
