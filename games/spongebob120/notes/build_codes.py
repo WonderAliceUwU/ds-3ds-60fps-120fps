@@ -21,7 +21,7 @@ from asm import assemble  # noqa: E402
 
 CAVES = os.path.join(ROOT, "games/spongebob120/caves")
 BASE, TOP = 0x023C0000, 0x023E0000
-CODEMAX = 0x3000                    # the code; after it the buffers, which the codes do not write
+CODEMAX = 0x4000                    # the code; after it the buffers, which the codes do not write
 MAIN = (0x020B7AE4, 0xE1A01005)     # an instruction of the program next to the heap's site
 READY = (0x023FFDA0, BASE)          # start of the free arena once the heap has taken its part
 BL = lambda a, to: assemble(a, f"bl {to:#x}")[0][1]

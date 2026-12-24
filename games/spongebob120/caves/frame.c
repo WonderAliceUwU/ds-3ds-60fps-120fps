@@ -91,7 +91,8 @@ int present(void)
             e->key = 0; e->ext = 0; e->bytes = 0; e->ring = D.pend; e->nring = D.pendn;
         }
         D.used = lines() + (D.tick - D.start) * 263;
-        if (D.valid && !c->full && end - D.start <= 8 && (s32)(end - D.tick) > 1 && !textures_pending()) {
+        if (D.valid && !c->full && end - D.start <= 8 && (s32)(end - D.tick) > 1) {
+            D.pending = textures_pending();                  // new ones: the pictures in between use only the old ones
             match_streams();
             if (!camera_cut()) {
                 u32 len = end - D.start;
@@ -143,7 +144,10 @@ void late(void)                                              // buttons and styl
 {
     u32 wait = D.waited;
     D.waited = 0;
-    if (D.hz != 2 || !D.valid || D.used - wait + 71 + D.cost + 16 > 263) return;   // only if the first picture is in time
+    if (D.hz != 2 || !D.valid) return;
+    D.peak -= D.peak >> 5;                                   // the longest of the last steps: they come and go
+    if (D.used - wait > D.peak) D.peak = D.used - wait;
+    if (D.peak + 71 + D.cost + 16 > 263) return;   // only if the first picture is in time
     if (VCOUNT < 192 || D.tick != D.start) return;
     D.waited = 263 - VCOUNT;
     while (VCOUNT >= 192 && D.tick == D.start) ;

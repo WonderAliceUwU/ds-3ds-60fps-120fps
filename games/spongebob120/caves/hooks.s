@@ -91,3 +91,4 @@ halt_until_tick:
     nop
     b     1b
     .ltorg
+    .section .note.GNU-stack,"",%progbits

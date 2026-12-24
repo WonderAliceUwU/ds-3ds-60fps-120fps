@@ -87,6 +87,9 @@ static void cross(const s32* a, const s32* b, s32* o)
 // with a scale: the mix. Over 100 degrees nothing says which way it went: the last one stays until the real picture.
 static void turn(const s32* a, const s32* b, s32 f, s32* o)
 {
+    int n = 0;
+    while (n < 9 && a[n] == b[n]) { o[n] = a[n]; n++; }
+    if (n == 9) return;
     s32 ab = 0, unit = 1, far = 0;
     for (int r = 0; r < 9; r += 3) {
         s32 x = round12((s64)a[r] * b[r] + (s64)a[r+1] * b[r+1] + (s64)a[r+2] * b[r+2]);
@@ -114,7 +117,10 @@ static void turn(const s32* a, const s32* b, s32 f, s32* o)
 
 // ---- cameras: from the view of the last step (p) or of this one (c) to the one in between
 
-typedef struct { s32 same; s32 rc[9], rp[9]; s32 tc[3], tp[3]; } Delta;      // tc, tp: 24 bits of fraction
+// Level pieces are drawn with the camera's matrix itself, whose origin is far away (200 units) from what is seen: there
+// the rounding of the rotation has to be undone in the translation, or the whole level shakes. So their matrix in
+// between is made from the place of the eye: `mid`. Everything else is turned from one view to the other.
+typedef struct { s32 same; s32 mid[12]; s32 rc[9], rp[9]; s32 tc[3], tp[3]; } Delta;      // rc.. tp: 24 bits of fraction
 static Delta DELTA[NCAM + 1];
 
 static const s32* last_view(u32 i)
@@ -125,12 +131,21 @@ static const s32* last_view(u32 i)
     return 0;
 }
 
-static void eye_move(const s32* p, const s32* c, s32* d)     // how far the camera went, 20 bits of fraction
+static void eye(const s32* v, s32* e)                        // the place of the camera, 20 bits: e R = -T
 {
-    for (int i = 0; i < 3; i++) {
-        s64 e = 0;
-        for (int k = 0; k < 3; k++) e += (s64)p[9 + k] * p[i * 3 + k] - (s64)c[9 + k] * c[i * 3 + k];
-        d[i] = (s32)(e >> 4);
+    s64 r[3] = { -(s64)v[9] << 12, -(s64)v[10] << 12, -(s64)v[11] << 12 };        // 24 bits
+    e[0] = e[1] = e[2] = 0;
+    for (int pass = 0; pass < 3; pass++) {                   // R is not exactly a rotation: try, look what is left
+        s32 d[3];
+        for (int i = 0; i < 3; i++) {
+            s64 x = 0;
+            for (int k = 0; k < 3; k++) x += (r[k] >> 4) * v[i * 3 + k];
+            d[i] = (s32)(x >> 12);
+        }
+        for (int i = 0; i < 3; i++) {
+            e[i] += d[i];
+            for (int k = 0; k < 3; k++) r[k] -= ((s64)d[i] * v[i * 3 + k]) >> 8;
+        }
     }
 }
 
@@ -143,10 +158,25 @@ int camera_cut(void)
         s64 t = 0;
         for (int k = 0; k < 9; k++) t += (s64)a[k] * b[k];
         if (round12(t) < 11500) return 1;                    // over 25 degrees in a step
-        s32 d[3]; eye_move(a, b, d);
-        for (int k = 0; k < 3; k++) if (d[k] > (2 << 20) || d[k] < -(2 << 20)) return 1;
+        s32 x[3], y[3]; eye(a, x); eye(b, y);
+        for (int k = 0; k < 3; k++) { s32 d = x[k] - y[k]; if (d > (2 << 20) || d < -(2 << 20)) return 1; }
     }
     return 0;
+}
+
+static void change(const s32* v, const s32* r, s32* o)       // from view v to rotation r: the inverse of v times r, 24 bits
+{
+    s32 u[9], e[9];
+    for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) {
+        s32 a = 0, b = 0;
+        for (int k = 0; k < 3; k++) { a += v[k * 3 + y] * r[k * 3 + x]; b += v[k * 3 + y] * v[k * 3 + x]; }
+        u[y * 3 + x] = a; e[y * 3 + x] = (x == y ? 1 << 24 : 0) - b;
+    }
+    for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) {
+        s64 a = 0;
+        for (int k = 0; k < 3; k++) a += (s64)e[y * 3 + k] * u[k * 3 + x];
+        o[y * 3 + x] = u[y * 3 + x] + (s32)(a >> 24);
+    }
 }
 
 static void views(s32 f)
@@ -160,20 +190,19 @@ static void views(s32 f)
         if (!p) continue;
         for (int k = 0; k < 12; k++) if (p[k] != c[k]) d->same = 0;
         if (d->same) continue;
-        s32 r[9], m[3];
+        s32 *r = d->mid, ep[3], ec[3], em[3];
         turn(p, c, f, r);
-        eye_move(p, c, m);
-        for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) {
-            s64 u = 0, v = 0;
-            for (int k = 0; k < 3; k++) { u += (s64)c[k * 3 + y] * r[k * 3 + x]; v += (s64)p[k * 3 + y] * r[k * 3 + x]; }
-            d->rc[y * 3 + x] = round12(u); d->rp[y * 3 + x] = round12(v);
-        }
+        eye(p, ep); eye(c, ec);
+        for (int k = 0; k < 3; k++) em[k] = ep[k] + (s32)(((s64)(ec[k] - ep[k]) * f) >> 12);
+        change(c, r, d->rc); change(p, r, d->rp);
         for (int x = 0; x < 3; x++) {
-            s64 t = 0;
-            for (int k = 0; k < 3; k++) t += (s64)m[k] * r[k * 3 + x];
-            t >>= 8;                                         // 24 bits
-            d->tc[x] = (s32)((t * (ONE - f)) >> 12);
-            d->tp[x] = (s32)(-((t * f) >> 12));
+            s64 t = 0, u = 0, w = 0;
+            for (int k = 0; k < 3; k++) {
+                t -= (s64)em[k] * r[k * 3 + x];
+                u += (s64)(ec[k] - em[k]) * r[k * 3 + x]; w += (s64)(ep[k] - em[k]) * r[k * 3 + x];
+            }
+            r[9 + x] = (s32)((t + (1 << 19)) >> 20);
+            d->tc[x] = (s32)(u >> 8); d->tp[x] = (s32)(w >> 8);
         }
     }
 }
@@ -182,10 +211,12 @@ static void see(const s32* m, const s32* r, const s32* t, s32* o)            // 
 {
     for (int y = 0; y < 4; y++) for (int x = 0; x < 3; x++) {
         s64 u = (s64)m[y * 3] * r[x] + (s64)m[y * 3 + 1] * r[3 + x] + (s64)m[y * 3 + 2] * r[6 + x];
-        if (y == 3) u += t[x];
-        o[y * 3 + x] = round12(u);
+        if (y == 3) u += (s64)t[x] << 12;
+        o[y * 3 + x] = (s32)((u + (1 << 23)) >> 24);
     }
 }
+
+static int equal(const s32* a, const s32* b, int n) { while (n--) if (*a++ != *b++) return 0; return 1; }
 
 // ---- which piece of the last step is which one of this step
 
@@ -263,8 +294,13 @@ static void mix(const u32* w, const u32* q, u32 n, u32 cam, s32 f, u32* o, int o
             const s32 *cw = (const s32*)w + i, *pw = q ? (const s32*)q + i : 0;
             s32* t = (s32*)o + i;
             if (op == 0x10) MODE = w[i] & 3;
+            else if (op == 0x2A || op == 0x2B) { if (D.pending && pw) t[0] = pw[0]; }
             else if (op == 0x17 && (MODE == 1 || MODE == 2)) {
                 s32 a[12], b[12];
+                const Buf* from = &B[old ? D.cur ^ 1 : D.cur];
+                if (!d->same && equal(cw, old ? last_view(cam) : from->cam[cam].v, 12)) {
+                    for (int x = 0; x < 12; x++) t[x] = d->mid[x];
+                } else {
                 if (d->same) { for (int x = 0; x < 12; x++) b[x] = cw[x]; }
                 else if (old) see(cw, d->rp, d->tp, b);
                 else see(cw, d->rc, d->tc, b);
@@ -278,6 +314,7 @@ static void mix(const u32* w, const u32* q, u32 n, u32 cam, s32 f, u32* o, int o
                         for (int x = 9; x < 12; x++) t[x] = lerp(a[x], b[x], f);
                     } else for (int x = 0; x < 12; x++) t[x] = a[x];         // it jumped: where it was, until the real picture
                 } else for (int x = 0; x < 12; x++) t[x] = b[x];
+                }
             } else if (pw && (op == 0x19 || op == 0x17) && MODE != 3) {
                 turn(pw, cw, f, t);
                 for (int x = 9; x < 12; x++) t[x] = lerp(pw[x], cw[x], f);
@@ -315,6 +352,10 @@ void send_between(s32 f)
         const Ent* e = &c->e[i];
         u32 m = MATCH[i];
         const u32* q = 0;
+        if (D.pending && (m == 0xFFFF || p->e[m].nring != e->nring)) {       // its textures may not be there yet
+            if (m != 0xFFFF) piece(p, &p->e[m], 0, f, 1);
+            continue;
+        }
         if (m != 0xFFFF && p->e[m].nring == e->nring) q = &p->w[p->e[m].ring];
         piece(c, e, q, f, 0);
     }

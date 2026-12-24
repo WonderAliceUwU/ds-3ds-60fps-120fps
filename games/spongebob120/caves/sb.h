@@ -7,8 +7,8 @@ typedef long long s64; typedef unsigned long long u64;
 #define VCOUNT R16(0x04000006)
 #define ONE 4096
 
-#define MAXENT 448
-#define MAXWORDS 0x2600
+#define MAXENT 256
+#define MAXWORDS 0x2000
 #define NCAM 3
 #define OUTWORDS 0xA00
 
@@ -32,6 +32,8 @@ typedef struct {
     u32 skipped, shown;      // counters for the tests
     u32 nextra;
     u32 waited;              // lines that the step waited for newer buttons
+    u32 peak;                // lines of the longest of the last steps, without that wait
+    u32 pending;             // new textures go to the video memory at the end of this step
     s32 bg[2][50];           // the copies of the registers at the last step
 } Data;
 extern Data D;                                           // first word of the data: hooks.s reads it
