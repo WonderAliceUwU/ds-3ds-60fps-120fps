@@ -8,7 +8,14 @@
   "original_60": true,
   "status_text": "Work in progress: measured on a computer only",
   "completion": 80,
-  "summary": "Draws levels, map and menus at 120 pictures a second in WideMelon 120 instead of 60, and answers buttons and stylus sooner. The game's own logic is untouched.",
-  "known_issues": [],
+  "summary": "Draws the levels at 120 pictures a second in WideMelon 120 instead of 60, moves the map and menus twice as smoothly, and answers buttons and stylus sooner. The game's own logic is untouched. In other emulators it plays as the original.",
+  "known_issues": [
+    "Not tried on a device yet.",
+    "Needs ARM9 on automatic (or x4): at x1 and x2 the game loses some steps at 120.",
+    "Menus and the map have 3D on both screens and show 60 pictures a second on each instead of the original's 30: the console draws 3D for one screen at a time.",
+    "Fades and hand-drawn animation frames still change up to 60 times a second.",
+    "The emulator's widescreen option leaves the scenery at 4:3: it is 2D.",
+    "Only the first area has been played; bosses, later levels and wireless have not."
+  ],
   "blocks": true
 }
