@@ -98,4 +98,5 @@ measuring real fps per scene (G steps per 60 frames).
 3. Removing an adjustment because it "looks doubled" and making something else run double ("ice").
 4. Dumping table values at the wrong moment (before or after the pokes).
 5. Mixing measurements taken on contaminated states.
-6. Calling it done at the title or the first level. Open every level by program (`docs/METHOD-120.md`, sections 3 and 5).
+6. Calling it done at the title or the first level. Open the levels by program, a few seconds each, never by
+   playing the game through (`docs/METHOD-120.md`, sections 3 and 5).

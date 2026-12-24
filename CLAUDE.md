@@ -7,8 +7,10 @@ with Action Replay codes, played on a Retroid Pocket Duo. Read before starting a
 
 ## When is a game done? (both kinds)
 **Not when the title screen or the first level works.** A game is done when the list in `docs/METHOD-120.md`, section 5, is complete:
-every level, boss, menu and minigame has been opened and compared with the original. Open them by tricking the game (level loader,
-doors, writes to memory, random play with fixed seeds) instead of stopping where the save ends or asking the user to play.
+every level, boss, menu and minigame that a program can open has been compared with the original. Open them by tricking the game (level
+loader, doors, writes to memory) instead of stopping where the save ends or asking the user to play.
+**And never play the game through to test it**: no advancing level by level, no following the story, no bot that wins. About 10 seconds in
+each place from one script, in depth in one place of each kind; after three failed ways in, it goes under "Not checked" and you go on.
 Every final answer has **Done / Coverage (numbers) / What stays at the original rate and why / Not checked**.
 Never say "works" of a place that was not run, nor "120" from the picture count alone: a game at double speed passes that.
 
