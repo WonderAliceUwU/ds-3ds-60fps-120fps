@@ -21,8 +21,9 @@ if __name__ == "__main__":
     for _ in range(30):
         e.step(None)
     e.write(MAP + 0x5BB0, 5, 4)
-    for q in range(7):
-        e.write(MAP + 0x5BB4 + 4 * q, int(mid, 0) | (100 << 16 if q == 0 else 0), 4)
+    rows = [(0x65, 30), (0x66, 30), (0x69, 20), (0x6B, 20), (0, 0), (0, 0), (0, 0)]     # record 0 of rpgencountf.dat
+    for q, (i, w) in enumerate(rows):
+        e.write(MAP + 0x5BB4 + 4 * q, i | (100 if i == int(mid, 0) else 0) << 16, 4)
     e.write(e.read(e.read(0x87EB4CC) + 0x2C) + 0xC, 0xB, 1)
     im = []
     for n, (k, t) in enumerate(steps(script)):
