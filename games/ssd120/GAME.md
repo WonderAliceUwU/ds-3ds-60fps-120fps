@@ -5,6 +5,8 @@ display refreshes at 120 Hz while the game asks for it (register 0x04FFFA80). `c
 `notes/build_codes.py` from `caves/inbetween.s`: never edit it by hand.
 
 ## Current status
+- **In progress (2026-12-24): play at 120 steps a second (way A)**, `caves/step120.s` on top of `caves/inbetween.s`. See "120 steps a second" below.
+  The finished version with the logic at 30 is commit 9f60dd6; the rest of this section still describes that one.
 - 2026-12-24: first working version, 369 codes. The whole first level (opening, streets, Mysterio) shows about 119 different
   pictures a second instead of 30. Measured on the Mac in WideMelon 120's core only: **not tried on a device**.
 - The game itself is untouched: 30 steps a second. With the same buttons the last picture of every step is the original's,
@@ -29,6 +31,35 @@ geometry engine draws every one of them; no picture is made from other pictures.
   bone). It does not blend what was not drawn in the step before, what moved more than 16 units in one axis (a cut) or
   turned more than 90 degrees. Rotations get their length back after blending.
 - **Late logic** (half a step or more): straight to the whole picture, so no step gets longer.
+
+## 120 steps a second (way A)
+An original step = 4 passes of the main loop (G = 0..3), one refresh each. In every pass every **character** (Spider-Man,
+enemies, bosses) has its whole update: input, speed, animation, movement, collisions, hits, changes of state, with a quarter
+of the movement and of the animation. What the original counts in steps advances in one pass of 4. Speeds stay in the
+original's units (per step), so no threshold changes; the four quarters add up exactly.
+- Each character has its own clock (slot at 0x02001400, 32 bytes: actor, phase, V0 x y, V1 x y, stamp, animation done).
+  A change of state starts its step again. A button while moving ends Spider-Man's step at once: it answers in the same 1/120 s.
+- `hold` = not the last quarter: counters, listeners, AI and "has the animation ended?" wait. The end of an animation is kept
+  for the last quarter: the game asks once a step, and if it ends between two questions another routine restarts it.
+- Everything that is not a character (projectiles, doors, HUD, scripts, menus) runs in G = 0 only, with a view of the
+  buttons gathered over the step, and is drawn in between as in way B. What moves by itself is recognised and drawn as is.
+- ITCM cannot be written by the codes: `install` patches it from the cave the first time.
+- How it was checked: `notes/play_stats.py` (states, lengths, speeds, damage; random play), and counting how often each
+  read-change-write instruction runs per original step in both versions: 4 times more = a counter that was missed.
+
+### Opening any map
+MapID 1-91 (0x5B; 92 and up abort). 0x020CF434(InGame, &MapID, spawn point) goes to it; called from a small routine put in
+place of the call at 0x020CF32E (r4 = InGame there). The current ID is at [[[InGame+8]+0x78]-4+0xC]+0x158, spawn +0x15C.
+
+| Address | What it is |
+|---|---|
+| 0x01FFA748 / 0x01FFA766 | list of processes / one of them |
+| 0x01FFA79C (update 0x020A92A1) | update of a character; impl +0x13C state machine, +0x5C position, +0x1F4 last displacement, +0x270 flags (1 = animation ended) |
+| 0x020AB9B0, 0x020ABF54 | tick of the state machine, change of state; +0x14C state, +0x1A0 steps in it, queues of listeners +0x10C, +0x120 |
+| actor +0x24 | pause of a hit, in steps (0x020A5724) |
+| 0x020A68A0 | applies a movement with collisions |
+| 0x02157FF0 | step counter |
+| 0x020C64B8 | camera: countdown and three ramps |
 
 ## Measured (`notes/compare.py`, ARM9 x4, original at 60 Hz against patch at 120 Hz, same buttons at the same step)
 | Scene | Steps/s | Different pictures/s, top screen | Whole pictures the same |

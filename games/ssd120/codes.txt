@@ -1127,6 +1127,7 @@
 020ABA08 E9FEF755   # time of the states, in steps
 020ABA10 F7551828   # what each part of a character does once a step
 020ABA14 1C20EA06   # what each part of a character does once a step
+020ABBE4 E91CF755   # and after it
 020A5724 EB86F75B   # pause of a hit, in steps
 020ABA34 EA0AF755   # time in this state, in steps
 020ABA54 EA06F755   # what a state does with its time, once a step
