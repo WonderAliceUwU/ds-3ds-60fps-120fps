@@ -1,8 +1,16 @@
-# DS 60 fps patch workshop
+# DS 60 and 120 fps patch workshop
 
-Workshop for making Nintendo DS games run at 60 fps with Action Replay codes, played on a
-Retroid Pocket Duo (melonDS). Full worked example: `games/wos/`. Method: `docs/METHOD.md`
-(read it before starting a game).
+Workshop for making Nintendo DS games run at 60 fps, and at a real 120 fps in WideMelon 120 (our melonDS fork),
+with Action Replay codes, played on a Retroid Pocket Duo. Read before starting a game:
+- 60 fps: `docs/METHOD.md`, worked example `games/wos/`.
+- 120 fps: `docs/METHOD-120.md`, worked example `games/nsmb120/`, notes and scripts of every game in `bench/`.
+
+## When is a game done? (both kinds)
+**Not when the title screen or the first level works.** A game is done when the list in `docs/METHOD-120.md`, section 5, is complete:
+every level, boss, menu and minigame has been opened and compared with the original. Open them by tricking the game (level loader,
+doors, writes to memory, random play with fixed seeds) instead of stopping where the save ends or asking the user to play.
+Every final answer has **Done / Coverage (numbers) / What stays at the original rate and why / Not checked**.
+Never say "works" of a place that was not run, nor "120" from the picture count alone: a game at double speed passes that.
 
 ## Language
 Everything in this repository is written in English: docs, notes, code, comments, commit
@@ -21,7 +29,7 @@ files in English.
   - `codes`: validate `codes.txt`, rebuild the XML and upload it to the Retroid.
   The director (Opus) decides what to measure, interprets results, designs patches and writes caves.
   Short queries (one `asm.py asm`, reading 10 lines) are done directly.
-- **Measure, don't assume.** Every change is validated with `tools/test.py`. The user plays to save
+- **Measure, don't assume.** Every change is validated with `tools/test.py` (60 fps) or `tools/bench120.py` (120 fps). The user plays to save
   states and recordings and for the final check on the Retroid, not to describe the screen.
 
 ## Tools (`.venv/bin/python tools/...`)
@@ -31,6 +39,9 @@ files in English.
 | `play.py games/<g>` | window to play: F1-F9 save states, F10 cheats, F11 record keys |
 | `test.py games/<g>/tests/<t>.json [--detail] [--only original\|patch]` | original vs patch |
 | `ds.py` | library: `Emu` (states, `run`, `read`/`write`, `on_exec`, `on_write`, screenshots) |
+| `wm120/build.sh [--gl]` | builds WideMelon 120's core for the two tools below (once per checkout) |
+| `bench120.py <g> state\|look\|rate\|same\|shake\|delay\|logic\|random\|gl\|all ...` | 120 fps codes against the original, in any state |
+| `wm.py` | library: `M`, WideMelon 120's core from Python (states, memory, hooks on code and memory, layers, polygons) |
 | `asm.py asm <addr> "<arm>"` · `asm.py dis games/<g> <addr> <n> [--state] [--patch]` | assemble / disassemble |
 | `rom.py info\|extract\|find games/<g> ...` | overlays, extract binaries, find constants |
 | `ghidra.py games/<g>` | decompiles everything (~2 min) to `out/<g>/ghidra/`: `fn/<ADDR>.c`, `functions.tsv`, `refs.tsv` for grep |
@@ -70,6 +81,8 @@ git config). The pre-commit hook refuses these patterns.
   `completion` (% estimate, update it as a game progresses), optional `known_issues`); 3DS rows come
   from `games3ds/<g>/game.json` (`cheats` = path of its Azahar cheats file). Never edit them by hand; rerun `export` after changing codes or status.
   When the user confirms a game on the Retroid, set its `status` to "done".
+- 120 fps codes run only in WideMelon 120: never judge them in DeSmuME. The player uses its OpenGL renderer; wireless play is not needed.
+- Menus, title, texts and both screens are part of a 120 fps patch, not an extra.
 - States used for measuring are saved **with cheats off**. `N-patch.dst` is not valid for measuring.
 - DeSmuME on this Mac may not reach 60 in heavy scenes where the Retroid does. Validate physics with
   `"axis": "steps"` (see `tools/test.py`); real-time speed is judged on the Retroid.

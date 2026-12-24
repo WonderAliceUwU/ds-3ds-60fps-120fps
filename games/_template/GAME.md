@@ -1,4 +1,4 @@
-# {NAME} at 60 fps
+# {NAME} at {FPS} fps
 
 Internal ROM name `{INTERNAL}`, game ID `{GAMEID}`. Codes in `codes.txt`, tests in `tests/`.
 
@@ -9,6 +9,18 @@ Internal ROM name `{INTERNAL}`, game ID `{GAMEID}`. Codes in `codes.txt`, tests 
 ## States (clean savestates, saved with cheats OFF)
 | State | What it is |
 |---|---|
+
+## Coverage
+<!-- Every place, from the game's own tables (levels, bosses, menus, minigames), and how each was opened. Numbers, not adjectives.
+     The list that says when the game is done: docs/METHOD-120.md, section 5. Copy it here and fill it in. -->
+| Place | How it was opened | Checks | Result |
+|---|---|---|---|
+
+## What stays at the original rate, and why
+
+## Not checked
+- Everything, until it is in the table above.
+- The device.
 
 ## Engine
 <!-- How does it cap at 30? Fixed or variable step? Fixed-point format? -->

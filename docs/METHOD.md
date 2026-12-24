@@ -1,6 +1,7 @@
 # Method: making a DS game run at 60 fps with AR codes
 
 Distilled from Spider-Man: Web of Shadows (`games/wos/`). Read it all before starting a new game.
+For 120 fps, and for the list that says **when a game is finished (60 fps too)**, go on with `docs/METHOD-120.md`.
 
 ## 0. Big picture
 Almost every "30 fps" DS game waits **2 VBlanks per game step**. Changing that to 1 makes the game
@@ -67,7 +68,7 @@ Some constants are read **directly from code** (literal pools, `mov rX,#imm`): `
 
 ## 5b. When the DS can't reach 60
 The DS screen runs at 60 Hz: only 60 (1 VBlank per step), 30 (2) or 20 (3) fit. "40 fps" means
-alternating 1 and 2; 90 or 120 do not exist on DS. If a scene is heavy and the patch hard-codes
+alternating 1 and 2; 90 or 120 do not exist on a DS (WideMelon 120 adds them: `docs/METHOD-120.md`). If a scene is heavy and the patch hard-codes
 "1 VBlank and physics ÷2", the game runs **slow**.
 
 Recommended design for new games, **variable step**: the limiter counts how many VBlanks really
@@ -97,3 +98,4 @@ measuring real fps per scene (G steps per 60 frames).
 3. Removing an adjustment because it "looks doubled" and making something else run double ("ice").
 4. Dumping table values at the wrong moment (before or after the pokes).
 5. Mixing measurements taken on contaminated states.
+6. Calling it done at the title or the first level. Open every level by program (`docs/METHOD-120.md`, sections 3 and 5).

@@ -1,0 +1,6 @@
+## The heap ends sooner, to make room for the code below
+52020A48 E92D4FF0
+02021CC4 E2405906
+02021D90 E2404906
+D2000000 00000000
+

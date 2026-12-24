@@ -97,6 +97,6 @@ at 120 on a Retroid Pocket Duo, but there is no package to install yet.
 ## How it is made
 
 This repository is also the workshop Claude works in: [`CLAUDE.md`](CLAUDE.md) and
-[`.claude/agents/`](.claude/agents/) describe the workflow, the method is in [`docs/METHOD.md`](docs/METHOD.md) and a worked
+[`.claude/agents/`](.claude/agents/) describe the workflow, the method is in [`docs/METHOD.md`](docs/METHOD.md) (60 fps) and [`docs/METHOD-120.md`](docs/METHOD-120.md) (120 fps) and a worked
 example in [`games/wos/`](games/wos/). The per-game files in `cheats/` are the ones
 to use.

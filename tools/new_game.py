@@ -2,6 +2,8 @@
 
     python tools/new_game.py <short_name> "<Exact ROM name on the Retroid>.nds"
 
+A short name that ends in 120 makes a 120 fps game (docs/METHOD-120.md).
+
 Example:  python tools/new_game.py sonicrush "Sonic Rush.nds"
 """
 from __future__ import annotations
@@ -36,12 +38,18 @@ def main():
     g = {"name": os.path.splitext(romname)[0], "rom": f"roms/{romname}",
          "gameid": gameid(rom), "folder": "60 FPS",
          "status": "wip", "summary": "Runs the game at 60 fps instead of 30."}
+    fps = 120 if slug.endswith("120") else 60
+    if fps == 120:
+        g.update(folder="120 FPS", public_name=g["name"] + " for WideMelon 120",
+                 summary="Draws the game at 120 pictures a second in WideMelon 120. Its logic is untouched.",
+                 bench={"step": "", "native": 60, "skip": [], "fix": []})
     json.dump(g, open(os.path.join(gdir, "game.json"), "w"), indent=2, ensure_ascii=False)
     doc = os.path.join(gdir, "GAME.md")
     text = open(doc).read()
     open(doc, "w").write(text.replace("{NAME}", g["name"]).replace("{GAMEID}", g["gameid"])
-                         .replace("{INTERNAL}", internal))
-    print(f"games/{slug} created. gameid {g['gameid']}. Next: play.py to save states.")
+                         .replace("{INTERNAL}", internal).replace("{FPS}", str(fps)))
+    print(f"games/{slug} created. gameid {g['gameid']}. Next: " + ("docs/METHOD-120.md: find the step, fill in game.json's bench, list the places."
+                                                                    if fps == 120 else "play.py to save states."))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,2 @@
+r(){ echo "== $*"; ./py nlog.py "$@" | cut -c1-170 | awk 'NR>2'| head -${H:-14}; }
+r title "{}" 2; r mini "{0.5:('A',.1)}" 4; r extras "{0.5:('DOWN',.1),1.2:('A',.1)}" 4; r mg0 "{}" 2; r mg1 "{}" 2; r mg2 "{}" 2; r mg3 "{}" 2; r mp0 "{}" 2; r park "{0.3:('RIGHT',2)}" 2.5; r win "{}" 3; r side1 "{}" 2;r side3 "{0.3:('RIGHT',2)}" 2; r menu "{}" 2; r pick "{0.3:('RIGHT',.2)}" 2; r coin "{0.3:('RIGHT',2)}" 2
