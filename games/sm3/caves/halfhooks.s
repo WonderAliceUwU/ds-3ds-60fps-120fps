@@ -2,7 +2,7 @@
     .syntax unified
     .arm
     .text
-    .global key_part11, key_part7, key_part8, key_letter, key_store, HOOKSEND
+    .global key_part11, key_part7, key_part8, key_letter, key_store, pen_sample, pen_x, pen_y, HOOKSEND
 
 @ Site 0x020144BC (bl 0x02014320, adds one part of a drawing): r0 = object, r11 = part, r9 = place of the object.
 key_part11:
@@ -57,4 +57,40 @@ key_store:
     str   r2, [r12, #0x440]     @ PLACES
     bx    lr
     .ltorg
+@ The web sight goes where the stylus is. The gestures read the stylus 30 times a second (gate30.s), the sight reads it
+@ here in every step. PEN = the last place (x, y << 16), PEN + 4 = the touch state it belongs to.
+@ Site 0x02048870 (bl 0x02048694): r0 = where the sample goes (x, y, touching, wrong as halfwords), r1 = input manager.
+pen_sample:
+    push  {r0, r1, r2, lr}
+    ldr   r12, =0x02048694
+    blx   r12
+    pop   {r0, r1, r2, lr}
+    ldr   r12, [r0, #4]
+    cmp   r12, #0
+    bxeq  lr
+    lsrs  r12, r12, #16
+    ldreq r12, [r0]
+    addeq r3, r1, #0x18
+    ldreq r2, =PEN
+    stmeq r2, {r12}
+    streq r3, [r2, #4]
+    bx    lr
+
+@ Sites 0x0207C254 (ldr r0, [r4]) and 0x0207C264 (ldr r0, [r4, #4]): r4 = touch state. r1 and r2 are in use.
+pen_x:
+    ldr   r12, =PEN
+    ldr   r0, [r12, #4]
+    cmp   r0, r4
+    ldrne r0, [r4]
+    ldrheq r0, [r12]
+    bx    lr
+pen_y:
+    ldr   r12, =PEN
+    ldr   r0, [r12, #4]
+    cmp   r0, r4
+    ldrne r0, [r4, #4]
+    ldrheq r0, [r12, #2]
+    bx    lr
+    .ltorg
+
 HOOKSEND:

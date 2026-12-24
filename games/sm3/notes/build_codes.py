@@ -234,6 +234,11 @@ caves/halfhooks.s): 60 steps a second as in the original, 120 pictures.""", [
         (0x02013FB8, "bl {key_letter}", "bl 0x02015FB0", "letters"),
         (0x02014014, "bl {key_letter}", "bl 0x02015FB0", None),
     ]),
+    ("""The web sight follows the stylus in every step (cave source: caves/halfhooks.s).""", [
+        (0x02048870, "bl {pen_sample}", "bl 0x02048694", "sample of the touch screen"),
+        (0x0207C254, "bl {pen_x}", "ldr r0, [r4]", "place of the sight"),
+        (0x0207C264, "bl {pen_y}", "ldr r0, [r4, #4]", None),
+    ]),
 ]
 
 
@@ -276,7 +281,7 @@ def half():
                     "-fno-builtin", "-fno-unroll-loops", "-fno-vectorize", "-fno-jump-tables", "-Wall", "-c", src, "-o", objs[-1])
         with open(f"{t}/ld", "w") as f:
             f.write("SECTIONS { . = %#x; .text : { *(.text .text.* .rodata .rodata.*) CODEEND = .; }\n" % HALF
-                    + "KEY = %#x; H = KEY + 0x10; KEYS = KEY + 0x40; PLACES = KEYS + 0x440; OLDKEY = PLACES + 0x440; OLDPLACE = OLDKEY + 0x400; OLD = OLDPLACE + 0x400;\n" % HALF_DATA
+                    + "KEY = %#x; PEN = KEY + 8; H = KEY + 0x10; KEYS = KEY + 0x40; PLACES = KEYS + 0x440; OLDKEY = PLACES + 0x440; OLDPLACE = OLDKEY + 0x400; OLD = OLDPLACE + 0x400;\n" % HALF_DATA
                     + "HALF = OLD + 0x800; DATAEND = HALF + 0x800; /DISCARD/ : { *(.ARM*) *(.comment) *(.note*) } }")
         run(gnu + "ld", "-T", f"{t}/ld", "-o", f"{t}/a.elf", *objs)
         run(gnu + "objcopy", "-O", "binary", "-j", ".text", f"{t}/a.elf", f"{t}/a.bin")
