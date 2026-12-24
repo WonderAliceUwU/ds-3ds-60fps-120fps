@@ -149,6 +149,8 @@ if P.M30:   # original match logic (patch60 M30): only the marks of live play an
         del HOOKS[_n]
     DEC_SITES.clear()
     WORDS.clear()
+if P.INTERP120:
+    WORDS[0xA32914] = (0x9A00000B, 0x9A000012)      # hops in a scene end at once with 0 steps, as 0xAC9A7C in patch60
 if P.MENU60:
     WORDS.update({    # auto-repeat in the main loop 0xBF3034 made real-time (see patch60 MENU60 WORDS)
         0xBF3028: (0xE3A0900E, 0xE5156008),  # mov sb, #0xe   -> ldr r6, [r5, #-8] (delta 0x8566468)
@@ -441,6 +443,8 @@ for _n, (_a, _o, _f) in DEC_CALLS.items():
         bxeq lr
         b 0x{_f:X}
         .ltorg""")
+if P.STEPS120:
+    HOOKS["R_BANNER"] = P.whole_step(HOOKS["R_BANNER"])
 
 
 # IE2 special-move 3D cutscenes: update method 0xB2F82C of iz2_CMainPlayScreenEvent3D (vtable 0xC16E8C +0x1C),
@@ -834,6 +838,67 @@ if P.WIDEM:         # touches past the sides of the 320 px screen (see TOUCH_WOR
     })
 
 
+# Menus count updates in more places (pace_hooks): 30 a second in the original, 60 or 120 here.
+# PULSE: the glow of the chosen row, `n = (n + 1) mod 15` (or 10, 30): address -> (n before, n after).
+# DELAY: a held touch: count to 15 (or 7, 10, 30) updates, then a step every 5; address of the `cmp` -> (register, limit).
+# HOLD: the same in one counter: address of its `+ 1` -> way out.
+PULSE2 = {0xA86A0C: (0, 0), 0xB45BF4: (1, 1), 0xB7BA5C: (0, 0), 0xB92578: (0, 1), 0xBE9624: (2, 2)}
+DELAY2 = {0xA6C784: (2, 15), 0xB45FB0: (2, 15), 0xB82104: (3, 15), 0xBAF3A0: (2, 15)}
+HOLD2 = {0xBB972C: 0xBB97CC}
+DELTA2 = 0x8566468
+
+
+def pace_hooks(orig, delta, pulse, delay, hold):
+    """-> hooks that make those counters take one step per 2 units of the engine's delta, as the fades. PACE: r4 = 1 on the
+    updates that count, 0 on the others; it uses ip."""
+    h = {"PACE": (None, None, None, f"""
+        ldr ip, =0x{delta:X}
+        ldr r4, [ip]
+        cmp r4, #1
+        movhi r4, #1
+        bxhi lr
+        """ + (f"""ldr ip, =0x{P.D2:X}
+        ldrne r4, [ip, #0xC]            @ delta 0: HALF, a draw-only pass
+        ldreq r4, [ip, #0x10]           @ delta 1: MASK
+        ldreq ip, =0x{P.VBL_COUNT:X}
+        ldreq ip, [ip]
+        andeq r4, r4, ip
+        cmp r4, #0
+        moveq r4, #1
+        movne r4, #0
+        bx lr
+        .ltorg""" if P.INTERP120 else f"""ldr ip, =0x{P.VBL_COUNT:X}
+        ldr r4, [ip]
+        mvn r4, r4
+        and r4, r4, #1
+        bx lr
+        .ltorg"""))}
+    for a, (r, q) in pulse.items():
+        h[f"PU{a:X}"] = (a, orig(a), "bl", f"""
+        push {{r4, ip, lr}}
+        bl @@PACE@@
+        add r{q}, r{r}, r4
+        pop {{r4, ip, pc}}""")
+    for a, (r, k) in delay.items():
+        h[f"DE{a:X}"] = (a, orig(a), "bl", f"""
+        push {{r4, ip, lr}}
+        bl @@PACE@@
+        cmp r4, #0
+        subeq r{r}, r{r}, #1            @ the game adds 1, stores it and leaves
+        cmp r{r}, #{k}
+        pop {{r4, ip, pc}}""")
+    for a, out in hold.items():
+        h[f"HO{a:X}"] = (a, orig(a), "b", f"""
+        push {{r4, ip, lr}}
+        bl @@PACE@@
+        cmp r4, #0
+        pop {{r4, ip, lr}}
+        beq 0x{out:X}
+        add r0, r0, #1
+        b 0x{a + 4:X}""")
+    return h
+
+
 def hooks_all():
     h = dict(HOOKS)
     for n, (a, o, c, i) in DEC_SITES.items():
@@ -885,21 +950,14 @@ def bench_patches():
     return _cached("bench", f)
 
 
-def _patches():
-    only = set(filter(None, os.environ.get("IE2_ONLY", "").split(",")))   # bisect: only these hooks/words groups
-    C = _compact()
-    hooks = hooks_all()
-    if only:
-        hooks = {k: v for k, v in hooks.items() if k in only}
-        globals()["ENTRIES"] = {k: v for k, v in ENTRIES.items() if v[3] in hooks}
-    pinned = ([a for a, *_ in hooks.values() if a is not None] + [a for a, *_ in ENTRIES.values()] + list(WORDS)
-              + [a + 4 * i for a, o, _ in REWRITES.values() for i in range(len(o))])
+def place(C, blocks, hooks, entries, pinned, game="IE2"):
+    """Caves of `hooks` into the free blocks of CRO `C` (a compact.py instance). -> ({addr: (orig, new)}, {cave: address})"""
     taken, used, start, p = set(), set(), {}, {}
     for name, (addr, orig, how, src) in hooks.items():
         for k, v in start.items():              # caves reached from other caves (@@name@@, placed earlier)
             src = src.replace(f"@@{k}@@", f"0x{v:X}")
-        size = len(assemble(cro_blocks()[-1][0], src))          # a cave's size does not depend on its address
-        for blk in cro_blocks():
+        size = len(assemble(blocks[-1][0], src))          # a cave's size does not depend on its address
+        for blk in blocks:
             if blk[0] in taken or (blk[2], blk[3]) in used or any(blk[2] <= x < blk[3] for x in pinned):
                 continue
             if 4 * size > blk[1] - blk[0]:
@@ -911,14 +969,14 @@ def _patches():
                 break
         else:
             avail = {}                          # over several blocks, one per packed function (120 build only)
-            for b in cro_blocks():
+            for b in blocks:
                 if b[1] - b[0] >= 32 and b[0] not in taken and (b[2], b[3]) not in used \
                         and not any(b[2] <= x < b[3] for x in pinned):
                     avail = {k: v for k, v in avail.items() if v[2] != b[2]}
                     avail[b[0], b[1]] = b
             got = split(src, avail) if P.INTERP120 else None
             if not got:
-                raise SystemExit(f"no room for IE2 cave {name}")
+                raise SystemExit(f"no room for {game} cave {name}")
             words, at, blks = got
             for b in blks:
                 taken.add(b[0])
@@ -929,7 +987,7 @@ def _patches():
             p[a] = (None, w)
         if addr is not None:                    # addr None: reached only from other caves
             p[addr] = (orig, branch(P.OPS[how], addr, blk[0]))
-    for name, (addr, orig, how, cave, off) in ENTRIES.items():
+    for name, (addr, orig, how, cave, off) in entries.items():
         p[addr] = (orig, branch(P.OPS[how], addr, start[cave] + off))
     comp = {}
     for lo, hi in used:
@@ -940,6 +998,21 @@ def _patches():
             p[a] = (comp_o, v[1])
     for a, v in comp.items():
         p.setdefault(a, v)
+    return p, start
+
+
+def _patches():
+    only = set(filter(None, os.environ.get("IE2_ONLY", "").split(",")))   # bisect: only these hooks/words groups
+    C = _compact()
+    hooks = hooks_all()
+    if P.MENU60 and os.environ.get("IE_PACE", "1") == "1":      # IE_PACE=0: menu counters once per update, as before
+        hooks.update(pace_hooks(C.w, DELTA2, PULSE2, DELAY2, HOLD2))
+    if only:
+        hooks = {k: v for k, v in hooks.items() if k in only}
+        globals()["ENTRIES"] = {k: v for k, v in ENTRIES.items() if v[3] in hooks}
+    pinned = ([a for a, *_ in hooks.values() if a is not None] + [a for a, *_ in ENTRIES.values()] + list(WORDS)
+              + [a + 4 * i for a, o, _ in REWRITES.values() for i in range(len(o))])
+    p, start = place(C, cro_blocks(), hooks, ENTRIES, pinned)
     if not only or "WORDS" in only:
         p.update(WORDS)
     if P.M30:                   # as 0xB5C790 in IE1
