@@ -3,11 +3,16 @@
 ## Current status (2026-12-24)
 - **Patch written** (`release/00040000000F1400/`: `exefs/code.ips` + `refresh` = 2, built by `notes/make_ips.py`).
   Two changes: `mMaxFps` 60 -> 120, and the investigation cursor truncates to half pixels instead of whole ones.
-- **Checked on the bench only** (stock core): it boots and on the title `mActualFps` reads 119.8-120.0 (original:
-  60.0), delta 0.25. The software renderer does ~1-3 VBlanks/s here, so runs are short.
+- **Checked on the bench only** (stock core, 60 VBlanks/s, one run each of original, patch and original + old cheat):
+  - Updates a second (`mActualFps`): title, episode card and first dialogue 119.7-120.1 with the patch, 60.0 original
+    (dips while loading in both). These are game updates; different images on a 120 Hz display are for the device.
+  - New Game: original and patch go to mMaxFps 24 and play the movie (24.0 measured), then 60 / 120 comes back at the
+    same VBlank. With the old cheat mMaxFps stays 60 and both screens stay black for 900 VBlanks (15 s): cause proven.
+  - Speed: the whole intro movie (~3 min) in step with the original; the first two dialogue lines appear letter by
+    letter at the same pace (same text at the same moment, constant 0.3 s offset from loading).
 - **16:9 top screen**: no game patch needed as far as can be seen without the device. Per-game setting of the
   emulator, see "16:9" below. Not tried on the Retroid yet.
-- **Not checked yet: anything on the Retroid** (it was not connected). To do there, in Azahar RF 120, with the old
+- **Not checked yet: anything on the Retroid** (it was not connected on 2026-12-24). To do there, in Azahar RF 120, with the old
   cheat moved aside: 4+ launches with New Game, intro movie, dialogue; text speed, animations, music and timers
   against the original; frame rate.
 - **The 120 must be real** (player's requirement): the game updates and draws 120 different images a second at the
@@ -45,7 +50,7 @@ The cheat writes 60.0 to 0x08B80E10, which is `sMain.mMaxFps`, over and over. Th
 
 With the cheat rewriting 60, the measured rate stays near 60 and step 2 never ends: black screen. It gets through only
 if the rate happens to measure 23-25 at that moment, which fits it being intermittent (failed 4/4 in regular Azahar RF,
-1/4 in RF 120). This is read from the code; the wait itself was not observed live. The patch changes the initial value
+1/4 in RF 120). Seen on the bench (`bench.py --cheat`). The patch changes the initial value
 only, so the movie still gets its 24 and 120 comes back afterwards.
 
 ## The patch

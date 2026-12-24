@@ -3,7 +3,7 @@
   "gameid": "00040000000F1400",
   "status": "wip",
   "completion": 30,
-  "summary": "120 fps as an Azahar RF 120 mod (movies stay at their own 24): patch written and booted on the bench, not yet played on the Retroid.",
+  "summary": "120 fps as an Azahar RF 120 mod (movies stay at their own 24): New Game, the intro movie and the first dialogue checked on the bench at the original speed, not yet played on the Retroid.",
   "known_issues": [
     "Not tested on the Retroid yet",
     "Needs an emulator that reads the refresh file (Azahar RF 120)"
