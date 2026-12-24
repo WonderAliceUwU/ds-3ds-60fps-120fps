@@ -92,7 +92,7 @@ def build(game, F):
     if g["anim"]:
         anim = assemble(ANIM[F], read(os.path.join(BLACK, "anim.s")))
         assert anim[-1][0] < FIELD[F], "anim cave overlaps the field cave"
-        out += t[1] + lines(anim)
+        out += t[1].replace("0x023DE800", f"0x{ANIM[F]:08X}" if F == 4 else "0x023DE800") + lines(anim)
     hook = lambda e, new: f"5{e[0] & 0xFFFFFFF:07X} {e[1]:08X}\n{e[0]:08X} {new:08X}\nD0000000 00000000\n"  # noqa: E731
     out += t[2] + hook(g["logic"], hooks[0]) + hook(g["draw"], hooks[1]) + t[3] + hook(g["pro"], hooks[2]) + t[4]
     print(f"{game} F={F}: field.s {len(field)} words, ends {field[-1][0]:08X} (limit {VARS:08X})")

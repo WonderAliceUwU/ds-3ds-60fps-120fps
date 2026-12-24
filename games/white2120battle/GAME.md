@@ -5,8 +5,10 @@ Optional add-on to `games/white2120/` (game ID `IRDO 012AF769`): both folders mu
 `games/white2/caves/addr.s`. How it works, memory, traps, what stays at 60 and the figures: `games/black120battle/GAME.md`.
 
 ## Current status
+- 2026-12-24: rebuilt for the menus folder (`games/white2120menus/`): the overworld, battles and menus folders must come from the
+  same build. With that folder the 2D of the touch screen goes half way too.
 - 2026-12-22: first version (708 codes, 24 parts). Measured on the Mac only. **Not on the Retroid yet.**
-- Only difference from Black: `b_jnt`, which blends the background's joint animation between two frames (Black already
+- Only difference from Black: `jnt.s`, which blends the background's joint animation between two frames (Black already
   has it, from the overworld's `anim.s`).
 
 ## Tried, at 120 and against the same run at 60 (ARM9 x4)

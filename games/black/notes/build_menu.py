@@ -41,7 +41,7 @@ def call(equ, name, target):
     s, o0, o1 = equ[name + "_SITE"] - 2, equ[name + "_ORIG0"], equ[name + "_ORIG1"]
     assert s & 3 == 0
     return (f"5{s:07X} {o0:08X}\n5{s + 4:07X} {o1:08X}\n{s:08X} {o0 & 0xFFFF | a << 16:08X}\n"
-            f"{s + 4:08X} {o1 & 0xFFFF0000 | b:08X}\nD0000000 00000000\n")
+            f"{s + 4:08X} {o1 & 0xFFFF0000 | b:08X}\nD0000000 00000000\nD0000000 00000000\n")
 
 
 def build(game):

@@ -649,7 +649,7 @@
 023DF2FC 04000130
 023DF300 0208459C
 023DF304 02FE3FF8
-# caves/anim.s at 0x023DE800: sub-frame interpolation of 3D animations played at half speed (gift-box cutscene).
+# caves/anim.s at 0x023DE700: sub-frame interpolation of 3D animations played at half speed (gift-box cutscene).
 # field.s 'patch' points the joint-animation entry of the NNS anim table (arm9 0x020A8224) here.
 023DE700 EA000002
 023DE704 EA00003E

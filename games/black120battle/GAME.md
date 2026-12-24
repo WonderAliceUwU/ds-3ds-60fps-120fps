@@ -6,6 +6,8 @@ Optional add-on to `games/black120/` (same ROM, game ID `IRBO 106820A5`): both f
 jumps into that cave.
 
 ## Current status
+- 2026-12-24: rebuilt for the menus folder (`games/black120menus/`): the overworld, battles and menus folders must come from the
+  same build. With that folder the 2D of the touch screen goes half way too.
 - 2026-12-22: first version (641 codes, 22 parts; White 2: 708, 24 parts). Measured on the Mac only, in WideMelon 120's
   core. **Not on the Retroid yet**: speed there and feel are unknown. `codes.py export` not run (shared files).
 
