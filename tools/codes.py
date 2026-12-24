@@ -36,9 +36,10 @@ Conditional codes (3-A ... D0/D2) are allowed; parts are cut only where no condi
 melonDS on the Retroid only keeps ONE imported XML (importing another wipes the
 previous one), so `cheats/master.xml` holds ALL of the player's cheats. This script
 replaces only the given game's folder and leaves everything else untouched.
-Codes for any melonDS (60 fps) go in cheats of at most 18 pairs: melonDS on Android used to cut longer ones.
-That limit was removed upstream in October 2025 ("Remove cheat code size limit") and WideMelon 120 does not
-have it, so its codes (folder "120 FPS", or "single": true) are ONE cheat per game, whatever their length.
+The public files of codes for any melonDS (60 fps) have cheats of at most 18 pairs: melonDS on Android used to
+cut longer ones. That limit was removed upstream in October 2025 ("Remove cheat code size limit") and WideMelon 120
+does not have it, so its codes (folder "120 FPS", or "single": true) are ONE cheat per game, whatever their length.
+`cheats/master.xml` is only imported in WideMelon 120: there the 60 fps codes are one cheat per game too.
 Runs of 3+ consecutive 32-bit writes are delivered as AR block writes (type E, see pack).
 """
 from __future__ import annotations
@@ -279,6 +280,7 @@ def build_folder(codes: List[Code], folder: str, extras=(), guard=None, blocks=F
             "<cheat>",
             f"<name>{escape(folder)}</name>" if single else f"<name>{escape(folder)} part {k} of {len(chunks)}</name>",
             "<note>Only for WideMelon 120. Never together with the 60 FPS codes.</note>" if single and folder == "120 FPS"
+            else "<note>One long cheat: for WideMelon 120. Never together with the 120 FPS codes.</note>" if single and folder == "60 FPS"
             else "<note>Only for WideMelon 120.</note>" if single
             else f"<note>Enable ALL {len(chunks)} parts. A single long cheat gets cut off.</note>",
             f"<codes>{body}</codes>",
@@ -293,12 +295,12 @@ def update_xml(gdir: str, master: str = MASTER) -> str:
     if g.get("joins"):
         raise SystemExit(f"these codes are delivered inside games/{g['joins']}: run it on that folder")
     codes = check(gdir)
-    _, extras = split_groups(game_groups(gdir))
+    _, extras = split_groups(game_groups(gdir))      # (the master list is for WideMelon 120: always one cheat)
     folder_name = g.get("folder", "60 FPS")
     xml = open(master, encoding="utf-8", newline="").read()
     nl = "\r\n" if "\r\n" in xml else "\n"
     folder = build_folder(codes, folder_name, extras, g.get("guard"), g.get("blocks", False),
-                          is_single(g)).replace("\n", nl)
+                          single=True).replace("\n", nl)
     old_folders = [folder_name] + [load_game(d).get("folder", "60 FPS") for d in joined(gdir)]
 
     gid = re.escape(g["gameid"])
@@ -307,8 +309,10 @@ def update_xml(gdir: str, master: str = MASTER) -> str:
     if m:
         fold_re = re.compile(r"\s*<folder>\s*<name>(?:" + "|".join(re.escape(escape(f)) for f in old_folders)
                              + r")</name>.*?</folder>", re.S)
-        inner = fold_re.sub("", m.group(2)).rstrip()
-        new_game = m.group(1) + inner + nl + folder + nl + "  " + m.group(3)
+        old = fold_re.search(m.group(2))      # a set that was there keeps its place (their order matters)
+        at = old.start() if old else len(m.group(2).rstrip())
+        head, tail = m.group(2)[:at], fold_re.sub("", m.group(2)[at:]).rstrip()
+        new_game = m.group(1) + head + nl + folder + tail + nl + "  " + m.group(3)
         xml = xml[:m.start()] + new_game + xml[m.end():]
         action = "updated"
     else:

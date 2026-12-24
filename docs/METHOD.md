@@ -78,9 +78,9 @@ by dt happens in caves (multiply instead of fixed table values), so decide it at
 measuring real fps per scene (G steps per 60 frames).
 
 ## 6. Delivery
-- `codes.txt` is the single source. `codes.py xml` updates the master XML: parts of 18 pairs for the
-  60 fps codes (older melonDS versions cut longer cheats), one cheat per game for the 120 fps ones, which only run in
-  WideMelon 120 and have no limit there. Sets made in stages (`"joins": "<game>"`) go inside their game's cheat, in order.
+- `codes.txt` is the single source. `codes.py xml` updates the master XML, imported only in
+  WideMelon 120, which has no limit: one cheat per game, 60 or 120 fps. The public files keep the 60 fps codes in parts of
+  18 pairs, because older melonDS versions cut longer cheats. Sets made in stages (`"joins": "<game>"`) go inside their game's cheat, in order.
   With `"blocks": true` in game.json, runs of 3+ consecutive 32-bit writes go out as AR block writes
   (type E), roughly halving the parts; melonDS supports them, `ds.py` emulates them.
 - `codes.py export` (also run by `xml`) regenerates the public `cheats/<Game> (<Region>).md`

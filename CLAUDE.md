@@ -45,7 +45,7 @@ files in English.
 | `asm.py asm <addr> "<arm>"` · `asm.py dis games/<g> <addr> <n> [--state] [--patch]` | assemble / disassemble |
 | `rom.py info\|extract\|find games/<g> ...` | overlays, extract binaries, find constants |
 | `ghidra.py games/<g>` | decompiles everything (~2 min) to `out/<g>/ghidra/`: `fn/<ADDR>.c`, `functions.tsv`, `refs.tsv` for grep |
-| `codes.py check\|xml games/<g>` | validate, update `cheats/master.xml` (parts of 18); `xml` also runs `export` |
+| `codes.py check\|xml games/<g>` | validate, update `cheats/master.xml` (one cheat per game; the public 60 fps files stay in parts of 18); `xml` also runs `export` |
 | `codes.py export` | regenerate the public per-game files `cheats/<Game> (<Region>).md/.xml` and the README table |
 | `retroid.py roms\|pull-rom\|pull-cheats\|push-cheats` | Retroid over adb |
 | `clean.py [roms\|out\|all]` | show disk usage / delete temporary ROMs and regenerable output |
