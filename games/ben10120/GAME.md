@@ -87,4 +87,4 @@ the sides, over nothing. It would need a patch of its own that fills the layers'
 - Try it on the device.
 - Not played: anything after the first area, bosses, upgrades in depth, cutscenes later on, credits, wireless.
 - In one level place 4 of 200 pictures had a layer scroll off the middle, and a few textures were up to 17 pixels off; not looked into.
-- On the lower screen a single 16x16 block flashed in 5 of the bot runs (once each); the original did not in the same runs.
+- On the lower screen a single 16x16 block flashed in 6 of the bot runs (once or twice each); the original did not in the same runs.
