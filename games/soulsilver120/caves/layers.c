@@ -59,12 +59,22 @@ static void match(int e)
     for (int i = 0; i < 128; i++) { WENT[e][i][0] = went[i][0]; WENT[e][i][1] = went[i][1]; }
 }
 
+// A menu that opens may clear the sprites by itself in the middle of a step, and never send a list again for that screen:
+// then they are its own until the next step.
+static u8 THEIRS[2];
+static void whose(int e)
+{
+    const volatile u32* o = (const volatile u32*)(0x07000000 + e * 0x400);
+    THEIRS[e] = 0;
+    for (int i = 0; i < 256; i++) if (o[i] != ((u32*)OLDOAM[e])[i]) { THEIRS[e] = 1; break; }
+}
+
 void sprites_between(s32 f)
 {
     for (int e = 0; e < 2; e++) {
         const u16 *n = NEWOAM(e), *o = OLDOAM[e];
         u16* m = MIDOAM[e];
-        if (!D.matched) match(e);
+        if (!D.matched) { whose(e); match(e); }
         for (int i = 0; i < 512; i += 2) *(u32*)(m + i) = *(const u32*)(o + i);
         for (int i = 0; i < 128; i++) {
             int j = TO[e][i];
@@ -83,7 +93,7 @@ void sprites_between(s32 f)
 
 static void put(u16 (*from)[512])
 {
-    for (int e = 0; e < 2; e++) {
+    for (int e = 0; e < 2; e++) if (!THEIRS[e]) {
         volatile u32* to = (volatile u32*)(0x07000000 + e * 0x400);
         const u32* m = (const u32*)from[e];
         for (int i = 0; i < 256; i++) to[i] = m[i];
