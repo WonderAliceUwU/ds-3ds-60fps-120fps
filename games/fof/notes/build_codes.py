@@ -19,7 +19,7 @@ from asm import assemble  # noqa: E402
 F = int(sys.argv[1])
 P = 3 * F // 2                                   # steps per logic tick (original step)
 FPS = 30 * F
-BASE, DATA = 0x020E2400, 0x020E3400              # code, then data (never emitted): see GAME.md
+BASE, DATA = 0x020E2400, 0x020E3800              # code, then data (never emitted): see GAME.md
 READY = DATA + 0xF8                              # caves/data.s: 1 once TKM has cleared the data
 SYMBOLS = {"F": F, "P": P, "SHARE": 65536 // P + 1}
 EYE = 0xA4 // (P * P)                            # camera: squared distance per step that moves the eye
@@ -27,8 +27,8 @@ EYE = 0xA4 // (P * P)                            # camera: squared distance per 
 FILES = [  # in assembly order; each is a group of codes
     ("clock.s", f"""{FPS} fps core. The engine runs time-based tasks (scheduler 0x020935A4) and gameplay
 tasks have a 50000 us period (20 Hz). TKM: the clock (ticks, share of a tick per pass{", refresh register" if F == 4 else ""}). PA/PB/MAP:
-50000 us tasks run every pass, except in the front-end menus. RUNG: between ticks only actors, animation,
-collisions, camera and 3D rendering run. EX, PERDT: exact shares."""),
+50000 us tasks run every pass. RUNG: between ticks only actors, animation, collisions, camera and 3D
+rendering run. EX, PERDT: exact shares."""),
     ("actors.s", """Actors: state machines, AI, controllers and timers at the original 20 Hz, movement every
 pass (ACT, RG). CR keeps the input requests and the move direction between ticks. HIST, TMR, SPIN: things
 the late update does once per step."""),
@@ -36,6 +36,7 @@ the late update does once per step."""),
 push every pass and tell the game once per tick."""),
     ("anim.s", """Animations: speed (AS) and cross-fade (AB) by share. FG: the logic sees the frames of the original."""),
     ("camera.s", """Cameras: follow (CAMW, CAMK, eye threshold), transitions (XT, XR), shake (SHK), step counter (STEPC)."""),
+    ("screen.s", """Menus, HUD, loading: what is drawn moves between ticks. Menu camera (CAMP), fades (FADE), sprites (OBJ)."""),
 ]
 
 
@@ -60,6 +61,7 @@ def sites(c):
         "camera.s": [(0x0205286E, f".thumb; blx {c['CAMK']}"), (0x02052CCA, f".thumb; cmp r1, #{EYE}; ble . + 0x46"),
                      (0x020553DE, f".thumb; blx {c['XT']}"), (0x02055430, f".thumb; blx {c['XR']}"),
                      (0x02052B0C, f".thumb; blx {c['SHK']}"), (0x0205E4F8, f".thumb; blx {c['STEPC']}")],
+        "screen.s": [(0x02101928, f".word {c['CAMP']}"), (0x02090C20, f"bl {c['OBJ']}")],
     }
 
 
