@@ -74,3 +74,5 @@
 .equ T_DRAWOBJ,      0x02047A60
 .equ T_ANIM,         0x02047910
 .equ T_STATUS,       0x021BD538   @ place of its models
+.equ T_TWO,          0            @ the model with two animations
+.equ T_SEP,          0            @ 1 = the camera track moves outside of TITLE_FN

@@ -32,6 +32,7 @@
 .equ M_D60,    0x44         @ what moved in the last turn of kind 2: layers, and sprites of each screen (bits 8, 9)
 .equ M_TITLE,  0x48         @ the title's work, when it owes its whole picture (it has drawn the half-way one)
 .equ M_TRAIL,  0x4C         @ 1 = the title drew twice in this turn
+.equ CAML,     0x023CEFC0   @ the title's last whole camera (9 words), where the track moves by itself (T_SEP)
 .equ BGT,      0x023CE100   @ 8 layers x 64: 7 values of the last turn, 7 last changes
 .equ BGD,      0x023CE300   @ 8 layers x 8: change of x, y in this turn
 .equ PS,       0x023CE400   @ the game's copy of the OAM as it was sent last (2 x 0x400)
@@ -1349,6 +1350,54 @@ t_trail:
 @ the camera track r0 further
 t_cam:
     push {r4, lr}
+.if T_SEP
+@ White 2 moves its track before the draw, so the first call (M_TITLE set) is half way from the last camera
+    mov r12, r0
+    ldr r0, [r4, #0x10]
+    ldr r1, [r4, #0xC]
+    push {r12}
+    ldr r12, =T_TRACKCAM
+    blx r12
+    pop {r12}
+    ldr r3, [r4, #0x10]
+    add r3, r3, #0x20           @ position, up, target
+    ldr r4, =CAML
+    ldr r0, =MV
+    ldr r0, [r0, #M_TITLE]
+    cmp r0, #0
+    moveq r12, #0x1000
+    mov r2, #0
+    cmp r12, #0x1000
+    beq tc_save
+tc_chk:
+    ldr r0, [r3, r2]
+    ldr r1, [r4, r2]
+    subs r0, r0, r1
+    rsbmi r0, r0, #0
+    cmp r0, #0x1000             @ a cut: nothing half way
+    popge {r4, pc}
+    add r2, r2, #4
+    cmp r2, #36
+    blt tc_chk
+    mov r2, #0
+tc_mid:
+    ldr r0, [r3, r2]
+    ldr r1, [r4, r2]
+    sub r1, r1, r0
+    add r0, r0, r1, asr #1
+    str r0, [r3, r2]
+    add r2, r2, #4
+    cmp r2, #36
+    blt tc_mid
+    pop {r4, pc}
+tc_save:
+    ldr r0, [r3, r2]
+    str r0, [r4, r2]
+    add r2, r2, #4
+    cmp r2, #36
+    blt tc_save
+    pop {r4, pc}
+.else
     mov r1, r0
     ldr r0, [r4, #0xC]
     ldr r12, =T_TRACK
@@ -1358,11 +1407,16 @@ t_cam:
     ldr r12, =T_TRACKCAM
     blx r12
     pop {r4, pc}
+.endif
 
 @ draws. r0 = 1: every animation half a frame back
 t_block:
     push {r5, r6, r7, r8, r9, lr}
     mov r9, r0
+.if !HAS_ANIM
+    ldr r1, =JNT_FLAG
+    str r0, [r1]
+.endif
     ldr r0, [r4, #0x10]
     ldr r12, =CAM_LOAD
     blx r12
@@ -1389,14 +1443,19 @@ tb_l:
     blt tb_l
     ldr r12, =DRAW_END
     blx r12
+.if !HAS_ANIM
+    ldr r1, =JNT_FLAG
+    mov r0, #0
+    str r0, [r1]
+.endif
     pop {r5, r6, r7, r8, r9, pc}
-@ r7 = model, r5 = which (the first one has two animations), r8 = 1: half a frame back, -1: forward again, 0: nothing
+@ r7 = model, r5 = which (number T_TWO has two animations), r8 = 1: half a frame back, -1: forward again, 0: nothing
 t_back:
     cmp r8, #0
     bxeq lr
     ldr r1, [r7, #MODEL_ANMS]
     mov r2, #1
-    cmp r5, #0
+    cmp r5, #T_TWO
     moveq r2, #2
 tk_l:
     ldr r3, [r1], #4
@@ -1447,7 +1506,7 @@ ts_l:
     mov r2, #0x1000
     ldr r12, =T_ANIM
     blx r12
-    cmp r5, #0
+    cmp r5, #T_TWO
     moveq r0, r7
     moveq r1, #1
     moveq r2, #0x1000
@@ -1526,6 +1585,16 @@ ap_one:
     mcr p15, 0, r2, c7, c10, 1
     mcr p15, 0, r2, c7, c5, 1
     b t_put
+.else
+@ NNS anim format table: joint calc -> jnt_half
+anim_patch:
+    ldr r0, =JNT_TABLE
+    ldr r1, [r0]
+    ldr r2, =JNT_CALC
+    cmp r1, r2
+    ldreq r1, =jnt_half
+    streq r1, [r0]
+    bx lr
 .endif
     .ltorg
 
@@ -1562,5 +1631,39 @@ ms_now:
     cmp r6, #7
     addls pc, r12, r6, lsl #2
     pop {r3, r4, r5, r6, r7, pc}
+.else
+@ called in place of its own ldr r1, [r1, 0x18] and cmp r4, 7. r0 = x, r1 = the work of the layer, r4 = layer
+m_set:
+    ldr r1, [r1, #0x18]
+    ldr r3, =MV
+    ldr r12, [r3, #M_MODE]
+    ldr r3, [r3, #M_TASKS]
+    cmp r12, #0
+    cmpne r3, #1
+    beq ms_now
+    ldr r3, =MV
+    ldr r12, [r3, #M_PEND]
+    mov r2, #1
+    orr r12, r12, r2, lsl r4
+    str r12, [r3, #M_PEND]
+    pop {r3, r4, r5, r6, r7, pc}
+ms_now:
+    ldr r2, [r7]
+    cmp r4, #7
+    bx lr
+@ r0 = layer: write its registers from the work, with the library's own code
+bg_hw:
+    push {r3, r4, r5, r6, r7, lr}
+    mov r4, r0
+    ldr r7, =BGW
+    ldr r2, [r7]
+    mov r5, #0x2C
+    mul r6, r4, r5
+    add r1, r2, r6
+    ldr r0, [r1, #0x14]
+    ldr r1, [r1, #0x18]
+    cmp r4, #7
+    ldr r12, =BGSET_CASES
+    bx r12
 .endif
     .ltorg

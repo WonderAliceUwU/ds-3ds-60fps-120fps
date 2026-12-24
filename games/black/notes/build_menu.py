@@ -49,7 +49,7 @@ def build(game):
     addr = read(os.path.join(ROOT, "games", game, "caves", "addr.s"))
     field = ".equ F, 4\n" + addr + read(os.path.join(BLACK, "field.s"))
     loopend = assemble(FIELD[4], field + "\n.word loopend\n")[-1][1]
-    src = addr + f".equ LOOPEND, {loopend}\n" + read(os.path.join(BLACK, "menu.s"))
+    src = addr + f".equ LOOPEND, {loopend}\n" + read(os.path.join(BLACK, "menu.s")) + read(os.path.join(BLACK, "jnt.s"))
     cave = assemble(CAVE, src)
     assert cave[-1][0] < VARS, "menu cave overlaps its variables"
     loop, swap, setter, vbl, tasks = [v for _, v in assemble(CAVE, src + "\n.word m_loop, m_swap, m_set, m_vbl, m_tasks\n")[-5:]]
@@ -60,7 +60,11 @@ def build(game):
     out += cond(equ["TASKS_SITE"], equ["TASKS_ORIG"], a | b << 16)
     out += call(equ, "SWAP", swap) + call(equ, "VBL", vbl)
     site = equ["BGSET_SITE"]
-    out += cond(site, equ["BGSET_ORIG"], 0xEA000000 | (setter - site - 8) >> 2 & 0xFFFFFF)
+    if equ["BGSET_THUMB"]:
+        a, b = thumb_bl(site, setter)
+        out += cond(site, equ["BGSET_ORIG"], a | b << 16)
+    else:
+        out += cond(site, equ["BGSET_ORIG"], 0xEA000000 | (setter - site - 8) >> 2 & 0xFFFFFF)
     print(f"{game}: menu.s {len(cave)} words, ends {cave[-1][0]:08X} (limit {VARS:08X})")
     return HEAD + TEXT.format(game=game) + lines(cave) + HOOK + out
 
