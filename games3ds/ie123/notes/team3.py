@@ -32,8 +32,8 @@ if __name__ == "__main__":
     print("ran", e.read(0x42F7F0))
     put_words(e, old)
     first = e.read(PARTY) & 0xFFFF
-    four = [first] + ids[:3]
-    for base, row in ((PARTY, four), (MGR + 0x40C, four + ids[3:] + [0] * (16 - len(ids) - 1))):      # starters; squad by place
+    squad = ids + [first]                                   # the first one is the one on the pitch
+    for base, row in ((PARTY, squad[:4]), (MGR + 0x40C, squad + [0] * (16 - len(squad)))):      # starters; squad by place
         for n, i in enumerate(row):
             e.write(base + 2 * n, i, 2)
     for _ in range(10):

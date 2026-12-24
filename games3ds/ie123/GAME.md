@@ -43,9 +43,11 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
-- **Inazuma Eleven 3 (2026-12-24): field, story scenes, dialogs and the pause menu at 60 and at 120, bench only, not on the Retroid.**
-  One file (`ina_main3ogre.cro`) serves its three versions. Matches, duels and special moves stay at the original 30 in both builds and
-  have not been opened yet: they are the next stretch. See "Inazuma Eleven 3".
+- **Inazuma Eleven 3 (2026-12-24): field, story scenes, dialogs and the pause menu at 60 and at 120; matches, duels and special moves at 120
+  with the original logic. Bench only, not on the Retroid.** One file (`ina_main3ogre.cro`) serves its three versions. **Limit accepted
+  for now: in the 60 build matches stay at the original 30.** See "Inazuma Eleven 3" and "Matches of IE3".
+- **Fault of the 120 build in the three games, fixed (2026-12-24), not on the Retroid**: the prompt and the buttons of a duel pulsed four times too
+  slowly (112 refreshes instead of 28). See "Matches of IE3", "Pulses of a duel".
 - **Faults of the first two games found on the way (2026-12-24), not on the Retroid**: a character's hop in a scene ended at once at 120
   (IE1, IE2, one byte each); in IE2's menus the glow of the chosen row and the repeat of a held touch ran too fast, at 60 too. So
   `ina_main2.cro` changes in **both** builds and `ina_main1.cro` in the 120 one. See "Inazuma Eleven 3", "Changes in IE1 and IE2".
@@ -1136,7 +1138,7 @@ User data on the Retroid:
 
 ## Inazuma Eleven 3 (2026-12-24, bench only)
 `notes/ie3.py` holds every word; `build_mod.py` puts them in `romfs/cro/ina_main3ogre.cro` (`IE_IE3=0` leaves the file out). 120 build
-9556 words, 60 build 2213 (most are functions packed by `compact.py` to make room). In the 60 build the gate keeps matches at 30.
+20479 words with matches, 60 build 2213 (most are functions packed by `compact.py` to make room). In the 60 build the gate keeps matches at 30.
 
 **Order of work (the player's choice, 2026-12-24)**: 60 and 120 together, one area at a time (field, dialogs, menus and title, matches, duels,
 special moves): each site gets its 60 and its 120 value in the same pass, from `ie3.py`, and both rates are tested before the next area. The
@@ -1165,7 +1167,7 @@ counter at +0x8BC4.
 **Measured** (original / 60 / 120, in refreshes of 1/60 s)
 | Place | Result |
 |---|---|
-| Field, walking | new pictures/s 22-30 / 36-60 / 66-110; same place at the end within 3 %, 60 and 120 end in the same place |
+| Field, walking | new pictures/s 22-30 / 36-60 / 120 while the camera moves (66-110 counted the start and walls, see "Matches of IE3"); same place at the end within 3 %, 60 and 120 end in the same place |
 | Scene with two dialogs, A | boxes on at 166, 452 / 162, 448 / 160, 446; text grows at the original speed |
 | The same by touch, taps of 6 and of 40 | one box per tap in the three; 4-6 sooner than the original |
 | Pause menu: 20 presses over players, objects, strategies, data, resources, save | same final picture after every press; answers 1-3 sooner |
@@ -1176,22 +1178,62 @@ counter at +0x8BC4.
 | Title | 5 new pictures/s in the three: almost a still picture |
 | Cold boot of the built mod | 120: all words in RAM in the three versions; Ogre from the selector to the field with a new game. 60: Spark up to its title |
 
-**Stays at the original rate**: matches, duels and special moves (hooks not ported); title, logo and name entry (still pictures; the hooks of
-IE2's title are not ported). The glow steps 30 times a second also at 120.
+**Stays at the original rate**: matches in the 60 build; title, logo and name entry (still pictures; the hooks of IE2's title are not ported).
+The glow steps 30 times a second also at 120.
 
-**Not checked**: a match, duel or special move of IE3 (the only way tried was about 15 s of walking in the first field, no encounter); random
-encounters and their rate; shops, equipment and technique lists with something in them; the hold delays in IE3's own screens (none of those
-opened uses one; the shared code was measured on IE2's technique list); the stylus prompt; other fields than the first of each version; a
-scene in Spark and Bomber; the fades against the original frame by frame; anything on the Retroid.
-
-**Hand-resolved match sites for the next stretch** (IE2 -> IE3): HBB A29D00 -> 95E610; BLINK AA5B64 -> 9F42A8; MSTATE AA6280 -> 9F4AD8; CNTA
-AC8FE0 -> A78510 (`add r2, r2, #1`: other registers); CNTB AC9004 -> A78538; EVENT3D B2F8E0 -> A1DA40; TAIL B25FFC -> A05C2C; B05F10 ->
-A428A4; CONDK B67768 -> AF0AC4; NAMEK B6781C -> AF0C04; NAMEK2 AF2130; literal C01EB0 -> BF01E4; AE9E50 -> AA0F88. Match process: logic call
-0xA05BA4, banner 0xA05BBC, tail 0xA05C2C, render 0x9F2DC0. Plan: only the 120 build, with the original logic at 30 and pictures in between
-(the `*_2` table of ie2_match.py). First job: a state in a match.
+**Not checked**: walking until an encounter comes, and its rate; shops, equipment and technique lists with something in them; the hold delays in
+IE3's own screens (none of those opened uses one; the shared code was measured on IE2's technique list); other fields than the first of each
+version; a scene in Spark and Bomber; the fades against the original frame by frame; anything on the Retroid. For matches, see below.
 
 **For 16:9 (not started)**: the field is on the bottom screen and the map on the top one, as in IE1 and IE2; bag at the top right corner,
 pause menu at the left, points panel at the bottom right.
+
+### Matches of IE3 (2026-12-24, 120 build only)
+**Opening one by program** (no walking, no save): `team3.py <field state> <out> 2,3,10 60` gives the first field a team, then `startmatch3.py <state>
+0x66 <out> "<script>"`. States of the first field of Ogre, Spark and Bomber all take it.
+- Map screen = [[0x87EB4CC]+0x2C] (vt 0xBF8420), state byte +0xC, switch at 0xA2BED8: 0xD walking, **0xB random encounter** (set at 0xA29C2C by the
+  encounter update 0xA299D8, `rand(100) < rate` at 0xA29BBC), 0xC battle after a countdown (needs a map event; refused on this map), 0xA leaves for the match.
+- Map info 0x8800374: +0x5A0 bits 1 encounters on, 2 allowed; +0x5A1 rate; +0x5BB0 rival table (5, then seven pairs of id and weight, a record of
+  `rpgencountf.dat`; a map without encounters has none, so the script writes record 0). Seven equal ids give a single rival and the clock never starts.
+- Players: manager 0x8805F54, squad +0x40C (16 u16), starters of a street match 0x8806420 (4 u16); "a player joins" 0xA98A98(manager, team,
+  id, place, level, 0, 0); owned records [0x87EB390], lookup 0xAC0CB0(id). The player who leads the squad list is the one on the pitch.
+- Id 0x66 = first goal wins. "Empezar" at touch (160,225), then a tap where to kick. The duel comes about 330 refreshes later. Player 2 (Nathan) at
+  level 60 has a dribble move: lightning (160,217), move (60,222). The hero (0x9A6) and ids 3, 9 and 10 have none there, so the lightning does nothing, also in the original.
+- **Bench limit**: only one of our four players is loaded (cause not found), so it is 1 against 4 and there is nobody to pass to.
+
+**The port** (`MATCH120`, `MATCH_SUBS`, `EVENT3D` in ie3.py). IE2's caves with addresses translated. What differs: the match manager is a pointer
+[0x87EB0FC]; newest replay entry +0x1E8 (IE2 +0xC70; recorder 0xAB0514); line owner in the process +0x30 (+0x28); the player's work block
++0x88 (+0xEC), its position block +0x84 (+0xE8); CNTA counts in r2; the 3D event update 0xA1DA40 calls 0xA42700 and 0xA42860 (match clock: [manager+0x598]
++= 12 per update, 30 = one second), IE2 only one routine. Its literals are checked when it is assembled: a wrong offset stopped the clock during
+duel scenes without any other sign.
+
+**Pulses of a duel (three games)**. The sheets of the 2D layer (IE1 0xB4DD38, IE2 0xAE4ED0, IE3 0xA9C860) take a quarter of a step per picture since
+STD/STE ("Sheets that a screen steps itself"). The match process calls that routine once per update only (R_B4DD38 / R_BANNER), so in a duel they took a
+quarter per update. Now that call marks WHOLE (0x42F7B4) and STQ gives the whole step. Period of the pulsing pixels, original / before / now:
+IE1 28 / over 100 / 28; IE2 28 / over 100 / 28; IE3 text 28 / 112 / 28, buttons 26 / 104 / 26.
+
+**Measured** (original against 120; refreshes of 1/60 s)
+| What | Result |
+|---|---|
+| Play, The Ogre, 4 runs with different touches, one with a drag | 167, 153, 144 and 142 updates (players, ball, camera): all equal, 0 shift; 30 -> 120 new pictures/s |
+| Play, Spark and Bomber, about 10 s each, up to a duel | 70 and 71 updates of ball and camera: all equal; 30 -> 120 |
+| Match clock | stops for the duel at 343 in both; end of a duel scene after 71 steps in both (3 original runs); special move 144 / 145 |
+| Duel scene, special move | 30 -> 112-118 and 119-120 new pictures/s; same winner; scenes 2-8 shorter in all, in the loads (originals vary by 1-7) |
+| Whole match | duel, shot, goal 0-1, notice, back to the field: same in both; ends about 21 earlier of 700 (loads) |
+| Way into a duel | 120 until play stops, then only the load holds the picture (as the original) |
+| Special moves menu | whole, slides in at 120 |
+| Drag on a player, tap on the pitch | obeyed the same, same path; the start of the line goes 215 pictures without a swing and rests while the player rests |
+| Final matrices (`gpulog.py`) | play: 25 objects, 0 uneven; special move 1 % uneven (original 4 %: the camera's own shake) |
+| Touch bit 0x4000 of the stylus picture, taps of 4, 8 and 30 | one per tap in both |
+| Field, camera moving | 704 of 704 pictures new; those without a new one are the player against a wall: nothing was missing |
+| IE1 and IE2 outside duels, old words against new | same pictures (240, 240 and the 179 before the duel) |
+| Built mods | 60 build byte for byte as before; 120 cold boot: all words in RAM in Ogre, Spark, Bomber |
+
+**Stays at the original rate**: pulses, gauges and sprite frames of a duel (30 steps a second).
+**Not checked**: passing to a teammate, tactics, shots of ours, goalkeeper prompts, long matches (11 a side), story matches and their stylus picture
+itself, penalties, fouls; the line as a picture (the bench does not draw it: its numbers were used); a special move in Spark or Bomber; the Retroid.
+**Tools**: `team3.py`, `startmatch3.py`, `run3.py`.
+**Lesson**: a rule "a share per picture" must know who calls: compare the period of what blinks in every screen, not only in the one that was fixed.
 
 ### Changes in IE1 and IE2
 - IE1 0xAC9A7C and IE2 0xA32914 (120 build only): the hop above. One byte each.
