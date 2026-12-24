@@ -178,7 +178,7 @@ play:
     cmp   r0, #TOO_LATE
     ldrge r0, [r4, #PHASE - DATA]
     cmpge r0, #1
-    blt   keep
+    blt   play_end
     ldr   r0, [r4, #REST_N - DATA]  @ the ARM9 is not fast enough here: whole steps for a while, longer each time
     str   r0, [r4, #REST - DATA]
     mov   r0, r0, lsl #1
@@ -193,6 +193,31 @@ play:
     ldr   r0, [r5]
     str   r0, [r4, #DUE - DATA]
     b     forget
+
+@ Play, after half a step and its VBlank. SENT 1: the half just made was sent in its own time, the next one can wait for
+@ fresher buttons. 0: STEP sends each half at the start of the next one, as the original. With time enough for a while,
+@ send this one now, and let the game catch up the VBlank it takes.
+play_end:
+    ldr   r0, [r4, #SENT - DATA]
+    cmp   r0, #0
+    bne   1f
+    ldr   r0, [r4, #USED - DATA]
+    ldr   r1, [r4, #COST - DATA]
+    add   r0, r0, r1
+    ldr   r2, [r4, #SOON - DATA]
+    cmp   r0, #WORST
+    movge r2, #SOON_N
+    subs  r2, r2, #1
+    movmi r2, #0
+    str   r2, [r4, #SOON - DATA]
+    bpl   2f
+    bl    send_lists
+    bl    swap
+    bl    sync_once
+    b     2f
+1:  bl    late_buttons
+2:  pop   {r4-r8, lr}
+    bx    lr
 
 back_to_60:
     mov   r0, #2
@@ -219,11 +244,13 @@ start_reset:
     ldr   r12, =DATA
     ldr   r1, [r12, #MODE - DATA]
     cmp   r1, #2
+    blt   1f
+    ldr   r2, [r12, #SENT - DATA]
+    cmp   r2, #1
     bne   1f
-    ldr   r1, [r12, #SENT - DATA]
-    cmp   r1, #1
-    ldreq r1, [r12, #OLD_WAY - DATA]
-    cmpeq r1, #0
+    cmp   r1, #3
+    ldrne r1, [r12, #OLD_WAY - DATA]
+    cmpne r1, #0
     bxeq  lr
 1:  ldr   r12, =RESET_3D
     bx    r12
@@ -233,11 +260,13 @@ start_send:
     ldr   r12, =DATA
     ldr   r1, [r12, #MODE - DATA]
     cmp   r1, #2
+    blt   1f
+    ldr   r2, [r12, #SENT - DATA]
+    cmp   r2, #1
     bne   1f
-    ldr   r1, [r12, #SENT - DATA]
-    cmp   r1, #1
-    ldreq r1, [r12, #OLD_WAY - DATA]
-    cmpeq r1, #0
+    cmp   r1, #3
+    ldrne r1, [r12, #OLD_WAY - DATA]
+    cmpne r1, #0
     bxeq  lr
 1:    push  {lr}
     ldr   r12, =START_SEND + 4
@@ -249,6 +278,7 @@ step_swap:
     ldr   r4, =DATA
     ldr   r0, [r4, #MODE - DATA]
     cmp   r0, #2
+    bgt   play_swap
     ldreq r0, [r4, #IN_STEP - DATA]
     cmpeq r0, #1
     bne   3f
@@ -309,6 +339,53 @@ step_swap:
     movgt r1, #WORST            @ a load: forget it in a second or two
     str   r1, [r4, #USED - DATA]
 3:  bl    swap
+    pop   {r4-r8, lr}
+    bx    lr
+
+@ Play: the half that ends is sent now, in its own time, and not at the start of the next one.
+play_swap:
+    ldr   r0, [r4, #IN_STEP - DATA]
+    cmp   r0, #1
+    bne   3b
+    bl    lines_left
+    ldr   r1, =LINES
+    add   r5, r0, r1            @ this half's VBlank is the one after DUE - 1
+    ldr   r1, [r4, #SENT - DATA]
+    cmp   r1, #1
+    bne   2f
+    ldr   r1, [r4, #COST - DATA]
+    add   r1, r1, #MARGIN
+    cmp   r5, r1
+    ble   4f
+    bl    send_lists
+    bl    lines_left
+    ldr   r1, =LINES
+    add   r0, r0, r1
+    sub   r1, r5, r0
+    ldr   r2, [r4, #COST - DATA]
+    sub   r2, r2, #1
+    cmp   r1, r2
+    movlt r1, r2
+    cmp   r1, #WORST
+    movgt r1, #WORST
+    str   r1, [r4, #COST - DATA]
+    mov   r5, r0
+2:  ldr   r1, [r4, #T0 - DATA]  @ T0 is from DUE - 1 too
+    ldr   r2, =LINES
+    add   r1, r1, r2
+    sub   r1, r1, r5
+    ldr   r2, [r4, #USED - DATA]
+    sub   r2, r2, #1
+    cmp   r1, r2
+    movlt r1, r2
+    cmp   r1, #WORST
+    movgt r1, #WORST
+    str   r1, [r4, #USED - DATA]
+    b     3b
+4:  mov   r0, #0                @ no time: STEP sends it, nothing new to swap to
+    str   r0, [r4, #SENT - DATA]
+    mov   r0, #SOON_N
+    str   r0, [r4, #SOON - DATA]
     pop   {r4-r8, lr}
     bx    lr
 
@@ -399,8 +476,12 @@ send_lists:
     blx   r12
     ldr   r0, =RENDER
     ldr   r0, [r0]
+    mov   r1, #1
+    str   r1, [r4, #NOW - DATA]
     ldr   r12, =START_SEND      @ waits (send_wait)
     blx   r12
+    mov   r0, #0
+    str   r0, [r4, #NOW - DATA]
     mov   r0, #1
     str   r0, [r4, #SENT - DATA]
     pop   {r4, lr}
@@ -500,8 +581,10 @@ send_wait:
     ldr   r12, =SEND_LISTS
     blx   r12
     ldr   r1, =DATA
+    ldr   r2, [r1, #NOW - DATA]
     ldr   r1, [r1, #MODE - DATA]
-    cmp   r1, #2
+    cmp   r2, #1
+    cmpne r1, #2
     moveq r0, r4
     ldreq r12, =WAIT_SEND
     blxeq r12

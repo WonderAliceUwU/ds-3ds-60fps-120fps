@@ -76,6 +76,8 @@
 .equ LATE,     DATA + 0x8C      @ grows with every half that takes more than its VBlank, shrinks with the others
 .equ REST,     DATA + 0x90      @ steps left without halves, after too many late ones
 .equ REST_N,   DATA + 0x94      @ how many the next time
+.equ NOW,      DATA + 0x98      @ 1: my own sending, to be waited for
+.equ SOON,     DATA + 0x9C      @ play: halves with time enough still to see before sending each one at its own end
 .equ NODES_A,  DATA + 0xC0      @ 256 x (instance | buffer)
 .equ NODES_B,  NODES_A + 0x400
 .equ NODES_MAX, 256
@@ -116,6 +118,7 @@
 .equ MOVE_MAX, 0x1800           @ largest move in one step, running is 244
 .equ BONE_MAX, 0x4000           @ the same for a bone in its model: the cars are bones that drive 6592 a step
 
+.equ SOON_N,   60
 .equ TOO_LATE, 64               @ LATE: 16 late halves close together
 .equ REST_MIN, 600              @ steps: 10 seconds
 .equ REST_MAX, 9600
