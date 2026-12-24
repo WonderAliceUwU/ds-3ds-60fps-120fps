@@ -43,6 +43,15 @@ scene:
     bl    setup
     mov   r7, r0
     ldr   r5, =ST
+    cmp   r7, #2                @ 60 Hz: the original's drawing and nothing else
+    moveq r0, #0
+    streq r0, [r5, #oK]
+    streq r0, [r5, #oTWICE]
+    ldreq r1, =SPR
+    streq r0, [r1, #4]
+    moveq r0, r4
+    popeq {r4, r5, r6, r7, r8, lr}
+    ldreq pc, =0x02018169
     ldr   r1, =SPR
     mov   r0, #1
     str   r0, [r1, #28]
@@ -165,8 +174,10 @@ setup:
     sub   r0, r0, #6
     cmp   r0, #14               @ 6-20 refreshes instead of 4 (more is a load)
     addlo r1, r1, #1
-    subshs r1, r1, #1
+    blo   0f
+    subs  r1, r1, #1
     movmi r1, #0
+0:
     cmp   r1, #40
     ldrhs r0, =1800
     strhs r0, [r4, #8]
@@ -175,7 +186,8 @@ setup:
 2:  mov   r0, #2
 3:  ldr   r1, =REG
     str   r0, [r1]
-    ldr   r0, [r1]
+    cmp   r0, #2                @ (it reads 2 even when 60 has been asked for)
+    ldreq r0, [r1]
     cmp   r0, #2
     moveq r7, #1                @ quarters a refresh lasts: 1 at 120 Hz, 2 at 60 Hz
     movne r7, #2
@@ -199,6 +211,11 @@ setup:
 noscene:
     push  {r4, r5, r6, r7, r8, lr}
     bl    setup
+    cmp   r0, #2
+    ldreq r1, =SPR
+    moveq r0, #0
+    streq r0, [r1, #4]
+    popeq {r4, r5, r6, r7, r8, pc}
     mov   r7, r0
     ldr   r5, =ST
     bl    moves
