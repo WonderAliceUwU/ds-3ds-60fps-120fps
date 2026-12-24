@@ -10,6 +10,10 @@
     same VBlank. With the old cheat mMaxFps stays 60 and both screens stay black for 900 VBlanks (15 s): cause proven.
   - Speed: the whole intro movie (~3 min) in step with the original; the first two dialogue lines appear letter by
     letter at the same pace (same text at the same moment, constant 0.3 s offset from loading).
+  - First 3D scene (courthouse lobby, Apollo talking): same savestate continued with mMaxFps 60 and 120
+    (`bench.py --max`, so the limiter value alone, not the IPS file). 59.9 / 119.8 updates a second, the same text at
+    the same moment, and the pose change + mouth + white flash run at the same pace (120 is ~2 VBlanks ahead all along,
+    it does not grow). Small movements only: no walking camera, trial, investigation, music or timers checked.
 - **16:9 top screen**: no game patch needed as far as can be seen without the device. Per-game setting of the
   emulator, see "16:9" below. Not tried on the Retroid yet.
 - **Not checked yet: anything on the Retroid** (it was not connected on 2026-12-24). To do there, in Azahar RF 120, with the old
@@ -71,6 +75,7 @@ in `config/custom/00040000000F1400.ini`. It finds the game's projection in the s
   form the fork recognises since its commit 45de9bb (made for Monster Hunter 3 Ultimate, the same engine).
   `notes/projscan.py` runs the fork's test on the command lists of a savestate: on the title, every top screen matrix
   is found with ratio 1.6667 and the bottom screen ones have 1.3333, which the fork leaves alone.
+- In the 3D lobby scene the scene camera (another matrix than the title's) is also found with ratio 1.6667.
 - To look at on the device: things that vanish at the new side strips (the game culls for 5:3), backgrounds and fades
   drawn as a flat 400x240 picture (bars or stretching), and that the installed build includes 45de9bb.
 

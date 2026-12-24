@@ -29,6 +29,7 @@ ap.add_argument("--keys", default="")
 ap.add_argument("--every", type=int, default=60)
 ap.add_argument("--shots", type=int, default=0)
 ap.add_argument("--cheat", action="store_true", help="rewrite mMaxFps = 60 every VBlank, like the old cheat")
+ap.add_argument("--max", type=float, help="write mMaxFps once at the start: branch an original state to 120")
 ap.add_argument("--secs", type=float, default=55)
 a = ap.parse_args()
 save, out = f"out/aa5/save_{a.tag}/save", f"out/aa5/{a.tag}"
@@ -43,6 +44,8 @@ if a.load:
     e.run(1)
     e.load_state(a.load)
 keys = [(int(k.split(":")[0]), k.split(":")[1]) for k in a.keys.split(",") if k]
+if a.max:
+    e.write(e.read(SMAIN, "u32") + 0x30, a.max, "f32")
 t0 = time.time()
 for v in range(a.vblanks):
     if a.cheat and e.host(SMAIN) and e.read(SMAIN, "u32"):
