@@ -317,23 +317,79 @@ vel:
     str   r1, [r6, #20]
     pop   {r4, r6, r7, pc}
 
-@ ---- 01FFAACC, was blx 02014264 (r0 = animation, r1 = 1): a quarter of its speed ([r0+0x690])
+@ ---- 01FFAACC, was blx 02014264 (r0 = animation, r1 = 1): a quarter of its speed ([r0+0x690]).
+@ The end (or the turn of a loop) is left for the last quarter: the game looks once a step whether it ended, so it has to
+@ happen in the pass in which it looks, and in the same step as in the original. Slot + 28: what it moved in this step
 anim:
     ldr   r12, =ST
     ldr   r2, [r12, #oQ]
     cmp   r2, #0
     ldreq pc, =0x02014265
-    push  {r4, r5, r6, lr}
-    ldr   r3, [r2, #4]
+    push  {r4, r5, r6, r7, r8, lr}
+    mov   r7, r2
     mov   r5, r0
     ldr   r6, [r5, #0x690]
-    mov   r2, r6
-    quart r2, r3
-    str   r2, [r5, #0x690]
+    ldr   r3, [r7, #4]
+    ldr   r8, [r7, #28]
+    cmp   r3, #0
+    moveq r8, #0
+    cmp   r3, #3
+    subeq r8, r6, r8            @ last quarter: whatever is missing
+    beq   2f
+    mov   r8, r6
+    quart r8, r3
+    add   r4, r5, #0x1AC
+    add   r1, r4, #0x400
+    ldrb  r1, [r1, #0xC2]
+    mov   r2, #0x25C
+    mul   r0, r1, r2
+    add   r4, r4, r0
+    add   r4, r4, #4            @ the animation in use: +4 = address of its frame, +8 = it loops
+    ldr   r1, [r4, #4]
+    cmp   r1, #0
+    beq   1f
+    ldr   r1, [r4]
+    ldr   r1, [r1, #0x1C]       @ how many frames
+    mov   r0, r4
+    blx   r1
+    ldrb  r1, [r4, #8]
+    cmp   r1, #0
+    subeq r0, r0, #1
+    ldr   r1, [r4, #4]
+    ldr   r1, [r1]
+    add   r1, r1, r8
+    cmp   r1, r0, lsl #12
+    movge r8, #0
+1:  ldr   r3, [r7, #4]
+    ldr   r0, [r7, #28]
+    cmp   r3, #0
+    moveq r0, #0
+    add   r0, r0, r8
+    str   r0, [r7, #28]
+2:  str   r8, [r5, #0x690]
+    mov   r0, r5
+    mov   r1, #1
     ldr   r2, =0x02014265
     blx   r2
     str   r6, [r5, #0x690]
-    pop   {r4, r5, r6, pc}
+    pop   {r4, r5, r6, r7, r8, pc}
+
+@ ---- 01FFA978, was blx 020135E0 (has the animation ended?) and 01FFA9D4, was ldr r0, [r1, #0xC] (turns of its loop):
+@ only in the pass in which the states look
+ended:
+    ldr   r12, =ST
+    ldr   r12, [r12, #oHOLD]
+    cmp   r12, #0
+    ldreq pc, =0x020135E1
+    mov   r0, #0
+    bx    lr
+looped:
+    ldr   r12, =ST
+    ldr   r12, [r12, #oHOLD]
+    ldr   r0, [r1, #0xC]
+    cmp   r12, #0
+    movne r0, #0
+    bx    lr
 
 @ ---- 0201428A: time of the blend between two animations, a quarter too
 blend:
@@ -512,6 +568,21 @@ total:
     addeq r0, r0, #1
     str   r0, [r5, r4]
     bx    lr
+@ 020ABA12, was bl 020AC768: what each part does once a step (its own counters live there)
+listen:
+    ldr   r12, =ST
+    ldr   r12, [r12, #oHOLD]
+    cmp   r12, #0
+    bxne  lr
+    ldr   pc, =0x020AC769
+@ 020A5724, was subs r0, r0, #1; strb r0, [r1]: pause of a hit
+freeze:
+    ldr   r12, =ST
+    ldr   r12, [r12, #oHOLD]
+    cmp   r12, #0
+    subeq r0, r0, #1
+    strb  r0, [r1]
+    bx    lr
 @ 020ABA34: time in this state
 intime:
     ldr   r1, =ST
@@ -679,6 +750,8 @@ itab:
     .word 0x01FFA766, 0xE800F000 + ((((gate - _start + 0x02000000 - 0x01FFA768) >> 12) & 0x7FF)) + (((((gate - _start + 0x02000000 - 0x01FFA768) >> 1) & 0x7FE)) << 16)
     armbl 0x01FFA834, ctrl
     armbl 0x01FFAA44, vel
+    armbl 0x01FFA978, ended
+    armbl 0x01FFA9D4, looped
     armbl 0x01FFAACC, anim
     armbl 0x01FFAD44, disp
     .word 0x01FFAD48, 0xE1A00000

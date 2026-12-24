@@ -61,6 +61,8 @@ PATCHES = [
     hook(0x020993D0, "dirup", "time in a direction, in steps"),
     hook(0x020993EA, "dirdown", "time in a direction, in steps"),
     hook(0x020ABA08, "total", "time of the states, in steps"),
+    hook(0x020ABA12, "listen", "what each part of a character does once a step"),
+    hook(0x020A5724, "freeze", "pause of a hit, in steps"),
     hook(0x020ABA34, "intime", "time in this state, in steps"),
     hook(0x020ABA54, "bytime", "what a state does with its time, once a step"),
     hook(0x020ABFBE, "trans", "a change of state starts a step"),
