@@ -31,6 +31,7 @@ DELTA3 = 0x87EB378
 FLAG = P.FLAG
 ON = os.environ.get("IE_IE3", "1") == "1"
 VBL = 0x2B3AFC
+MATCHES = os.environ.get("IE_IE3MATCH", "1") == "1" and P.M30
 
 # IE2 -> IE3 where the alignment has no answer (read by hand)
 MANUAL = {
@@ -40,6 +41,11 @@ MANUAL = {
     0xBF3860: 0xBC7F00,                             # 3D slider test
     0xAE34DC: 0xA9B954,
     0xA2F0B0: 0x964DAC,
+    # matches: sites, routines and data
+    0xA29D00: 0x95E610, 0xAA5B64: 0x9F42A8, 0xAA6280: 0x9F4AD8, 0xAC8FE0: 0xA78510, 0xAC9004: 0xA78538,
+    0xB25FFC: 0xA05C2C, 0xB05F10: 0xA428A4, 0xC17E88: 0xBF93F4,
+    0x8571E14: 0x87F7790, 0x85664BC: 0x87EB3DC, 0x85664C0: 0x87EB3E0,
+    0x857FAF8: 0x87EB0FC,                           # the match manager: here a POINTER to it (see MATCH_SUBS)
 }
 
 
@@ -79,6 +85,46 @@ FIELD120 = ["ICOPY_2", "RESTN_2", "RESTI_2", "LERP_2", "MIDE_2", "MIDC_2", "MIDS
             "SIZE_2", "EYE_2", "SLIDE_2", "STQ_2", "STD_2", "STA_2", "STB_2", "STF_2", "STE_2", "FADEW_2", "D2E_2", "D2N_2",
             "D2M_2", "D2C_2", "D2B_2", "D2_2"]
 COMMON = ["VM0_2", "VM30"]
+# matches, only in the interpolated 120 mode: the original logic at 30 and pictures in between (IE2's M30 set)
+MATCH120 = ["TAIL", "MSTATE", "R_BANNER", "EV120B_2", "EV120_2", "HMID_2", "HPIT_2", "HEX_2", "HEY_2", "HGX_2", "HGY_2",
+            "HBB_2", "HMOD_2", "MARK_2", "MLOG2_2", "MLOGL_2", "MLOGS_2", "BLINK_2", "RIPD_2", "RIPF_2", "MLOG_2", "FRAY_2",
+            "FRAX_2", "FRBY_2", "FRBX_2", "WSPR_2", "WSPB_2", "LSCR_2", "LTIP2_2", "LTIP_2", "LSTART_2", "RIPR_2", "CNTA_2",
+            "CNTB_2", "INTM_2", "BAN1_2", "BANE_2", "BANL_2", "BAN_2", "BANT_2", "INTD_2", "INTRO_2"]
+# what differs from IE2 (text of the cave before its addresses are translated; each must be found once)
+MATCH_SUBS = {
+    # manager behind a pointer; newest replay-ring entry +0xC70 -> +0x1E8 (recorder 0xAB0514)
+    "MLOG2_2": [("ldr r3, [r2, #0xC70]", "ldr r2, [r2]\n        ldr r3, [r2, #0x1E8]")],
+    "MLOGL_2": [("ldr r4, [r4, #0xC70]", "ldr r4, [r4]\n        ldr r4, [r4, #0x1E8]")],
+    "LTIP2_2": [("ldr r0, =0x857FAF8", "ldr r0, =0x857FAF8\n        ldr r0, [r0]")],
+    "LTIP_2": [("ldr r0, [r6, #0xEC]", "ldr r0, [r6, #0x88]")],                 # the player's work block
+    "LSTART_2": [("ldr ip, [r7, #0x28]", "ldr ip, [r7, #0x30]")],               # process: whose line is being drawn
+    "CNTA_2": [("addne r0, r0, #1", "addne r2, r2, #1")],                       # the index is in r2 here
+}
+# 3D events (special moves, stadium): end of the update 0xA1DA40, as ie2_match.REWRITES["EVENT3D"]; IE3 runs two match
+# routines there instead of one. r4 = the camera player [0x87EB220].
+EVENT3D = (0xA1DA40, 27, """
+        bl 0xA6B384
+        ldr r0, [pc, #0x84]             @ 0xA1DAD0: manager
+        ldr r0, [r0]
+        bl 0xAA9314
+        cmp r0, #0
+        bne 0xA1DAAC
+        {CAM}
+        bl {CAVE}
+        bne 0xA1DAAC
+        ldr r0, [pc, #0x48]             @ 0xA1DAB8: 0x87F8CC4
+        bl 0xAC0B38
+        sub r1, r0, #0x1000
+        subs r1, r1, #0x11
+        moveq r1, #1
+        movne r1, #0
+        ldr r4, [pc, #0x4C]             @ 0xA1DAD0
+        ldr r0, [r4]
+        bl 0xA42700
+        ldr r0, [r4]
+        mov r1, #1
+        pop {{r4, r5, r6, lr}}
+        b 0xA42860""")
 
 HOOKS = {}
 WORDS = {
@@ -180,11 +226,14 @@ def _build_hooks():
         ldr r1, =0x8811080
         b 0xAA2D98
         .ltorg""")
-    names = (FIELD120 if P.INTERP120 else []) + [n for n in COMMON if n in M2.HOOKS]
+    names = (FIELD120 + (MATCH120 if MATCHES else []) if P.INTERP120 else []) + [n for n in COMMON if n in M2.HOOKS]
     f = _map()
     for n in names:
         a, o, how, src = M2.HOOKS[n]
         src = re.sub(r"@ .*", "", src)
+        for old, new in MATCH_SUBS.get(n, []):
+            assert src.count(old) == 1, (n, old)
+            src = src.replace(old, new)
         src = re.sub(r"0x([0-9A-Fa-f]{6,8})\b", lambda m: f"0x{f(int(m[1], 16)):X}"
                      if F2.M2[0] <= int(m[1], 16) < F2.M2[1] or 0x8560000 <= int(m[1], 16) < 0x8700000 else m[0], src)
         if a is not None:
@@ -255,6 +304,11 @@ def _patches():
     if "FIELD3" in HOOKS:
         a, o, how, _ = HOOKS["FIELD3"]
         p[a] = (o, P.branch(P.OPS[how], a, F2.field_cave()))
+    if "EV120_2" in start:
+        a, n, src = EVENT3D
+        w = P.assemble(a, src.format(CAM=M2._EV3D_CAM, CAVE=f"0x{start['EV120_2']:X}"))
+        assert len(w) == n, len(w)
+        p.update({x: (C.w(x), w[x]) for x in w})
     if not only or "WORDS" in only:
         p.update(WORDS)
     for a, (o, _) in p.items():
