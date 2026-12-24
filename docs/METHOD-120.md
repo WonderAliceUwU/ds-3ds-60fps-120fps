@@ -14,18 +14,35 @@ applies to 60 fps patches as well. Worked example: `games/nsmb120/`. Lessons and
 
 A place nobody visited is **not checked**. It is never "should work", and the report says so.
 
-## 2. Design: leave the logic alone
-The game's steps stay as they are, at their own rate, and pictures are drawn **between** steps. So jumps, enemies, damage, timers and
-difficulty are the original's by construction, and can be proved equal by comparing memory.
+## 2. Design: what runs at 120
+"120" can mean two things, and the report must say which one each part has:
 
-| Original | At 120 Hz | Pictures added per step |
+| | A. The game itself takes 120 steps a second | B. The logic keeps its steps, and pictures are added between them |
+|---|---|---|
+| Examples | play in Web of Shadows and Spider-Man 3 | Pokemon, SpongeBob, New Super Mario Bros., menus of nearly all |
+| What the player gets | moves, physics and buttons answer at 120 | the same smooth picture; buttons are read once per original step |
+| How | speeds / n, accelerations / n^2, durations x n, counters advance in one of n | a mix of the last two steps is drawn |
+| Risk | one missed value changes speed or difficulty | things that must not be mixed; about a step of delay for the picture |
+| Proof | step k of the original against step n*k, value by value | memory equal step by step |
+
+**The goal is A for play, above all in games that run at 20 or 30**, where the buttons are felt most. Order of work:
+1. Look for what makes A cheap: a time step the engine already multiplies by (Spider-Man 3 scales its own physics), a 60 fps patch in `games/`
+   that already divides (its factor F goes from 2 to 4), one limiter, one table of speeds.
+2. If it is there, do A in play. Menus, texts, maps and fades use B: there is nothing to gain in their logic.
+3. If the logic counts steps everywhere, mixes them with real time (SpongeBob, Friend or Foe) or takes whole VBlanks only (Code Lyoko), do B and
+   write in GAME.md **why A was not possible**, with what was tried. "It was easier" is not a reason. A middle way is fine: Friend or
+   Foe's decisions stay at 20 a second, while its physics, animation and camera advance in every picture.
+4. A game that already takes 60 steps a second: B is the normal answer, with the buttons read as late as possible; A only if it is cheap.
+
+In both, speed and difficulty are the original's. For A that has to be proved in each place: distance and time of walks and jumps, enemies'
+speed and waits, damage, windows to react, timers. The `logic` and `same` checks compare equal steps, so for A they apply to menus and
+scenes only; play needs its own table original / 120, as in `games/wos120/GAME.md` and `games/sm3120/GAME.md`.
+
+| Original | At 120 Hz | With B, pictures added per step |
 |---|---|---|
 | 60 steps a second | a step every 2 refreshes | 1, half way |
 | 30 | every 4 | 3: 1/4, 2/4, 3/4 |
 | 20 | every 6 | 5 |
-
-Making the logic itself faster (speeds halved, timers doubled) is how the 60 fps patches work. It touches hundreds of values and changes
-the difficulty a little when one is missed. For 120 use it only where nothing else fits, and prove every value.
 
 How to get a picture in between, from least to most work:
 - **The game draws from objects with one function** (Code Lyoko, Ben 10): put half-way places in the objects, call the game's own draw,
@@ -122,7 +139,7 @@ Copy this list to the game's `GAME.md` and fill it in. "Done" needs every line c
 - [ ] GAME.md has the four lists below.
 
 The last answer of a session, and `GAME.md`, always have:
-1. **Done**: what changes for the player.
+1. **Done**: what changes for the player, and which parts take 120 steps a second (A) and which only show 120 pictures (B).
 2. **Coverage**: a table with place, checks, result. Numbers, not adjectives ("96 of 96 areas", not "all tested").
 3. **What stays at the original rate, and why** (nothing between two animation frames, a hardware limit, not found yet).
 4. **Not checked**: always there. "The device" is on it until the player has played it.
@@ -148,7 +165,8 @@ Paste it, with the names changed. The limits and the end condition are what stop
 
 > Make `<game>` run at a real 120 fps in WideMelon 120, following `docs/METHOD-120.md`. Read `CLAUDE.md`, that file and
 > `bench/<similar game>/NOTES.md` first.
-> - Logic, speed and difficulty stay as in the original; pictures are added between steps. Menus, title, texts and both screens too.
+> - Play itself runs at 120 steps a second where the engine allows it (section 2, way A), with the original's speed and difficulty, measured.
+>   Where it does not, say why, and add pictures between steps. Menus, title, texts and both screens at 120 too.
 > - Before writing codes, list every place of the game from its own tables and make a state in each: use the level loader, doors, pokes and
 >   random play. Do not stop at the title or the first level, and do not ask me to play up to a place you can open yourself.
 > - Run `tools/bench120.py` against the original in every place, and look at the images of what it reports.
