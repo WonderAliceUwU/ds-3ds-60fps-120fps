@@ -117,6 +117,7 @@ scene3d.c, menuhooks.s). The code, then the calls to it.""",
     + tblx(0x0201BCA6, NAME["SETOFFSET"], "Bg_SetOffset: write the register") + entry(0x0201EEB4, NAME["RUNSCROLL"], 3, "Bg_RunScheduledUpdates")
     + entry(0x0201543C, NAME["scene_particles"], 3, "ParticleSystem_DrawAll") + entry(0x02008120, NAME["scene_sprites"], 3, "PokemonSpriteManager_DrawSprites")
     + entry(0x02026E50, NAME["SWAPREQ"], 3, "ask for the swap of the 3D side")
+    + tblx(0x0208DEF0, NAME["SUMMARY"], "a Pokemon's summary: the swap")
     + ["0201F554 46C04778   # Thumb bx pc + nop, ARM ldr pc,[pc,#-4] (Easy3D: draw a model)", "0201F558 E51FF004", f"0201F55C {NAME['MODEL3D']:08X}"])
 
 open(OUT, "w").write("\n".join(out) + "\n")

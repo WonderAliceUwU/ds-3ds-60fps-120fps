@@ -1,7 +1,7 @@
 @ Pokemon SoulSilver (US), 120 pictures a second outside the free overworld: ways into the C caves (menu.c, layers.c).
     .syntax unified
     .arm
-    .global TASK, BRIGHTNESS, FADE, SOUND, BEGIN, SETOFFSET, RUNSCROLL, SWAPREQ, sprites_body, MODEL3D, model_body
+    .global SUMMARY, TASK, BRIGHTNESS, FADE, SOUND, BEGIN, SETOFFSET, RUNSCROLL, SWAPREQ, sprites_body, MODEL3D, model_body
 @ Bg_SetOffset, site 0x0201BCA6 (Thumb, was adds r0,r4,r6 + ldr r1,[r0,#0x14]): r4 BgConfig, r5 layer, r6 = layer * 0x2C.
 @ It writes the register at once, in the middle of the step. Now it waits for the end, together with the sprites.
 SETOFFSET:
@@ -45,6 +45,17 @@ SWAPREQ:
     mov   r2, lr
     ldr   r3, =scene_swap
     bx    r3
+@ A Pokemon's summary writes the swap register by itself: site 0x0208DEF0 (was movs r1,#1 + str r1,[r0]; r0 = register).
+SUMMARY:
+    ldr   r3, =D
+    ldr   r3, [r3]              @ mode
+    cmp   r3, #0
+    moveq r1, #1
+    streq r1, [r0]
+    bxeq  lr
+    mov   r0, #1
+    mov   r1, #0
+    b     SWAPREQ
 @ PokemonSpriteManager_DrawSprites 0x02008120 after its first call: push {r3-r7,lr}, sub sp,#0x20, adds r5,r0,#0.
 sprites_body:
     push  {r3-r7, lr}
