@@ -29,7 +29,7 @@ gate:
     ldr   r2, [r2]
     cmp   r2, #2                @ 120 Hz available
     moveq r0, #1
-1:  b     0x023DFC80            @ caves/load120.s: load fallback, register, FLAG, STEP, overlay patches
+1:  b     0x023DED00            @ caves/load120.s: load fallback, register, FLAG, STEP, overlay patches
 litApp:  .word 0x02101D20
 litMain: .word 0x0203CCCD
 litReg:  .word 0x04FFFA80
