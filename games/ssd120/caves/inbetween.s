@@ -11,7 +11,7 @@
     .equ oK,    8               @ quarter being drawn, 1-4; 0 out of the drawing
     .equ oMODE, 12              @ 1: the display runs at 120 Hz
     .equ oPHASE,16              @ 1 after the odd refresh of each pair
-    .equ oTWICE,0x1C            @ 1: this step has already drawn the scene once
+    .equ oTWICE,0x1C            @ 1: this step has already drawn the scene once, 3: that drawing was left out, 2: the step before was so
     .equ oM43,  0x20            @ scratch 3x4 matrix
     .equ oJNT,  0x60            @ scratch NNS joint result (0x58 bytes)
     .equ MAGIC, 0x53443132
@@ -19,15 +19,21 @@
     .equ COUNT, 0x02158078      @ the game's VBlank count since the last step
 
 @ ---- 0x02000000: draw the scene (replaces 0x02018169 in the vtable at 0x02127A08); r0 = scene
-@ Comic scenes draw it twice a step, the first time from another place: those steps are left as they are, with no pictures
-@ in between, or the two drawings would not fit.
+@ Comic scenes draw the same thing twice a step, the first time from another place: from the second step on, that first
+@ drawing is left out (the second one covers it), and there is time for the pictures in between.
 scene:
     ldr   r1, =0x020EFAE7       @ the usual caller
     cmp   lr, r1
-    ldrne r2, =ST
-    movne r3, #1
-    strne r3, [r2, #oTWICE]
-    ldrne pc, =0x02018169
+    beq   3f
+    ldr   r2, =ST
+    ldr   r3, [r2, #oTWICE]
+    cmp   r3, #2
+    moveq r1, #3
+    movne r1, #1
+    str   r1, [r2, #oTWICE]
+    bxeq  lr
+    ldr   pc, =0x02018169
+3:
     push  {r4, r5, r6, r7, r8, lr}
     mov   r4, r0
     ldr   r5, =ST
@@ -77,12 +83,14 @@ scene:
     strne r0, [r5, #oK]
     bne   whole
     ldr   r0, [r5, #oTWICE]
-    mov   r1, #0
+    tst   r0, #1
+    moveq r1, #0
+    movne r1, #2
     str   r1, [r5, #oTWICE]
-    cmp   r0, #0
-    movne r0, #4
-    strne r0, [r5, #oK]
-    bne   whole
+    cmp   r0, #1
+    moveq r0, #4                @ really drawn twice
+    streq r0, [r5, #oK]
+    beq   whole
     bl    since                 @ the logic took half the step or more: only the whole picture is sure to be in time
     cmp   r0, #2
     movhs r0, #4
@@ -261,6 +269,107 @@ bone:
     moveq r0, r4
     pop   {r1, r4, r5, r6, r7, lr}
     bx    r1
+    .ltorg
+
+@ ---- a layer of tiles drawn as 3D (comics, menus): position (+0x34, +0x38, whole pixels), opacity and zoom in between.
+@ Four hooks in 0x020382C8, [sp] = its drawer: position (r0 = layer), opacity, translation, zoom; and one to put the position back.
+@ While it is drawn, at ST + oJNT: layer, position of this step (x, y), fraction (x, y), opacity, zoom.
+layer:
+    push  {r4, r5, r6, lr}
+    ldr   r6, [sp, #16]
+    ldr   r12, =ST
+    mov   r4, r0
+    add   r5, r12, #oJNT
+    ldr   r1, [r4, #0x34]
+    ldr   r2, [r4, #0x38]
+    ldr   r3, [r6, #0x1C]
+    ldr   lr, [r6, #0x2C]
+    mov   r0, #0
+    stmia r5, {r0, r1, r2}
+    str   r0, [r5, #12]
+    str   r0, [r5, #16]
+    str   r3, [r5, #20]
+    str   lr, [r5, #24]
+    ldr   r0, [r12, #oK]
+    cmp   r0, #0
+    beq   1f
+    sub   sp, sp, #48           @ as a matrix for lerp43: opacity x 256, zoom; 0x2800 keeps the rows from being taken for rotations
+    mov   r0, r3, lsl #8
+    str   r0, [sp]
+    str   lr, [sp, #12]
+    mov   r0, #0x2800
+    str   r0, [sp, #4]
+    str   r0, [sp, #16]
+    mov   r0, #0
+    str   r0, [sp, #8]
+    str   r0, [sp, #20]
+    str   r0, [sp, #24]
+    str   r0, [sp, #28]
+    str   r0, [sp, #32]
+    str   r0, [sp, #44]
+    mov   r1, r1, lsl #10
+    str   r1, [sp, #36]
+    mov   r2, r2, lsl #10
+    str   r2, [sp, #40]
+    add   r0, r4, #1
+    mov   r1, sp
+    mov   r2, sp
+    bl    lerp43
+    cmp   r3, #0
+    beq   2f
+    ldr   r0, [sp]
+    add   r0, r0, #128
+    movs  r0, r0, asr #8
+    moveq r0, #1
+    str   r0, [r5, #20]
+    ldr   r0, [sp, #12]
+    str   r0, [r5, #24]
+    str   r4, [r5]
+    ldr   r0, [sp, #36]
+    mov   r1, r0, asr #10
+    str   r1, [r4, #0x34]
+    sub   r0, r0, r1, lsl #10
+    mov   r0, r0, lsl #2
+    str   r0, [r5, #12]
+    ldr   r0, [sp, #40]
+    mov   r1, r0, asr #10
+    str   r1, [r4, #0x38]
+    sub   r0, r0, r1, lsl #10
+    mov   r0, r0, lsl #2
+    str   r0, [r5, #16]
+2:  add   sp, sp, #48
+1:  add   r0, r4, #0x34
+    pop   {r4, r5, r6, pc}
+layera:
+    ldr   r0, =ST + oJNT
+    ldr   r0, [r0, #20]
+    mov   r2, r0, lsl #16
+    bx    lr
+layert:
+    ldr   r2, =ST + oJNT
+    ldr   r0, [r2, #12]
+    rsb   r0, r0, #0
+    str   r0, [sp, #0xB0]
+    ldr   r0, [r2, #16]
+    rsb   r0, r0, #0
+    str   r0, [sp, #0xB4]
+    bx    lr
+layerz:
+    ldr   r0, =ST + oJNT
+    ldr   r0, [r0, #24]
+    mov   r1, r4
+    bx    lr
+layerend:
+    ldr   r12, =ST + oJNT
+    ldmia r12, {r0, r1, r2}
+    cmp   r0, #0
+    strne r1, [r0, #0x34]
+    strne r2, [r0, #0x38]
+    mov   r0, #0
+    str   r0, [r12]
+    add   sp, sp, #0xBC
+    pop   {r4, r5, r6, r7, lr}
+    bx    lr
     .ltorg
 
 @ ---- lerp43: r0 key, r1 matrix of this step (9 + 3 words), r2 where to put the one in between (may be r1).
