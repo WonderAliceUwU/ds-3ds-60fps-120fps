@@ -82,8 +82,9 @@ class Emu:
 
     def save(self, path):
         b = C.create_string_buffer(24 << 20)
+        n = self.L.nh_save(self.h, b, 24 << 20)
         with lzma.open(path, "wb", preset=1) as f:
-            f.write(b.raw[:self.L.nh_save(self.h, b, 24 << 20)])
+            f.write(b.raw[:n])
 
 
 def clean(e):

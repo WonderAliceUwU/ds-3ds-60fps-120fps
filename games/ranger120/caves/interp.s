@@ -273,7 +273,7 @@ LINE:
     blt   lineplain
     add   r12, r0, #0x400
     cmp   r12, r1
-    bne   lineplain
+    bne   LOOPS
     ldr   r12, [r5, #PASS]
     cmp   r12, #2
     beq   linekeep
@@ -346,6 +346,8 @@ lineplain:
     str   r9, [r4, #0xB4]
     cmp   r8, #0
     popeq {r4-r11, pc}
+    cmp   r8, #2
+    beq   LOOPBACK
     add   r10, r5, #LINESAVE
     ldmia r10, {r0-r3, r12}
     stmib r7, {r0-r3, r12}
@@ -353,6 +355,97 @@ lineplain:
 LINE0:
     push  {r4-r11, lr}
     ldr   pc, =0x020218B0
+
+@ LOOPS: a finished loop. It widens, narrows and fades: five at +0x1014, 0xC00 apart, with segments, state, width and
+@ colour at +0x4C14, 20 apart. In between: the average width, around the same middle, and the average colour, if they
+@ were near. RINGOLD = width and colour of the last step.
+@ r4 = the line object, r5 = DATA, r6 = first point, r7 = last one; r0-r3 stay. r8 = 2: the points have to be put back.
+LOOPS:
+    push  {r0-r3}
+    add   r10, r4, #0x4C00
+    add   r10, r10, #0x14
+    add   r11, r4, #0x1000
+    add   r11, r11, #0x14
+    ldr   r12, =RINGOLD
+1:  cmp   r11, r6
+    bhi   9f
+    addlo r11, r11, #0xC00
+    addlo r10, r10, #20
+    addlo r12, r12, #8
+    blo   1b
+    ldr   r0, [r10, #8]           @ width
+    ldr   r1, [r10, #12]          @ colour
+    ldr   r2, [r5, #PASS]
+    cmp   r2, #2
+    stmiaeq r12, {r0, r1}
+    beq   9f
+    ldr   r2, [r10, #4]
+    cmp   r2, #0                  @ new
+    beq   9f
+    ldmia r12, {r11, r12}
+    sub   r12, r12, r1            @ the colour goes down by 3 of 31
+    sub   r3, r12, #1
+    cmp   r3, #0x30000
+    bhs   2f
+    add   r3, r1, r12, asr #1
+    mov   r3, r3, lsr #16
+    orr   r3, r3, r3, lsl #5
+    orr   r3, r3, r3, lsl #5
+    ldr   r12, =0x04000480
+    str   r3, [r12]
+2:  subs  r3, r11, r0
+    beq   9f
+    add   r12, r3, #0x2000
+    cmp   r12, #0x4000
+    bhi   9f
+    add   r11, r0, r3, asr #1
+    mov   r1, r0
+    mov   r0, r11, lsl #12
+    ldr   r12, =0x020D8BD4        @ r0 / r1
+    blx   r12
+    mov   r10, r0                 @ half way width / width, 12 bits
+    bl    LOOPROOM
+    sub   r0, r7, r6
+    add   r0, r0, r11
+    ldr   r1, =SKIPS - 24
+    cmp   r0, r1
+    bhi   9f                      @ no room for the points: as it is
+    mov   r8, #2
+    mov   lr, r6
+3:  ldmib lr, {r0-r3}             @ the two edges: x, y, x, y
+    stmia r11!, {r0-r3}
+    add   r12, r0, r2
+    sub   r0, r0, r2
+    mul   r2, r0, r10
+    mov   r2, r2, asr #13
+    add   r0, r2, r12, asr #1
+    rsb   r2, r2, r12, asr #1
+    add   r12, r1, r3
+    sub   r1, r1, r3
+    mul   r3, r1, r10
+    mov   r3, r3, asr #13
+    add   r1, r3, r12, asr #1
+    rsb   r3, r3, r12, asr #1
+    stmib lr, {r0-r3}
+    add   lr, lr, #24
+    cmp   lr, r7
+    bls   3b
+9:  pop   {r0-r3}
+    b     lineplain
+LOOPBACK:
+    bl    LOOPROOM
+1:  ldmia r11!, {r0-r3}
+    stmib r6, {r0-r3}
+    add   r6, r6, #24
+    cmp   r6, r7
+    bls   1b
+    pop   {r4-r11, pc}
+LOOPROOM:                         @ r11 = what the records of the last step leave free in LIST
+    ldr   r3, [r5, #NOLD]
+    ldr   r11, =LIST
+    add   r3, r3, r3, lsl #3
+    add   r11, r11, r3, lsl #2
+    bx    lr
 
 @ BGANIM: hook at 0x02055D08, moves the animated tiles on: once a step, in the real picture.
 @ The picture in between only notes the call down (SKIPS: r0-r2, r5 = the background, r8 = 1); doing it there would

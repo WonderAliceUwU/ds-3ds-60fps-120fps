@@ -17,25 +17,28 @@ from asm import assemble  # noqa: E402
 
 GAME = os.path.join(ROOT, "games/nsmb120")
 BASE, END = 0x020019C0, 0x02002E00
-DATA = 0x02002E00  # what lasts from one step to the next: 0x1E4 bytes of the same gap, below 0x02003000
+DATA = 0x02002E00  # what lasts from one step to the next: 0x1F0 bytes of the same gap, below 0x02003000
 BUF = 0x023D8000   # buffers: end of the main heap's last free block, looked at each step (frame.s)
 FIELDS = ["MODE", "HZ", "SV", "LINES", "AFTER", "ORDP", "ORD", "SCUR", "", "", "", "", "MCUR", "", "", "", "",
           "TABP", "", "", "", "CAMID", "OVER", "EARLY", "TLAST", "TNEW", "CORX", "CORY", "CDX", "CDY",
           "START", "WAITED"]
 SYM = {n: 4 * i for i, n in enumerate(FIELDS) if n}
 SYM |= {"DATA": DATA, "BUF": BUF, "CAMNOW": 0x80, "CAMLAST": 0x98, "BGNOW": 0xB0, "BGLAST": 0x120, "BGMTX": 0x190,
-        "USED": 0x1B0, "SHAPE": 0x1B4, "MGBUSY": 0x1B8, "SHOWN": 0x1BC, "LOWLAST": 0x1C0, "SHAPEAT": 0x1E0, "PREVOAM": 0x48, "REALOAM": 0x8C0, "LATELINE": 2, "ROOM": 165,
-        "SMAX": 256, "MMAX": 64, "SAVEMAX": 0x2400, "SCUT": 24, "SCUTSAME": 48, "SCUTNEAR": 16, "MCUT": 0x20000, "TAB": BUF}
+        "USED": 0x1B0, "SHAPE": 0x1B4, "MGBUSY": 0x1B8, "SHOWN": 0x1BC, "LOWLAST": 0x1C0, "SHAPEAT": 0x1E0, "ACUR": 0x1E4, "APREV": 0x1E8, "ABASE": 0x1EC, "AMAX": 128, "ACUT": 0x8000, "PREVOAM": 0x48, "REALOAM": 0x8C0, "LATELINE": 2, "ROOM": 165,
+        "SMAX": 256, "MMAX": 64, "SAVEMAX": 0x2400, "STARTSAVE": 0x100, "SCUT": 24, "SCUTSAME": 48, "SCUTNEAR": 16, "MCUT": 0x20000, "TAB": BUF}
 assert 4 * len(FIELDS) <= SYM["CAMNOW"]
 SYM["SBUF"] = SYM["TAB"] + 0x480
 SYM["MBUF"] = SYM["SBUF"] + 2 * 16 * SYM["SMAX"]
 SYM["SAVE"] = SYM["MBUF"] + 2 * 72 * SYM["MMAX"]
-SYM["DATAEND"] = SYM["SAVE"] + SYM["SAVEMAX"]
+SYM["ABUF"] = SYM["SAVE"] + SYM["SAVEMAX"]
+SYM["DATAEND"] = SYM["ABUF"] + 2 * 16 * SYM["AMAX"]
+assert SYM["DATAEND"] <= 0x023E0000
 FILES = [("frame.s", "120 pictures a second: the picture in between, and the display's rate"),
          ("interp.s", "What is drawn half way between two steps"),
          ("sprites.s", "The minigames' sprites half way")]
 BASE2, END2 = 0x02000B84, 0x02001000   # another gap like the first one
 FILE0 = ("lower.s", "The lower screen's layers half way")
+FILE1 = ("anim.s", "Poses half way")
 FILE2 = ("minigames.s", "The minigames, which have their own loop")
 SITES = [(0x0204D5EC, "bl {RENDER}", 0xEBFFFF9E), (0x02004F18, "bl {LATER}", 0xEB002C5D),
          (0x0200B8C8, "b {SPR0}", 0), (0x0200BED4, "b {SPR1}", 0),
@@ -68,8 +71,11 @@ def blob(base, end, files, syms):
 
 
 def build():
-    low, e = blob(BASE2, END2, [FILE0], SYM)
-    one, c = blob(BASE, END, FILES, SYM | {"LOWHALF": e["LOWHALF"]})
+    jump = 0
+    for _ in range(2):   # each of the two gaps calls the other
+        low, e = blob(BASE2, END2, [FILE0, FILE1], SYM | {"DIVJUMP": jump})
+        one, c = blob(BASE, END, FILES, SYM | {k: e[k] for k in ("LOWHALF", "ASWAP", "ANIMS")})
+        jump = 0xEA000000 | (c["DIVWAIT"] - 0x01FF8054 - 8) >> 2 & 0xFFFFFF   # to DIVWAIT, from the end of 0x01FF8000
     two, d = blob(e["CODEEND"], END2, [FILE2], SYM | {k: c[k] for k in ("COPY", "MGOAM")})
     c = e | d | c | {"END2": d["CODEEND"]}
     out = ["# Action Replay codes for this game: \"ADDRESS VALUE\" in hex, one per line.",
