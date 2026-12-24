@@ -802,7 +802,7 @@ oam_one:
     bxeq lr
     push {r8, r9, lr}
     sub sp, sp, #20
-    mov r0, #24
+    mov r0, #12
     str r0, [sp, #S_MAX]
     ldr r0, =PAIRED
     mov r1, #0
