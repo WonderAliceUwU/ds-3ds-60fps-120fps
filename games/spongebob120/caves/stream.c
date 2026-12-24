@@ -270,6 +270,96 @@ void match_streams(void)
     }
 }
 
+// ---- particles: groups of squares (a matrix, a scale, a texture, then squares), all in one piece. Their order changes from
+// step to step, so words at the same place are not the same bubble: each square looks for its own in the last step.
+
+#define NGROUP 24
+#define NQUAD 160
+typedef struct { u16 at, quad, nquad, from; s32 scale; u32 tex; } Group;     // from: the same group in the last step
+typedef struct { u16 v[4], from; s16 x, y, z, size; } Quad;                 // v: places of its vertices in the words
+typedef struct { u32 n, nq; Group g[NGROUP]; Quad q[NQUAD]; } Parts;
+static Parts PARTS[2];
+
+static void corner(const u32* w, s32* o) { o[0] = (s16)w[0]; o[1] = (s16)(w[0] >> 16); o[2] = (s16)w[1]; }
+
+static void find_parts(const Buf* b, Parts* t)
+{
+    t->n = t->nq = 0;
+    for (u32 e = 0; e < b->n; e++) {
+        u32 n = b->e[e].nring, at = b->e[e].ring;
+        if (n < 24) continue;
+        const u32* w = &b->w[at];
+        Group* g = 0;
+        Quad* q = 0;
+        u32 mat = 0xFFFF, nv = 0;
+        for (u32 i = 0; i < n;) {
+            u32 c = w[i++];
+            for (; c; c >>= 8) {
+                u32 op = c & 0xFF, k = op < 0x73 ? NP[op] : 0;
+                if (i + k > n) break;
+                if (op == 0x17) { mat = at + i; g = 0; q = 0; }
+                else if (op == 0x1B) {
+                    g = 0;
+                    if (mat != 0xFFFF && t->n < NGROUP) {
+                        g = &t->g[t->n++];
+                        g->at = mat; g->quad = t->nq; g->nquad = 0; g->from = 0xFFFF; g->scale = w[i]; g->tex = 0;
+                    }
+                    mat = 0xFFFF;
+                } else if (op == 0x2A && g && !g->tex) g->tex = w[i];
+                else if (op == 0x40) {
+                    q = 0; nv = 0;
+                    if (g && w[i] == 1 && t->nq < NQUAD) q = &t->q[t->nq];
+                } else if (op == 0x23 && q && nv < 4) {
+                    q->v[nv++] = at + i;
+                    if (nv == 4) {
+                        s32 a[3], c2[3];
+                        corner(&b->w[q->v[0]], a); corner(&b->w[q->v[2]], c2);
+                        q->x = (a[0] + c2[0]) >> 1; q->y = (a[1] + c2[1]) >> 1; q->z = (a[2] + c2[2]) >> 1;
+                        s32 z = 0;
+                        for (int k2 = 0; k2 < 3; k2++) z += a[k2] > c2[k2] ? a[k2] - c2[k2] : c2[k2] - a[k2];
+                        q->size = z > 32767 ? 32767 : z; q->from = 0xFFFF;
+                        t->nq++; g->nquad++; q = 0;
+                    }
+                }
+                i += k;
+            }
+        }
+    }
+}
+
+static s32 gap(s32 a, s32 b) { return a > b ? a - b : b - a; }
+
+void match_parts(void)
+{
+    static u8 used[NQUAD], gone[NGROUP];
+    Parts *c = &PARTS[D.cur], *p = &PARTS[D.cur ^ 1];
+    find_parts(&B[D.cur], c);
+    if (!c->n) return;
+    find_parts(&B[D.cur ^ 1], p);
+    for (u32 i = 0; i < p->nq; i++) used[i] = 0;
+    for (u32 i = 0; i < p->n; i++) gone[i] = 0;
+    for (u32 i = 0; i < c->n; i++) {
+        Group* g = &c->g[i];
+        for (u32 j = 0; j < p->n; j++) {
+            Group* h = &p->g[j];
+            if (gone[j] || h->scale != g->scale || h->tex != g->tex) continue;
+            gone[j] = 1; g->from = h->at;
+            for (u32 a = g->quad; a < (u32)g->quad + g->nquad; a++) {
+                Quad* q = &c->q[a];
+                s32 best = q->size * 2 + 16, who = -1;
+                for (u32 b = h->quad; b < (u32)h->quad + h->nquad; b++) {
+                    const Quad* o = &p->q[b];
+                    if (used[b]) continue;
+                    s32 d = gap(q->x, o->x) + gap(q->y, o->y) + gap(q->z, o->z) + gap(q->size, o->size);
+                    if (d < best) { best = d; who = b; }
+                }
+                if (who >= 0) { used[who] = 1; q->from = who; }
+            }
+            break;
+        }
+    }
+}
+
 // ---- the picture in between
 
 static u32* room(u32 n)                                      // n words of the output ring that nobody is sending
@@ -284,6 +374,12 @@ static u32 MODE;
 static void mix(const u32* w, const u32* q, u32 n, u32 cam, s32 f, u32* o, int old)
 {
     const Delta* d = &DELTA[cam > NCAM ? NCAM : cam];
+    const Parts* ps = &PARTS[D.cur];
+    const u32 *cb = B[D.cur].w, *pb = B[D.cur ^ 1].w;
+    u32 base = w - cb, gi = 0, vi = 0, inside = 0;           // inside: a group of particles has begun
+    u32 ng = old || n < 24 ? 0 : ps->n, nv = ng ? ps->nq * 4 : 0;
+    while (gi < ng && ps->g[gi].at < base) gi++;
+    while (vi < nv && ps->q[vi >> 2].v[vi & 3] < base) vi++;
     for (u32 i = 0; i < n;) {
         u32 c = o[i] = w[i];
         if (q && q[i] != c) q = 0;
@@ -293,6 +389,17 @@ static void mix(const u32* w, const u32* q, u32 n, u32 cam, s32 f, u32* o, int o
             for (u32 a = 0; a < k; a++) o[i + a] = w[i + a];
             const s32 *cw = (const s32*)w + i, *pw = q ? (const s32*)q + i : 0;
             s32* t = (s32*)o + i;
+            if (op == 0x17 && gi < ng && ps->g[gi].at == base + i) {
+                u32 from = ps->g[gi++].from;
+                inside = 1; q = 0;
+                pw = from != 0xFFFF ? (const s32*)&pb[from] : 0;
+            } else if (inside && op == 0x23) {
+                if (vi < nv && ps->q[vi >> 2].v[vi & 3] == base + i) {
+                    u32 from = ps->q[vi >> 2].from;
+                    if (from != 0xFFFF) pw = (const s32*)&pb[PARTS[D.cur ^ 1].q[from].v[vi & 3]];
+                    vi++;
+                }
+            }
             if (op == 0x10) MODE = w[i] & 3;
             else if (op == 0x2A || op == 0x2B) { if (D.pending && pw) t[0] = pw[0]; }
             else if (op == 0x17 && (MODE == 1 || MODE == 2)) {

@@ -4,7 +4,7 @@
     .text
     .global VB, STEP, LATE, PRESENT, RECORD, NODE, halt_until_tick
 
-@ VB: the game's VBlank handler in the SDK's table (027E16A8). At 120 Hz the game only gets to know of every second one.
+@ VB: the game's VBlank handler in the SDK's table (027E16A8). At 120 Hz (T = 2) the game only gets to know of every second one.
 VB:
     ldr   r1, =D
     ldr   r0, [r1]                 @ D.hz
@@ -13,8 +13,10 @@ VB:
     ldr   r0, [r1, #4]             @ D.tick
     add   r0, r0, #1
     str   r0, [r1, #4]
+    .if T == 2
     tst   r0, #1
     bxne  lr
+    .endif
 1:  ldr   pc, =0x01FFF158
 
 @ STEP: site 0200083C, was `bl 01FFE900` (r0 = 0x13: the logic of a step).

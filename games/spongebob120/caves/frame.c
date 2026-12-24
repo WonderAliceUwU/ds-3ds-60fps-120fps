@@ -6,8 +6,15 @@
 //          |  send 1/4 | send 2/4  | send 3/4  | send real |
 //   shows  | last one  | 1/4       | 2/4       | 3/4       | the real one, when the original shows it
 //
+// The same code makes the 60 fps version (T = 1): a step is two refreshes, one picture in between, then the real one.
+//
 // Register 04FFFA80 (WideMelon 120): writing 2 asks for 120 Hz, reading gives 2 where it can be had.
 #include "sb.h"
+
+#ifndef T
+#define T 2                                                  // refreshes of the display per VBlank the game hears of
+#endif
+#define NEXT (T == 2 ? (D.tick + 2) & ~1u : D.tick + 1)      // the next of those
 
 #define RATE    R32(0x04FFFA80)
 #define FRAMES  R32(R32(0x02170F14) + 0x14)                  // the game's VBlank count
@@ -27,8 +34,8 @@ void step(void)
     }
     for (Patch* p = PATCHES; p->at; p++) if (R32(p->at) == p->was) R32(p->at) = p->now;
     // Asked for in every step: a saved state brings our fields back, but not the display's rate.
-    RATE = 2;
-    if (RATE == 2) {
+    if (T == 2) RATE = 2;
+    if (T == 1 || RATE == 2) {
         if (D.hz != 2) {
             D.valid = D.rec = D.oamok = 0;
             D.tick = 0; D.start = 0; D.cost = 60; D.used = 263;
@@ -65,7 +72,7 @@ static u32 until(u32 e)
     for (;;) {
         halt_until_tick(e);
         if (D.tick == e && lines() <= 35) return e;
-        e = (D.tick + 2) & ~1u;
+        e = NEXT;
     }
 }
 
@@ -74,10 +81,10 @@ int present(void)
     if (D.hz != 2) return 0;
     u32 (*finish)(u32) = (u32 (*)(u32))0x020B58E4;           // adds the swap to the list and sends what is left
     s32 per = PERSTEP; if (per < 1) per = 1;
-    u32 end = D.start + per * 2;
+    u32 end = D.start + per * T;
 
     if (!D.rec) {                                            // the first step after a change: sent as it was drawn
-        u32 e = (D.tick + 2) & ~1u;
+        u32 e = NEXT;
         if ((s32)(end - e) > 0) e = end;
         halt_until_tick(e - 1);
         finish(0);
@@ -94,6 +101,7 @@ int present(void)
         if (D.valid && !c->full && end - D.start <= 8 && (s32)(end - D.tick) > 1) {
             D.pending = textures_pending();                  // new ones: the pictures in between use only the old ones
             match_streams();
+            match_parts();
             if (!camera_cut()) {
                 u32 len = end - D.start;
                 static const u16 part[9] = { 0, 4096, 2048, 1365, 1024, 819, 683, 585, 512 };
@@ -113,16 +121,16 @@ int present(void)
             }
         }
         if (!c->full) {                                      // the real one: at the next VBlank of the game, not before `end`
-            u32 e = (D.tick + 2) & ~1u;
+            u32 e = NEXT;
             if ((s32)(end - e) > 0) e = end;
             halt_until_tick(e - 1);
             send_real();
             wait_dma();
-            if ((s32)(D.tick - e) >= 0) e = (D.tick + 2) & ~1u;
+            if ((s32)(D.tick - e) >= 0) e = NEXT;
             end = until(e);
             D.valid = 1;
         } else {
-            u32 e = (D.tick + 2) & ~1u;
+            u32 e = NEXT;
             if ((s32)(end - e) > 0) e = end;
             wait_dma();
             end = until(e);
@@ -146,8 +154,10 @@ void late(void)                                              // buttons and styl
     D.waited = 0;
     if (D.hz != 2 || !D.valid) return;
     D.peak -= D.peak >> 5;                                   // the longest of the last steps: they come and go
-    if (D.used - wait > D.peak) D.peak = D.used - wait;
-    if (D.peak + 71 + D.cost + 16 > 263) return;   // only if the first picture is in time
+    u32 u = D.used - wait;
+    if (u > 263) u = 263;                                    // a load: must not count for seconds
+    if (u > D.peak) D.peak = u;
+    if (D.peak + 71 + D.cost + 16 > 263) return;                 // only if the first picture is in time
     if (VCOUNT < 192 || D.tick != D.start) return;
     D.waited = 263 - VCOUNT;
     while (VCOUNT >= 192 && D.tick == D.start) ;

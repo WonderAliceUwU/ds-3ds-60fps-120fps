@@ -45,6 +45,7 @@ extern u16 MATCH[MAXENT], EXTRA[MAXENT];
 
 void halt_until_tick(u32 t);
 void match_streams(void);
+void match_parts(void);
 int  camera_cut(void);
 void send_between(s32 f);
 void send_real(void);

@@ -1,0 +1,19 @@
+{
+  "name": "SpongeBob SquarePants - The Yellow Avenger (Europe)",
+  "public_name": "SpongeBob SquarePants - The Yellow Avenger (Europe)",
+  "rom": "roms/SpongeBob SquarePants The Yellow Avenger.nds",
+  "gameid": "AS9X 92455D59",
+  "folder": "60 FPS",
+  "status": "wip",
+  "status_text": "Work in progress: measured on a computer only",
+  "completion": 80,
+  "summary": "Draws the whole game at 60 pictures a second instead of 30: levels, menus, texts and fades. The game's own logic stays at its 30 steps a second, so speeds and difficulty are the original's, and buttons answer sooner.",
+  "known_issues": [
+    "Not tried on a device yet.",
+    "Best with ARM9 at x2 or more, WideMelon's automatic setting. At x1 it also works, with more moments at 30.",
+    "Heavy moments show 30 pictures a second for an instant, most of all one boss fight.",
+    "The story has not been played through: most areas were only visited for some seconds.",
+    "Do not turn on the 120 fps codes of this game at the same time."
+  ],
+  "blocks": true
+}
