@@ -792,6 +792,11 @@ def cro_blocks():
     return _BLOCKS
 
 
+if P.WIDE:          # the world's sprites at the sides of 16:9 (see WORLD_CULL1 in patch60)
+    WORDS.update({
+        0xAF1A34: (0xE2800010, 0xE2800040),
+        0xAF1A38: (0xE3500E12, 0xE3500E18),
+    })
 if P.WIDEM:         # touches past the sides of the 320 px screen (see TOUCH_WORDS in patch60)
     WORDS.update({
         0xB26E94: (0xE1D510B0, 0xE1D510F0),         # CMainPlayScreenAction, touch held: ldrh -> ldrsh

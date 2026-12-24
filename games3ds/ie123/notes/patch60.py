@@ -246,6 +246,12 @@ CULL_WORDS1 = {
     0xAC1720: (0xB261CC01, 0xB261CF4A),
 }
 TOUCH_WORDS1.update(CULL_WORDS1)
+# The world's sprites (characters, their shadows and marks) are not drawn with their feet outside x -16..271 (DS pixels), and 16:9
+# shows -42.7 to 298.7: they appeared at once, well inside the picture. With WIDE: -64..319 (IE1 0xABBCF0, IE2 0xAF1A34). Drawing only.
+WORLD_CULL1 = {
+    0xABBCF0: (0xE2800010, 0xE2800040),
+    0xABBCF4: (0xE3500E12, 0xE3500E18),
+}
 M30 = INTERP120 and os.environ.get("IE_M30", "1") == "1"
 D2 = DIV + 0x20                # D2, carry, system tick of the last main-loop pass, HALF, MASK, OFS (virtual - real)
 TOUCHED = D2 + 0x28            # INPUTI: the text window's touched mark, kept over the draw-only passes
@@ -2845,7 +2851,7 @@ def layout():
     """-> (cave words {addr: word}, hooks {name: (addr, orig, new)}, compacted functions {(lo, hi)})"""
     caves, hooks, free, start = {}, {}, [[PAD, PAD_END]], {}
     used, taken = set(), set()
-    pinned = ([a for a, *_ in HOOKS.values() if a is not None] + [a for a, *_ in ENTRIES.values()] + list(WORDS) + list(LIVE_WORDS) + (list(TOUCH_WORDS1) if WIDEM else [])
+    pinned = ([a for a, *_ in HOOKS.values() if a is not None] + [a for a, *_ in ENTRIES.values()] + list(WORDS) + list(LIVE_WORDS) + (list(TOUCH_WORDS1) if WIDEM else []) + (list(WORLD_CULL1) if WIDE else [])
               + [a + 4 * i for a, o, _ in REWRITES.values() for i in range(len(o))])
     for name, (addr, orig, how, src) in HOOKS.items():
         for k, v in start.items():
@@ -3211,6 +3217,7 @@ def patches():
         p[0xAD8A28] = (0xC1A07005, 0xE320F000)                # nop: MOVE2 does the movgt
     if WIDE:
         p.update(label_words(p))
+        p.update(WORLD_CULL1)
     if WIDEM:
         p.update(TOUCH_WORDS)
         p.update(TOUCH_WORDS1)
