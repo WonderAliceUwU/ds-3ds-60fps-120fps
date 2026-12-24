@@ -836,6 +836,67 @@ if P.WIDEM:         # touches past the sides of the 320 px screen (see TOUCH_WOR
     })
 
 
+# Menus count updates in more places (pace_hooks): 30 a second in the original, 60 or 120 here.
+# PULSE: the glow of the chosen row, `n = (n + 1) mod 15` (or 10, 30): address -> (n before, n after).
+# DELAY: a held touch: count to 15 (or 7, 10, 30) updates, then a step every 5; address of the `cmp` -> (register, limit).
+# HOLD: the same in one counter: address of its `+ 1` -> way out.
+PULSE2 = {0xA86A0C: (0, 0), 0xB45BF4: (1, 1), 0xB7BA5C: (0, 0), 0xB92578: (0, 1), 0xBE9624: (2, 2)}
+DELAY2 = {0xA6C784: (2, 15), 0xB45FB0: (2, 15), 0xB82104: (3, 15), 0xBAF3A0: (2, 15)}
+HOLD2 = {0xBB972C: 0xBB97CC}
+DELTA2 = 0x8566468
+
+
+def pace_hooks(orig, delta, pulse, delay, hold):
+    """-> hooks that make those counters take one step per 2 units of the engine's delta, as the fades. PACE: r4 = 1 on the
+    updates that count, 0 on the others; it uses ip."""
+    h = {"PACE": (None, None, None, f"""
+        ldr ip, =0x{delta:X}
+        ldr r4, [ip]
+        cmp r4, #1
+        movhi r4, #1
+        bxhi lr
+        """ + (f"""ldr ip, =0x{P.D2:X}
+        ldrne r4, [ip, #0xC]            @ delta 0: HALF, a draw-only pass
+        ldreq r4, [ip, #0x10]           @ delta 1: MASK
+        ldreq ip, =0x{P.VBL_COUNT:X}
+        ldreq ip, [ip]
+        andeq r4, r4, ip
+        cmp r4, #0
+        moveq r4, #1
+        movne r4, #0
+        bx lr
+        .ltorg""" if P.INTERP120 else f"""ldr ip, =0x{P.VBL_COUNT:X}
+        ldr r4, [ip]
+        mvn r4, r4
+        and r4, r4, #1
+        bx lr
+        .ltorg"""))}
+    for a, (r, q) in pulse.items():
+        h[f"PU{a:X}"] = (a, orig(a), "bl", f"""
+        push {{r4, ip, lr}}
+        bl @@PACE@@
+        add r{q}, r{r}, r4
+        pop {{r4, ip, pc}}""")
+    for a, (r, k) in delay.items():
+        h[f"DE{a:X}"] = (a, orig(a), "bl", f"""
+        push {{r4, ip, lr}}
+        bl @@PACE@@
+        cmp r4, #0
+        subeq r{r}, r{r}, #1            @ the game adds 1, stores it and leaves
+        cmp r{r}, #{k}
+        pop {{r4, ip, pc}}""")
+    for a, out in hold.items():
+        h[f"HO{a:X}"] = (a, orig(a), "b", f"""
+        push {{r4, ip, lr}}
+        bl @@PACE@@
+        cmp r4, #0
+        pop {{r4, ip, lr}}
+        beq 0x{out:X}
+        add r0, r0, #1
+        b 0x{a + 4:X}""")
+    return h
+
+
 def hooks_all():
     h = dict(HOOKS)
     for n, (a, o, c, i) in DEC_SITES.items():
@@ -942,6 +1003,8 @@ def _patches():
     only = set(filter(None, os.environ.get("IE2_ONLY", "").split(",")))   # bisect: only these hooks/words groups
     C = _compact()
     hooks = hooks_all()
+    if P.MENU60 and os.environ.get("IE_PACE", "1") == "1":      # IE_PACE=0: menu counters once per update, as before
+        hooks.update(pace_hooks(C.w, DELTA2, PULSE2, DELAY2, HOLD2))
     if only:
         hooks = {k: v for k, v in hooks.items() if k in only}
         globals()["ENTRIES"] = {k: v for k, v in ENTRIES.items() if v[3] in hooks}

@@ -120,7 +120,16 @@ ADV_VT3 = [
 ]
 
 
+# Menu counters at the original pace, see PULSE2 in ie2_match
+PULSE3 = {0x9CF244: (0, 2), 0xAC7D50: (0, 0), 0xB130C0: (1, 3), 0xB367A4: (0, 1), 0xB99D74: (2, 2)}
+DELAY3 = {0x9ADE58: (2, 15), 0x9B01D8: (0, 30), 0x9B0C28: (0, 30), 0x9B1DD4: (0, 30), 0x9CF89C: (2, 7), 0xAC8290: (2, 15),
+          0xB18B08: (3, 15), 0xB42C0C: (0, 10), 0xB570F0: (0, 15)}
+HOLD3 = {0xB5BB44: 0xB5BC2C}
+
+
 def _build_hooks():
+    if P.MENU60 and os.environ.get("IE_PACE", "1") == "1":
+        HOOKS.update(M2.pace_hooks(_orig, DELTA3, PULSE3, DELAY3, HOLD3))
     if P.MENU60:
         t = [v - 0xBF0000 for v in ADV_VT3] + [0, 0]
         HOOKS["ADVT3"] = (None, None, None, "\n        .word " + ", ".join(
