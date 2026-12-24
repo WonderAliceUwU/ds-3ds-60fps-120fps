@@ -46,7 +46,14 @@ Register `0x04FFFA80`: write 2 to ask for 120 Hz; it reads 2 only where it can b
 - **Drawing twice is not free of effects**: draw functions count, animate, or empty a list. Save and restore what they change, or
   text falls twice as fast. Comparing memory finds it.
 - **Touch and buttons**: at 120 Hz the stylus is sampled twice as often and a press may count twice. One press, one action.
-- **Text, blinking cursors, fades and waits** tied to the VBlank run at double speed: divide them.
+- **Text, blinking cursors, fades and waits** tied to the VBlank run at double speed: divide them. Two ways to find them all, also the ones
+  nobody has seen: scan memory for words that move by exactly 1 in every step (Sonic Chronicles), and hook the common "advance the
+  animation" function and add up what each caller gives it per second, original against codes (Inazuma: the mark on a map ran 4 times too fast,
+  and reading the rate from pictures said 2).
+- **Walls**: a half step can enter a wall and be put back for ever, and the player trembles. Walk INTO walls, and look for picture n+2 being
+  nearer to n than n+1.
+- **A faster processor changes the game too**: videos that read the card in the background can hang with a fast ARM9 (Sonic Chronicles, first
+  tutorial). Start a new game from power-on at the speed the player uses, not only from states.
 - **Two 3D screens** alternate by a parity: the added picture must keep it.
 - **A slow step** can leave the clock one refresh off, and the game stays at 60 for ever. Count pictures second by second after loads.
 - **Input delay**: read the buttons as late as possible in the refresh; the result must be under the original's.
@@ -134,6 +141,9 @@ If a file changes after the final pass, the pass is repeated on that file.
 - What helps every game goes to `tools/`; what helps one goes to `bench/<game>/` or `games/<g>/notes/`.
 
 ## 7. Prompt to start a session
+What matters most is the end condition: a list of places, a comparison with the original in each, and a report that
+has to say what was not visited.
+
 Paste it, with the names changed. The limits and the end condition are what stop a session from ending at the title screen.
 
 > Make `<game>` run at a real 120 fps in WideMelon 120, following `docs/METHOD-120.md`. Read `CLAUDE.md`, that file and
@@ -145,3 +155,20 @@ Paste it, with the names changed. The limits and the end condition are what stop
 > - It is finished when the list in section 5 is complete. End with Done, Coverage, What stays at the original rate, Not checked.
 > - Work in your own worktree and branch, commit at each good point, do not push or merge. No ROMs, saves or states in git.
 > - No spoilers of the story.
+
+If the session answers "it works at 120" without the coverage table, do not discuss it: ask for the table of section 5 and the list "Not checked".
+
+## 8. 3DS games and widescreen
+The same method and the same definition of done apply. What changes:
+- **3DS at 120**: a mod for our Azahar fork with a `refresh` file next to `exefs/`; bench and emulator in `docs/3DS.md` ("120 Hz bench"), example
+  `games3ds/ie123/GAME.md`, scripts in `bench/ie123/` and `bench/ie123-wide/`. First hide every other VBlank from the game, so that it is right at 60 and at 120;
+  then let one scene after another really draw at 120.
+- **Emulator states carry the code of the mod they were made with.** To judge a new build, start the game cold and load its own save. Tell the player too.
+- **Try the exact action of the player** on the final files: a touch, a duel, a menu opened by hand. "It loads and is 120" missed a touch prompt that took no touches.
+- **Widescreen, what to look at** in every kind of scene:
+  - characters and objects that appear late at the sides: the game skips what is outside its old picture; widen that limit, for drawing only;
+  - pieces of the interface that belong to a side (bag, menus) go to that side, and the touch goes with them; dialogs stay centred;
+  - fades must cover everything, but pictures, titles and grounds keep their shape. "As wide as the screen" does not tell them apart: plain colour is
+    a fade, a texture is a picture;
+  - a 4:3 display must give exactly the pictures it gave before.
+- **Emulator builds**: build the APK from scratch and check that the commit written inside is the one delivered.

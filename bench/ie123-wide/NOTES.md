@@ -26,3 +26,23 @@ Not tested: device, Vulkan, real speed, penalties, IE1 cold boot. Details: GAME.
 - Emulator only: `wide-field` f40d8b0f7 (on 16880c705). Mods unchanged, no new mod zip: install the APK over the installed one.
 - Files: `ds-60fps-ie123-widefield/out/wide/release2/` (APK, before/after pictures IE1/IE2, md5.txt). Same signer as 16880c705.
 - Not tested: a Vulkan picture, the Retroid, real speed. Details: GAME.md, "Matches in 16:9: panel and duel values".
+
+## 2026-12-24, third delivery: characters at the ends, bag and X menu at the sides (includes the second delivery)
+- Install BOTH: emulator `wide-field` c29a32469 (APK over the installed one, same signer) and the two 16:9 mod folders (CROs and widescreen.txt changed). The plain 120 mod is unchanged and not in the zip.
+- Files: `ds-60fps-ie123-widefield/out/wide/release3/`
+  - azahar-rf120-c29a32469-bordes16x9.apk, md5 b8cea19e47adf03f5d38af651c71e85c
+  - ie123-120fps-bordes16x9-20261224.zip, md5 1fee2ea95bbdf280a6c0e267f315fe35 (ie123-120fps-16x9, ie123-120fps-16x9-partidos)
+  - before/after pictures of both games, md5.txt
+- Old mod + new emulator: the bag moves only with the new widescreen.txt. New mod + old emulator: works, bag and menu stay where they were.
+- Not tested: the Retroid, a Vulkan picture, real speed. Details: GAME.md, "Overworld in 16:9: characters at the ends, bag and pause menu".
+
+## 2026-12-24, fourth delivery: blinking marks, still pictures, referee, IE2 ground (includes the second and third)
+- Install BOTH: emulator `wide-field` 86b71c3d8 (APK over the installed one, same signer) and the THREE mod folders: the plain 120 mod changes too.
+- Files: `ds-60fps-ie123-widefield/out/wide/release4/`
+  - azahar-rf120-86b71c3d8-imagenes16x9.apk, md5 a0e0a0e6b9c4524357d2934a9ea27469
+  - ie123-120fps-parpadeo-imagenes-20261224.zip, md5 b897dd08226c77239a05bb626b03a92b
+  - before/after pictures of both games, md5.txt
+- Marks: 4x too fast in every 120 build (map of towns, field icons, X menu); now the original's rate. ds-60fps-ie123-120 needs the same change (commit ee27cc8 of ie123-widefield).
+- Referee, chapter titles, photos, IE2 ground: one cause in the emulator (textured full-width draws stretched as if they were fades).
+- APK revision: a stale cached string. scm_rev.cpp is written when CMake configures. 16880c705 was built from its own tree but says bd9cdd3. This APK is a clean build and carries 86b71c3d8.
+- Not tested: the Retroid, a Vulkan picture, real speed, a real foul in IE2, IE2's map of towns with places to choose.

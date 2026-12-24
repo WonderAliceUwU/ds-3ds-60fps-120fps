@@ -19,4 +19,9 @@ Good ones to read before writing your own:
 | see where it falls to 60 | `lyoko120/tools/botsec.py`, `ben10120/tools/lost.py` |
 | prove the heap has room | `spongebob120/tools/final_heap.py`, `spongebob120/tools/final_load.py` |
 | random touches | `plat120/tools/rndt.py` |
+| find counters that run double | `sonicc120/tools/cnt.py`, `ie123-wide/tools/ramf.py` |
+| find a player who trembles, or a floor that jerks | `sonicc120/tools/shk.py`, `sonicc120/tools/smooth.py` |
+| compare tap and drag windows (difficulty) | `sonicc120/tools/pow.py`, `sonicc120/tools/drag.py` |
+| 3DS: walk both versions and compare, time per VBlank | `ie123-wide/tools/walkcmp.py`, `ie123-wide/tools/walkdif.py`, `ie123-wide/tools/cost.py` |
+| 3DS: put new code over an old state, show any script picture | `ie123-wide/tools/ov.py`, `ie123-wide/tools/pic_hook.py` |
 | OpenGL and widescreen | `lyoko120/tools/gl.py`, `lyoko120/tools/wide.py` |
