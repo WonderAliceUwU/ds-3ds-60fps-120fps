@@ -1844,10 +1844,13 @@ ADV_VT1 = [
 # with any other pair (menu screens, story 3D scenes) it leaves 0; while a screen is being replaced (a null pointer)
 # it leaves the word alone. When the phase ends (match) nobody writes it and it goes stale.
 WORLD = 0x42FA0C
+MENUON = 0x42FA08              # address of the game's count of open pause menu windows while the world is on, else 0 (`field_menu`):
+                               # the emulator reads the count itself when a picture is drawn, a copy made here would be a picture late
+MENUS1, MENUS2 = 0x8655B14, 0x85B2D7C       # that count, IE1 and IE2 (pushed by 0xB509E8 in IE1)
 VBL_COUNT = 0x2B3AFC           # code.bin: the VBlank count every VSync wait is built on (60 a second on a 120 Hz display too)
 
 
-def world_text(main_vt, sub_vt, pause_vt, back):
+def world_text(main_vt, sub_vt, pause_vt, menus, back):
     """Cave WORLD, the last thing ADV does: r0 = manager; r2, r3, ip free; r1 kept for the moved `cmp r1, #0`."""
     return f"""
         ldr r2, [r0, #0x2C]
@@ -1871,6 +1874,9 @@ def world_text(main_vt, sub_vt, pause_vt, back):
         movne r3, #0
         ldr ip, =0x{WORLD:X}
         str r3, [ip]
+        ldreq r3, =0x{menus:X}           @ (r3 is 0 otherwise)
+        ldr ip, =0x{MENUON:X}
+        str r3, [ip]
     world:
         cmp r1, #0                      @ ADV's moved instruction
         b 0x{back:X}
@@ -1878,7 +1884,7 @@ def world_text(main_vt, sub_vt, pause_vt, back):
 
 
 if MENU60 and WIDE:
-    HOOKS["WORLD"] = (None, None, None, world_text(0xC34044, 0xC33024, 0xC3503C, 0xB926C0))
+    HOOKS["WORLD"] = (None, None, None, world_text(0xC34044, 0xC33024, 0xC3503C, MENUS1, 0xB926C0))
 if MENU60:
     # At 120 every picture is shown in the menus too (MENU120): S passes bring delta 0, so what steps by the delta keeps its pace.
     ADVFINE = f"""

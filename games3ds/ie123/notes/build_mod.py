@@ -135,6 +135,9 @@ def build():
         # Azahar fork, branch `wide-field`: the overworld in 16:9 on the wide display. Any other build ignores these lines.
         open(os.path.join(mod, "widescreen.txt"), "w").write(
             f"field = bottom\nfield_flag = {P.WORLD:08X} {P.VBL_COUNT:08X}\nfield_map = 4:3\n"
+            # The bag (IE1 280..312, IE2 288..320) and, with the pause menu open, its orders and the points go to the sides
+            f"field_menu = {P.MENUON:08X}\nfield_right = 272 0 320 48\n"
+            "menu_left = 0 0 150 180\nmenu_right = 140 185 320 240\n"
             + (f"match_flag = {P.MATCHON:08X} {P.VBL_COUNT:08X}\n" if P.WIDEM else ""))
     return report
 

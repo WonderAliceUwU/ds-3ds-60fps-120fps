@@ -174,7 +174,7 @@ ADV_VT2 = [
 # HOOKS["ADV"]): adventure screen-manager dispatcher 0xB3624C (same bytes as IE1's 0xB926BC; the other copy,
 # 0xA2F0B0, is the base class used by the other phase managers), called from the main loop at 0xBF3314.
 if P.MENU60 and P.WIDE:
-    HOOKS["WORLD"] = (None, None, None, P.world_text(0xC17188, 0xC15EBC, 0xC185E0, 0xB36250))
+    HOOKS["WORLD"] = (None, None, None, P.world_text(0xC17188, 0xC15EBC, 0xC185E0, P.MENUS2, 0xB36250))
 if P.MENU60:
     HOOKS["ADV"] = (0xB3624C, 0xE3510000, "b", f"""
         ldr r2, [r0, #0x2C]             @ main screen
