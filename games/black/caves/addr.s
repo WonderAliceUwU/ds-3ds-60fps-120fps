@@ -60,3 +60,6 @@
 .equ VBL_ORIG0,      0xF000B508
 .equ VBL_ORIG1,      0x4B05FA17
 .equ VBL_FN,         0x02005641
+.equ TASKS_SITE,     0x020051A4   @ main loop: its call to TASKS, the VBlank work (Thumb bl)
+.equ TASKS_ORIG,     0xF844F000
+.equ TASKS,          0x02005231

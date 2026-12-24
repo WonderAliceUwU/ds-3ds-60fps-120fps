@@ -7,6 +7,7 @@
 @ Entry points:
 @  m_loop   main loop's wait, in the turns where neither the field nor a battle drew
 @  m_swap   main loop's 3D buffer swap: in those same turns it goes after A, so the 3D picture appears at B with the 2D
+@  m_tasks  main loop's call to that VBlank work
 @  m_vbl    the game's VBlank interrupt: counts them
 @  m_set    middle of the library's function that sets a layer's place: at 120 Hz the register waits for A and B
 @  M_TOP, M_MID, M_END (first words of the cave): called by the waits of field.s and battle.s in their turns
@@ -20,6 +21,9 @@
 .equ M_TURNS,  0x18
 .equ M_V,      0x1C         @ VBlanks (m_vbl)
 .equ M_T0,     0x20         @ M_V at the end of the last turn
+.equ M_TASKS,  0x24         @ 1 = inside the game's VBlank work
+.equ M_MB,     0x28         @ main and sub brightness, last turn (value), and the ones to put back (+8)
+.equ MV_MB,    0x023CE028
 .equ BGT,      0x023CE100   @ 8 layers x 64: 7 values shown now, 7 last changes, flag, -
 .equ BGH,      0x023CE300   @ 8 layers x 32: 7 values half way
 .equ PS,       0x023CE400   @ the game's copy of the OAM as it was sent last (2 x 0x400)
@@ -119,6 +123,19 @@ m_vbl:
     str r1, [r0, #M_V]
     ldr pc, =VBL_FN
 
+@ main loop: its call to TASKS (the VBlank work), after the wait
+m_tasks:
+    push {r4, lr}
+    ldr r4, =MV
+    mov r0, #1
+    str r0, [r4, #M_TASKS]
+    ldr r12, =TASKS
+    mov lr, pc
+    bx r12
+    mov r0, #0
+    str r0, [r4, #M_TASKS]
+    pop {r4, pc}
+
 @ the 3D swap that was waiting
 m_flush:
     ldr r0, =MV
@@ -191,6 +208,7 @@ mm_l:
     add r7, r7, #1
     cmp r7, #8
     blt mm_l
+    bl mb_mid
 mm_end:
     pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 
@@ -209,6 +227,7 @@ m_end:
     cmp r0, #0
     ldrne r0, =SAV
     blne oam_put
+    bl mb_back
 me_bg:
     ldr r8, [r4, #M_PEND]
     mov r0, #0
@@ -317,6 +336,78 @@ bg_store:
     ldr r3, [r0, #24]
     str r2, [r5, #0x24]
     str r3, [r5, #0x28]
+    bx lr
+
+@ ---- fades by brightness ----
+@ The game works out each level in the VBlank work itself, too late for A. They are straight ramps: A gets half a step
+@ more of the last change, never past the ends, and only if that is a whole level (the level is -16 to 16)
+mb_mid:
+    push {r4, r5, r6, r7, lr}
+    ldr r4, =MV_MB
+    ldr r5, =0x0400006C
+    mov r7, #2
+mb_l:
+    bl mb_get
+    ldr r1, [r4]                @ the level before
+    str r0, [r4, #8]
+    sub r1, r0, r1
+    cmp r1, #0
+    addlt r1, r1, #1
+    movs r1, r1, asr #1
+    beq mb_n
+    cmp r1, #4
+    cmple r0, #15
+    bgt mb_n
+    cmn r1, #4
+    cmnge r0, #15
+    blt mb_n
+    add r1, r1, r0
+    teq r0, r1                  @ through 0: stop there
+    movmi r1, #0
+    cmp r0, #0
+    beq mb_n
+    cmp r1, #16
+    movgt r1, #16
+    cmn r1, #16
+    mvnlt r1, #15
+    bl mb_put
+mb_n:
+    add r4, r4, #4
+    add r5, r5, #0x1000
+    subs r7, r7, #1
+    bne mb_l
+    pop {r4, r5, r6, r7, pc}
+mb_back:
+    push {r4, r5, r7, lr}
+    ldr r4, =MV_MB
+    ldr r5, =0x0400006C
+    mov r7, #2
+mk_l:
+    bl mb_get
+    ldr r1, [r4, #8]
+    str r1, [r4]
+    cmp r0, r1
+    blne mb_put
+    add r4, r4, #4
+    add r5, r5, #0x1000
+    subs r7, r7, #1
+    bne mk_l
+    pop {r4, r5, r7, pc}
+@ r5 = register: r0 = level, negative for black
+mb_get:
+    ldrh r1, [r5]
+    and r0, r1, #31
+    tst r1, #0x8000
+    rsbne r0, r0, #0
+    bx lr
+mb_put:
+    cmp r1, #0
+    moveq r2, #0
+    movgt r2, #0x4000
+    orrgt r2, r2, r1
+    rsblt r2, r1, #0
+    orrlt r2, r2, #0x8000
+    strh r2, [r5]
     bx lr
 
 @ ---- before A: work out the halves ----
@@ -689,8 +780,11 @@ or_l:
 m_set:
     ldr r3, =MV
     ldr r12, [r3, #M_MODE]
+    ldr r3, [r3, #M_TASKS]
     cmp r12, #0
+    cmpne r3, #1
     beq ms_now
+    ldr r3, =MV
     ldr r12, [r3, #M_PEND]
     mov r2, #1
     orr r12, r12, r2, lsl r6
