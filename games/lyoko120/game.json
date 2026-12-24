@@ -5,8 +5,15 @@
   "gameid": "AL5E 3391BDF5",
   "folder": "120 FPS",
   "status": "wip",
-  "completion": 0,
-  "summary": "",
-  "known_issues": [],
+  "completion": 85,
+  "summary": "Draws the whole game at 120 pictures a second in WideMelon 120 instead of 60: 3D levels, races, adventure, menus and texts. It also answers buttons and stylus sooner. The game's own logic is untouched. In other emulators it plays as the original.",
+  "known_issues": [
+    "Not tried on a device yet.",
+    "Leave ARM9 on automatic: at x1 heavy 3D scenes run slower than the original.",
+    "Films stay at their 15 pictures a second, and hand-drawn animation frames change as often as they were drawn.",
+    "Only the beginning has been played; later levels were sampled for a few seconds each, and bosses have not been tested."
+  ],
+  "original_60": true,
+  "status_text": "Work in progress: measured on a computer only",
   "blocks": true
 }
