@@ -423,6 +423,10 @@ FADES:
     and   r3, r3, #0xC000
     and   r0, r0, #0x1F
     and   r1, r1, #0x1F
+    sub   r2, r0, r1
+    add   r2, r2, #4               @ a jump is no fade: black at once hides a scene that is not ready
+    cmp   r2, #8
+    bhi   3f
     add   r0, r0, r1
     orr   r0, r3, r0, lsr #1
     strh  r0, [r6, #0x1C]
@@ -474,9 +478,11 @@ RACE2D:
     push  {r3-r11, lr}
     ldr   r0, =0x021759A0
     ldr   r0, [r0]
-    ldr   r0, [r0, #0xC]           @ display: from 3 on it has no map nor marks
-    cmp   r0, #3
-    popcs {r3-r11, pc}
+    ldr   r0, [r0, #0xC]           @ display: 3, 5 and 6 have no map nor marks; 4 (the rounds of the
+    cmp   r0, #3                   @ computer's karts shown while nobody plays, as in battles) has them
+    cmpne r0, #5
+    cmpne r0, #6
+    popeq {r3-r11, pc}
     ldr   r5, =DATA2
     ldr   r6, =0x0217B330          @ race display
     ldr   r6, [r6]

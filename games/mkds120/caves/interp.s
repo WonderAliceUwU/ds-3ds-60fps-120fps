@@ -493,9 +493,9 @@ SAVE:
     blx   r12
     cmp   r0, #0
     ldreq r2, =0x0217B6DC         @ drawing turns the boxes 0xCA: half of it for each picture
-    ldreqh r3, [r2]
+    ldrheq r3, [r2]
     subeq r3, r3, #0x65
-    streqh r3, [r2]
+    strheq r3, [r2]
     pop   {r3, pc}
 UNDO:
     ldr   r0, =DATA + KEEP
