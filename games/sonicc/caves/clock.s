@@ -5,7 +5,7 @@
 @ the victory sequence) only move on in REAL steps, and the ms of the two halves always add up to the ms the
 @ original would have given to the whole step, with the slow motion factors too.
 @ Data: 0x023DBF00 REAL, +4 VBlank pair of the last REAL step, +8/+C ticks of the last REAL step, +10 ms given since,
-@ +14 REAL of the step before.
+@ +14 REAL of the step before, +18 see refresh.s, +1C ms of the half step before.
 @ Assemble with games/sonicc/notes/build.py
 .equ DATA, 0x023DBF00
 
@@ -72,7 +72,8 @@ GIVE:
 1:  subs r0, r0, r1
     bpl 3f
     movs r0, #0
-3:  movs r1, #0
+3:  str r1, [r2, #0x1c]       @ ms of the half step before (walk.s)
+    movs r1, #0
     str r1, [r2, #0x10]
     str r0, [r4, #0x30]
 2:  ldr r1, [r4, #0x34]

@@ -35,6 +35,14 @@ PARTS = [
       (0x0203CC80, "bl {DOWN}", "its last countdown: ldr r0,=0x1548 / ldr r0,[r4,r0]"),
       (0x0209B8E8, "bl {TITLE}", "title menu: adds r5,r0,#0 / adds r1,r5,#0")],
      "Things that count steps (caves/steps.s): the victory sequence and the title menu's waits."),
+    ("anim.s", 0x023DB160, True, [(0x0205A3F8, "bl {PART}", "end of the animation step: add sp,#0x1c / pop {r4-r7,pc}"),
+      (0x020CF998, "bl {TEXA}", "texture animation: lsrs r1,r1,#0x10 / asrs r2,r2,#0xc"),
+      (0x020CF9A4, "bl {TEXB}", "its end: ldr r0,=0x3FFFFFFF / ands r1,r0")],
+     "Characters and sliding textures move between their animation's own frames (caves/anim.s): 30 drawings a second before."),
+    ("walk.s", 0x023DB280, True,
+     [(0x020348CC, "bl {WALK}", "adds r1,r6,#0 / half of bl 0x02034B08"),
+      (0x020348D0, "adds r0,r5,#0; adds r0,r5,#0", "the other half / adds r0,r5,#0")],
+     "Walking (caves/walk.s): the original's step, drawn in two parts, so walls do not shake the character."),
 ]
 
 
