@@ -56,6 +56,9 @@ User data on the Retroid:
   appeared late, and the bag and the X menu stayed at their 4:3 place. Both 16:9 mods changed (two CROs and `widescreen.txt`) and the
   emulator too (`wide-field` c29a32469): **install both together**. The plain `mod120` is byte for byte the same. See "Overworld in 16:9:
   characters at the ends, bag and pause menu".
+- **Blinking marks 4 times too fast at 120, and still pictures stretched in 16:9, fixed (2026-12-24), not on the Retroid yet**: all three
+  120 mods changed, the plain one too, and the emulator (`wide-field` 86b71c3d8). See "Sheets that a screen steps itself" and "Still
+  pictures in 16:9".
 - **Mods on the Retroid are now switches** (game > Mods, External mods): `external/ie123-120fps` and `external/ie123-120fps-16x9`
   (on), one at a time; both off = the original game. The translation is the base folder. **Do not use `build_mod.py --push`** with
   this layout: it writes code.ips and CROs in the base folder, under the switches.
@@ -1203,6 +1206,40 @@ same within its noise (before and after: IE1 41.6 and 41.3 ms, IE2 30.0 and 29.2
 - **Bench** (not in git): `ov.py` puts a new build's CRO words over an older state (a state carries the code it was made with), `btn.py`
   (taps), `flat.py` (pictures of a script), `walkcmp.py` / `walkdif.py` (walks), `cost.py` (time per VBlank).
 
+## Still pictures in 16:9 (2026-12-24, emulator `86b71c3d8`, no change in the mod)
+Seen by the player on the Retroid: the referee's picture, chapter titles, notices and story photos stretched, and the ground of an IE2 pitch
+deformed. One cause: a flat draw as wide as the bottom screen was taken for a fade and stretched, whatever it showed.
+- **Rule** (`wide_screen_policy.h`): only plain colour (no texture, or one up to 16x16) is stretched. A textured draw reaching just to
+  the sides keeps its shape: a whole picture gets black sides (they follow its fade), a strip has its end columns repeated outwards, so the
+  referee's stripes go on to the edges. One that reaches further than the sides (the grass) is part of the world.
+- **All script pictures go through one function**: IE1 0xAD0A28, IE2 0xA3A014 (r1 slot, r2 name): notices, photos, titles `pdn_t01`-`pdn_t10`,
+  foul and offside `gmdn_f00`-`gmdn_f03`, results `gmdn_v00`-`gmdn_v02`, start of a match `mbdn_u02`. On the bench any of them can be
+  shown near the start of the game by changing the name (`pic_hook.py`, `qb.sh`, not in git).
+- **Checked on the bench**: title, foul and offside in both games (forced), an opening notice (IE1), a story photo (IE2), a real foul in an IE1 match
+  with its label and fades, the player's state with the ground; 2500 VBlanks of a match of each game; 4:3 display: 0 of 150 (IE1) and 0 of 120 (IE2)
+  pictures differ from c29a32469; same time per VBlank (IE1 150 ms both, IE2 184 ms both). **Not tested**: the device, a Vulkan picture,
+  every picture of the story, a real foul in IE2.
+- **Revision inside an APK**: `scm_rev.cpp` is written when CMake configures, not on each build, so 16880c705 carries bd9cdd3 and c29a32469 carries
+  a94bc54 (the code is right, the text is old). Delete `src/android/app/.cxx` before a release build and compare
+  `strings lib/arm64-v8a/*.so` with the commit.
+
+## Sheets that a screen steps itself (2026-12-24, all 120 builds: `mod120` changes too)
+Seen by the player: the mark on the map of towns blinks too fast. An animated sheet goes on by the dt given to code.bin 0x1B1818, a constant
+1.0; some screens step theirs while they draw, so on every pass: 0.5 a VBlank in the original, 2 at 120 (4x). STA/STB (sixth round) only
+had the two lists of the main loop. Left were:
+- code.bin 0x16D774, one element of the DS-like layer, called by its drawing IE1 0xB4DD38 (stub 0xA8A3B8) / IE2 0xAE4ED0 (stub 0x9ED478);
+- 0x1B1818 itself (stubs IE1 0xA89F40, IE2 0x9ED390) from CSubAdventureScreen (the icons on the field map), the X menu, the quit menu, the
+  title, the name entry and the credits.
+**Fix**: STE/STF and STD (`IE_STEPS120=0` = off): a quarter per pass at 120, half at 60. STA uses STD now, and TDT is gone (STD does its work).
+**Measured** (dt asked per VBlank, by caller, `rt.sh`): field, X menu and map of towns in IE1, field and quit menu in IE2: original and new are the same number for
+every caller (for example 6.0 / 24.0 before / 6.0). Counters in memory at another rate than the original's (`ramf.py`): only the VBlank count, buffer
+swaps and a ring of draw requests (manager [0x2A1548] +0x3F8), in the field, map, X menu and its first two entries, and a match, both games.
+Cold boots to the field: IE1 and IE2 with `mod120wm`, IE2 with `mod120`. **Not tested**: the credits and the name entry, IE2's map of
+towns with places to choose, the Retroid.
+- **Map of towns** = screen 0x5E, CMainMenuScreenGlobalMap (vtable IE1 0xC345A8, IE2 0xC17858). To open it anywhere: manager
+  CAdventureScreenManager (pointer table IE1 0x8645598, IE2 0x85A2840; index +0xC, next main id at +0x16 + 6 * index); IE1's places at 0x861C84C.
+- **Cave room**: the last resort of `layout()` now is what is left at the end of the blocks taken.
+
 ## Matches in 16:9: panel and duel values (2026-12-24, emulator `f40d8b0f7`, no change in the mod)
 Seen by the player on the Retroid, both games: the panel on the 4:3 display kept the 5:3 of the 3DS top screen, with bands; the values
 at the top of a duel were stretched on the 16:9 display.
@@ -2018,6 +2055,9 @@ writes them right after load_state (before the JIT compiles them).
   watchpoint; `fpsobj.py` cSysFPS dump.
 
 ## Lessons
+- To know if a blink or a loop is right at 120, count what it is *given* per VBlank by caller, original against mod: one hook on the common step
+  function lists every faulty caller at once, also the ones nobody has seen yet. A period read from pictures misled (4x looked like 2x).
+- "As wide as the screen" does not tell a fade from a picture: look at what it draws (its texture) before stretching it.
 - A wider view needs its own look for culls in every engine and for every kind of thing drawn: the overworld's scenery is never culled by
   the sides, its characters and the match's players are, at 4:3, and it shows only as players that are
   not there. Compare a list of positions in memory with the picture, or drag a player across the edge.
