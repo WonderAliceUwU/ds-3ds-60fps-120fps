@@ -63,3 +63,14 @@
 .equ TASKS_SITE,     0x020051A4   @ main loop: its call to TASKS, the VBlank work (Thumb bl)
 .equ TASKS_ORIG,     0xF844F000
 .equ TASKS,          0x02005231
+.equ ANIM4,          0x023DE700   @ anim.s in the 120 fps overworld
+.equ TITLE_FN,       0x021B9DD0   @ title (ov088): draws its 3D scene
+.equ TITLE_ORIG0,    0x1C04B5F8
+.equ TITLE_ORIG1,    0x682088A1
+.equ T_TRACK,        0x020115C1   @ camera track: goes on, camera from it
+.equ T_TRACKCAM,     0x02011B8D
+.equ T_FIRST,        0x020489F4   @ models: number of the first, one of them, draw, animation goes on
+.equ T_OBJ,          0x02048A18
+.equ T_DRAWOBJ,      0x02047A60
+.equ T_ANIM,         0x02047910
+.equ T_STATUS,       0x021BD538   @ place of its models

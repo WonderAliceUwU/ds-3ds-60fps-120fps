@@ -30,6 +30,8 @@
 .equ M_FT,     0x3C         @ and after the VBlank work (2/4)
 .equ M_FQ,     0x40         @ and at A of the next turn (3/4)
 .equ M_D60,    0x44         @ what moved in the last turn of kind 2: layers, and sprites of each screen (bits 8, 9)
+.equ M_TITLE,  0x48         @ the title's work, when it owes its whole picture (it has drawn the half-way one)
+.equ M_TRAIL,  0x4C         @ 1 = the title drew twice in this turn
 .equ BGT,      0x023CE100   @ 8 layers x 64: 7 values of the last turn, 7 last changes
 .equ BGD,      0x023CE300   @ 8 layers x 8: change of x, y in this turn
 .equ PS,       0x023CE400   @ the game's copy of the OAM as it was sent last (2 x 0x400)
@@ -62,6 +64,10 @@ m_loop:
     ldrne pc, =LOOPEND
 m_loop2:
     push {r4, r5, r6, lr}
+    push {r0, r1}
+    bl anim_patch
+    bl t_patch
+    pop {r0, r1}
     ldr r4, =MV
     ldr r5, =0x04FFFA80
     ldr r2, [r5]
@@ -70,6 +76,8 @@ m_loop2:
     push {r0, r1}
     mov r0, #0
     str r0, [r4, #M_MODE]
+    bl t_second
+    mov r0, #0
     str r0, [r4, #M_READY]
     bl m_end
     bl m_flush
@@ -98,7 +106,11 @@ ml_on:
     bl m_waitirq
     bl m_clrvbl
     bl m_mid
+    mov r0, #1
+    bl t_second
 ml_b:
+    mov r0, #0
+    bl t_second
     bl m_flush
     mov r0, #1                  @ the flag may be set from before
     mov r1, #1
@@ -151,6 +163,11 @@ m_tasks:
     bx r12
     mov r0, #0
     str r0, [r4, #M_TASKS]
+    ldr r0, [r4, #M_TRAIL]
+    cmp r0, #0
+    blne t_trail
+    mov r0, #0
+    str r0, [r4, #M_TRAIL]
 @ 2/4 of the field's step
     ldr r0, [r4, #M_FT]
     cmp r0, #0
@@ -183,6 +200,8 @@ m_swap:
     ldr r2, [r2]
     ldr r3, =BATTLE_DREW
     ldr r3, [r3]
+    ldr r12, [r0, #M_TITLE]
+    orr r2, r2, r12
     cmp r1, #1
     orrseq r2, r2, r3
     ldrne r12, =SWAP
@@ -772,10 +791,19 @@ od_n:
 .equ S_WA,    4     @ quarters of the way at A
 .equ S_Q,     8     @ 1 = quarters (2/4 and 3/4 follow)
 .equ S_LAY,   12    @ not 0 = a layer of this screen moves in this turn
+.equ S_MAX,   16    @ searches left: a screen full of sprites without a pair must not eat the turn
 .equ PAIRED,  0x023CEF00   @ bytes: sprites of the game's copy that have a pair on screen
 oam_one:
+@ are the sprites of this screen on?
+    mov r0, #0x04000000
+    add r0, r0, r7, lsl #2
+    ldr r0, [r0]
+    tst r0, #0x1000
+    bxeq lr
     push {r8, r9, lr}
-    sub sp, sp, #16
+    sub sp, sp, #20
+    mov r0, #24
+    str r0, [sp, #S_MAX]
     ldr r0, =PAIRED
     mov r1, #0
     mov r2, #32
@@ -832,6 +860,9 @@ oo_l:
     ldr r1, [sp, #S_LAY]
     cmp r1, #0
     beq oo_near
+    ldr r1, [sp, #S_MAX]
+    subs r1, r1, #1
+    bmi oo_near
     bl oo_lsearch
     cmp r3, #0
     bge oo_found
@@ -842,7 +873,11 @@ oo_near:
     bl oo_same
     beq oo_pair
 oo_scan:
-    bl oo_search
+    ldr r1, [sp, #S_MAX]
+    subs r1, r1, #1
+    str r1, [sp, #S_MAX]
+    mvnmi r3, #0
+    blpl oo_search
     cmp r3, #0
     bge oo_found
 @ the same sprite with another drawing
@@ -958,7 +993,7 @@ oo_n:
     cmp r0, #0
     cmpne r1, #0
     blne oam_new
-    add sp, sp, #16
+    add sp, sp, #20
     pop {r8, r9, pc}
 
 @ quarters: sprites that came in from outside the screen with the layer that moves
@@ -1104,7 +1139,9 @@ oo_same:
 @ the same drawing, moved as a layer of its screen did: r3 = which, -1 = none
 oo_lsearch:
     push {r2, r8, r9, lr}
-    mov r3, #0
+    add r3, r10, r11            @ first where the last pair was
+    and r3, r3, #127
+    mov r9, #128
 ol_l:
     ldr r2, [sp]
     bl oo_same
@@ -1125,9 +1162,13 @@ ol_l:
     popeq {r2, r8, r9, pc}
 ol_n:
     add r3, r3, #1
-    cmp r3, #128
-    blt ol_l
+    and r3, r3, #127
+    subs r9, r9, #1
+    bne ol_l
     mvn r3, #0
+    ldr r1, [sp, #16+S_MAX]
+    sub r1, r1, #1
+    str r1, [sp, #16+S_MAX]
     pop {r2, r8, r9, pc}
 
 @ the nearest with the same drawing, at most 24 pixels away: r3 = which, -1 = none
@@ -1236,6 +1277,257 @@ mix:
     mov r0, r0, lsr #16
     orr r0, r0, r4, lsl #16
     pop {r4, pc}
+
+@ ---- the title's 3D scene (its own function, TITLE_FN: camera on a track, three models with animations) ----
+@ r0 = its work: +0 models, +4 which, +0xC camera track, +0x10 camera. In its turn it draws half a step back and
+@ t_second, after A, the step itself. Joints and camera at half a frame: anim.s
+t_draw:
+    push {r4, r5, r6, lr}
+    mov r4, r0
+    ldr r5, =MV
+    ldr r0, [r5, #M_MODE]
+    cmp r0, #0
+    bne td_half
+    mov r0, #0x1000
+    bl t_cam
+    mov r0, #0
+    bl t_block
+    bl t_step
+    pop {r4, r5, r6, pc}
+td_half:
+    str r4, [r5, #M_TITLE]
+    mov r0, #0x800
+    bl t_cam
+    mov r0, #1
+    bl t_block
+    pop {r4, r5, r6, pc}
+
+@ r0 = 1: there is time to draw
+t_second:
+    push {r4, r5, r6, lr}
+    ldr r5, =MV
+    ldr r4, [r5, #M_TITLE]
+    cmp r4, #0
+    popeq {r4, r5, r6, pc}
+    mov r6, r0
+    mov r0, #0
+    str r0, [r5, #M_TITLE]
+    str r6, [r5, #M_TRAIL]
+    cmp r6, #0
+    blne t_trail
+    mov r0, #0x800
+    bl t_cam
+    cmp r6, #0
+    movne r0, #0
+    blne t_block
+    bl t_step
+    cmp r6, #0
+    ldrne r12, =SWAP
+    movne lr, pc
+    bxne r12
+    pop {r4, r5, r6, pc}
+
+@ The title's screen is a capture of each picture mixed with the one before (12/16 new, 4/16 old), once per turn. Twice
+@ per turn, the same trail is half and half
+t_trail:
+    ldr r1, =0x04000064
+    ldr r0, [r1]
+    ldr r2, =0x1F1F
+    and r3, r0, r2
+    ldr r12, =0x040C
+    cmp r3, r12
+    ldrne r12, =0x0808
+    cmpne r3, r12
+    bxne lr
+    bic r0, r0, r2
+    orr r0, r0, #0x0800
+    orr r0, r0, #0x0008
+    orr r0, r0, #0x80000000
+    str r0, [r1]
+    bx lr
+
+@ the camera track r0 further
+t_cam:
+    push {r4, lr}
+    mov r1, r0
+    ldr r0, [r4, #0xC]
+    ldr r12, =T_TRACK
+    blx r12
+    ldr r0, [r4, #0x10]
+    ldr r1, [r4, #0xC]
+    ldr r12, =T_TRACKCAM
+    blx r12
+    pop {r4, pc}
+
+@ draws. r0 = 1: every animation half a frame back
+t_block:
+    push {r5, r6, r7, r8, r9, lr}
+    mov r9, r0
+    ldr r0, [r4, #0x10]
+    ldr r12, =CAM_LOAD
+    blx r12
+    ldr r12, =DRAW_START
+    blx r12
+    ldr r12, =LOOKAT
+    blx r12
+    bl t_first
+    mov r5, #0
+tb_l:
+    add r1, r6, r5
+    bl t_obj
+    mov r7, r0
+    mov r8, r9
+    bl t_back
+    mov r0, r7
+    ldr r1, =T_STATUS
+    ldr r12, =T_DRAWOBJ
+    blx r12
+    rsb r8, r9, #0
+    bl t_back
+    add r5, r5, #1
+    cmp r5, #3
+    blt tb_l
+    ldr r12, =DRAW_END
+    blx r12
+    pop {r5, r6, r7, r8, r9, pc}
+@ r7 = model, r5 = which (the first one has two animations), r8 = 1: half a frame back, -1: forward again, 0: nothing
+t_back:
+    cmp r8, #0
+    bxeq lr
+    ldr r1, [r7, #MODEL_ANMS]
+    mov r2, #1
+    cmp r5, #0
+    moveq r2, #2
+tk_l:
+    ldr r3, [r1], #4
+    cmp r3, #0
+    beq tk_n
+    ldr r3, [r3, #4]
+    ldr r0, [r3]
+    ldr r12, [r3, #8]
+    ldrh r12, [r12, #4]
+    mov r12, r12, lsl #12       @ its length: half a frame before 0 is the end
+    sub r0, r0, r8, lsl #11
+    cmp r0, #0
+    addlt r0, r0, r12
+    cmp r0, r12
+    subge r0, r0, r12
+    str r0, [r3]
+tk_n:
+    subs r2, r2, #1
+    bne tk_l
+    bx lr
+
+@ r6 = number of the first model
+t_first:
+    ldr r0, [r4]
+    ldrh r1, [r4, #4]
+    ldr r12, =T_FIRST
+    push {lr}
+    blx r12
+    mov r6, r0
+    pop {pc}
+t_obj:
+    mov r1, r1, lsl #16
+    mov r1, r1, lsr #16
+    ldr r0, [r4]
+    ldr r12, =T_OBJ
+    bx r12
+
+@ the animations go on one frame
+t_step:
+    push {r5, r6, r7, lr}
+    bl t_first
+    mov r5, #0
+ts_l:
+    add r1, r6, r5
+    bl t_obj
+    mov r7, r0
+    mov r1, #0
+    mov r2, #0x1000
+    ldr r12, =T_ANIM
+    blx r12
+    cmp r5, #0
+    moveq r0, r7
+    moveq r1, #1
+    moveq r2, #0x1000
+    ldreq r12, =T_ANIM
+    moveq lr, pc
+    bxeq r12
+    add r5, r5, #1
+    cmp r5, #3
+    blt ts_l
+    pop {r5, r6, r7, pc}
+
+@ in the main loop, never while the title's overlay is being loaded, and only over the original words
+t_patch:
+    ldr r2, =TITLE_FN
+    ldmia r2, {r0, r1}
+    ldr r3, =TITLE_ORIG0
+    ldr r12, =TITLE_ORIG1
+    cmp r0, r3
+    cmpeq r1, r12
+    bxne lr
+    push {r4, r5, lr}
+    mov r4, r2
+    ldr r0, =0x46C04778         @ bx pc, nop
+    ldr r1, =t_draw
+    sub r1, r1, r4
+    sub r1, r1, #12
+    mov r1, r1, asr #2
+    bic r1, r1, #0xFF000000
+    orr r1, r1, #0xEA000000
+    bl t_put
+    pop {r4, r5, pc}
+@ r4 = address (8 bytes, the first word at a multiple of 4), r0, r1 = words: with cache maintenance
+t_put:
+    stmia r4, {r0, r1}
+    mov r0, #0
+    mcr p15, 0, r4, c7, c10, 1
+    add r1, r4, #4
+    mcr p15, 0, r1, c7, c10, 1
+    mcr p15, 0, r0, c7, c10, 4
+    mcr p15, 0, r4, c7, c5, 1
+    mcr p15, 0, r1, c7, c5, 1
+    bx lr
+.if HAS_ANIM
+@ anim.s for joints and camera tracks, as field.s "patch" does (whoever comes first). From the start of the game:
+@ an animation keeps the address of its calculation when it is loaded
+anim_patch:
+    push {r4, r5, lr}
+    ldr r0, =0x020A8224
+    ldr r1, [r0]
+    ldr r2, =0x0206EB7C
+    cmp r1, r2
+    ldreq r1, =ANIM4
+    streq r1, [r0]
+    ldr r4, =0x02011610
+    ldr r3, =0x6A811C0A
+    ldr r5, =ANIM4+4
+    bl ap_one
+    ldr r4, =0x02011638
+    ldr r3, =0x6AC11C0A
+    ldr r5, =ANIM4+8
+    bl ap_one
+    ldr r4, =0x02011660
+    ldr r3, =0x6B011C0A
+    ldr r5, =ANIM4+12
+    bl ap_one
+    pop {r4, r5, pc}
+ap_one:
+    ldr r0, [r4]
+    cmp r0, r3
+    bxne lr
+    ldr r0, =0x46C04778
+    ldr r1, =0xE51FF004         @ ldr pc, [pc, #-4]
+    str r5, [r4, #8]
+    mcr p15, 0, r4, c7, c10, 1
+    add r2, r4, #8
+    mcr p15, 0, r2, c7, c10, 1
+    mcr p15, 0, r2, c7, c5, 1
+    b t_put
+.endif
+    .ltorg
 
 @ ---- the library's setter: r0, r1 = x, y (already in its work), r6 = layer ----
 .if !BGSET_THUMB
