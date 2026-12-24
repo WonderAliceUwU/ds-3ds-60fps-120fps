@@ -89,6 +89,8 @@ change of letters, OK), shop (list, quantity) and Pokedex entry (info, area, cry
 - Cave memory (0x023C4000-0x023DFFFF) is zero in the original in the five new scenes too. New variables: 0x023CF000-0x023CF0FF.
 - Letters in Black: dialog in the street and shop clerk, A held 3, 6 and 12 steps, four starting moments, x4 and x2: the page ends on average at step 17.5 in
   the original and at 120 (17 or 18 each).
+  The PC's box paints its text at once after a load: step 34.5 in the original, 32 at 120 with the ARM9 at x4, and 31.5 to 32.5 in the original with
+  the same ARM9 speed. That is loading time, not text speed.
 - Saving for real: same end, last change at step 1700 against 1698 (White 2: 1657 against 1656).
 - Letters: with A held 3, 4, 6 and 8 steps, over four starting moments, the page ends on average at the same step as in the
   original (White 2). A single run can differ by 7 steps in both: it depends on which turn sees the release.
