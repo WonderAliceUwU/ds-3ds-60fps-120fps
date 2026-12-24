@@ -7,14 +7,15 @@
   "widescreen_3d": true,
   "status": "wip",
   "status_text": "Work in progress: played on a Retroid Pocket Duo; standing still it holds 120 in its normal performance mode",
-  "completion": 85,
-  "summary": "Runs the game at 120 fps in WideMelon 120 instead of 30, with physics, enemies and timers rescaled so it plays at the original speed. Built from the same sources as the 60 fps code. Only for WideMelon 120: in other emulators use the 60 FPS code.",
+  "completion": 90,
+  "summary": "Runs the game at 120 fps in WideMelon 120 instead of 30, with physics, enemies and timers rescaled so it plays at the original speed. Title, menus, pause, comics and the lower screen are shown at 120 too. Built from the same sources as the 60 fps code. Only for WideMelon 120: in other emulators use the 60 FPS code.",
   "known_issues": [
     "Only for WideMelon 120: in other emulators the game would run at half speed. Use the 60 FPS code there.",
     "The emulator's ARM9 clock must be set to x2 or more, or the game slows down.",
     "Wall jump with a short press goes lower than in the original (as with the 60 FPS code).",
     "In the opening scene the shadows that cross the screen move about 4 times too fast.",
     "Jumps from the ground go about 5% higher; enemies start their jumps a little early; a thrown crate leaves the hands about 1/40 s early.",
+    "In menus, cursors, highlights and texts change at once, as in the original: there is nothing in between to show.",
     "Web swings go higher than in the original (as with the 60 FPS code). Other enemy types, bosses and some animations are not reviewed."
   ],
   "blocks": true
