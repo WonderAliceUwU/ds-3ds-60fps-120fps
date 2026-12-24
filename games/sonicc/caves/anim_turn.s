@@ -3,7 +3,7 @@
 @ the first two rows of this frame's matrix at sp+0x40 and of the next one at sp+0x1C, and the fraction at sp+0x18.
 @ If a row turns more than 90 degrees in one frame, half way would be a squashed model: use fraction 0 (this frame).
 @ Ends with the two replaced instructions: ldr r1,[sp] / ldr r2,[sp,#0x40].
-@ Assemble with tools/asm.py asm 023DB060 -f games/sonicc/caves/anim_turn.s
+@ Assemble with tools/asm.py asm 023DB080 -f games/sonicc/caves/anim_turn.s
     push  {r0, r3, r4, r5, r6, r7, lr}      @ the caller's sp is sp+0x1C
     movs  r7, #2
     add   r4, sp, #0x5C

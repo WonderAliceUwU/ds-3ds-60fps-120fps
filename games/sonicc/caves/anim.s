@@ -14,11 +14,17 @@
     ldr   r2, [r1]
     ldr   r3, =0x4341004A
     cmp   r2, r3
-    bne   out                   @ textures, colours: whole frames
+    beq   joints
+    ldr   r3, =0x5441004D
+    cmp   r2, r3
+    beq   last                  @ 'M',0,'AT' texture movement: texture.s uses the fraction
+    b     out                   @ texture changes, colours: whole frames
+joints:
     ldr   r3, [r1, #8]
     movs  r2, #3
     orrs  r3, r2
     str   r3, [r1, #8]
+last:
     movs  r6, #0
     ldrh  r2, [r1, #4]
     subs  r2, #1

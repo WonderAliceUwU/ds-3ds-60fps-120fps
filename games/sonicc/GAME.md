@@ -9,6 +9,8 @@ Target: WideMelon 120 (`widemelon-120`, `docs/refresh-120hz.md`), not plain melo
 - **Real 120** (player's requirement: 120 updates and 120 different pictures a second, no repeated or generated
   frames): reached in every moving scene measured, 118-119 a second. Characters needed codes of their own, because
   the game animates them at 30 poses a second (see "Characters at 120").
+- The player wants menus at 120 too: done for the field wheel, journal, map, inventory, profile, Chao Garden, battle
+  menus and dialogue (see "Menus at 120").
 - Battles, chases and POW moves keep the original's timing (tables below).
 - Known difference: walking is about 4 % slower than on a DS (see "Speed of the clock"). Not fixed.
 - Tutorial videos do not need 120 (player's decision): they are left at their own pace.
@@ -38,10 +40,13 @@ the one before, so a repeated picture does not count. The number of different sc
 
 Where it is not 120, and why:
 - Tutorial videos: recorded at their own pace; the player does not need them at 120.
-- Texture and colour animations, and skeletal animations played backwards: still whole frames, 30 a second.
+- Animations drawn picture by picture (texture swaps, 'M',0,'PT', and sprites that change drawing), colour animations,
+  and skeletal animations played backwards: as many pictures as the original. There is nothing to place in between.
 - Parts that jump more than 32 units or turn more than 90 degrees in one frame: that frame is not interpolated, on
   purpose (below). Rare: about 0.1 % of the turns in the game's animations.
-- Still screens (menus, dialogue at rest): nothing moves, so the pictures repeat although the game makes its steps.
+- Slow 2D backgrounds: they move one whole pixel at a time, the finest step the DS has (table in "Menus at 120").
+- Loads between screens: the game makes no steps for 0.1-0.3 s, at the same places as in the original.
+- Still screens: nothing moves, so the pictures repeat although the game makes its 120 steps.
 
 | Event | Original | x2 | Patch |
 |---|---|---|---|
@@ -68,10 +73,33 @@ frames when the animation's frame has a fraction and its resource has flag 1; al
   from 128 units. Moves of more than 32 units a frame stay as in the original.
 - `caves/anim_turn.s`: the same for turns of more than 90 degrees in a frame, which would squash the model.
 
-Checked with these codes: hits of battle 1, the first crate of the chase, the "follow" tolerance (0.18) and the
-"tap" opening (0.880) do not change; every picture of a battle, two POW moves and 4 s of chase compared with its two
-neighbours, no flash left in the battle or the POW moves. The limits were chosen from the 1026 skeletal animations
-in the ROM; only the ones in the scenes above were seen moving.
+Checked with all the codes on: hits of battle 1, the "follow" tolerance (0.18) and the "tap" window (opens 0.880,
+closes 1.15-1.20) do not change. Every picture of a battle, two POW moves, the wheel, the Chao Garden and the POW menu
+compared with its two neighbours: no flashes. The limits were chosen from the 1026 skeletal animations in the ROM; only
+the ones in the scenes above were seen moving.
+
+### Menus at 120
+Different screen images a second while something moves:
+
+| Screen | Original | x2 | Patch |
+|---|---|---|---|
+| Field wheel: opening / turning rings | 28-32 / 56-60 | 40 / 58 | 86-98 / 120 |
+| Chao Garden, water | 30 | 28 | 120 |
+| POW move menu in battle | - | - | 120 |
+| Dialogue closing, camera going back | 50 | 60 | 118 |
+| Journal, inventory, profile: windows opening | 60 | 60 | up to 118 |
+| Same screens at rest: background | 22-26 | 22-24 | 20-24 (one pixel each time) |
+| World map at rest: sea | - | - | 8 (one pixel each time) |
+| Dialogue at rest: background | 18 | 18 | 17-20 (pixel by pixel, not checked one by one) |
+| Title, save slots, tutorial pages | 0 | 0 | 0 (still) |
+
+The game makes 118-120 steps a second in all of them. Two things were held back:
+- Rings and icons: 2D sprites take angle, size and position from the current animation frame (16.7 or 33 ms each).
+  `caves/sprite.s` gives the drawing code (0x0202B958) a copy of the frame placed between it and the next one, only
+  when both show the same drawing. In the ROM 2354 of 2387 such changes do; the biggest move is 20 pixels.
+- Water: a texture that slides 30 times a second. The library cannot interpolate textures, so `caves/texture.s`
+  calculates this frame and the next and mixes them. Changes of a whole texture or more are not mixed: in the 169
+  texture animations of the ROM those are the ones that jump alone (another picture, a restart).
 
 ### Speed of the clock
 `0x02003EFC` turns timer ticks into whole ms and drops the rest at every step, so short steps lose more.
@@ -113,14 +141,20 @@ table. Cause unknown (the ROM copy is not ruled out; the save had its XP raised 
 | 0x02260600 / 0x02232E20 | Sonic / Amy in the camp battle: max HP; +70 level, +74... POW move levels | RAM diff |
 | 0x0205A21C | animation update (Thumb): this+8 ms left over, +0x0C speed, +0x10 loops, +0x2C NNSG3dAnmObj | disassembly |
 | 0x020CE444 | joint animation (NitroSystem); interpolated translation 0x020CE9E4, scale 0x020CEC44, rotation 0x020CF024 | disassembly |
+| 0x0202B958 | the game's sprite drawing; asks for the frame's content at 0x0202B98A | disassembly |
+| 0x020C940C | sprite animation tick (NNS G2D); 0x020C9404 = content of the current frame | disassembly |
+| 0x020CF98C | texture animation (NitroSystem, 'M',0,'AT'); calculation 0x020CF83C, whole frames only | disassembly |
 | 0x023FFDA0 | NitroSDK arena table: MAIN lo = hi = 0x023D6000 (the heap takes all of it) | RAM dump |
 
 ## Code caves (free memory in use)
 | Address | Purpose | Patched site |
 |---|---|---|
 | 0x023DB000-0x023DB00F | ask for 120 Hz, then the replaced instructions | 0x020D9704 |
-| 0x023DB010-0x023DB05B | fraction of a frame and interpolation flags | 0x0205A2C4 |
-| 0x023DB060-0x023DB08B | no interpolation of turns over 90 degrees | 0x020CF16C |
+| 0x023DB010-0x023DB067 | fraction of a frame and interpolation flags | 0x0205A2C4 |
+| 0x023DB080-0x023DB0AB | no interpolation of turns over 90 degrees | 0x020CF16C |
+| 0x023DB0B0-0x023DB16B | sprites between two frames | 0x0202B98A |
+| 0x023DB170-0x023DB23F | textures between two frames | 0x020CF99A, 0x020CF99E |
+| 0x023DB400-0x023DB40F | data: copy of the sprite's frame | written by the sprite cave |
 | (in place) | no interpolation of moves over 32 units | 0x020CEA40-4B, 0x020CEADC-EF |
 
 The cave sits above the MAIN arena. 0x023D6000-0x023D6843 is used; nothing above it changed in 819 s of play
@@ -130,7 +164,7 @@ Check it again in later zones.
 
 ## To do
 - [x] Measure battles and POW moves at 120 Hz.
-- [x] 120 different pictures a second in moving scenes, characters included.
+- [x] 120 different pictures a second in moving scenes, characters, menus and water included.
 - [x] Cave area free in the first zone, battles, chase and level up.
 - [ ] Retroid (player): general feel, and whether the POW tutorial hangs, with and without the codes.
 - [ ] Later zones, bosses and other characters' POW moves.
@@ -152,3 +186,5 @@ Check it again in later zones.
    still camera. The moving camera hid that the characters ran at 30.
 8. After turning on an interpolation, compare each picture with both neighbours (far from both while they are alike
    = a flash). It found the hidden body in seconds; looking at a few screenshots would have missed it.
+9. 2D sprites: changing the values in the library's cell animation does nothing here, because the game draws from the
+   animation's frame itself. Look at the OAM angles to see whether a change really arrives on screen.

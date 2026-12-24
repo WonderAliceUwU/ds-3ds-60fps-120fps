@@ -4,12 +4,12 @@
   "gameid": "YWSE ACB0DF12",
   "folder": "120 FPS",
   "status": "wip",
-  "status_text": "Work in progress: field, battles, a chase and POW moves measured at 118-119 different pictures a second on a computer with WideMelon 120's core, not checked on a device yet",
-  "summary": "Runs the game at real 120 fps in WideMelon 120: the game updates and draws 120 times a second, characters included. Made for WideMelon 120 only.",
-  "completion": 75,
+  "status_text": "Work in progress: field, battles, a chase, POW moves and menus measured at 118-120 different pictures a second on a computer with WideMelon 120's core, not checked on a device yet",
+  "summary": "Runs the game at real 120 fps in WideMelon 120: the game updates and draws 120 times a second, with characters, menus and water moving at 120 too. Made for WideMelon 120 only.",
+  "completion": 80,
   "known_issues": [
     "Only the first zone has been measured, on a computer: walking, two battles, a chase and three POW moves. Later zones are not checked yet.",
-    "Turn on all the parts of the code together. Tutorial videos and some texture effects keep their original frame rate.",
+    "Turn on all the parts of the code together. Tutorial videos and effects drawn picture by picture keep their original frame rate, and slow menu backgrounds move one pixel at a time.",
     "Walking is about 4 % slower than on a DS. Battles and POW move timing are the same as the original.",
     "In our tests the tutorial video before the first battle with POW moves can freeze the game, also without the codes. Save before that battle."
   ],
