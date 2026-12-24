@@ -78,14 +78,25 @@ Register `0x04FFFA80`: write 2 to ask for 120 Hz; it reads 2 only where it can b
 - **Free memory**: "zero in every dump" is not free. Prove it with a write hook over long play, loads included.
 
 ## 3. Reach every place without playing the game
-Do not stop where the player's save ends, and do not ask the player to play up to a place that a program can open. In this order:
+**Never play the game through.** No session plays levels one after another, follows the story, learns to beat a boss or writes a bot that
+wins. A place is opened directly, measured for some seconds and left; nobody has to finish it. Tokens go to the patch, not to progress.
+
+How much to check, so that it ends:
+- **Every place, short**: load it by program, about 10 seconds of the same buttons on the original and on the codes, one script over the
+  whole list, one table. Look only at the places the script reports.
+- **One place of each kind, in depth** (one level of each engine or camera, one boss, one menu, one minigame): the whole list of section 5.
+  Levels that run the same code do not need it again.
+- **Three tries.** If a place does not open after three different ways of the list below, write it under "Not checked" with what was tried,
+  and go on. That is a correct result, not a failure. If a story step is the only way in, it goes there too.
+
+Do not stop where the player's save ends, and do not ask the player to play up to a place that a program can open. Ways in, in this order:
 1. **The level loader.** Find the function that loads a level (it takes world/area/entry; `rom.py find`, Ghidra, or a hook on the
    card reads while a level loads) and call it with other numbers, or change its arguments. New Super Mario Bros: 96 first
    areas; Friend or Foe: 44 scenes.
 2. **A door.** Rewrite where the next door leads (SpongeBob), or the "go to the next one" index of the progress table (Code Lyoko).
 3. **The game's own debug menu, level select, or attract demo.** The demo is also a free logic test: same input, always.
 4. **State by hand.** Health, lives, power-up, party, weapon, unlock flags, the boss's health at 1 to see its end.
-5. **A bot.** Random buttons and touches with a fixed seed from several states: it opens menus, dies, pauses in bad moments. It found
+5. **A bot**, to look for crashes, not to advance. Random buttons and touches with a fixed seed from several states: it opens menus, dies, pauses in bad moments. It found
    crashes that guided tours missed. Use at least three seeds: one seed proves little.
 6. **The player's save**, for places only a story reaches. Ask for the exact place once, with everything you need from it.
 
@@ -125,7 +136,8 @@ code and memory; `tools/bench120.py` compares the original with the codes in any
 Copy this list to the game's `GAME.md` and fill it in. "Done" needs every line checked, or moved to "Not checked" with a reason.
 
 - [ ] List of places taken from the game's tables, each with a state: levels, bosses, menus, title, pause, dialogue, map, shop, minigames.
-- [ ] `rate`, `same`, `shake`, `logic` in **every** place; `random` with 3 seeds in one of each kind, a minute or more.
+- [ ] `rate`, `same`, `shake`, `logic` in every place that opens by program, about 10 seconds each, from one script (section 3).
+- [ ] `random` with 3 seeds in one place of each kind, one minute each. The lines below also need one place of each kind, not all.
 - [ ] Both screens. Menus, title, texts, cursors and fades too, not only gameplay.
 - [ ] Changes between places: loads, doors, death, game over, pause, menu opened and closed fast, during a fade.
 - [ ] Speeds in real time equal the original's: text, blinking, timers, music, animations, waits.
@@ -134,7 +146,7 @@ Copy this list to the game's `GAME.md` and fill it in. "Done" needs every line c
 - [ ] ARM9 automatic, x2 and x1. Display at 60 Hz: exactly the original.
 - [ ] Codes on from power-on, and turned on in the middle of play. Reset. Save and load in the game; emulator states.
 - [ ] `gl` in one place of each kind.
-- [ ] A long run (10 minutes of random play) without a stop, with memory use steady.
+- [ ] One long run (10 minutes of random buttons, by script, once per game) without a stop, with memory use steady.
 - [ ] `codes.py check` passes; delivered as one cheat.
 - [ ] GAME.md has the four lists below.
 
@@ -167,9 +179,11 @@ Paste it, with the names changed. The limits and the end condition are what stop
 > `bench/<similar game>/NOTES.md` first.
 > - Play itself runs at 120 steps a second where the engine allows it (section 2, way A), with the original's speed and difficulty, measured.
 >   Where it does not, say why, and add pictures between steps. Menus, title, texts and both screens at 120 too.
-> - Before writing codes, list every place of the game from its own tables and make a state in each: use the level loader, doors, pokes and
->   random play. Do not stop at the title or the first level, and do not ask me to play up to a place you can open yourself.
-> - Run `tools/bench120.py` against the original in every place, and look at the images of what it reports.
+> - Before writing codes, list every place of the game from its own tables and open each one directly: level loader, doors,
+>   pokes. Do not stop at the title or the first level, and do not ask me to play up to a place you can open yourself.
+> - Never play the game through: no advancing level by level, no following the story, no bot that wins. About 10 seconds in each place, in
+>   depth in one of each kind. After three failed ways into a place, put it under "Not checked" and go on.
+> - Run `tools/bench120.py` against the original in every place that opens, from one script, and look at the images of what it reports.
 > - It is finished when the list in section 5 is complete. End with Done, Coverage, What stays at the original rate, Not checked.
 > - Work in your own worktree and branch, commit at each good point, do not push or merge. No ROMs, saves or states in git.
 > - No spoilers of the story.

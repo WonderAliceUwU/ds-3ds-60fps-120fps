@@ -4,17 +4,18 @@ Game ID `AMCE 59604513`. Target: WideMelon 120, whose display refreshes at 120 H
 0x04FFFA80). `codes.txt` is **generated** by `notes/build_codes.py` from `caves/*.s`: never edit it by hand.
 
 ## Current status
-- 2026-12-23: 2639 codes in guarded parts of up to 18 lines. The whole game asks for 120 Hz, not only the races.
+- 2026-12-24: 2827 codes. The whole game asks for 120 Hz, not only the races. Way B of `docs/METHOD-120.md`: 60 steps, 120 pictures.
 - **At 120, with a real half-way picture**: races of every kind, replay, title demo; title, main menu, class, character, kart
   and cup selection, records, options, emblem editor; pause; the lower screen's map; the race display; results panels; the
-  countdown and GOAL signs; credits (upper screen).
+  countdown and GOAL signs; credits (upper screen). New: **poses of characters, balloons and animated objects, and textures
+  that slide** (water, lava, clouds, boost pads), and the lower screen's map in the scene shown before a battle.
 - **60 on each screen (30 in the original)**: the fly-over before a race or battle and the award scene. They draw 3D on
   both screens with one 3D engine, which takes turns: 120 / 2 is the most it can do.
-- **Still at 60**: characters' animations and moving textures; sprites that change their drawing or color instead of
+- **Still at 60**: textures that change drawing; materials that change color; sprites that change their drawing or color instead of
   moving; the clock's digits; what jumps from place to place; the credits' text (it moves less than a pixel a step).
-  Wireless and Wi-Fi are left as the original on purpose (never run).
+  Wireless and Wi-Fi are left as the original on purpose (never played).
 - Confirmed by the player on the Retroid: it runs well and the kart no longer shakes (61875fb). Everything after that
-  (sparks and smoke, menus and all of the above) is **measured on the Mac only**.
+  (sparks and smoke, menus, poses, textures and all of the above) is **measured on the Mac only**.
 - The game itself is untouched: 60 steps a second. The same buttons give the same race, step by step.
 - Known: after a screen with a kart loads, the kart's idle turning starts one step (17 ms) later than in the original.
 - Without the register, or with the emulator set to 60 Hz, the game is the original.
@@ -46,8 +47,14 @@ Time from a key press to the start of the first picture that shows it, 8 phases 
 - `caves/menu.s`, RACE2D: the same for a race's sprites and the lower screen's map (its matrix and center are halved);
   PANELS does the results panels and the upper bar. The clock's digits and the time trial's trail are never halved.
 - `caves/frame.s`, TWOCAM: scenes with 3D on both screens draw both views in each step instead of one.
-- `caves/frame.s`, SIGN: 3, 2, 1, GO and GOAL are a model with an animation of whole frames; for the half-way picture its
-  frame goes back half and the library's own interpolation flag is set. The list of models is null between two signs.
+- `caves/anim.s`: joints and textures. Every animation is an object of the 3D library with a frame number, written by the
+  logic once a step and read while drawing. ANIM keeps the number each one was drawn with in the last step; in the half-way
+  picture JOINT gives the library the number in the middle and sets its own interpolation flag for that call (it mixes the two
+  poses' turns and makes them turns again; nothing is averaged word by word). SLIDE works out both frames of a texture and
+  averages them, counting without whole turns, because the library has no half frames there. The game's numbers are only read.
+  Left whole: an animation that starts again (one picture per loop), more than 2 frames in a step, and textures that jump
+  (more than 0.06 of the texture a step, but for those of 0.1): sheets of drawings such as Rainbow Road's and Waluigi's lights.
+  The big signs (3, 2, 1, GO, GOAL) use the same code.
 - 120 Hz is asked for in every turn, so a save state cannot leave the game at 60.
 - `caves/interp.s`: before the half-way picture the drawn values of the camera, karts, course objects, items and particles
   are replaced by the average of the last two steps; after it they are put back. What moved more than CUT (64 units) on an
@@ -85,7 +92,7 @@ drifts in both directions: 0.04-0.09 on average, 99 of 100 under 0.24-0.51.
 Checked again after the changes to the particles, 6 drives (Mario, Toad, Bowser; 50, 100, 150cc): the kart's parts are off by
 the same 0.06-0.07 on average as in 61875fb, so the shake did not come back. Repeat this whenever `interp.s` changes.
 
-What is left is mostly the characters' poses, which change once a step as in the original.
+What was left was mostly the characters' poses, which changed once a step; see "Poses and textures".
 
 ## The flicker of sparks and smoke, and its fix
 Measured by matching every particle in memory with its polygon in each picture (texture, polygon id, alpha).
@@ -115,6 +122,28 @@ Measured by matching every particle in memory with its polygon in each picture (
 
 Real pictures have exactly the original's particles in every step checked. Half-way and real ones have the same number of
 polygons within a few (1640 at most, the limit is 2048). What is missing from one of the two is crossing the screen's edge.
+
+## Poses and textures (2026-12-24)
+Compared with the version before (a346f28), which the comparisons below had proved against the original.
+
+| What | Result |
+|---|---|
+| Driver's body away from half way, pixels (mean / 95 of 100), Mario drifting on Figure-8 | 0.128 / 0.49 before, 0.083 / 0.23 now |
+| Toad 50cc; Bowser 150cc (the part of him that moves most) | 0.114 / 0.41 to 0.088 / 0.21; 0.151 / 0.53 to 0.070 / 0.22 |
+| Everything else (kart, wheels, sparks, smoke, other karts, scenery), 8 drives | same polygons as before, in every picture |
+| Sliding textures, 15 courses | about 23000 moves half way; whole only the lights of one Rainbow Road material (105) and one jump in Yoshi Falls |
+| Joint animations, 51 states, 40 s each | all half way but the picture where a loop starts again |
+| Real pictures, 12 places, 20 s, x4 and x2 | 0 of 14400 differ from the version before, on both screens |
+| Every kart, the race and the camera: 50 states at x4, 45 s; 10 against the original, 60 s | 0 steps differ |
+| ARM9 x4 and x2, 45 races of 25 s (32 courses, 150cc, battle) | 0 half-way pictures skipped in 67500 steps, before and now. The latest was ready at line 95 of 192 at x2; the new work takes about 1 line of 263 on average |
+| ARM9 x1 | same race; 8-10 % of the half-way pictures skipped in 150cc (6-8 % before): not the speed to play at |
+
+The mean still has pictures in it where a polygon was matched with its neighbour (one of them hidden); the median is 0.04.
+
+Two faults found on the way and fixed:
+- **A flash**: for one refresh, before a race or battle appeared, a picture with PAUSE and wrong colors. A fade is drawn half
+  way, and the jump to black that hides a new scene was too. Now a jump of more than 4 of 16 in a step is never halved.
+- The lower screen's map in the scene before a battle was at 60: that display (type 4) had been left out with those without map.
 
 ## Measured (WideMelon 120's core on the Mac, ARM9 x4 unless said)
 "Equal" = all of every kart's memory, the race status and the camera, compared at every step with the same buttons.
@@ -175,14 +204,16 @@ instead of ES 3.2: same shaders, another driver), original against 120, both in 
 | Fly-over and award | sharp pictures and copies at the DS's size take turns, as in the original, twice as fast |
 
 ## Not checked
+- Pauses, item hits and wins were seen only as random play met them; poses of characters other than Mario, Toad, Bowser and
+  the one of the Delfino state were not looked at one by one (they use the same code).
 - OpenGL on the device's own driver, and how long its pictures take there (a Mac's speed says nothing about it).
-- On a real device: the fix for sparks and smoke, menus, map, signs, results, fly-over, award and credits.
+- On a real device: poses, sliding textures, the fix for sparks and smoke, menus, map, signs, results, fly-over, award and credits.
 - The award was reached by poking memory, not by winning a cup; the trophy page after it was not seen.
 - The time trial's results menu was not seen to slide; course previews of VS and battle were only run, not measured one by one.
 - Particles that the game updates every other step were only seen in the desert (sand); mini-turbos of CPU karts were not
   told apart from the player's.
-- Wireless and Wi-Fi: they are meant to stay as the original, by a condition that was never run. The WFC guard was only tried
-  by making its comparison fail.
+- Wireless and Wi-Fi: they are meant to stay as the original, by a condition that was never run. The WFC guard was
+  tried up to its setup menus, without a connection.
 - Whole cups, mirror (not unlocked in the save used), shine runners, the other battle stages, missions other
   than 1-1 (bosses included).
 - Emulated ghost download, and other regions of the game.
@@ -212,6 +243,10 @@ instead of ES 3.2: same shaders, another driver), original against 120, both in 
 | [0x021759A0] | race configuration: course +0, mode +8 (0 GP, 1 TT, 2 battle, 3 VS, 4 mission, 5 Wi-Fi), display +0xC (0 race, 1 title demo, 2 replay, 3 fly-over, 4 other demo, 5 award, 6 credits) |
 | 0x023CDEC0 | next race: course +0, mode +8, class +0x10 (0-2: 50, 100, 150cc), player's character +0x68, kart +0x6C (poke in the menu) |
 
+| animation (library) | frame number +0 (20.12), resource +8, function +0xC, next +0x10. Resource: kind +0, frames +4, flags +8 (joints; bit 0 = between frames) |
+| 0x02064628, 0x02087E84 | write the frame of the driver's pose; of nearly all others (0x0209B6xx-0x0209B7xx: some course objects) |
+| 0x02015274 / 0x02014C5C | joint: from an animation / from a resource and a frame. 0x02015788 / 0x02015894: the same for a texture |
+
 ## Lessons
 0. Never average a view matrix's translation on its own: average eye and rotation, then work the translation out again.
    Counting strange pixels at 256x192 did not show it (it is one pixel there); positions of polygons did at once.
@@ -232,3 +267,22 @@ instead of ES 3.2: same shaders, another driver), original against 120, both in 
    finish, and it froze every race as soon as there was no sign on screen.
 10. "All the original's pictures are there" depends on how strict the match is. When pictures are missing, compare with the
    original at another ARM9 clock too (loads), and compare polygons: they tell a late animation from a wrong half.
+11. In a game with the Nitro 3D library, look for the animation objects before averaging matrices: scan RAM for words that point
+   to a resource header ("J", "M" and its kind), hook who reads their first word, and give the library half a frame.
+12. Never halve a jump of the brightness: it is there to hide something. To find flashes, look for a lit picture between two dark
+   ones along random play, on the original too.
+13. Count new pictures per screen and per second along random play, original against codes: it showed the map left at 60.
+
+## Checks of docs/METHOD-120.md, section 5
+| Place | Checks | Result |
+|---|---|---|
+| Races of every mode, 32 courses, 50-150cc (50 states) | every kart, race and camera, step by step, 45 s | equal, 0 steps differ (final codes) |
+| Races, battle, mission, VS, time trial, ghost (11) | the same against the original itself, 60 s; one at ARM9 x2 | equal |
+| Kart, sparks, smoke, scenery (3 drives, final codes; 8 before) | polygons of every picture | exactly as in a346f28, whose kart moves as in the version the player confirmed (61875fb) |
+| Menus, race, battle | random buttons, 3 seeds, 60 s each | no stop, never stuck at 60. "Flashes" it reports are the map's gravel and the course pictures changing, which the original has too |
+| From power-on, automatic ARM9 | 10 minutes of random buttons, 2 seeds | no stop, 120 Hz all the time |
+| Race start | the flash described above | gone; none in 6 other random plays |
+| OpenGL: 2 menus and scenes, 4 races, battle | pictures of the original | all there, 120 new a second above, 0 GL errors |
+| Codes on at 60 Hz: race, menu, scene before a battle | 1500 pictures each | identical |
+| Key in a menu | time to the first picture | original 50.0 ms, codes 29.2 |
+| Nintendo WFC's setup, entered from the menu with the codes on | the game's own words are back | yes, and its menus go on (not connected) |

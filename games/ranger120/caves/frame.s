@@ -263,7 +263,9 @@ LINES:
 SCENES:
     .word 0x0210A859, 1
     .word 0x020FC335, 2           @ title
+    .word 0x020FA3A1, 3           @ what is shown before the title, if its overlay is the one there
     .word 0x021030FD, -1          @ wireless
+    .word 0x020FA9E0, -1          @ credits: names one pixel a step, in sprites put by DMA over the game's list
     .word 0, 0
 
 WAITVB:
@@ -296,6 +298,14 @@ FRAME:
     cmp   r1, r0
     bne   1b
     ldr   r1, [r2, #-4]
+    cmp   r1, #3                  @ several scenes have their drawing at this address, each in its overlay
+    bne   2f
+    ldr   r0, =0x020FA3A0
+    ldr   r0, [r0]
+    ldr   r12, =0x4B016B40
+    cmp   r0, r12
+    moveq r1, #2
+    movne r1, #0
 2:  ldr   r0, [r5, #KIND]
     str   r1, [r5, #KIND]
     cmp   r1, #-1

@@ -7,8 +7,10 @@ with Action Replay codes, played on a Retroid Pocket Duo. Read before starting a
 
 ## When is a game done? (both kinds)
 **Not when the title screen or the first level works.** A game is done when the list in `docs/METHOD-120.md`, section 5, is complete:
-every level, boss, menu and minigame has been opened and compared with the original. Open them by tricking the game (level loader,
-doors, writes to memory, random play with fixed seeds) instead of stopping where the save ends or asking the user to play.
+every level, boss, menu and minigame that a program can open has been compared with the original. Open them by tricking the game (level
+loader, doors, writes to memory) instead of stopping where the save ends or asking the user to play.
+**And never play the game through to test it**: no advancing level by level, no following the story, no bot that wins. About 10 seconds in
+each place from one script, in depth in one place of each kind; after three failed ways in, it goes under "Not checked" and you go on.
 Every final answer has **Done / Coverage (numbers) / What stays at the original rate and why / Not checked**.
 Never say "works" of a place that was not run, nor "120" from the picture count alone: a game at double speed passes that.
 
@@ -45,7 +47,7 @@ files in English.
 | `asm.py asm <addr> "<arm>"` · `asm.py dis games/<g> <addr> <n> [--state] [--patch]` | assemble / disassemble |
 | `rom.py info\|extract\|find games/<g> ...` | overlays, extract binaries, find constants |
 | `ghidra.py games/<g>` | decompiles everything (~2 min) to `out/<g>/ghidra/`: `fn/<ADDR>.c`, `functions.tsv`, `refs.tsv` for grep |
-| `codes.py check\|xml games/<g>` | validate, update `cheats/master.xml` (parts of 18); `xml` also runs `export` |
+| `codes.py check\|xml games/<g>` | validate, update `cheats/master.xml` (one cheat per game; the public 60 fps files stay in parts of 18); `xml` also runs `export` |
 | `codes.py export` | regenerate the public per-game files `cheats/<Game> (<Region>).md/.xml` and the README table |
 | `retroid.py roms\|pull-rom\|pull-cheats\|push-cheats` | Retroid over adb |
 | `clean.py [roms\|out\|all]` | show disk usage / delete temporary ROMs and regenerable output |
