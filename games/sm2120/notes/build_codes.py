@@ -51,6 +51,7 @@ SITES = [   # (address, cave, original instruction, note)
     (0x020467DC, "count_01", "str r0, [r1]", "camera: timer"),
     (0x020488B0, "count_23", "str r2, [r3]", "camera: timer"),
     (0x0203B524, "move_half", "push {r4-r6, lr}", "position and speed"),
+    (0x0204CE64, "frame_track", "push {r4, lr}", "animations: sounds of a frame"),
     (0x0204CFCC, "anim_half", "ldr r2, [r4, #0xb4]", "animations"),
     (0x0204D10C, "count_02", "strgt r0, [r2]", "blend between animations"),
     (0x0204D11C, "count_02", "str r0, [r2]", "blend between animations"),

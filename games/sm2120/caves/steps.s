@@ -70,6 +70,30 @@ count_anim:
     addeq r0, r0, #4
     bx    lr
 
+@ Site 0x0204CE64 (first instruction): (animation, track) -> what the frame says. Track 3 is the sounds. An animation goes a
+@ frame a step, so in halves each frame is seen twice: its sounds are for the second half only, as the original's step.
+frame_track:
+    ldr   r12, =PHASE
+    ldr   r12, [r12]
+    cmp   r12, #0
+    cmpeq r1, #3
+    ldreq r0, =0x02160650       @ the game's own answer for "nothing"
+    bxeq  lr
+    push  {r4, lr}
+    ldr   r12, =0x0204CE68
+    bx    r12
+
+@ Site 0x01FFB558: `bl`, was `ldr r1, [r0]`: an object's alarm rings when the level tick, r1, IS its hour. The tick is the
+@ same in both halves, so the hour is moved to the past once it has rung.
+ring_once:
+    ldr   r12, =PHASE
+    ldr   r12, [r12]
+    cmp   r12, #2
+    subne r1, r1, #1
+    strne r1, [r0, #0x35C]
+    ldr   r1, [r0]
+    bx    lr
+
 @ Site 0x01FFC2A8: `bl`, was `add r0, r1, r0`: the same in slow motion.
 count_slow:
     ldr   r12, =PHASE
@@ -266,6 +290,7 @@ patch_itcm:
     b     1b
 2:  .word 0x01FFC2D4, count_anim, 0xEB000000
     .word 0x01FFC2A8, count_slow, 0xEB000000
+    .word 0x01FFB558, ring_once, 0xEB000000
     .word 0x01FFA964, slice_once, 0xEB000000
     .word 0x01FF9A00, contacts_end, 0xEA000000
     .word 0x01FF99EC, think, 0xEB000000
