@@ -52,6 +52,13 @@ User data on the Retroid:
   emulator of branch `wide-field` with `match_flag`. On the Retroid with 16880c705. Two faults the player saw there are fixed in the
   emulator only, `f40d8b0f7` (mod files unchanged, not on the Retroid yet): the panel fills the 4:3 display and the duel's values keep
   their shape. See "Matches in 16:9: panel and duel values".
+- **Overworld in 16:9, two faults the player saw on the Retroid, OPEN (2026-12-24, nothing changed yet)**, both games, both 16:9 mods
+  (`mod120w`, `mod120wm`); the plain `mod120` must stay byte for byte:
+  1. Characters near the left and right ends appear late, as if they jumped to their place. The feasibility study said nothing is culled
+     by the sides (same draw count with a wider aspect): that walk was too short a proof. Next: a street with several characters,
+     walking and running, find what decides it (drawing, creation, movement paused off screen), widen it for what is seen only.
+  2. The bag, the X menu and the like stay at their 4:3 place. Next: list the flat pieces over the world and the edge of each, anchor
+     them to the 16:9 edges with their touches, slides from outside the wide picture; a 4:3 display stays as the original.
 - **Mods on the Retroid are now switches** (game > Mods, External mods): `external/ie123-120fps` and `external/ie123-120fps-16x9`
   (on), one at a time; both off = the original game. The translation is the base folder. **Do not use `build_mod.py --push`** with
   this layout: it writes code.ips and CROs in the base folder, under the switches.
