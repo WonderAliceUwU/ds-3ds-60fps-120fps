@@ -104,6 +104,7 @@ itcm_sites:
     .word 0x01FF84F4, keep_place
     .word 0x01FFDA1C, note_actor
     .word 0x01FFDB9C, add_4
+    .word 0x01FFDBB0, place_lag
     .word 0x01FFC648, hold      @ rotations, moves
     .word 0x01FFC8D4, hold
     .word 0x01FFC9A8, hold
@@ -204,6 +205,9 @@ half_step:
 half_object:
     push  {r5, lr}
     mov   r5, r0
+    ldr   r2, [r5, #0x4C]
+    ldr   r3, [r5, #0x50]
+    push  {r2, r3}
     ldr   r2, [r4, #MOVED_N - DATA]
     ldr   r3, =MOVED
     str   r0, [r3, r2, lsl #2]
@@ -232,8 +236,47 @@ half_object:
     moveq r0, r5
     ldreq r12, =PLACE_MODEL
     blxeq r12
-9:  pop   {r5, lr}
+9:  pop   {r2, r3}
+    ldr   r1, [r4, #KIDS_N - DATA]
+    cmp   r1, #0
+    beq   6f
+    push  {r6-r11}
+    ldr   r6, =KIDS
+    add   r7, r6, r1, lsl #4
+    ldr   r8, [r5, #0x4C]       @ what the object carries goes as far as it
+    sub   r8, r8, r2
+    ldr   r9, [r5, #0x50]
+    sub   r9, r9, r3
+4:  ldmia r6, {r0, r1, r2}
+    add   r6, r6, #16
+    cmp   r1, r5
+    bne   5f
+    ldr   r1, [r0]
+    cmp   r1, r2                @ still there?
+    bne   5f
+    ldr   r10, [r0, #0x4C]
+    ldr   r11, [r0, #0x50]
+    push  {r0, r12}
+    add   r1, r10, r8
+    str   r1, [r0, #0x4C]
+    add   r1, r11, r9
+    str   r1, [r0, #0x50]
+    bl    kid_look
+    pop   {r0, r12}
+    str   r10, [r0, #0x4C]      @ the object puts it in its place in the STEP
+    str   r11, [r0, #0x50]
+5:  cmp   r6, r7
+    blo   4b
+    pop   {r6-r11}
+6:  pop   {r5, lr}
     bx    lr
+
+@ The end of the update of an actor: its animation and matrices.
+kid_look:
+    push  {r3, r4, r5, lr}
+    sub   sp, sp, #0x10
+    mov   r5, r0
+    ldr   pc, =ACTOR_LOOK
 
 @ The update of an actor without its first call, an event by the clock that the STEP does.
 half_actor:
@@ -288,6 +331,7 @@ play_objects:
     str   r5, [r4, #LEVEL - DATA]
     mov   r0, #0
     str   r0, [r4, #ACTORS_N - DATA]
+    str   r0, [r4, #KIDS_N - DATA]
     ldr   r12, =UPDATE_ALL
     blx   r12
     pop   {r4, lr}
@@ -319,6 +363,7 @@ obj_step:
     mov   r0, #0
     str   r0, [r4, #SPLIT - DATA]
     str   r0, [r4, #CUR - DATA]
+    str   r0, [r4, #LAG - DATA]
     ldr   r0, [r4, #KIND - DATA]
     cmp   r0, #0
     ldrne r2, [r4, #MODE - DATA]
@@ -387,7 +432,22 @@ note_actor:
     ldreq r1, [r12, #KIND - DATA]
     orreq r1, r1, #2
     streq r1, [r12, #KIND - DATA]
-    ldr   r12, =CLOCK_EVENT
+    beq   1f
+    cmp   r1, #0                @ not the object of now: something that it carries
+    ldrne r2, [r12, #HALF - DATA]
+    eornes r2, r2, #1
+    beq   1f
+    ldr   r2, [r12, #KIDS_N - DATA]
+    cmp   r2, #KIDS_MAX
+    addlo r3, r2, #1
+    strlo r3, [r12, #KIDS_N - DATA]
+    ldrlo r3, =KIDS
+    addlo r3, r3, r2, lsl #4
+    strlo r0, [r3]
+    strlo r1, [r3, #4]
+    ldrlo r2, [r0]
+    strlo r2, [r3, #8]
+1:  ldr   r12, =CLOCK_EVENT
     bx    r12
 
 @ Site 0x01FF851C (`blx r1`): an object decides, once a step. The player, when a button changed, does it in half 1: a button is
@@ -409,7 +469,7 @@ decide:
     bx    r1
 1:  ldr   r2, [r12, #DECIDED - DATA]
     cmp   r2, r0
-    bxne  r1
+    bne   lag
     mov   r2, #0
     str   r2, [r12, #DECIDED - DATA]
     ldr   r3, [r12, #PRESSED - DATA]
@@ -427,6 +487,61 @@ decide:
     str   r5, [r4, #8]
     str   r6, [r4, #0xC]
     pop   {r4-r6, lr}
+    bx    lr
+
+@ Some objects are moved by their decision, all at once in the whole step. The picture of that step shows half of that move
+@ and the next one, the half step's, the rest: what the game knows of the place does not change.
+lag:
+    ldr   r2, [r12, #SPLIT - DATA]
+    cmp   r2, #0
+    bxeq  r1
+    ldr   r2, [r12, #CUR - DATA]
+    cmp   r2, r0                @ not something that it carries
+    bxne  r1
+    push  {r4, r5, r6, lr}
+    mov   r4, r0
+    ldr   r5, [r0, #0x4C]
+    ldr   r6, [r0, #0x50]
+    blx   r1
+    ldr   r12, =LAG
+    ldr   r1, [r4, #0x4C]
+    subs  r1, r1, r5
+    ldr   r2, [r4, #0x50]
+    subs  r2, r2, r6
+    orrs  r3, r1, r2
+    movne r3, r4
+    stmia r12, {r3}
+    beq   9f
+    add   r3, r1, #LAG_MAX      @ further is not a move, it is put somewhere else
+    cmp   r3, #LAG_MAX * 2
+    addls r3, r2, #LAG_MAX
+    cmpls r3, #LAG_MAX * 2
+    movhi r3, #0
+    strhi r3, [r12]
+    str   r1, [r12, #4]
+    str   r2, [r12, #8]
+9:  pop   {r4, r5, r6, lr}
+    bx    lr
+
+@ Site 0x01FFDBB0 (`bl` PLACE_MODEL)
+place_lag:
+    ldr   r12, =LAG
+    ldmia r12, {r1, r2, r3}
+    cmp   r1, #0                @ that object, or something that it carries
+    ldr   r12, =PLACE_MODEL
+    bxeq  r12
+    push  {r4, r5, r6, lr}
+    mov   r4, r0
+    ldr   r5, [r0, #0x4C]
+    ldr   r6, [r0, #0x50]
+    sub   r2, r5, r2, asr #1
+    sub   r3, r6, r3, asr #1
+    str   r2, [r0, #0x4C]
+    str   r3, [r0, #0x50]
+    blx   r12
+    str   r5, [r4, #0x4C]
+    str   r6, [r4, #0x50]
+    pop   {r4, r5, r6, lr}
     bx    lr
 
 @ Site 0x01FFDB9C (`add r0, r0, #4`): a clock of the actor's look, 4 a step

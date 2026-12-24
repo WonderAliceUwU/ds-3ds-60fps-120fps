@@ -57,6 +57,7 @@
 .equ SPEED_UP,      0x02086168  @ (axis, dt = 0x100)
 .equ MODEL_STEP,    0x02096C04
 .equ ANIM_ADV,      0x02096D60
+.equ ACTOR_LOOK,    0x01FFDB6C  @ inside UPDATE_ACTOR, when it is in its place: animation, matrices
 .equ ANIM_END,      0x0209708C  @ (model, animation): its last frame
 .equ FRAME_DATA,    0x02096F60  @ (model, kind): data of the animation for its frame
 .equ DUE_MARK,      0x48414C46
@@ -114,6 +115,8 @@
 .equ PRESSED,  DATA + 0xBC      @ buttons pressed and released between both halves
 .equ RELEASED, DATA + 0xC0
 .equ ROOT,     DATA + 0xC4      @ 3 words, for root_bone
+.equ KIDS_N,   DATA + 0xD0      @ things carried by an object, updated by it in the last whole step
+.equ LAG,      DATA + 0xD4      @ the object that its own decision has moved, x, y
 .equ NODES_A,  DATA + 0xE0      @ 192 x (instance | matrix buffer | pose buffer << 1)
 .equ NODES_B,  NODES_A + 0x300
 .equ NODES_MAX, 192
@@ -157,6 +160,9 @@
 .equ MOVED,    REC_B + 0x1000
 .equ HALVED,   REC_B + 0x1400
 .equ HALVED_MAX, 256
+.equ KIDS,     REC_B + 0x1C00   @ (thing, the object that carries it, its class, 0)
+.equ KIDS_MAX, 32
+.equ LAG_MAX,  0x800
 
 @ An in-between value is only drawn when both ends are close, across a cut (camera, turn, teleport) it stays whole.
 .equ TURN_MAX, 0xE00            @ largest change of a rotation element (4096 = 1): about 50 degrees in one step
