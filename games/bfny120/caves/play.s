@@ -574,46 +574,28 @@ root_speed:
     bx    lr
 
 @ Sites 0x02033AA8, 0x02033AB8 (`bl` FRAME_DATA): where an animation has carried its root bone, (+6, +8), by whole frames.
-@ In the middle of a frame, halfway. r0 = model, r1 = kind of data
+@ In half 1, halfway from where the step before left it. r0 = model, r1 = kind of data, r8 = the player: +0x230, +0x234 = that
 root_bone:
-    push  {r4-r7, lr}
-    mov   r4, r0
-    mov   r7, r1
+    ldr   r12, =DATA
+    ldr   r2, [r12, #HALF - DATA]
+    cmp   r2, #0
     ldr   r12, =FRAME_DATA
+    bxeq  r12
+    push  {r4, lr}
     blx   r12
-    mov   r5, r0
-    ldr   r6, [r4, #0xB4]
-    tst   r6, #3
-    beq   9f
-    bic   r0, r6, #3
-    add   r0, r0, #4
-    str   r0, [r4, #0xB4]
+    ldr   r4, =ROOT
+    ldrsh r1, [r0, #6]
+    ldr   r2, [r8, #0x230]
+    add   r1, r1, r2
+    mov   r1, r1, asr #1
+    strh  r1, [r4, #6]
+    ldrsh r1, [r0, #8]
+    ldr   r2, [r8, #0x234]
+    add   r1, r1, r2
+    mov   r1, r1, asr #1
+    strh  r1, [r4, #8]
     mov   r0, r4
-    mov   r1, r7
-    ldr   r12, =FRAME_DATA
-    blx   r12
-    str   r6, [r4, #0xB4]
-    ldr   r1, [r0]
-    cmp   r1, #0
-    ble   9f
-    and   r6, r6, #3
-    ldr   r7, =ROOT
-    ldrsh r1, [r5, #6]
-    ldrsh r2, [r0, #6]
-    sub   r2, r2, r1
-    mul   r3, r2, r6
-    add   r1, r1, r3, asr #2
-    strh  r1, [r7, #6]
-    ldrsh r1, [r5, #8]
-    ldrsh r2, [r0, #8]
-    sub   r2, r2, r1
-    mul   r3, r2, r6
-    add   r1, r1, r3, asr #2
-    strh  r1, [r7, #8]
-    mov   r5, r7
-9:  mov   r0, r5
-    pop   {r4-r7, lr}
-    bx    lr
+    pop   {r4, pc}
 
 @ Site 0x020904B4 (first instruction): moves an object. r0 + 4 and + 0x1C: x and y as (3 words as they were set, speed,
 @ acceleration, top speed), r1 = place. The original: speed += acceleration, place += speed.
