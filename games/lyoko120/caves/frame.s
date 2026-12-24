@@ -36,6 +36,13 @@ COUNT:
     beq   1b                       @ never two steps in one 60th
     add   r3, r3, r10, lsl #1
     str   r3, [r12, #STEPT]
+    ldr   r2, [r12, #TICK]         @ this step is on time but the pictures are one VBlank ahead of it (left so by a slow
+    cmp   r2, r3                   @ step): move them, or there would never again be time for the ones half way
+    ldreq r3, [r12, #SHOWT]
+    addeq r3, r3, #1
+    cmpeq r2, r3
+    streq r3, [r12, #SHOWT]
+    ldr   r3, [r12, #STEPT]
     mov   r2, #0
     str   r2, [r12, #BEGIN]
     ldr   r2, [r12, #USEDOK]       @ only after a step with its two pictures, and if this one is on time
