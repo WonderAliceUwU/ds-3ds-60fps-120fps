@@ -4,8 +4,13 @@ Game ID `A2DE 77DAD131`. Target: WideMelon 120, whose display refreshes at 120 H
 0x04FFFA80). `codes.txt` is **generated** by `notes/build_codes.py` from `caves/*.s`: never edit it by hand.
 
 ## Current status
-- 2026-12-23: 1514 codes, exported as 46 parts of block writes. The whole one-player game asks for 120 Hz: title, menus,
-  world map, levels, their lower screen, wipes and minigames. What moves across the screen has a real place half way.
+- 2026-12-24: 1594 codes. The whole one-player game asks for 120 Hz: title, menus, world map, levels, their lower
+  screen, wipes and minigames. What moves across the screen has a real place half way, and now also the **poses** of
+  everything made of 3D (the player, many enemies, the map's figures). Before, the player's body changed 60 times a second
+  while standing almost still on the screen: the likely reason why 120 was hard to notice in a level.
+- Fixed on 2026-12-24: the picture with the camera far away on the map; and the big coins' turn on the lower screen when
+  one is picked up, which did not start with the version of 2026-12-23 (`947db66`). Also a faint shape, 8 ms too early,
+  when a level opens.
   Measured on the Mac in WideMelon 120's core only: **not tried on a device**.
 - Buttons answer in 16.5 ms on average instead of the original's 41.6 (X and Y 24.9): see "Answer to the buttons".
 - The game itself is untouched: 60 steps a second, as the original. The same buttons give the same game, step by step.
@@ -18,8 +23,8 @@ Game ID `A2DE 77DAD131`. Target: WideMelon 120, whose display refreshes at 120 H
 | Fades to black or white | the hardware has 16 levels and a fade takes 32 steps: there is nothing between two of them |
 | Minigames: the two with 3D on both screens | the screens take turns, one real picture each per step and a copy of it in the next: they run at 60 Hz, as the original |
 | Minigames: the 3D parts (the dealer in the card games, the balls in one) | drawn once a step in their own code; the rest of those games is at 120 |
-| Wipes made of windows in the minigames' menus | written by their logic, not looked into |
-| Poses, animated tiles, glows, snow on the map, shape of small effects | they change picture, not place |
+| The star that opens and closes in the minigames' menus | two windows that change line by line, from a table of their own (sent at 0x02066EB8, twice 192 values a picture); it needs its own code and the two gaps for code are full (16 bytes left) |
+| Poses of 2D sprites, animated tiles, glows, shape of small effects | drawings one after another: there is nothing between two of them |
 | Loading, and a still screen | nothing moves |
 | Mario vs. Luigi and wireless minigames | left out on purpose: they stay as the original, by a condition that was never run |
 
@@ -76,6 +81,8 @@ Not with the same game. What it could still gain is 4.2 ms on average (buttons r
   their place is averaged before they draw (ACTOR).
 - Two sprites are the same one if they have the same cells: first the same number, then the nearest one of that object, as
   what an object draws can change in number between two steps.
+- Poses (`caves/anim.s`): the game's animations have a frame in 1/4096 and data that may be read between two of them. The
+  half picture is drawn with the frame, and the share when two are mixed, half way between the last two steps.
 - Lower screen: its layers are sent by the wait's own routine; `caves/lower.s` sends them half way before.
 - Wipes with a shape (into and out of levels, pipes, doors): the game draws the shape once a step, before the rest; at 120
   Hz it is drawn half way first (SHAPE3D) and as it is afterwards (SHAPED).
@@ -98,7 +105,16 @@ patch. 147 places (149 for the memory: two more states of levels): the 96 first 
 for 8 worlds x 12, 42 further areas (bosses' rooms, underground and bonus rooms), the 6 power-up states and 3
 levels with the mega mushroom.
 
-The rows on memory are of the current codes. Those from "Real pictures" down are of the version before the menus and
+The codes of 2026-12-24 were checked in 12 places (1-1, 1-2, 1-4, 2-4, 2-8, 3-7, 4-1, 5-9, 7-3, 8-1, 8-2, 8-11) and on the map:
+
+| What | Result |
+|---|---|
+| All of RAM at every step, buttons only, 11 s, one seed each at x4, x2 and x1 (39 runs) | 33 equal. 5 have 1 or 2 steps with a wrong division **of the original** (it disagrees with itself at the other speeds; the codes give the right one). 1 (8-11, x1): the last 5 steps, while something loads |
+| Pictures of the original found in the 120 run, pixel by pixel, 1.8 s | 1118 of 1127 in the 12 places (8 of the 9 others in 5-9, one in eight pictures) before the last two small changes; 1-1, 8-1 and World 5's map after them: 297 of 297 |
+| Random buttons and touches for 40 s, three seeds from 1-1, 8-2, World 5's map, the title and the minigames' menu | no freeze, same longest stop, never at 60 for long; what `random` calls flashes was looked at: a turning coin that shines, clouds of the demo |
+| Loading a level ("World x-y") | up to 0.2 s shorter than in the original, as in the versions before: a step of it takes one and a half 1/60 and no longer waits for two |
+
+The rows below on memory are of the codes of 2026-12-23. Those from "Real pictures" down are of the version before the menus and
 minigames; repeated with the current one in 12 places at x4: 346 of 348 real pictures the same, at most 5 strange pixels.
 
 | What | Result |
@@ -142,15 +158,24 @@ Different pictures a second, ARM9 x2:
 
 (Standing still, only what is animated changes, and that is made 60 times a second.)
 
-## Known fault, not fixed (found 2026-12-24 with `tools/bench120.py`)
-World map, World 5: for one refresh the camera is drawn far away, with the map's edge in black. The original never shows it. ARM9 automatic
-or x4 (not at x2). State: the first file's map (`map`), then:
+## How smooth, in numbers (2026-12-24)
+Running and jumping for 4 s in 12 levels, each picture against the next (`shake`, and places read from the game's memory):
 
-    .venv/bin/python tools/bench120.py nsmb120 random map 3 --secs 14          flash at 12.81 s, image in out/nsmb120/
+| What | Before | Now |
+|---|---|---|
+| Half pictures in which the 3D changes shape, 1-1 / 2-4 / 8-1 | 67 of 225 / 91 of 245 / 108 of 255 | 171 of 224 / 203 of 245 / 198 of 255 (the real ones: 176 of 219 / 218 of 246 / 206 of 254) |
+| 3D away from the middle of its path, half of it under | 0.03-0.37 px | 0.01-0.10 px |
+| Layers and sprites that disagree with the others | 0 in 11 levels; 23 pairs one pixel apart in 1-4 | the same |
+| New pictures a second, World 5's map walking, x4 and x2 | 84 | 113-120 |
+| The same, level running | 120 | 120 |
 
-Likely a picture half way between two cameras of a jump of the map, which should be left out. Not looked into.
+- The world does move in every picture. The camera goes 2-5 whole pixels a step while running (3 at a steady run): 3 is
+  shown as 2 and 1, as layers only take whole pixels. So at most half a pixel away from an even move, in both renderers.
+- What moves less than a pixel in a picture (walking slowly, a figure that breathes) shows no new picture in some of them.
+- OpenGL gives the same: 120 new pictures a second in 1-1 and 2-4, no errors.
 
-`logic` also shows a short list at 0x0208B6A8-0x0208B6E8 after touches: samples of the stylus, taken twice as often at 120 Hz.
+`bench120.py logic` shows many unequal steps after touches: a touch is seen one step earlier at 120 Hz. `notes/logic_keys.py`
+is the same check without touches.
 
 ## Not checked
 - Any real device, and how it feels.
@@ -184,12 +209,18 @@ Likely a picture half way between two cameras of a jump of the map, which should
 | 0x02023480, 0x020234F8, 0x02023C78 | minigames: main loop, its wait, its VBlank work |
 | 0x0208B598, 0x0208B604 | minigames: layers' places, pointers to the copies of both screens' sprites |
 | 0x0208B5F8 | minigames: 3D on both screens |
+| 0x02019864 | draws a model (r0): +4 the library's object; lists of animations: joints +0x14, materials +0xC |
+| an animation | +0 frame, +4 share, +8 data (frames at +4), +0x10 next |
+| 0x01FF8000, 0x01FF806C | give a thread its division and root back, keep them (ITCM; not in main RAM) |
+| scene object (id 3) +0x150 | the big coins' turn on the lower screen, three words; it starts from the flags at [0x020BEC08] |
 | 0x0204DBE8 | the music's beat, which makes enemies hop |
 
 ## Lessons
 1. The game's divisions are not safe from interrupts: if one comes while it waits for the divider and another thread
    divides too, a wrong number is read, for one step. It happens in the original as well. `host_checks.py` counts
-   divisions read too early, so such steps can be told apart.
+   divisions read too early, so such steps can be told apart. In detail: 0x01FF8000 gives the thread its numbers back,
+   which starts the division again, and the thread may have already seen it ready. A camera read that way is far away for
+   one picture. Now at 120 Hz it waits until they are ready (DIVWAIT), so the codes no longer have these steps.
 2. The beat of the music is tied to the sound, not to the steps: two runs of the original differ. Hold it still to compare.
 3. Give keys by game step, read at the top of the main loop, or the two runs get them in different steps.
 4. An object bigger than what is saved can still change while it draws: the scene (0x6430 bytes) counts at +0x6414, and its
@@ -203,3 +234,6 @@ Likely a picture half way between two cameras of a jump of the map, which should
 9. A model drawn outside the drawing phase makes the next picture in between be left out: draw the wipe's shape with MODE 0
    and EARLY put back.
 10. Matching sprites by nearest place needs few comparisons per sprite: comparing all with all took more than a VBlank.
+11. Putting back what a draw function changed is wrong if it also takes away a flag from outside the object: the flag is gone
+    and what it started is undone. Look at what draws once, not only at what counts.
+12. "Every picture is new" does not mean that what the player looks at is smooth. Look at the pose of the one in the middle.
