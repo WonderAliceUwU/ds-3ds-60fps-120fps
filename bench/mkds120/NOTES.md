@@ -27,3 +27,14 @@ Branch mkds-120 (not pushed, not merged; export/xml not run). All details: games
 - mkds-120-tools/opengl-host/: the test host with the core's OpenGL renderer, no window (CGL, GL 4.1). mac_gl.h adapts the ES 3.2 shaders and glTexStorage3D; build with ENABLE_OGLRENDERER ON and GPU3D_Compute.cpp left out of the core's CMakeLists, in a COPY of the core. GLSCALE=1.. sets the size.
 - Compare original against 120 with both in OpenGL (eq.py, BIN=<that host>). OpenGL against software at 1x differs everywhere by texture sampling and says little.
 - Unbind GL_PIXEL_PACK_BUFFER before reading the picture back, or it is all black.
+
+## 2026-12-24: poses of characters and sliding textures; the map before a battle; a flash
+- Joints: do not average matrices. The library (NitroSystem 3D) reads each animation's frame number while drawing: give it the number half way
+  between the last step's and this one's, with bit 0 of the resource's flags set for that call. 7 joints of a driver cost next to nothing.
+- Textures (SRT animations) have no half frames in the library: work out both frames and average, places without their whole turns.
+  A big jump is another drawing of a sheet: leave it.
+- Keep the last frame in a table by the animation's address, written while drawing: no need to know who writes the numbers.
+- tools/anims.py finds the animation objects in RAM (resource headers); survey.py who writes and reads them in every course.
+- below.py (pictures per screen and second along random play) found a map left at 60; stray.py a one-refresh flash: a brightness jump
+  to black, which hides a scene not ready, was drawn half way. **Other games that halve fades may have the same.**
+- <temp> in the scripts is any folder for their output; old.txt there = the codes.txt to compare with.
