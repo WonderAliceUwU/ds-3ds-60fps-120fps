@@ -14,7 +14,7 @@
     .equ oTWICE,0x1C            @ 1: this step has already drawn the scene once, 3: that drawing was left out, 2: the step before was so
     .equ oM43,  0x20            @ scratch 3x4 matrix
     .equ oJNT,  0x60            @ scratch NNS joint result (0x58 bytes)
-    .equ SPR,   0x01FFCFE0      @ free ITCM. Sprites drawn (0), moving (4), quarter of the last picture (8)
+    .equ SPR,   0x01FFCFE0      @ free ITCM. Sprites drawn (0), moving (4), quarter of the last picture (8), fades (12-24), scene drawn (28)
     .equ DRAWN, 0x01FFD000      @ per sprite: object, its first word, x | y << 16, first entry | end << 8 | screen << 16
     .equ MOVES, 0x01FFE000      @ per moving sprite: its entries in the game's copy, in the OAM, dx | dy << 16, how many
     .equ MAGIC, 0x53443132
@@ -39,20 +39,13 @@ scene:
 3:
     push  {r4, r5, r6, r7, r8, lr}
     mov   r4, r0
+    bl    setup
+    mov   r7, r0
     ldr   r5, =ST
-    ldr   r0, [r5, #oMAGIC]
-    ldr   r1, =MAGIC
-    cmp   r0, r1
-    beq   1f
-    mov   r2, r5                @ first time: clear state and table
-    mov   r3, #0
-    ldr   r6, =TAB + 256*40
-0:  str   r3, [r2], #4
-    cmp   r2, r6
-    blo   0b
-    str   r1, [r5, #oMAGIC]
-    bl    install
-1:  ldr   r0, [r5, #oLIVE]
+    ldr   r1, =SPR
+    mov   r0, #1
+    str   r0, [r1, #28]
+    ldr   r0, [r5, #oLIVE]
     cmp   r0, #0
     ldrne r1, [r5, #oG]
     cmpne r1, #0
@@ -60,26 +53,6 @@ scene:
     addeq r0, r0, #1
     streq r0, [r5, #oSTEP]
     bleq  moves
-    ldr   r1, =REG
-    mov   r0, #2
-    str   r0, [r1]
-    ldr   r0, [r1]
-    cmp   r0, #2
-    moveq r7, #1                @ quarters a refresh lasts: 1 at 120 Hz, 2 at 60 Hz
-    movne r7, #2
-    moveq r0, #1
-    movne r0, #0
-    ldr   r1, [r5, #oMODE]
-    cmp   r0, r1
-    movne r2, #0
-    strne r2, [r5, #oPHASE]
-    strne r0, [r5, #oMODE]
-    ldr   r1, =0x02FE0000       @ VBlank handler in the SDK's table (DTCM)
-    ldr   r2, =0x01FF8840
-    ldr   r0, [r1]
-    cmp   r0, r2
-    adreq r0, vblank
-    streq r0, [r1]
     ldr   r0, [r5, #oLIVE]      @ the game itself is taking quarters of a step: one drawing
     cmp   r0, #0
     ldrne r0, [r5, #oG]
@@ -150,6 +123,69 @@ whole:
 call:
     bx    r1
 
+@ ---- every step: 120 Hz if there is (from the title on). Returns the quarters of a step that a refresh lasts
+setup:
+    push  {r4, r5, r6, r7, r8, lr}
+    ldr   r5, =ST
+    ldr   r0, [r5, #oMAGIC]
+    ldr   r1, =MAGIC
+    cmp   r0, r1
+    beq   1f
+    mov   r2, r5                @ first time: clear state and table
+    mov   r3, #0
+    ldr   r6, =TAB + 256*40
+0:  str   r3, [r2], #4
+    cmp   r2, r6
+    blo   0b
+    str   r1, [r5, #oMAGIC]
+    bl    install
+1:
+    ldr   r1, =REG
+    mov   r0, #2
+    str   r0, [r1]
+    ldr   r0, [r1]
+    cmp   r0, #2
+    moveq r7, #1                @ quarters a refresh lasts: 1 at 120 Hz, 2 at 60 Hz
+    movne r7, #2
+    moveq r0, #1
+    movne r0, #0
+    ldr   r1, [r5, #oMODE]
+    cmp   r0, r1
+    movne r2, #0
+    strne r2, [r5, #oPHASE]
+    strne r0, [r5, #oMODE]
+    ldr   r1, =0x02FE0000       @ VBlank handler in the SDK's table (DTCM)
+    ldr   r2, =0x01FF8840
+    ldr   r0, [r1]
+    cmp   r0, r2
+    adreq r0, vblank
+    streq r0, [r1]
+    mov   r0, r7
+    pop   {r4, r5, r6, r7, r8, pc}
+
+@ ---- a step without scene (title, menus): the sprites move in the refreshes before the end of the step
+noscene:
+    push  {r4, r5, r6, r7, r8, lr}
+    bl    setup
+    mov   r7, r0
+    ldr   r5, =ST
+    bl    moves
+1:  bl    since
+    mov   r6, r0
+    add   r0, r0, r7
+    ldr   r1, =SPR
+    cmp   r0, #4
+    movhs r0, #4
+    str   r0, [r1, #8]
+    bhs   3f
+2:  bl    since
+    cmp   r0, r6
+    bne   1b
+    mov   r0, #0
+    mcr   p15, 0, r0, c7, c0, 4
+    b     2b
+3:  pop   {r4, r5, r6, r7, r8, pc}
+
 @ quarters of a step since the last one ended
 since:
     ldr   r1, =COUNT
@@ -172,7 +208,22 @@ vblank:
     push  {r12, lr}
     bl    shift
     pop   {r12, lr}
-4:  ldr   r0, [r12, #oMODE]
+4:  ldr   r1, =SPR + 12
+    ldr   r0, [r1]
+    ldr   r2, [r1, #8]
+    orrs  r0, r0, r2
+    beq   5f
+    push  {r4, r5, lr}
+    mov   r4, r1
+    mov   r5, #0x04000000
+    orr   r5, r5, #0x6C
+    bl    fadeend
+    add   r4, r4, #8
+    add   r5, r5, #0x1000
+    bl    fadeend
+    pop   {r4, r5, lr}
+    ldr   r12, =ST
+5:  ldr   r0, [r12, #oMODE]
     cmp   r0, #0
     beq   3f
     ldr   r0, [r12, #oPHASE]
@@ -326,6 +377,59 @@ moves:
 2:  str   r8, [r4, #4]
     pop   {r4, r5, r6, r7, r8, r9, pc}
     .ltorg
+
+@ ---- fades: 2 levels of brightness a step; the one in the middle is shown for half the step. r0 = register, r1 = level
+@ (0200846C, 02008476; at SPR + 12, per screen: refreshes left, level to end in)
+fade:
+    push  {r4, r5, r6, lr}
+    mov   r4, r0
+    mov   r5, r1
+    ldr   r6, =SPR + 12
+    tst   r0, #0x1000
+    addne r6, r6, #8
+    mov   r1, #0
+    str   r1, [r6]
+    ldr   r1, =ST
+    ldr   r1, [r1, #oMODE]
+    cmp   r1, #0
+    beq   1f
+    ldr   r1, =0x0210AE65
+    bl    call
+    add   r1, r0, r5
+    subs  r0, r5, r0
+    rsbmi r0, r0, #0
+    cmp   r0, #2
+    bne   1f
+    str   r5, [r6, #4]
+    str   r0, [r6]
+    mov   r5, r1, asr #1
+1:  mov   r0, r4
+    mov   r1, r5
+    ldr   r2, =0x0210AE41
+    bl    call2
+    pop   {r4, r5, r6, lr}
+    bx    lr
+fadeend:                        @ in the VBlank
+    ldr   r0, [r4]
+    subs  r0, r0, #1
+    bxmi  lr
+    str   r0, [r4]
+    bxne  lr
+    ldr   r1, [r4, #4]
+    mov   r0, r5
+    ldr   r2, =0x0210AE41
+call2:
+    bx    r2
+@ 0200848C, 02008494: the game asks for the level: the one it wrote
+fadeget:
+    ldr   r1, =SPR + 12
+    tst   r0, #0x1000
+    addne r1, r1, #8
+    ldmia r1, {r2, r3}
+    cmp   r2, #0
+    movne r0, r3
+    bxne  lr
+    ldr   pc, =0x0210AE65
 
 @ ---- camera: hook at 0x0201AF76 (bl 0x0202DEE0), after the view matrix is written
 camera:

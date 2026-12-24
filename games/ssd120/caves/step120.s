@@ -651,10 +651,18 @@ present:
     ldr   r0, [r12, #oLIVE]
     ldr   r1, [r12, #oG]
     cmp   r0, #0
-    ldreq pc, =0x02038845
-    cmp   r1, #3
-    ldreq pc, =0x02038845
-    ldr   pc, =0x020099C5
+    cmpne r1, #3
+    ldrne pc, =0x020099C5
+    ldr   r1, =SPR
+    ldr   r0, [r1, #28]
+    mov   r2, #0
+    str   r2, [r1, #28]
+    cmp   r0, #0
+    ldrne pc, =0x02038845
+    push  {r4, lr}
+    bl    noscene
+    pop   {r4, lr}
+    ldr   pc, =0x02038845
 @ ---- 020099C6: the limiter; one refresh for a quarter
 limit:
     ldr   r12, =ST
