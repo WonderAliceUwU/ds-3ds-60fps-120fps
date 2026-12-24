@@ -7,7 +7,11 @@
   renderer does ~1-3 VBlanks/s here, too slow to reach New Game in a reasonable time.
 - **Not checked yet: anything on the Retroid** (it was not connected). To do there, in Azahar RF 120, with the old
   cheat moved aside: 4+ launches with New Game, intro movie, dialogue; text speed, animations, music and timers
-  against the original; measured frame rate.
+  against the original; frame rate.
+- **The 120 must be real** (player's requirement): the game updates and draws 120 different images a second at the
+  original speed. Frame generation off while measuring (`frame_gen_screens = 0` in the per-game ini); VBlanks or
+  presents a second do not count, repeated images do not count. Measure different images and game updates a second in
+  scenes that always move, and list the scenes that stay below 120. Movies have their own rate (the game sets 24).
 - `tools/codes.py export` not run (not published).
 
 ## How the game keeps time (MT Framework, `sMain`)
