@@ -108,7 +108,7 @@ wait at the original speed, caves/fxtable.s).""",
 sec("""Menus, dialogue, title, battles: three pictures in between each two steps (cave sources: caves/menu.c, layers.c,
 scene3d.c, menuhooks.s). The code, then the calls to it.""",
     [f"{a:08X} {v:08X}" for a, v in CODE]
-    + entry(0x0201A08C, NAME["vblank"], 3, "VBlank interrupt")
+    + tblx(0x0201A094, NAME["VBL"], "VBlank interrupt")
     + tblx(0x02000DB4, NAME["BEGIN"], "main loop: the step begins")
     + tblx(0x0201F8A8, NAME["TASK"], "a task: the place's banner at its speed") + tblx(0x02000E2A, NAME["BRIGHTNESS"], "main loop: brightness")
     + tblx(0x02000E2E, NAME["FADE"], "main loop: fades") + tblx(0x02000E3C, NAME["SOUND"], "main loop: sound fades")

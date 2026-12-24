@@ -1,7 +1,13 @@
 @ Pokemon SoulSilver (US), 120 pictures a second outside the free overworld: ways into the C caves (menu.c, layers.c).
     .syntax unified
     .arm
-    .global SUMMARY, TASK, BRIGHTNESS, FADE, SOUND, BEGIN, SETOFFSET, RUNSCROLL, SWAPREQ, sprites_body, MODEL3D, model_body
+    .global VBL, SUMMARY, TASK, BRIGHTNESS, FADE, SOUND, BEGIN, SETOFFSET, RUNSCROLL, SWAPREQ, sprites_body, MODEL3D, model_body
+@ The game's VBlank interrupt 0x0201A08C, site 0x0201A094 (was ldr r2,[r3,r1] + orrs r0,r2), after its push {r3,lr}: all of
+@ it is done in menu.c. One word and not at the entry: codes are written during the VBlank, when it may be running.
+VBL:
+    bl    vblank
+    pop   {r3, lr}
+    bx    lr
 @ Bg_SetOffset, site 0x0201BCA6 (Thumb, was adds r0,r4,r6 + ldr r1,[r0,#0x14]): r4 BgConfig, r5 layer, r6 = layer * 0x2C.
 @ It writes the register at once, in the middle of the step. Now it waits for the end, together with the sprites.
 SETOFFSET:
