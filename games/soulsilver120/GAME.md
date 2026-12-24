@@ -46,9 +46,9 @@ Same keys and touches at the same times, original at 60 Hz against these codes, 
 | Check | Result |
 |---|---|
 | Steps a second in seven menus | as the original (30) |
-| Pictures of the original found exactly | title: all. Battle turn: 231 of 238, battle start: 198 of 237, the others only differ in where the background is (the original moves it a step before the sprites) or in the sliding buttons. Menus: all but 0 to 3 in each |
+| Pictures of the original found exactly | title: all. Battle turn: 231 of 238, battle start: 198 of 237, the others only differ in where the background is (the original moves it a step before the sprites) or in the sliding buttons. Menus: all but 0 to 3 in each; party to summary and back: 14 of 107 not found (six are the curtain and the fade, which move in quarters at another moment; the rest not looked into) |
 | Different pictures a second, original / codes | title 30 / 120, battle start 30 / 120, summary 26 / 71, opening's maps 30 / 120 |
-| Random touches, 16 runs of 8 s (eight screens) | the game saw the same number of touches, in the same places, in all. Same final picture except wandering characters; two runs differ in 238 and 449 pixels, not looked into |
+| Random touches, 16 runs of 8 s (eight screens) | the game saw the same number of touches, in the same places, in all. Same final picture except, in four runs, characters of the overworld who wander at other moments (80 to 681 pixels). In the trainer card, which never stops moving, the pictures that follow are the original's |
 | Layers against each other, battle start | platforms and trainer 2 px a refresh together (8 a step in the original), background 1 |
 | Pictures shown for one refresh by mistake | none in 11 scenes (a Pokemon's bounce when it comes out looks like it) |
 | OpenGL, six scenes | the original's pictures appear, at most 0.047 % different |
