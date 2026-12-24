@@ -1,0 +1,144 @@
+"""Bench library for Dual Destinies: run fast without drawing, call the game's functions, jump to any scene.
+
+    from aa5 import AA5
+    g = AA5("tag"); g.load("out/aa5/orig_b.st"); g.jump(1, 100, 0); g.go(300); g.shot("name")
+
+call(fn, r0..r3): a hook in sArea's vtable (data, so nothing already compiled is touched) runs a stub in the unused
+tail of .text, which calls `fn` once, inside the game's own update.
+"""
+import os
+import shutil
+import sys
+import time
+
+sys.path.insert(0, "games3ds/tools")
+sys.path.insert(0, "tools")
+import asm
+from emu3ds import Emu3DS
+
+asm.BIN = os.environ.get("ARM_NONE_EABI", asm.BIN)
+ROM = "roms/Phoenix Wright Ace Attorney Dual Destinies.3ds"
+TID = "00040000000F1400"
+SMAIN, SAREA, SAVE = 0x57AE38, 0x57B4C0, 0x57B5F0
+SAREA_VT = 0x54EC14
+CAVE, BOX = 0x51B800, 0x51BF00
+
+
+class AA5(Emu3DS):
+    def __init__(self, tag, ips=None):
+        self.tag = tag
+        save = f"out/aa5/save_{tag}/save"
+        shutil.rmtree(f"{save}/Azahar/load/mods/{TID}", ignore_errors=True)
+        if ips:
+            os.makedirs(f"{save}/Azahar/load/mods/{TID}/exefs")
+            shutil.copy(ips, f"{save}/Azahar/load/mods/{TID}/exefs/code.ips")
+        super().__init__(ROM, savedir=save)
+        self.dir = f"out/aa5/{tag}"
+        os.makedirs(self.dir, exist_ok=True)
+
+    def load(self, st, max=None):
+        self.run(1)
+        self.load_state(st)
+        self.draw(False)
+        self.run(1)
+        if max:
+            self.write(self.read(SMAIN) + 0x30, float(max))
+
+    def go(self, n, keys=None):
+        self.run(n, keys)
+
+    def main(self, off, t="f32"):
+        return self.read(self.read(SMAIN) + off, t)
+
+    def shot(self, name, settle=4):
+        self.draw(True)
+        self.run(settle)
+        self.draw(False)
+        return self.screenshot(f"{self.dir}/{name}.png")
+
+    def hook(self, slot):
+        """Route vtable slot `slot` of sArea through the stub."""
+        orig = self.read(SAREA_VT + 4 * slot)
+        if CAVE <= orig < BOX:
+            return
+        src = f"""push {{r0-r7, lr}}
+ldr r7, ={BOX}
+ldr r6, [r7]
+add r5, r7, #0x20
+ldr r4, [r5]
+add r4, r4, #1
+str r4, [r5]
+cmp r6, #0
+beq done
+mov r4, #0
+str r4, [r7]
+ldmib r7, {{r0-r3}}
+blx r6
+str r0, [r7, #0x14]
+done:
+pop {{r0-r7, lr}}
+ldr pc, ={orig}
+"""
+        for a, w in asm.assemble(CAVE, src):
+            self.write(a, w)
+        for i in range(12):
+            self.write(BOX + 4 * i, 0)
+        self.write(SAREA_VT + 4 * slot, CAVE)
+
+    LOG = 0x51BA00  # word 0 = number of entries, then (command, first parameter)
+
+    def log_script(self):
+        """Log every script command the game dispatches (0x233FD8: [r4+0x25C] = number, +0x260 = parameter). Only
+        works while that code has not run yet in this process (nothing compiled): call it right after load()."""
+        src = f"""push {{r0-r3}}
+ldr r0, ={self.LOG}
+ldr r1, [r0]
+cmp r1, #100
+bhs full
+add r2, r0, r1, lsl #3
+ldr r3, [r4, #0x25c]
+str r3, [r2, #4]
+ldr r3, [r4, #0x260]
+str r3, [r2, #8]
+add r1, r1, #1
+str r1, [r0]
+full:
+pop {{r0-r3}}
+ldr r1, [r4, #0x25c]
+b 0x233FDC
+"""
+        for a, w in asm.assemble(self.LOG - 0x100, src):
+            self.write(a, w)
+        self.write(self.LOG, 0)
+        for a, w in asm.assemble(0x233FD8, f"b {self.LOG - 0x100}"):
+            self.write(a, w)
+
+    def events(self):
+        n = self.read(self.LOG)
+        if not n:
+            return []
+        import struct
+        d = struct.unpack("<%dI" % (2 * n), self.read_bytes(self.LOG + 4, 8 * n))
+        self.write(self.LOG, 0)
+        return list(zip(d[::2], d[1::2]))
+
+    def updates(self):
+        """Game updates so far (counted by the sArea hook)."""
+        return self.read(BOX + 0x20)
+
+    def call(self, fn, *r, wait=30):
+        self.hook(self.SLOT)
+        for i, v in enumerate(r):
+            self.write(BOX + 4 + 4 * i, v & 0xFFFFFFFF)
+        self.write(BOX, fn)
+        for _ in range(wait):
+            self.step()
+            if self.read(BOX) == 0:
+                return self.read(BOX + 0x14)
+        raise RuntimeError("call not taken")
+
+    SLOT = 7  # once per update
+
+    def jump(self, scenario, chapter, scene):
+        """The game's own jump: 0x4332C8 stores (scenario, chapter, scene) and asks sArea for aScenarioPreJump."""
+        self.call(0x4332C8, 0, scenario, chapter, scene)
