@@ -76,3 +76,5 @@
 .equ T_STATUS,       0x021BD538   @ place of its models
 .equ T_TWO,          0            @ the model with two animations
 .equ T_SEP,          0            @ 1 = the camera track moves outside of TITLE_FN
+.equ AFF_SITE,       0x0207D61C   @ G2x_SetBGAffine: its first write to the registers
+.equ AFF_ORIG,       0xE5805000

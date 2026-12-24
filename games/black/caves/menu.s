@@ -11,6 +11,7 @@
 @  m_swap   main loop's 3D buffer swap: in those same turns it goes after A, so the 3D picture appears at B with the 2D
 @  m_tasks  main loop's call to that VBlank work
 @  m_vbl    the game's VBlank interrupt: counts them
+@  m_aff    end of the SDK's function that writes the rotation and size of a layer
 @  m_set    middle of the library's function that sets a layer's place: at 120 Hz the register waits for A and B
 @  M_TOP, M_MID, M_END (first words of the cave): called by the waits of field.s and battle.s in their turns
 .equ MV,       0x023CE000   @ variables, zero until used
@@ -32,6 +33,15 @@
 .equ M_D60,    0x44         @ what moved in the last turn of kind 2: layers, and sprites of each screen (bits 8, 9)
 .equ M_TITLE,  0x48         @ the title's work, when it owes its whole picture (it has drawn the half-way one)
 .equ M_TRAIL,  0x4C         @ 1 = the title drew twice in this turn
+.equ M_AFSET,  0x50         @ who writes the place of a layer: 1 = the setter of the library (at B), 2 = this cave (half way)
+.equ AFF,      0x023CF000   @ 4 layers x 64 (main 2, 3, sub 2, 3): rotation and size
+.equ AF_FLAG,  16           @ +0 the values the game wants (4 registers), +16 flags
+.equ AF_SETV,  32           @ what the setter wrote
+.equ AF_OLD,   48           @ the values before this turn's
+.equ AF_D,     1            @ half way on screen: the whole goes at the next A
+.equ AF_S,     2            @ written outside of the VBlank work: it counts if nothing else comes in it
+.equ AF_P,     4            @ and it was the library's setter
+.equ AF_L,     8            @ the last one was the library's setter: a plain place, that bg_some can show half way
 .equ CAML,     0x023CEFC0   @ the title's last whole camera (9 words), where the track moves by itself (T_SEP)
 .equ BGT,      0x023CE100   @ 8 layers x 64: 7 values of the last turn, 7 last changes
 .equ BGD,      0x023CE300   @ 8 layers x 8: change of x, y in this turn
@@ -164,6 +174,7 @@ m_tasks:
     bx r12
     mov r0, #0
     str r0, [r4, #M_TASKS]
+    bl af_settle
     ldr r0, [r4, #M_TRAIL]
     cmp r0, #0
     blne t_trail
@@ -244,6 +255,7 @@ mt_off:
 m_mid:
     push {r4, r5, r6, r7, r8, r9, r10, r11, lr}
     ldr r4, =MV
+    bl af_whole
     ldr r0, [r4, #M_READY]
     cmp r0, #1
     bne mm_end
@@ -267,6 +279,7 @@ m_end:
     ldr r4, =MV
     ldr r0, [r4, #M_V]
     str r0, [r4, #M_T0]
+    bl af_whole
     ldr r5, [r4, #M_READY]
     mov r0, #0
     str r0, [r4, #M_READY]
@@ -328,19 +341,30 @@ bp_l:
     add r0, r8, r4, lsl #5
     bl bg_store
     mov r0, r4
-    bl bg_hw
+    mov r1, #2
+    bl bg_hws
     mov r0, sp
     bl bg_store
     b bp_n
 bp_own:
     mov r0, r4
-    bl bg_hw
+    mov r1, #1
+    bl bg_hws
 bp_n:
     add r4, r4, #1
     cmp r4, #8
     blt bp_l
     add sp, sp, #32
     pop {r4, r5, r6, r7, r8, pc}
+
+bg_hws:
+    push {r4, lr}
+    ldr r4, =MV
+    str r1, [r4, #M_AFSET]
+    bl bg_hw
+    mov r0, #0
+    str r0, [r4, #M_AFSET]
+    pop {r4, pc}
 
 @ r0 = layer -> r5 = its entry (0 = the library is not running). Keeps r1
 bg_work:
@@ -383,6 +407,188 @@ bg_store:
     str r3, [r5, #0x28]
     bx lr
 
+    .ltorg
+@ ---- layers with rotation and size ----
+@ Their registers are worked out in the VBlank work itself (by the library or by the scene), too late for A. So the new
+@ values go half way there and whole at the next A: the same even steps, half a turn later. A jump goes whole at once.
+@ End of the SDK's function: r0 = registers, r5 = first one, r1, r4 = halves of the second, r2, r3 = x, y (<< 4)
+m_aff:
+    orr r1, r4, r1, lsr #16
+    mov r4, r5
+    mov r5, r1
+    mov r6, r2, asr #4
+    mov r7, r3, asr #4
+    bic r12, r0, #0x1000
+    bic r12, r12, #0x10
+    ldr r1, =0x04000020
+    cmp r12, r1
+    bne ma_out
+    ldr r8, =AFF
+    and r1, r0, #0x10
+    add r8, r8, r1, lsl #2
+    tst r0, #0x1000
+    addne r8, r8, #0x80
+    ldr r12, =MV
+    ldr r1, [r12, #M_MODE]
+    cmp r1, #0
+    bne ma_on
+    stmia r8, {r4, r5, r6, r7}
+    str r1, [r8, #AF_FLAG]
+ma_out:
+    stmia r0, {r4, r5, r6, r7}
+    pop {r4, r5, r6, r7, r8, pc}
+ma_on:
+    ldr r2, [r12, #M_AFSET]
+    cmp r2, #2
+    beq ma_out
+    ldr r1, [r12, #M_TASKS]
+    cmp r1, #0
+    bne ma_task
+    ldr r1, [r8, #AF_FLAG]
+    bic r1, r1, #AF_P
+    orr r1, r1, #AF_S
+    cmp r2, #1
+    orreq r1, r1, #AF_P
+    str r1, [r8, #AF_FLAG]
+    add r8, r8, #AF_SETV
+    stmia r8, {r4, r5, r6, r7}
+    b ma_out
+ma_task:
+    push {r9, r10, r11}
+    ldr r1, [r8, #AF_FLAG]
+    tst r1, #AF_D
+    bne ma_old                  @ again in the same turn: still from the values before it
+    ldmia r8, {r2, r3, r9, r10}
+    add r12, r8, #AF_OLD
+    stmia r12, {r2, r3, r9, r10}
+ma_old:
+    stmia r8, {r4, r5, r6, r7}
+    mov r1, #0
+    str r1, [r8, #AF_FLAG]
+    add r12, r8, #AF_OLD
+    ldmia r12, {r9, r10, r11, r12}
+    bl af_half
+    cmp r1, #0
+    movne r1, #AF_D
+    str r1, [r8, #AF_FLAG]
+    stmia r0, {r4, r5, r6, r7}
+    pop {r9, r10, r11}
+    pop {r4, r5, r6, r7, r8, pc}
+
+@ r4-r7 = new values, r9-r12 = old ones: r4-r7 = half way and r1 = 1, or nothing changed and r1 = 0 (a jump, or equal)
+@ Keeps r0, r8
+af_half:
+    push {r0, r8, lr}
+    teq r4, r9
+    teqeq r5, r10
+    teqeq r6, r11
+    teqeq r7, r12
+    moveq r1, #0
+    popeq {r0, r8, pc}
+@ r0 = change of the texture at the middle of the screen (128, 96), 1/256 of a pixel
+    mov r0, r4
+    mov r1, r9
+    sub r2, r6, r11
+    bl af_axis
+    cmp r1, #0
+    popeq {r0, r8, pc}
+    mov lr, r3                  @ the first register, half way
+    push {lr}
+    mov r0, r5
+    mov r1, r10
+    sub r2, r7, r12
+    bl af_axis
+    pop {lr}
+    cmp r1, #0
+    popeq {r0, r8, pc}
+    mov r4, lr
+    mov r5, r3
+    add r6, r6, r11
+    mov r6, r6, asr #1
+    add r7, r7, r12
+    mov r7, r7, asr #1
+    pop {r0, r8, pc}
+
+@ r0, r1 = a register with two of the numbers, new and old, r2 = change of its place: r1 = 0 if it is a jump, r3 = half way
+af_axis:
+    push {r4, r5, r6, r7, lr}
+    mov r4, r0, lsl #16
+    mov r4, r4, asr #16
+    mov r5, r1, lsl #16
+    mov r5, r5, asr #16
+    mov r6, r0, asr #16
+    mov r7, r1, asr #16
+    add r3, r4, r5
+    add lr, r6, r7
+    mov r3, r3, lsl #15         @ (sum / 2) in the low half
+    mov r3, r3, lsr #16
+    mov lr, lr, asr #1
+    orr r3, r3, lr, lsl #16
+    sub r4, r4, r5
+    sub r6, r6, r7
+    add r2, r2, r4, lsl #7
+    add r2, r2, r6, lsl #6
+    add r2, r2, r6, lsl #5
+    mov r1, #1
+    cmp r4, #0x80
+    movgt r1, #0
+    cmn r4, #0x80
+    movlt r1, #0
+    cmp r6, #0x80
+    movgt r1, #0
+    cmn r6, #0x80
+    movlt r1, #0
+    cmp r2, #0x2000
+    movgt r1, #0
+    cmn r2, #0x2000
+    movlt r1, #0
+    pop {r4, r5, r6, r7, pc}
+
+@ at A, or at B if there was no A: the ones half way on screen go whole
+af_whole:
+    push {r4, r5, r6, r7, lr}
+    ldr r12, =AFF
+    ldr r3, =0x04000020
+    mov r2, #4
+aw_l:
+    ldr r1, [r12, #AF_FLAG]
+    tst r1, #AF_D
+    beq aw_n
+    bic r1, r1, #AF_D
+    str r1, [r12, #AF_FLAG]
+    ldmia r12, {r4, r5, r6, r7}
+    stmia r3, {r4, r5, r6, r7}
+aw_n:
+    add r12, r12, #64
+    add r3, r3, #0x10
+    cmp r2, #3
+    addeq r3, r3, #0x1000
+    subeq r3, r3, #0x20
+    subs r2, r2, #1
+    bne aw_l
+    pop {r4, r5, r6, r7, pc}
+
+@ after the VBlank work: what was written outside of it stays, if nothing came in it
+af_settle:
+    push {r4, r5, r6, r7, lr}
+    ldr r12, =AFF
+    mov r2, #4
+as_l:
+    ldr r1, [r12, #AF_FLAG]
+    tst r1, #AF_S
+    beq as_n
+    tst r1, #AF_P
+    mov r1, #0
+    movne r1, #AF_L
+    str r1, [r12, #AF_FLAG]
+    add r3, r12, #AF_SETV
+    ldmia r3, {r4, r5, r6, r7}
+    stmia r12, {r4, r5, r6, r7}
+as_n:
+    add r12, r12, #64
+    subs r2, r2, #1
+    bne as_l
+    pop {r4, r5, r6, r7, pc}
     .ltorg
 @ ---- fades by brightness ----
 @ The game works out each level in the VBlank work itself, too late for A. They are straight ramps: A gets half a step
@@ -638,6 +844,18 @@ la_put2:
     b la_end
 la_flags:
     ldr r1, [sp, #36]
+@ rotation and size have their own way (m_aff), and the library's setter would undo them
+    cmp r11, #0
+    beq la_plain
+    and r2, r7, #1
+    and r3, r7, #4
+    ldr r0, =AFF
+    add r0, r0, r2, lsl #6
+    add r0, r0, r3, lsl #5
+    ldr r0, [r0, #AF_FLAG]
+    tst r0, #AF_L
+    moveq r1, #0
+la_plain:
     tst r1, #1
     ldrne r2, [r4, #M_FA]
     orrne r2, r2, r9
