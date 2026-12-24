@@ -13,7 +13,7 @@
 @
 @ Site 0x02000DA8 (main loop): `bl STEP`. r0 is its argument.
 frame:
-    push  {r4-r8, lr}
+    push  {r4-r10, lr}
     mov   r8, r0
     ldr   r4, =DATA
     ldr   r0, [r4]
@@ -26,7 +26,16 @@ frame:
     str   r0, [r4, #POSE_P - DATA]
     bl    spr_turn
     ldr   r5, =VCOUNTER
+    ldr   r0, =SPEED_REG
+    ldr   r0, [r0]
+    cmp   r0, #2
+    ldreq r0, [r4, #PLAYING - DATA]
+    cmpeq r0, #1
+    beq   play_frame
     ldr   r0, [r4, #MODE - DATA]
+    cmp   r0, #3
+    moveq r0, #1
+    streq r0, [r4, #MODE - DATA]
     cmp   r0, #2
     bne   1f
     @ A step is due every 2 VBlanks. Behind by more than a step (a load, or too much to do): count again from here, the
@@ -85,7 +94,7 @@ frame:
     bl    sync_once
     bl    spr_show
     bl    late_buttons
-    pop   {r4-r8, lr}
+    pop   {r4-r10, lr}
     bx    lr
 
 5:  bl    spr_build
@@ -104,7 +113,7 @@ frame:
     bl    sync_once
     b     6b
 keep:
-    pop   {r4-r8, lr}
+    pop   {r4-r10, lr}
     bx    lr
 
 back_to_60:
@@ -119,7 +128,7 @@ forget:
     str   r0, [r4, #NODES_N - DATA]
     str   r0, [r4, #SHAD_N - DATA]
     str   r0, [r4, #SENT - DATA]
-    pop   {r4-r8, lr}
+    pop   {r4-r10, lr}
     bx    lr
 
 @ Site 0x02028E90 (`bl`): the reset of the 3D engine at the start of STEP. When STEP sends nothing the
@@ -390,15 +399,15 @@ sync:
     ldr   r12, =DATA
     ldr   r0, [r12, #MODE - DATA]
     cmp   r0, #2
-    ldreq r0, =STEP_SYNCED
-    cmpeq r0, lr
+    ldrge r0, =STEP_SYNCED
+    cmpge r0, lr
     bne   1f
 sync_once:
     push  {r3, lr}
     ldr   pc, =VBLANK_SYNC + 4
 1:  ldr   r0, [r12, #MODE - DATA]
     cmp   r0, #2
-    bne   sync_once
+    blt   sync_once
     ldr   r0, [r12, #DUE - DATA]
     add   r0, r0, #2
     str   r0, [r12, #DUE - DATA]

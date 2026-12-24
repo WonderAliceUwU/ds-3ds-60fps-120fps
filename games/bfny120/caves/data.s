@@ -35,10 +35,35 @@
 .equ SEND_CAMERA, 0x020867F0
 .equ SEND_SHADOW, 0x02094BC8
 
+@ --- play (play.s) ---
+.equ PAD,           0x02171C10  @ the buttons: +4 held, +8 released, +0xC pressed
+.equ READ_PAD,      0x0208E64C  @ (PAD): reads them
+.equ UPDATE_MODEL,  0x01FFCD60  @ update functions (vtable +8) of the things in the level's list: a model
+.equ UPDATE_CAMERA, 0x02088BC8
+.equ FAR_SCROLL,    0x02052E1C  @ (level): the far background follows the camera
+.equ GROUPS,        0x02171B74  @ pointer to the object groups: +4... 10 pointers to groups, [+4] is an array: +4 objects, +0xC count
+.equ UPDATE_ALL,    0x01FFB188  @ updates the object groups
+.equ UPDATE_SOLID,  0x01FF846C  @ (object): move, collide, react, decide
+.equ UPDATE_ACTOR,  0x01FFDA10  @ (object): the same and its model
+.equ UPDATE_CAR,    0x02058CB8  @ update function of a kind with a model that is not an actor
+.equ PLACE_MODEL,   0x01FFDDC8  @ (object): puts that model where the thing is
+.equ COLLIDE,       0x01FF897C
+.equ CLOCK_EVENT,   0x01FFECE4
+.equ PLAYER_REACT,  0x02035A54  @ vtable +0x68 of the player's characters
+.equ CAM_VARS,      0x0215FCD8  @ the camera's variables, target at +0x24, +0x28
+.equ CAM_VARS_SIZE, 0x90
+.equ CAM_SIZE,      0x9C0       @ of the camera from +0x1CC on, its filters
+.equ MOVE,          0x020904B4  @ (mover, place): speed += acceleration, place += speed, x and y
+.equ SPEED_UP,      0x02086168  @ (axis, dt = 0x100)
+.equ MODEL_STEP,    0x02096C04
+.equ ANIM_ADV,      0x02096D60
+.equ ANIM_END,      0x0209708C  @ (model, animation): its last frame
+.equ DUE_MARK,      0x48414C46
+
 @ --- the caves' data ---
 .equ DATA,     0x023D9000
 .equ MAGICV,   DATA             @ MAGIC once the area is cleared
-.equ MODE,     DATA + 0x04      @ 2: 120 Hz, an extra picture between steps. 1: 60 Hz, the original game
+.equ MODE,     DATA + 0x04      @ 2: 120 Hz, an extra picture between steps. 1: 60 Hz, the original game. 3: play at 120 steps
 .equ DUE,      DATA + 0x08      @ VBlank at which the current step should end
 .equ NODES_N,  DATA + 0x0C      @ entries in the current NODES table
 .equ NODES_C,  DATA + 0x10      @ the current NODES table (the other is the last step's)
@@ -68,6 +93,22 @@
 .equ STEPS,    DATA + 0x70      @ steps, counted
 .equ RHYTHM,   DATA + 0x74      @ log2 of the parts of a first move: like the last moves seen
 .equ POSE_P,   DATA + 0x78      @ next free word of POOL
+@ play at 120 steps a second (play.s)
+.equ HALF,     DATA + 0x7C      @ 1: this pass of STEP is the extra half step
+.equ PLAYING,  DATA + 0x80      @ 1: the last step updated the level's objects
+.equ LEVEL,    DATA + 0x84
+.equ KEYS,     DATA + 0x88      @ buttons of the last whole step
+.equ KEYS_NEW, DATA + 0x8C      @ those that changed since then
+.equ SNAP_OK,  DATA + 0x90      @ 1: SNAP holds the camera of the last whole step
+.equ CAM,      DATA + 0x94
+.equ ACTORS_N, DATA + 0x98      @ objects that moved in the last whole step
+.equ MOVED_N,  DATA + 0x9C      @ objects that did their half 1
+.equ MOVED_P,  DATA + 0xA0
+.equ HALVED_N, DATA + 0xA4      @ models that did theirs
+.equ HALVED_P, DATA + 0xA8
+.equ SPLIT,    DATA + 0xAC      @ 1: the object of now moves in two halves
+.equ CUR,      DATA + 0xB0
+.equ KIND,     DATA + 0xB4      @ what its update went through: 1 solid, 2 actor
 .equ NODES_A,  DATA + 0xC0      @ 192 x (instance | matrix buffer | pose buffer << 1)
 .equ NODES_B,  NODES_A + 0x300
 .equ NODES_MAX, 192
@@ -103,6 +144,14 @@
 .equ LINES_LATE, 156            @ LINES - TO_LINE0 - MARGIN - SPARE = 158, a value that fits
 .equ LINES_NOW, 320             @ up to 57 lines after the second VBlank
 .equ IE,       0x04000210
+
+@ Tables of play, in the place of REC_B: play notes no sprites
+.equ SNAP,     REC_B
+.equ ACTORS,   REC_B + 0xC00
+.equ ACTORS_MAX, 256
+.equ MOVED,    REC_B + 0x1000
+.equ HALVED,   REC_B + 0x1400
+.equ HALVED_MAX, 256
 
 @ An in-between value is only drawn when both ends are close, across a cut (camera, turn, teleport) it stays whole.
 .equ TURN_MAX, 0xE00            @ largest change of a rotation element (4096 = 1): about 50 degrees in one step

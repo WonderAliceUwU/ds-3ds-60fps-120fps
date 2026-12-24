@@ -17,7 +17,7 @@ from asm import assemble  # noqa: E402
 GAME = os.path.join(ROOT, "games", "bfny120")
 CAVES = os.path.join(GAME, "caves")
 ROM = os.path.join(ROOT, "roms", "Spider-Man Battle for New York.nds")
-FILES = ["data.s", "frame.s", "blend.s", "pose.s", "sprites.s"]
+FILES = ["data.s", "frame.s", "blend.s", "pose.s", "sprites.s", "play.s"]
 BASE, END = 0x023DE000, 0x023E0000
 HEAP_END = (0x02028E44, 0x023E0000, 0x023CC000)     # literal of the function that creates the main heap: was, now
 # Everything else waits for that literal: no heap end changed, no caves
@@ -35,6 +35,14 @@ SITES = [   # (address, cave, original instruction, note)
     (0x0208BB24, "note_text", "push {r3-r7, lr}", "text"),
     (0x0208BA5C, "note_string", "push {r3-r7, lr}", "text"),
     (0x0208B9EC, "note_letter", "push {r4-r6, lr}", "text"),
+    (0x02028EC8, "logic", "blx r1", "logic of a step, or its extra half"),
+    (0x02052AE0, "play_objects", "bl 0x01FFB188", "the level updates its objects: play"),
+    (0x02001160, "push_count", "ldr r0, [r5, #0xC]", "characters push each other once a step"),
+    (0x02033BA8, "root_speed", "bl 0x02086150", "speed left by an animation"),
+    (0x02033BB8, "root_speed", "bl 0x02086150", "the same"),
+    (0x020904B4, "integrate", "push {r3-r5, lr}", "moves an object: in two halves"),
+    (0x02096C04, "model_step", "push {r3-r7, lr}", "a model's step"),
+    (0x02096D60, "anim_adv", "push {r3-r5, lr}", "time of an animation: in two halves"),
     (0x02077594, "div_ready", "bx lr", "divider restored: wait for its result (ARM9 at x3, x4)"),
 ]
 PER_PART = 30       # words of a group; with its condition it fills one delivered part (18 lines)
@@ -87,7 +95,7 @@ def render():
         out += cond + code[i:i + PER_PART] + ["D2000000 00000000"]
     out += ["", "## Where the game calls them"] + cond
     for addr, name, was, note in SITES:
-        w = (0xEB000000 if was.startswith("bl ") else 0xEA000000) | (labels[name] - addr - 8 >> 2) & 0xFFFFFF
+        w = (0xEB000000 if was.startswith(("bl", "ldr r0, [r5")) and was != "bx lr" else 0xEA000000) | (labels[name] - addr - 8 >> 2) & 0xFFFFFF
         out.append(f"{addr:08X} {w:08X}   # was {was}: {note}")
     return "\n".join(out + ["D2000000 00000000"]) + "\n", len(words)
 

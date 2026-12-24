@@ -17,5 +17,10 @@
     "Screen fades and drawings that change instead of moving (flashes, animated textures) keep their original rate.",
     "All 22 missions were tried for less than a minute each with random buttons; no mission has been played to its end yet."
   ],
-  "blocks": true
+  "blocks": true,
+  "bench": {
+    "step": "02000DAC",
+    "native": 60,
+    "skip": ["023CC000-02400000"]
+  }
 }
