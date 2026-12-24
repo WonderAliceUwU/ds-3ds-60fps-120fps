@@ -20,8 +20,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 from asm import assemble  # noqa: E402
 
 BLACK = os.path.join(ROOT, "games", "black", "caves")
-ANIM = 0x023DE800                        # anim.s (up to 0x023DE9FF)
-FIELD = {2: 0x023DEC00, 4: 0x023DEA00}   # field.s: longer at F = 4, so it starts right after anim.s
+ANIM = {2: 0x023DE800, 4: 0x023DE700}      # anim.s (up to 0x023DE9FF, 0x023DE8FF)
+FIELD = {2: 0x023DEC00, 4: 0x023DE900}   # field.s: longer at F = 4, so it starts right after anim.s
 VARS = 0x023DF400                        # field.s variables: never written by the codes
 
 GAMES = {
@@ -67,7 +67,7 @@ TEXT = {
 }
 INTRO4 = """
 ## 120 FPS overworld (smooth camera and characters)
-# games/black/caves/field.s at 0x023DEA00: four pictures per logic step, with map objects and the camera at
+# games/black/caves/field.s at 0x023DE900: four pictures per logic step, with map objects and the camera at
 # 1/4, 2/4, 3/4 and 4/4 of the way (logic stays 30 steps/s and the main loop 60 turns/s, so game speed is
 # unchanged). It asks WideMelon 120 for 120 Hz while the field runs (0x04FFFA80), without it draws at 60.
 """
@@ -90,7 +90,7 @@ def build(game, F):
     hooks = [v for _, v in assemble(FIELD[F], src + "\n.word entry_logic, entry_draw, pro_hook\n")[-3:]]
     out = HEAD + (GEN.format(game=game, F=F) if F != 2 else "") + t[0] + lines(field)
     if g["anim"]:
-        anim = assemble(ANIM, read(os.path.join(BLACK, "anim.s")))
+        anim = assemble(ANIM[F], read(os.path.join(BLACK, "anim.s")))
         assert anim[-1][0] < FIELD[F], "anim cave overlaps the field cave"
         out += t[1] + lines(anim)
     hook = lambda e, new: f"5{e[0] & 0xFFFFFFF:07X} {e[1]:08X}\n{e[0]:08X} {new:08X}\nD0000000 00000000\n"  # noqa: E731

@@ -47,3 +47,16 @@
 .equ MODEL_ANMS,     8            @ model object: its animations
 .equ OAM_SHADOW,     0x02146CC8   @ copy of the OAM (main screen), sent in the VBlank after each turn
 .equ OAM_SHADOW_B,   0x540        @ the sub screen's, from there
+@ menu.s
+.equ BGW,            0x02146A44   @ pointer to the library's work for the 8 layers (0x2C bytes each, from +8)
+.equ BGSET_SITE,     0x02040654   @ its place setter (0x02040618): the jump table that writes the registers
+.equ BGSET_ORIG,     0x908FF106
+.equ BGSET_CASES,    0x0204065C
+.equ BGSET_THUMB,    0
+.equ SWAP_SITE,      0x02005176   @ main loop: its call to SWAP (Thumb blx, not word aligned)
+.equ SWAP_ORIG0,     0xF042FA4B
+.equ SWAP_ORIG1,     0xF000EC0C
+.equ VBL_SITE,       0x0200520E   @ VBlank interrupt: its call to VBL_FN (Thumb bl, not word aligned)
+.equ VBL_ORIG0,      0xF000B508
+.equ VBL_ORIG1,      0x4B05FA17
+.equ VBL_FN,         0x02005641

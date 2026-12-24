@@ -29,6 +29,7 @@
 .equ CAM_N,    8
 .equ LR_ANM,   0x023DB900   @ the stage's and the field's animations
 .equ PT,       0x023D0000   @ particles: address, age, x y z, rotation, then this turn's x y z, rotation|scale...
+.equ MENU,     0x023CC000   @ menu.s, first words: its three entry points
 .equ PT_MAX,   600          @ 48 bytes each
 
 b_entry_draw:
@@ -72,6 +73,12 @@ b_loop:
     pop {r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, lr}
     ldr pc, =LOOPEND
 bl_battle:
+@ optional add-on (menu.s): zero there without it
+    ldr r7, =MENU
+    ldr r8, [r7]
+    cmp r8, #0
+    movne lr, pc
+    bxne r7
     mov r0, #0
     str r0, [r4, #B_DREW]
     ldr r5, =0x04FFFA80
@@ -107,7 +114,11 @@ bl_on:
     ldr r0, [r4, #B_TURNS]
     add r0, r0, #1
     str r0, [r4, #B_TURNS]
-    bl b_oam
+    cmp r8, #0
+    bleq b_oam
+    addne r12, r7, #4
+    movne lr, pc
+    bxne r12
     bl b_same
     cmp r0, #0
     beq bl_wait
@@ -132,6 +143,10 @@ bl_wait:
     mov r1, #1
     bl b_waitirq
     bl b_clrvbl
+    cmp r8, #0
+    addne r12, r7, #8
+    movne lr, pc
+    bxne r12
 @ L+R+START+SELECT resets the game: back to 60 Hz now
     ldr r0, =0x04000130
     ldrh r0, [r0]
