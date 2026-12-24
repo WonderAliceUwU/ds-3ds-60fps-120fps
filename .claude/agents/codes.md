@@ -1,6 +1,6 @@
 ---
 name: codes
-description: Validates a game's codes.txt, rebuilds the master cheat XML (parts of 18) and, if asked, uploads it to the Retroid. Use it to deliver or check codes.
+description: Validates a game's codes.txt, rebuilds the master cheat XML (one cheat per game) and, if asked, uploads it to the Retroid. Use it to deliver or check codes.
 model: sonnet
 tools: Bash, Read, Edit, Grep
 ---
@@ -21,5 +21,5 @@ Rules:
 - Never change code values on your own.
 - Never edit the generated files in `cheats/` (all but master.xml) or the README table by hand.
 
-Final answer: number of codes and parts, whether the XML was updated, whether it was uploaded, and
+Final answer: number of codes, whether the XML was updated, whether it was uploaded, and
 any errors. 3-5 lines.

@@ -12,6 +12,13 @@ the level in 16:9: Action Replay codes for DS games, and Gateway codes or Azahar
   <sub>Sonic Rush, the same moment of the same run. Left: the original. Right: widescreen, with more level at both sides</sub>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/inazuma-widescreen.png" width="700" alt="A walk in Inazuma Eleven 2 and a match of Inazuma Eleven 1, twice each: on the left the original, with the map or the scoreboard above and the game below; on the right the game in 16:9 above and the map or the scoreboard below">
+  <br>
+  <sub>Inazuma Eleven 2 and 1 (3DS), the same moments. Left: the original, with the game on the small lower screen. Right: the game above in 16:9,
+  with more field at both sides, and the map or the scoreboard below. Work in progress: there is no package to install yet</sub>
+</p>
+
 ## Which emulator
 
 | You want | Use |
@@ -82,7 +89,9 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 
 Everything here is work in progress: it works, but may still have bugs. The percentage is a rough estimate of how much
 of the game already plays right at that rate; some parts may keep the original one. The 120 fps codes cover menus, texts and the
-title as well as the game itself, and each game is one single cheat to turn on. In Black and White 2, battles and menus are now part of it: delete
+title as well as the game itself, and each game is one single cheat to turn on.
+In Web of Shadows and Spider-Man 3 the game itself takes 120 steps a second while you play; in most of the others its own steps stay as they
+were and real pictures, drawn by the game, are added between them. In Black and White 2, battles and menus are now part of it: delete
 the old add-on folders if you had them.
 
 Most 120 fps codes have only been measured on a computer so far. On a Retroid Pocket Duo, Web of Shadows and
