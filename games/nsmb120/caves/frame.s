@@ -67,6 +67,7 @@ RENDER:
     mov   r1, #0
     str   r1, [r4, #SCUR]
     str   r1, [r4, #MCUR]
+    str   r1, [r4, #ACUR]
     b     3f
 1:  ldr   r1, [r6]
     ldr   r2, [r4, #SV]
@@ -198,8 +199,8 @@ RUN:
     cmp   r9, #SAVEMAX
     bls   5f
     mov   r0, r8                  @ the scene and the map of tiles are bigger: their start (the scene's texts that fall
-    ldr   r1, =SAVE + 0x400       @ count there) and their end have what drawing counts
-    mov   r2, #0x400
+    ldr   r1, =SAVE + 0x400       @ count there) and their end have what drawing counts. Not more of the start: the big
+    mov   r2, #STARTSAVE          @ coins at +0x150 begin their turn while they are drawn, told by a flag they take away
     bl    COPY
     add   r5, r8, r9
     sub   r5, r5, #0x400
@@ -228,7 +229,7 @@ RUN:
     cmp   r9, #0
     cmpne r5, r8
     movne r1, r8                  @ (r0: after the end, its start)
-    movne r2, #0x400
+    movne r2, #STARTSAVE
     blne  COPY
     ldrh  r1, [r8, #0xC]
     ldr   r2, [r4, #CAMID]
@@ -387,6 +388,7 @@ SHAPED:
     ldr   r2, [r5, #0xC]
     cmp   r0, #0
     streq r2, [r4, #SHAPEAT]      @ how open the last real one was
+    cmpne r2, #0                  @ (a wipe that starts: that one was of another)
     ldrne r1, [r4, #SHAPEAT]
     subne r1, r2, r1
     addne r3, r1, #0x200
