@@ -43,6 +43,8 @@ SITES = [   # (address, cave, original instruction, note)
     (0x02033BA8, "root_speed", "bl 0x02086150", "speed left by an animation"),
     (0x02033BB8, "root_speed", "bl 0x02086150", "the same"),
     (0x020904B4, "integrate", "push {r3-r5, lr}", "moves an object: in two halves"),
+    (0x02086150, "set_speed", "str r1, [r0, #0xC]", "speed of an object: set between its two halves"),
+    (0x020860F8, "set_axis", "str r1, [r0, #0xC]", "the same, with acceleration"),
     (0x02096C04, "model_step", "push {r3-r7, lr}", "a model's step"),
     (0x02096D60, "anim_adv", "push {r3-r5, lr}", "time of an animation: in two halves"),
     (0x02077594, "div_ready", "bx lr", "divider restored: wait for its result (ARM9 at x3, x4)"),

@@ -625,43 +625,114 @@ integrate:
     beq   1f
     push  {r3, r4, r5, lr}
     ldr   pc, =MOVE + 4
-1:  push  {r4-r9, lr}
+1:  push  {r4-r11, lr}
     ldr   r8, [r12, #SPLIT - DATA]
-    add   r5, r0, #4
+    ldr   r10, [r12, #HALF - DATA]      @ 1: a speed set just now starts with half a step
+    cmp   r10, #0
+    bne   1f
+    ldr   r10, [r12, #CUR - DATA]       @ in the whole step only if the player set it in half 1. Else, by the original, whole
+    ldr   r11, [r12, #DECIDED - DATA]
+    cmp   r10, r11
+    moveq r10, #1
+    movne r10, #0
+1:  add   r5, r0, #4
     mov   r4, r1
     mov   r6, #2
     ldr   r9, =DUE_MARK
+    add   r11, r9, #1
 2:  mov   r7, #0
     ldr   r0, [r5]
+    ldr   r1, =NEW_TAG          @ a speed set in the whole step, after half 1: what it moved then is taken off
+    eor   r1, r1, r0
+    cmp   r1, #0x10000
+    movlo r7, r0, lsl #16
+    ldrlo r1, =DATA
+    ldrlo r1, [r1, #HALF - DATA]
+    cmplo r1, #1                @ (that step has ended: nothing to take off)
+    movne r7, r7, asr #16
+    moveq r7, #0
+    rsb   r7, r7, #0
+    push  {r7}
+    mov   r7, #0
+    cmp   r0, r11
+    moveq r3, r8
+    movne r3, r10
     cmp   r0, r9
     bne   3f
     ldr   r0, [r5, #0xC]        @ the second half
     sub   r7, r0, r0, asr #1
+    ldr   r1, =DATA
+    ldr   r1, [r1, #HALF - DATA]
+    cmp   r1, #0
+    movne r0, r11               @ done in half 1: it moves from the middle of a step to the middle of the next
     str   r0, [r5]
     cmp   r8, #0
     bne   5f
-3:  mov   r0, r5
+3:  push  {r3}
+    mov   r0, r5
     mov   r1, #0x100
     ldr   r12, =SPEED_UP
     blx   r12
+    pop   {r3}
     ldr   r0, [r5, #0xC]
     cmp   r8, #0
+    cmpne r3, #0
     bne   4f
     cmp   r7, #0                @ the whole step: from the middle of one to the middle of the next
     addeq r7, r7, r0
     addne r7, r7, r0, asr #1
+    streq r0, [r5]
     strne r9, [r5]
     b     5f
 4:  mov   r7, r0, asr #1
     str   r9, [r5]
 5:  ldr   r0, [r4]
+    pop   {r1}
+    add   r0, r0, r1
     add   r0, r0, r7
     str   r0, [r4], #4
     add   r5, r5, #0x18
     subs  r6, r6, #1
     bne   2b
-    pop   {r4-r9, lr}
+    pop   {r4-r11, lr}
     bx    lr
+
+@ Site 0x02086150: sets the speed of an axis. Site 0x020860F8: speed, acceleration and top speed.
+set_speed:
+    push  {lr}
+    bl    tag
+    str   r1, [r0, #0xC]
+    pop   {pc}
+set_axis:
+    push  {r4, lr}
+    bl    tag
+    ldr   r4, [r0]
+    str   r1, [r0, #0xC]
+    str   r2, [r0, #0x10]
+    str   r3, [r0, #0x14]
+    ldr   r12, =NEW_TAG
+    eor   r12, r12, r4
+    cmp   r12, #0x10000
+    strhs r1, [r0]
+    str   r2, [r0, #4]
+    str   r3, [r0, #8]
+    pop   {r4, pc}
+tag:                            @ in the whole step, before the move: remember what half 1 moved
+    push  {r1, r2, lr}
+    ldr   r12, =DUE_MARK
+    ldr   r1, [r0]
+    cmp   r1, r12
+    ldreq r12, =DATA
+    ldreq r1, [r12, #HALF - DATA]
+    cmpeq r1, #0
+    ldreq r1, [r0, #0xC]
+    moveq r1, r1, asr #1
+    moveq r1, r1, lsl #16
+    moveq r1, r1, lsr #16
+    ldreq r12, =NEW_TAG
+    orreq r1, r1, r12
+    streq r1, [r0]
+    pop   {r1, r2, pc}
 
 @ Keys of an animation: (u16 frame, u16 flags, value). Flag 1: keep the value until the next key. With keys on every frame
 @ it says nothing at 60, and at 120 the pose would stop every other picture: only believed when the next key is further.

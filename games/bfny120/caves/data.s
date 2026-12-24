@@ -61,6 +61,7 @@
 .equ ANIM_END,      0x0209708C  @ (model, animation): its last frame
 .equ FRAME_DATA,    0x02096F60  @ (model, kind): data of the animation for its frame
 .equ DUE_MARK,      0x48414C46
+.equ NEW_TAG,       0x48420000
 
 @ --- the caves' data ---
 .equ DATA,     0x023D9000
