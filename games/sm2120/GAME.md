@@ -5,11 +5,55 @@ Internal ROM name `SPIDER-MAN 2`, game ID `AS2E C15D283F` (USA). The codes are *
 Same engine as Ultimate Spider-Man (Vicarious Visions "Alchemy"): read `games/usm/GAME.md` too.
 
 ## Current status
-- First version, 1241 codes (40 parts). Measured on a computer only, in WideMelon 120's core. **Not tried on the Retroid.**
-- The original already runs at 60. The logic keeps its 60 steps a second, and the game itself draws a second real picture
-  between two steps, with camera, models, bones, shadows and sprites halfway. The logic is **not** run at 120.
-- Boots from power-on, plays the first level at the original speed with 118-119 different pictures a second.
-- Everything past the first level is unchecked: see "Not checked".
+**In play the game takes 120 steps a second (way A); menus, dialogue, pause, story and touch minigames keep 60 steps and get a real
+picture halfway (way B).** Codes: 1643 lines, one cheat, caves 023EC000-023ED784. Not tried on the Retroid. The version with B everywhere is
+commit `29dd803`. "How it works" and "Measured" below were written for that version: they still hold for mode 2, and this section wins for play.
+
+### Way A in play (caves/steps.s, frame.s, data.s)
+- MODE (023E4004): 3 = play at 120, 2 = way B, 1 = original. Mode 3 needs two level steps in a row, game mode [0215B438] = 14 and REST = 0.
+- PHASE (023E4078): 0 first half, 1 second half, 2 whole step (then everything does what the original does).
+- Both halves: half move, half animation, the hero's buttons and decisions, camera, scenery, drawing. Once a pair: clocks, counters,
+  acceleration, contacts between objects, what everybody but the hero decides, sprite films.
+- 64 late halves send play back to mode 2 for 600 steps, doubling up to 9600 (LATE, REST).
+- ITCM sites are written by `patch_itcm` in every step, because the codes cannot reach ITCM.
+
+### Measured in play (x4 against the original at x2; scripts in notes/steps/)
+| Check | Result |
+|---|---|
+| Different pictures a second, 15 places | 117-120 at ARM9 x4 and x2. At x1: 113-119, but thugs and ch11 60, ch13 69 |
+| Button delay (right, B) | 50 ms original, 25 ms codes |
+| Fixed scenes (run, jump, swing, fight) | same states within 1 step, clocks equal |
+| Hands off, 900 steps, 9 places | same hits, damage and final health; hits within 0-2 steps (one 21) |
+| Random, 600 steps, 45 runs | clocks equal but one (street seed 5: 1368 / 1477, paths had parted before), health equal in 39, travel +2.9 % |
+| Slow motion (`slow.py`) | jump height and length as the original after the fix (before: 4344 units off) |
+| Sounds, pushes, alarms (`events.py`), 12 places | 470 original, 464 codes |
+| Random, 40 s, 22 runs | no hang, longest still picture as the original |
+| 28 touch minigames, `logic` | same 484 steps, one word differs (02161808, not looked into). 3 of them compared by pictures: equal |
+
+These random and hands-off rows, and the picture and delay rows, were run BEFORE the last fixes (slow-motion jump, alarms, frame sounds).
+
+### Fixed last
+- The title's waving background on the lower screen stood still: DISPSTAT was written whole and lost the HBlank interrupt.
+- Jumps in slow motion were too high (01FFC2A8 counted whole steps in each half).
+- An object's alarm (01FFB534) rings when the level tick EQUALS its hour, and the tick is the same in both halves: it rang twice.
+- Sounds tied to an animation frame (0204CE64, track 3) were heard twice: each frame lasts two halves.
+
+### To do, in this order
+1. **Deaths.** In the 40 s random runs the codes reach game mode 12 (then title) where the original goes on playing: ch04 seed 1 at 34 s,
+   ch11 seed 2 at 31 s, ch13 seed 1 at 25 s (there the original dies too, at 32 s). Three of three on the side of the codes: chance, or
+   difficulty. Follow health and hits with `rnd.py`, many more seeds, and count deaths on both sides. Those runs had the alarm bug fixed.
+2. Repeat traj, hands off, random, rate and shake with the final codes.
+3. Dialogue reached from the title in random play (title seed 2, 26-28 s): 60 pictures a second in mode 2, not explained.
+4. Flashes in random play: ch13 30 against 5 and title 15 against 3 (pictures not looked at). ch07p 55 against 20 is the blink after a hit,
+   same rhythm as the original, but it lost one blink at a change of state.
+5. Saving, a chapter from start to end, death and level end, game mode 25 (02013394), turning the codes on in mid-play, 60 Hz equal to the
+   original with these codes, 10 minutes of random play, `gl`, the crate case at x1, wall crawling.
+
+### Game facts
+Chapter number 0215B3D4 (0-13, bosses in 5, 7, 9, 11, 13). Game mode 0215B438: 14 play, 8 pause, 20 dialogue, 17 title, 18 story,
+24 touch minigame, 12 seen just before going back to the title. Stats 0215B3EC (health, 700 full). Level tick 021581B0, chapter clock 0215B440,
+countdown 0215B444. Hero vt 02115998, update 0202A424, x/y +298/+29C, state +388, alarm hour +35C, hidden (blink) +361.
+`notes/steps/chapters.py` opens any chapter, `minigames.py` any touch minigame.
 
 ## How it works
 - `0x04FFFA80` gets 2 in every step if it reads 2 (120 Hz available). Without it the game runs as the original, at 60.
