@@ -37,6 +37,7 @@ SITES = [   # (address, cave, original instruction, note)
     (0x0208B9EC, "note_letter", "push {r4-r6, lr}", "text"),
     (0x02028EC8, "logic", "blx r1", "logic of a step, or its extra half"),
     (0x02052AE0, "play_objects", "bl 0x01FFB188", "the level updates its objects: play"),
+    (0x0208C40C, "place_gone", "push {r4, lr}", "a level is thrown away"),
     (0x02001160, "push_count", "ldr r0, [r5, #0xC]", "characters push each other once a step"),
     (0x02033AA8, "root_bone", "bl 0x02096F60", "how far an animation carries the player"),
     (0x02033AB8, "root_bone", "bl 0x02096F60", "the same"),

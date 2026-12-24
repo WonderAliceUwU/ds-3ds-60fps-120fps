@@ -337,6 +337,18 @@ play_objects:
     pop   {r4, lr}
     bx    lr
 
+@ Site 0x0208C40C (`push {r4, lr}`): the level's object groups are destroyed: nothing of it for the next half step.
+@ It happens at the end of a step that did play, when a part of a mission ends.
+place_gone:
+    push  {r4, lr}
+    ldr   r12, =DATA
+    mov   r1, #0
+    str   r1, [r12, #PLAYING - DATA]
+    str   r1, [r12, #SNAP_OK - DATA]
+    str   r1, [r12, #ACTORS_N - DATA]
+    str   r1, [r12, #KIDS_N - DATA]
+    ldr   pc, =PLACE_GONE + 4
+
 @ Site 0x01FFB454 (`blx r1`): one object of a group in the STEP. Notes what moves, for the next half step.
 obj_step:
     push  {r4, r5, r6, lr}
