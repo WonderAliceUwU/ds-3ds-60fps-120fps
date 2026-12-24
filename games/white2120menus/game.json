@@ -6,13 +6,13 @@
   "folder": "120 FPS menus",
   "status": "wip",
   "status_text": "Work in progress: measured on a computer in WideMelon 120's core, not checked on a device yet",
-  "completion": 80,
+  "completion": 90,
   "summary": "Optional add-on to the 120 FPS overworld codes: menus, sliding windows, dialogs, battle touch screen and title drawn at 120 pictures a second too. Same speed, same texts: only the pictures in between are new. Turn on both folders.",
   "known_issues": [
     "Needs the 120 FPS (overworld) codes of the same version turned on too. If you use the battles folder, take the three from the same version.",
     "Only for WideMelon 120. Without its 120 Hz mode, menus stay as in the original.",
     "The opening movie (15 pictures a second), letters, colour pulses of one step and Pokemon drawings have nothing half way and keep the game's own rate.",
-    "Not tried: naming screen, PC boxes, shops, town map, Pokedex pages of one Pokemon, wireless and online menus."
+    "Not tried: wireless and online menus."
   ],
   "guard": [
     "02005168",
