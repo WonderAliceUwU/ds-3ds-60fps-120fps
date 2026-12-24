@@ -1227,7 +1227,7 @@ IE1 28 / over 100 / 28; IE2 28 / over 100 / 28; IE3 text 28 / 112 / 28, buttons 
 | Touch bit 0x4000 of the stylus picture, taps of 4, 8 and 30 | one per tap in both |
 | Field, camera moving | 704 of 704 pictures new; those without a new one are the player against a wall: nothing was missing |
 | IE1 and IE2 outside duels, old words against new | same pictures (240, 240 and the 179 before the duel) |
-| Built mods | 60 build byte for byte as before; 120 cold boot: all words in RAM in Ogre, Spark, Bomber |
+| Built mods | 60 build byte for byte as before; 120 cold boot: all words in RAM in Ogre, Spark, Bomber (20479), IE1 (25589) and IE2 (26222) |
 
 **Stays at the original rate**: pulses, gauges and sprite frames of a duel (30 steps a second).
 **Not checked**: passing to a teammate, tactics, shots of ours, goalkeeper prompts, long matches (11 a side), story matches and their stylus picture
