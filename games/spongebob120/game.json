@@ -1,0 +1,20 @@
+{
+  "name": "SpongeBob SquarePants - The Yellow Avenger (Europe)",
+  "public_name": "SpongeBob SquarePants - The Yellow Avenger (Europe) for WideMelon 120",
+  "rom": "roms/SpongeBob SquarePants The Yellow Avenger.nds",
+  "gameid": "AS9X 92455D59",
+  "folder": "120 FPS",
+  "status": "wip",
+  "status_text": "Work in progress: measured on a computer only",
+  "completion": 85,
+  "summary": "Draws the whole game at 120 pictures a second in WideMelon 120 instead of 30: levels, menus, texts and fades. The game's own logic stays at its 30 steps a second, so speeds and difficulty are the original's, and buttons answer sooner. In other emulators it plays as the original.",
+  "known_issues": [
+    "Not tried on a device yet.",
+    "Needs ARM9 on automatic (or x4). With less, some of the pictures in between are left out; the game's speed does not change.",
+    "Heavy moments show 60 or 90 pictures a second for an instant, most of all one boss fight. Loads are as in the original.",
+    "Things that appear, vanish or jump far do so at the original's 30 a second.",
+    "The story has not been played through: most areas were only visited for some seconds. The last areas, the touch-screen games and the ending have not been seen.",
+    "Do not turn on the 60 fps codes of this game at the same time."
+  ],
+  "blocks": true
+}
