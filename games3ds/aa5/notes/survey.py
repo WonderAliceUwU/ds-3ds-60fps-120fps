@@ -2,7 +2,7 @@
 
     python games3ds/aa5/notes/survey.py OUTDIR 60,120 STATE FIRST-LAST[/STEP]|N,N,... [--vb 1500] [--shot]
 
-STATE is a title-screen state made with the cheats off. MAXFPS 60 = original, 120 = the patch's limiter value. The
+A rate "60+3" jumps 3 VBlanks later (original against itself). STATE is a title-screen state made with the cheats off. MAXFPS 60 = original, 120 = the patch's limiter value. The
 player is a bot: A when nothing has happened for 45 VBlanks. One text file per scene in OUTDIR60 and OUTDIR120: VBlank, updates, command,
 parameter; the last line is a summary. compare.py reads two such folders.
 """
@@ -42,8 +42,10 @@ def scene(n, fps):
     os.makedirs(d, exist_ok=True)
     if name not in have or os.path.exists(f):
         return
+    fps, _, late = fps.partition("+")  # "60+3" = original, jump 3 VBlanks later: how much the original differs from itself
     g.load(a.state, float(fps))
     g.log_script()
+    g.go(int(late or 0))
     g.jump(sc, ch, no)
     rows, last, u0 = [], 0, g.updates()
     for v in range(a.vb):

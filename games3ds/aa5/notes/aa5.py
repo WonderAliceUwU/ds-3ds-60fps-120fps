@@ -139,6 +139,14 @@ b 0x233FDC
 
     SLOT = 7  # once per update
 
+    AREAS = dict(load=0x58AC94, extra=0x58D110, title=0x58ACF4, credit=0x58AC74, check=0x58AC54, logo=0x58ACB4,
+                 mystery=0x58D370, purchase=0x58CF70, costume=0x58D0D0, boss=0x58D310)
+
+    def area(self, name):
+        """Open one of the game's screens (aScrnLoad, aScrnExtra, ...) with sArea's own jump (vtable slot 0x2C)."""
+        a = self.read(0x57B4C0)
+        self.call(self.read(self.read(a) + 0x2C), a, self.AREAS.get(name) or int(name, 16))
+
     def jump(self, scenario, chapter, scene):
         """The game's own jump: 0x4332C8 stores (scenario, chapter, scene) and asks sArea for aScenarioPreJump."""
         self.call(0x4332C8, 0, scenario, chapter, scene)
