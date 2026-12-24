@@ -4,6 +4,60 @@ Game ID `AC9P DE182785`, internal name `SMBFNY`, European ROM. The codes are **g
 `.venv/bin/python games/bfny120/notes/build_codes.py` writes `codes.txt` from `caves/*.s`. Never edit it by hand.
 
 ## Current status
+- **2026-12-24: play at 120 steps a second WORKS (way A) but its checklist is not finished.** `codes.txt` is still the finished older version
+  (way B, commit 6cc8913: 60 steps, pictures in between). The new one is `notes/at120/codes-play120.txt`, built from `caves/*.s`.
+  Running `notes/build_codes.py` overwrites `codes.txt` with it. The sections below on "Measured" and the numbers of pictures are of way B.
+- Way A: the game itself moves 120 times a second in play. Menus, comics, texts, fades and loads stay on way B.
+- Done with these exact codes: the whole game walked from mission 0 to the slot screen after the last, 29 parts, each part ended by posting the game's own
+  "part won" message, 2 s of play in each: 120 steps in 2 s as the original (one part 118). No hang. The table below.
+- Done with the codes before the last fix (one site, `place_gone`): 30 s of random play in the 29 parts, seed 1: steps within 1 %, no freeze, no more flashes
+  than the original. In mission 7 the ORIGINAL stops (data abort 01FFD820) with those buttons, the codes did not.
+- Delay from a button to the picture: 33 ms, original 67 (x4).
+- **Left to do**, in this order: 1) `notes/at120/harm.py out/bfny120/final.txt 10 22 p2_0 p5_0 p7_0 p21_0` (copy the codes there first): in the table the player loses less
+  health with the codes in some boss fights (p2, p5, p7, p21); chance or a real difference is NOT known. 2) A 10 minute random run, and 3 seeds of a minute. 3) Bosses beaten by
+  fighting (`endm.py`). 4) Saving, pause, upgrades, retry. 5) Codes turned on in mid play, 60 Hz display, x2 and x1 in every kind of scene, `gl`.
+  6) What still moves every other picture (`still.py`): a texture in mission 5 and 9, some effects. 7) The powers chosen with the stylus: choosing works the same; which
+  button uses the chosen one was not found (X does nothing in the states tried; L and R spend energy whichever is chosen).
+  8) Texts of `build_codes.py` and `game.json`, `codes.py check` and `export`, and only then replace `codes.txt`.
+
+### Speed and difficulty, original then codes (4096 = 1 unit; random play is the same buttons on both)
+```
+p0_0 run 2 s: 17763 17839 steps 139 139
+p0_0 jump: lowest, highest, steps in the air (-9036, 0, 55) (-9031, 0, 55)
+p0_0 short jump (-3230, 0, 30) (-3223, 0, 31)
+p1_0 run 2 s: 25926 26041 steps 137 137
+p1_0 jump: lowest, highest, steps in the air (-6504, 0, 47) (-6498, 0, 48)
+p1_0 short jump (-1968, 0, 24) (-1962, 0, 24)
+p2_0 seed 1 15 s: health lost 110 110 in hits 4 4 | boss lost 64 64 in 2 2 | steps 899 899
+p2_0 seed 2 15 s: health lost 130 110 in hits 4 4 | boss lost 96 125 in 4 3 | steps 899 899
+p2_0 seed 3 15 s: health lost 200 135 in hits 4 5 | boss lost 55 0 in 1 0 | steps 899 899
+p5_0 seed 1 15 s: health lost 130 130 in hits 2 3 | boss lost 0 0 in 0 0 | steps 899 899
+p5_0 seed 2 15 s: health lost 230 130 in hits 4 3 | boss lost 50 50 in 1 1 | steps 899 899
+p5_0 seed 3 15 s: health lost 110 110 in hits 3 3 | boss lost 55 55 in 1 1 | steps 899 899
+p7_0 seed 1 15 s: health lost 210 200 in hits 5 5 | boss lost 0 0 in 0 0 | steps 899 899
+p7_0 seed 2 15 s: health lost 130 40 in hits 3 1 | boss lost 0 0 in 0 0 | steps 899 899
+p7_0 seed 3 15 s: health lost 130 170 in hits 3 4 | boss lost 30 0 in 1 0 | steps 899 899
+p12_0 seed 1 15 s: health lost 25 25 in hits 1 1 | boss lost 0 0 in 0 0 | steps 898 899
+p12_0 seed 2 15 s: health lost 25 25 in hits 1 1 | boss lost 0 0 in 0 0 | steps 899 899
+p12_0 seed 3 15 s: health lost 25 25 in hits 1 1 | boss lost 0 0 in 0 0 | steps 899 899
+p15_0 seed 1 15 s: health lost 150 150 in hits 3 3 | boss lost 0 0 in 0 0 | steps 899 899
+p15_0 seed 2 15 s: health lost 200 200 in hits 4 4 | boss lost 224 224 in 1 2 | steps 898 899
+p15_0 seed 3 15 s: health lost 200 200 in hits 4 4 | boss lost 240 240 in 1 1 | steps 899 899
+p16_0 seed 1 15 s: health lost 390 390 in hits 4 4 | boss lost 0 0 in 0 0 | steps 899 899
+p16_0 seed 2 15 s: health lost 500 500 in hits 5 5 | boss lost 0 0 in 0 0 | steps 899 899
+p16_0 seed 3 15 s: health lost 690 690 in hits 7 7 | boss lost 0 0 in 0 0 | steps 899 899
+p17_0 seed 1 15 s: health lost 150 150 in hits 2 2 | boss lost 0 0 in 0 0 | steps 899 899
+p17_0 seed 2 15 s: health lost 100 100 in hits 2 2 | boss lost 0 0 in 0 0 | steps 899 899
+p17_0 seed 3 15 s: health lost 250 225 in hits 5 4 | boss lost 305 305 in 1 1 | steps 899 899
+p18_0 seed 1 15 s: health lost 210 210 in hits 5 5 | boss lost 0 0 in 0 0 | steps 899 899
+p18_0 seed 2 15 s: health lost 160 160 in hits 4 4 | boss lost 0 0 in 0 0 | steps 899 899
+p18_0 seed 3 15 s: health lost 210 210 in hits 5 5 | boss lost 0 0 in 0 0 | steps 899 899
+p21_0 seed 1 15 s: health lost 260 240 in hits 7 8 | boss lost 0 0 in 0 0 | steps 899 899
+p21_0 seed 2 15 s: health lost 330 280 in hits 7 7 | boss lost 0 0 in 0 0 | steps 899 899
+p21_0 seed 3 15 s: health lost 310 220 in hits 6 7 | boss lost 100 0 in 1 0 | steps 899 899
+```
+
+### Way B, the older version
 - 2026-12-24, first version, complete: 1295 words of caves. **Measured on a computer only**, in WideMelon 120's core. Not tried on the Retroid.
 - The original already runs at 60 steps and 60 different pictures a second. **The logic is not run at 120**: it keeps its own
   60 steps, untouched, and the game itself sends one more real 3D picture between two steps, with everything halfway
@@ -22,6 +76,31 @@ Game ID `AC9P DE182785`, internal name `SMBFNY`, European ROM. The codes are **g
 - **Characters with +0xDE = 1** (Spider-Man, the bosses) get their bones written straight into the model, with no second buffer.
   `pose.s` keeps the last step's just before (site 0x02096D0C). Without it, a Spider-Man standing still showed the new
   pose in the halfway picture already: 85 different pictures a second instead of 120.
+
+## Play at 120 steps a second (`caves/play.s`)
+The original takes 60 steps a second in play. With the codes the game itself moves 120 times a second, and every second move ends exactly
+where the original's step ends:
+- Before each STEP of the game goes an **extra half step** (`HALF` = 1): the same STEP with its logic call (0x02028EC8) replaced by one that
+  moves what moved in the last step (objects, animations, camera, far background) by half, collides, and draws. Then the game's own STEP runs, and the
+  things that did their first half do only the other half.
+- **One integrator moves everything** (0x020904B4, two axes of {speed +0xC, acceleration +0x10, top +0x14} at object+0xA4). Half 1 speeds up and moves `v >> 1`,
+  half 2 moves `v - (v >> 1)`, so nothing is lost by rounding and no speed, jump or acceleration has to be rescaled. A mark in the first word of the axis
+  says that the other half is due. A speed set by the game between both halves (0x02086150, 0x020860F8) takes off what half 1 had moved.
+- **Counters are not touched**: decisions, artificial intelligence, random numbers, damage and timers run only in the game's own step, 60 a second. That is
+  why the difficulty is the original's. The exception is the player: when a button changes, the player decides in half 1 (`decide`),
+  so a button is seen by the next move, 1/120 s after.
+- Animations: half of the time in each half. The engine already mixes poses by quarters of a frame. Keys with the flag "keep" on every frame
+  stopped the pose at 120: `hold` believes the flag only when the next key is more than a frame away.
+- Camera 0x0200DC24: filters with a strength k. Half 1 uses `k/2 + k*k/8` from a copy, and the STEP starts again from the real one.
+- What a character carries (0x0215F50C) is placed by it in the STEP: half 1 takes it along (`KIDS`).
+- Objects moved by their own decision (hovering bosses): the picture of the whole step shows half of that move (`lag`); the game's own place is not changed.
+- Menus, comics, texts, fades, loads: the last step did not update the objects, so the codes go back to a picture between two steps (mode 2).
+- When a step comes late the extra half is left out, and that step is the original's.
+
+### Where it can differ from the original
+- Contacts and ledges are looked for twice as often: a landing or a grab can come half a step (1/120 s) sooner, up to half a step's way apart.
+- The player reacts up to half a step sooner.
+- `bench120.py same` does not apply to play: the pose of a whole step is half an animation frame ahead of the original's. Use `notes/at120/first.py`.
 
 ### Memory: the codes need 80 KB of the game's heap
 - A code lowers the end of the main heap (literal 0x02028E44, 0x023E0000 -> 0x023CC000) before the game creates it, about 8

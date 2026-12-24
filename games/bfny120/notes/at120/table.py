@@ -2,7 +2,7 @@
 from cmpa import *
 sg=lambda v: v-(1<<32) if v>>31 else v
 def go(A,st,plan):
-    m=M('bfny120',2 if A else 1,4,st,'games/bfny120/codes.txt' if A else None); T=[]
+    m=M('bfny120',2 if A else 1,4,st,'out/bfny120/final.txt' if A else None); T=[]
     h=0
     for k,t in plan:
         m.f(k,None,n=2 if A else 1); r=m.ram.view('<u4'); o,w=objs(r)
