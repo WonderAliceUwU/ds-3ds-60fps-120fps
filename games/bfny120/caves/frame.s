@@ -136,6 +136,11 @@ forget:
 start_reset:
     ldr   r12, =DATA
     ldr   r1, [r12, #MODE - DATA]
+    cmp   r1, #3
+    ldreq r1, [r12, #P_LATE - DATA]
+    cmpeq r1, #0
+    bxeq  lr                    @ play: the step sends what it makes
+    ldr   r1, [r12, #MODE - DATA]
     cmp   r1, #2
     bne   1f
     ldr   r1, [r12, #SENT - DATA]
@@ -150,6 +155,11 @@ start_reset:
 @ from an interrupt while the logic runs. At 120 Hz each picture has to be of one moment: wait.
 start_send:
     ldr   r12, =DATA
+    ldr   r1, [r12, #MODE - DATA]
+    cmp   r1, #3
+    ldreq r1, [r12, #P_LATE - DATA]
+    cmpeq r1, #0
+    bxeq  lr
     ldr   r1, [r12, #MODE - DATA]
     cmp   r1, #2
     ldrne r12, =START_SEND
@@ -175,6 +185,8 @@ step_swap:
     push  {r4-r8, lr}
     ldr   r4, =DATA
     ldr   r0, [r4, #MODE - DATA]
+    cmp   r0, #3
+    beq   play_swap
     cmp   r0, #2
     ldreq r0, [r4, #IN_STEP - DATA]
     cmpeq r0, #1
@@ -238,6 +250,68 @@ step_swap:
 3:  bl    swap
     pop   {r4-r8, lr}
     bx    lr
+
+@ Play: the picture goes out in the step that makes it, a refresh sooner than the original's order. No time for it: this
+@ picture is left out, the last one stays. When that happens often, back to the original's order for two seconds or more.
+play_swap:
+    ldr   r0, =VCOUNT
+    ldrh  r0, [r0]
+    rsbs  r5, r0, #192          @ lines until the next VBlank
+    addle r5, r5, #LINES & 0xFF
+    addle r5, r5, #LINES & 0xF00
+    ldr   r6, [r4, #P_COST - DATA]
+    ldr   r7, [r4, #P_LATE - DATA]
+    cmp   r7, #0
+    bne   2f
+    ldr   r2, [r4, #P_MISS - DATA]
+    add   r1, r6, #MARGIN
+    cmp   r5, r1
+    ble   1f
+    subs  r2, r2, #1
+    movmi r2, #0
+    str   r2, [r4, #P_MISS - DATA]
+    ldr   r7, =VCOUNTER
+    ldr   r7, [r7]
+    bl    send_lists
+    ldr   r0, =VCOUNT
+    ldrh  r0, [r0]
+    rsbs  r0, r0, #192
+    addle r0, r0, #LINES & 0xFF
+    addle r0, r0, #LINES & 0xF00
+    ldr   r1, =VCOUNTER
+    ldr   r1, [r1]
+    cmp   r1, r7
+    subeq r0, r5, r0            @ lines it took
+    movne r0, #WORST
+    sub   r6, r6, #1            @ the worst is forgotten little by little
+    cmp   r0, r6
+    movlt r0, r6
+    str   r0, [r4, #P_COST - DATA]
+    b     3b
+1:  add   r2, r2, #8
+    cmp   r2, #48
+    movge r2, #0
+    movge r0, #1
+    strge r0, [r4, #P_LATE - DATA]
+    str   r2, [r4, #P_MISS - DATA]
+    subs  r6, r6, #1
+    movmi r6, #0
+    str   r6, [r4, #P_COST - DATA]
+    pop   {r4-r8, lr}           @ nothing sent, no swap: the last picture stays
+    bx    lr
+2:  ldr   r2, [r4, #P_QUIET - DATA]
+    cmp   r6, #100              @ a load may have left a number that means nothing
+    movgt r6, #100
+    strgt r6, [r4, #P_COST - DATA]
+    add   r1, r6, #MARGIN + SPARE
+    cmp   r5, r1
+    addgt r2, r2, #1
+    movle r2, #0
+    cmp   r2, #240
+    movge r2, #0
+    strge r2, [r4, #P_LATE - DATA]
+    str   r2, [r4, #P_QUIET - DATA]
+    b     3b
 
 @ The old way goes on until two seconds of steps in a row would have had time for the new one.
 old_way:

@@ -119,7 +119,11 @@
 .equ ROOT,     DATA + 0xC4      @ 3 words, for root_bone
 .equ KIDS_N,   DATA + 0xD0      @ things carried by an object, updated by it in the last whole step
 .equ LAG,      DATA + 0xD4      @ the object that its own decision has moved, x, y
-.equ NODES_A,  DATA + 0xE0      @ 192 x (instance | matrix buffer | pose buffer << 1)
+.equ P_LATE,   DATA + 0xE0      @ play: 1: no time to send a picture in the step that makes it, the next one does, as in the original
+.equ P_MISS,   DATA + 0xE4      @ grows with every picture left out, shrinks with the others
+.equ P_QUIET,  DATA + 0xE8      @ steps in a row, the late way, with time enough
+.equ P_COST,   DATA + 0xEC      @ scanlines that the sending takes, the worst of late
+.equ NODES_A,  DATA + 0xF0      @ 192 x (instance | matrix buffer | pose buffer << 1)
 .equ NODES_B,  NODES_A + 0x300
 .equ NODES_MAX, 192
 .equ SHAD_A,   NODES_B + 0x300  @ 12 x (node, 4x3 matrix)
