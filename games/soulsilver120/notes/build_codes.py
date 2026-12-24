@@ -2,18 +2,18 @@
     python games/soulsilver120/notes/build_codes.py
 The 60 fps patch's overworld with steps, animations and waits divided by 4 instead of 2. The caves that are the same
 (gate.s, battlegate.s) are read from games/soulsilver/caves."""
-import os, sys
+import os, subprocess, sys, tempfile
 G = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(G, "..", "..", "tools"))
 from asm import assemble
 CAVES = os.environ.get("SS_CAVES", os.path.join(G, "caves"))  # experiments: build from a copy of the caves
 OUT = os.environ.get("SS_CODES", os.path.join(G, "codes.txt"))  # ... into another codes file
 
-def cave(addr, name):
+def cave(addr, name, syms={}):
     path = os.path.join(CAVES, name)
     if not os.path.exists(path):
         path = os.path.join(G, "..", "soulsilver", "caves", name)
-    src = open(path).read()
+    src = "".join(f".equ {k}, {v:#x}\n" for k, v in syms.items()) + open(path).read()
     return [f"{a:08X} {v:08X}" for a, v in assemble(addr, src)]
 
 def tblx(site, target, what):
@@ -22,6 +22,48 @@ def tblx(site, target, what):
         return [f"{site:08X} {w:08X}   # Thumb blx 0x{target:08X} ({what})"]
     return [f"1{site:07X} 0000{w & 0xFFFF:04X}   # Thumb blx 0x{target:08X} ({what}), first half",
             f"1{site + 2:07X} 0000{w >> 16:04X}   # second half (unaligned site)"]
+
+MENU, MENU_DATA, MENU_FAR, MENU_END = 0x023D8000, 0x023D0000, 0x023C0400, 0x023DF000   # C caves: code, variables (not written by the codes), limit
+MENU_FILES = ("menu.c", "layers.c", "scene3d.c")
+LINK = """SECTIONS {
+  . = %#x; .text : { *(.text .text.*) *(.rodata .rodata.*) . = ALIGN(4); CODEEND = .; }
+  . = %#x; .bss (NOLOAD) : { D = .; . += 0x200; *(.bss .bss.*) *(COMMON) . = ALIGN(4); BUFEND = .; }
+  . = %#x; .far (NOLOAD) : { *(.far) FAREND = .; }
+  .data : { *(.data .data.*) }
+  /DISCARD/ : { *(.ARM*) *(.comment) *(.note*) }
+}""" % (MENU, MENU_DATA, MENU_FAR)
+
+
+def menu():
+    """The C caves of the menus: (words, addresses of their names). Needs clang and the GNU ARM binutils."""
+    def run(*a):
+        r = subprocess.run(a, capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(r.stderr)
+        return r.stdout
+    with tempfile.TemporaryDirectory() as t:
+        objs = [f"{t}/hooks.o"]
+        run("arm-none-eabi-as", "-mcpu=arm946e-s", os.path.join(CAVES, "menuhooks.s"), "-o", objs[0])
+        for f in MENU_FILES:
+            objs.append(f"{t}/{f}.o")
+            run("clang", "--target=armv5te-none-eabi", "-mcpu=arm946e-s", "-O2", "-ffreestanding", "-fomit-frame-pointer", "-fno-builtin",
+                "-fno-unroll-loops", "-fno-vectorize", "-fno-jump-tables", "-Wall", "-c", os.path.join(CAVES, f), "-o", objs[-1])
+        open(f"{t}/ld", "w").write(LINK)
+        run("arm-none-eabi-ld", "--no-warn-execstack", "-T", f"{t}/ld", "-o", f"{t}/a.elf", *objs)
+        run("arm-none-eabi-objcopy", "-O", "binary", "-j", ".text", f"{t}/a.elf", f"{t}/a.bin")
+        names = {q[2]: int(q[0], 16) for q in (l.split() for l in run("arm-none-eabi-nm", f"{t}/a.elf").splitlines()) if len(q) == 3 and q[2][0] != "$"}
+        b = open(f"{t}/a.bin", "rb").read()
+    if names["CODEEND"] > MENU_END or names["BUFEND"] > MENU or names["FAREND"] > MENU_DATA:
+        raise SystemExit(f"the menu caves do not fit: code to {names['CODEEND']:08X}, variables to {names['BUFEND']:08X}")
+    return [(MENU + i, int.from_bytes(b[i:i + 4], "little")) for i in range(0, len(b), 4)], names
+
+def entry(site, target, reg, what):
+    """Entry hook of a Thumb function that needs no lr: ldr reg,[pc,#0] + bx reg + literal."""
+    w = assemble(site, f".thumb\nldr r{reg},[pc,#0]\nbx r{reg}")[0][1]
+    return [f"{site:08X} {w:08X}   # Thumb ldr r{reg},[pc,#0] + bx r{reg} -> 0x{target:08X} ({what})", f"{site + 4:08X} {target:08X}"]
+
+
+CODE, NAME = menu()
 
 out = ["# Action Replay codes for this game: \"ADDRESS VALUE\" in hex, one per line.",
        "# Single source of truth: the XML is built from here with  tools/codes.py xml games/<game>",
@@ -37,7 +79,7 @@ events (scripts, dialogue, cutscenes, warps, battle transition) stay at 30. Flag
 CPU load fallback (caves/load.s): when steps stop fitting in one frame (heavy scenes, following Pokemon on
 a slow emulator) it goes back to 30 instead of slow motion, and returns to 60 when the scene is lighter.
 Battle part (caves/battlegate.s): inert unless the optional "Battles at 60" writes its enable byte.""",
-    cave(0x023DF000, "gate.s") + cave(0x023DF280, "load.s") + cave(0x023DFD40, "refresh.s") + cave(0x023DF328, "battlegate.s") + tblx(0x02000DF4, 0x023DF000, "was ldr r0,[r4,#0x30] + cmp r0,#0"))
+    cave(0x023DF000, "gate.s") + cave(0x023DF280, "load.s") + cave(0x023DFD40, "refresh.s", {"GATE": NAME["gate"]}) + cave(0x023DF328, "battlegate.s") + tblx(0x02000DF4, 0x023DF000, "was ldr r0,[r4,#0x30] + cmp r0,#0"))
 sec("""Walking and animations at the original speed in the overworld (cave source: caves/field.s). While the
 gate flag is set: MovementAction_InitWalk 0x020624CC (every map object) halves the distance per step and
 doubles the duration, InitWalkOnSpot 0x020627B0 doubles its duration, and Sprite_UpdateAnim 0x020249B0
@@ -62,6 +104,18 @@ animated map textures (water, flowers: frame duration x2 at 60) and map prop ani
 looping props: updated every other step at 60) and the emote effect ("!" over a character: bounce and
 wait at the original speed, caves/fxtable.s).""",
     cave(0x023DF160, "overlay.s") + cave(0x023DFC80, "fxtable.s"))
+
+sec("""Menus, dialogue, title, battles: three pictures in between each two steps (cave sources: caves/menu.c, layers.c,
+scene3d.c, menuhooks.s). The code, then the calls to it.""",
+    [f"{a:08X} {v:08X}" for a, v in CODE]
+    + entry(0x0201A08C, NAME["vblank"], 3, "VBlank interrupt")
+    + tblx(0x02000DB4, NAME["BEGIN"], "main loop: the step begins")
+    + tblx(0x02000DFE, NAME["wait1"], "main loop: OS_WaitIrq, first") + tblx(0x02000E1E, NAME["wait2"], "main loop: OS_WaitIrq, second")
+    + tblx(0x02000E10, NAME["scene_late_swap"], "main loop: the swap asked for")
+    + tblx(0x0201BCA6, NAME["SETOFFSET"], "Bg_SetOffset: write the register") + entry(0x0201EEB4, NAME["RUNSCROLL"], 3, "Bg_RunScheduledUpdates")
+    + entry(0x0201543C, NAME["scene_particles"], 3, "ParticleSystem_DrawAll") + entry(0x02008120, NAME["scene_sprites"], 3, "PokemonSpriteManager_DrawSprites")
+    + entry(0x02026E50, NAME["SWAPREQ"], 3, "ask for the swap of the 3D side")
+    + ["0201F554 46C04778   # Thumb bx pc + nop, ARM ldr pc,[pc,#-4] (Easy3D: draw a model)", "0201F558 E51FF004", f"0201F55C {NAME['MODEL3D']:08X}"])
 
 open(OUT, "w").write("\n".join(out) + "\n")
 print(sum(1 for l in out if l and l[0] in "0123456789ABCDEF"), "codes")
