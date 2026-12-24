@@ -1,4 +1,4 @@
-# Pokemon Platinum (USA) at 120 fps in the overworld (WideMelon 120)
+# Pokemon Platinum (USA) at 120 fps (WideMelon 120)
 
 Game ID `CPUE D074D1B3`, same ROM as `games/plat/` (engine, memory map and the 60 fps history are there).
 Target: WideMelon 120 (`docs/refresh-120hz.md` in its repo), whose display can refresh at 120 Hz while the game asks for it.
@@ -23,9 +23,53 @@ the 60 fps codes, byte for byte the ones from before it existed (`build_codes.py
   - One image was lost at the end of every tile where the scene is heavy (5 % slower running in cities with that save,
     even at ARM9 x4): the game reads the data of the same two items from the card, 5 KB, at every tile. They are
     kept in RAM now (`caves/itemcache120.s`). Pastoria, Canalave and Oreburgh hold 120 at x2 too since then.
-- Battles, menus, dialogue, events, warps: original 30, at 60 Hz (measured 0 % of the time at 120 Hz there).
+- 2026-12-24, fourth round: **menus, dialogue, opening, title, transitions and battles** (see "Outside the free
+  overworld"). The logic stays at 30 steps a second and three pictures are drawn in between. The overworld is as before.
 - Without the emulator's register, or with the emulator set to 60 Hz, the game stays exactly like the original
   (same positions and same pixels after booting and walking with the codes on).
+
+## Outside the free overworld (`caves/menu.c`, `layers.c`, `scene3d.c`, `menuhooks.s`)
+A step of the original lasts two VBlanks. At 120 Hz it lasts four, and the game hears of every second one, so its
+logic, text speed, difficulty and random numbers do not change. When the logic of a step ends, what its end will show is
+already known: refreshes 1, 2 and 3 show the last step on its way there (1/4, 2/4, 3/4) and refresh 4 is the game's own.
+
+- **Sprites**: the list about to be sent (0x021C3C08, 0x021C4148) is matched with the one on screen. Long jumps count as
+  movement only if they go on, so a cursor that jumps still jumps. Drawings and palettes change with the real picture.
+- **Layers**: scroll, turn and scale from BgConfig. Bg_SetOffset writes the register in the middle of the step; it now
+  waits for the end, except when an interrupt calls it (those are per-line effects).
+- **Battle buttons** sliding in (task 0x0226BA89, line interrupt 0x0226BB95): their block gets the middle values.
+- **Fades** (master brightness): the next value is not known, so they go on as they came, never past the ends.
+- **Curtain between menus** (line interrupt 0x0200F61D, table at +0xC0 of its block): 8 lines a refresh instead of 32 a step.
+- **3D**: only scenes listed in `SITES` (scene3d.c), by who asks for the swap 0x020241BC: battle, the two halves of the
+  opening, title. The Pokemon sprite manager is copied (0x340 bytes); the live blocks of the particle library are copied
+  and exchanged with memory while an in-between picture is drawn, then put back. The real picture is drawn from the
+  copies, so it is exact. The title model's bone animation needs the library's interpolation flags (+8 of the JAC, bits
+  0-1), set only while drawing.
+- **Any other 3D scene**: drawn as always; its swap waits for refresh 3 so that it changes together with the 2D side.
+
+What stays at 30 because there is nothing half-way, or on purpose: letters appearing, animation frames, 1-pixel moves,
+cursor jumps, palette changes, the 3D map and characters behind a dialogue or a menu and during events, evolution,
+hatching, trades, contests, and the encounter effect before a battle.
+
+### Measured (2026-12-24, computer, core and OpenGL)
+Same keys at the same times, original at 60 Hz against these codes, both at ARM9 x4.
+| Check | Result |
+|---|---|
+| Steps a second, seven screens | as the original |
+| Pictures of the original found exactly in the codes' run | battle turn, title, card, Pokedex, party: all. Whole menu tour (30 s): 313 of 329; opening: a few missing, one frame's drawing against its place; bag 7, first battle seconds: letters caught half drawn, battle background one refresh apart |
+| Battle intro, movement per refresh | platforms and trainers 2 px together (8 a step in the original), background 1 px |
+| Pictures shown for one refresh by mistake | none in six scenes |
+| Random keys, 9 runs of 12 to 30 s (battle, bag, party) | same final picture in 6; the others differ by 10 to 2048 pixels, and only the party one was looked into: it is an animation, which later gives the original's picture |
+| OpenGL: battle intro, battle, title | every picture of the original appears, 0.000 % different |
+| ARM9 x4, x2, x1 in battle | same end, no late picture |
+| Codes on at a fixed 60 Hz, soft reset, cold boot | as the original; back at 120 with 30 steps a second |
+| Overworld: walk, run, turns, ledge, lake | as before |
+| 156 movement actions, doors, Jubilife, Hearthome, Veilstone, Sunyshore (advanced save) at x4 | as before |
+| Random keys, three runs of 4 minutes (advanced save, two battles) | no hang (longest still picture 2.5 s), never stuck at 60, no late picture |
+
+Seen, not fixed (it was so before too): where a script of the story starts again on every step and holds the player (the
+made state "sunyshore", without the story's flags), one step in two is taken for a free one and the game goes at 48 steps a
+second instead of 30 (80 before). Not seen with a real save.
 
 ## How it works
 - **Gate** (`caves/gate120.s`): one step per VBlank at 120 Hz when the field map runs, there is no field task and
@@ -154,6 +198,8 @@ real flags, party of 6 and bag, but the player is put there. The special moves w
 action was written in the player's object.
 
 ## Not checked
+- Double battles, long move animations with several particle systems at once, evolution, hatching, contests, the
+  Battle Frontier, trades: not reached with these saves. If the particles do not fit in the copy, that step is drawn as always.
 - On a device: everything (heat, 120 Hz screen, touch).
 - The late places that use the special moves, as the story shows them: the maps load, but their platforms only appear
   during those events. Walking in one of them and the moves themselves were checked. It needs a save from that moment.
@@ -166,12 +212,20 @@ No `tests/*.json`: the bench (DeSmuME) has no 0x04FFFA80, so there the codes lea
 `notes/host_scenes.py` and `notes/host_actions.py` are the tests: they need the host build of WideMelon 120's core and
 the battery files.
 
+## Lessons (120)
+- Two emulator objects alive at once in one process gave false differences: run one after the other.
+- A cave that delays a register write must let interrupts through: line effects call the same function.
+- Moving a model's position without its bones makes it shake; look for the animation's own interpolation flag first.
+- A value extrapolated for a fade must be rounded towards the last one, or it steps back at the next.
+
 ## Code caves
 | Address | Source | Patched site |
 |---|---|---|
 | 0x023DF060 / 0x023DF200 | `anim.s`, `anim3d.s` (shared) | as at 60 |
 | 0x023DF100, 0x023DF340 | `overlay.s`, `mapprop.s` (shared) | as at 60 |
-| 0x023DF260, 0x023DFC80 | `gate120.s`, `load120.s` | 0x02000DC4 |
+| 0x023D8000-0x023DAB53 | `menu.c`, `layers.c`, `scene3d.c`, `menuhooks.s` | 0x02017728, 0x02000DCE, 0x02000DE0, 0x02000DEE, 0x0201919E, 0x0201C2B8, 0x0201469C, 0x02007768, 0x0201CA74, 0x020241BC |
+| 0x023C0000-0x023D2920 | their variables and copies (not written by the codes) | |
+| 0x023DF260, 0x023DED00 | `gate120.s`, `load120.s` | 0x02000DC4 |
 | 0x023DF6A0 | `cross120.s` | 0x02065C76, 0x02065EA0, 0x02065C98, 0x02066560 |
 | 0x023DFD60 | `wall120.s` | 0x020668EC, 0x02067068, 0x02066764, 0x02066368, 0x020663DC |
 | 0x023DFEA0 | `itemcache120.s` | 0x020069A8 |
@@ -187,4 +241,5 @@ The guard word is 0x02000DF4 (0x02000DF8, the one of the 60 fps codes, is patche
 ## To do
 - [ ] The player tries it on the Retroid (processor speed on automatic)
 - [ ] The "Not checked" list
-- [ ] Battles at 120
+- [ ] Evolution, hatching, trades: add their swap to `SITES` with a save from there
+- [ ] The 3D map behind dialogues and during events
