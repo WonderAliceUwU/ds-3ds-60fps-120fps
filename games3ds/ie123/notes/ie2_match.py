@@ -613,7 +613,7 @@ if P.INTERP120:
     # ball records 0x2C at mgr+0xF48 (IE1 +0xEF4), players 22 x 0x20 per entry at mgr+0x1EC0 (copy of the first 0x20
     # bytes of [player+0xE8]; IE1 22 x 0x28 at +0x1E6C). Match camera 0x085664BC (IE1 0x08609BA8, found by the
     # identical readers 0xAEF0DC / 0xAF5F54 = IE1 0xB58C68 / 0xB5E9D8).
-    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"] + (["FRAY", "FRAX", "FRBY", "FRBX", "WSPR", "WSPB", "LSCR", "LTIP2", "LTIP", "LSTART", "RIPR", "CNTA", "CNTB", "INTM", "BAN1", "BANE", "BANL", "BAN", "BANT", "INTD", "MATCHW", "INTRO", "STQ", "STA", "STB"] if P.M30 else [])
+    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"] + (["FRAY", "FRAX", "FRBY", "FRBX", "WSPR", "WSPB", "LSCR", "LTIP2", "LTIP", "LSTART", "RIPR", "CNTA", "CNTB", "INTM", "BAN1", "BANE", "BANL", "BAN", "BANT", "INTD", "MATCHW", "INTRO", "STQ", "STD", "STA", "STB", "STF", "STE"] if P.M30 else [])
     _I2M = [_k for _k in _I2M if _k in P.HOOKS]
     _I2M = _I2M if ON and "MLOG" in P.HOOKS else []
     _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "SIZE", "EYE", "ANIM2", "ANIM", "SLIDE", "EV120B", "EV120"]
@@ -621,7 +621,7 @@ if P.INTERP120:
     _I2_SITES = {"MID": (0xBF33F4, 0xEBFBFB40, "bl"), "FIELDI": (0xA4366C, 0xC3A00002, "blgt"),
                  "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "SIZE": (0xBF00BC, 0xEBF8C7E7, "bl"), "EYE": (0xBF3860, 0xEBF7E8BA, "bl"), "ANIM": (0xBF28FC, 0xE0010190, "bl"), "SLIDE": (0xA30EF4, 0xEB02E3D5, "bl"),
                  "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
-                 "STA": (0x9EDB58, 0xE51FF004, "b"), "STB": (0x9EDB60, 0xE51FF004, "b"),
+                 "STA": (0x9EDB58, 0xE51FF004, "b"), "STB": (0x9EDB60, 0xE51FF004, "b"), "STE": (0x9ED478, 0xE51FF004, "b"), "STD": (0x9ED390, 0xE51FF004, "b"),
                  "BANT": (0xAE58F4, 0xE1A03000, "bl"), "INTRO": (0xA6180C, 0xEBFF3627, "bl"),
                  "BLINK": (0xAA5B64, 0xE320F000, "bl"), "RIPD": (0xAA6EC8, 0x12400001, "blne"),
                  "RIPF": (0xAA6EE0, 0xE2801001, "bl"),

@@ -2790,15 +2790,21 @@ if STEPS120:
         movne r3, #4
         bx lr
         .ltorg""")
+    # r0 sheet: its step is the time of the pass, whatever the caller asks for (always 1.0). That does TDT's work too (the title): its
+    # room is needed here.
+    HOOKS.pop("TDT", None)
+    HOOKS["STD"] = (0xA89F40, 0xE51FF004, "b", """
+        push {r3, lr}
+        bl @@STQ@@
+        mov r3, r3, lsr #1              @ 1, 2, 4 quarters -> 0, 1, 2
+        mov r3, r3, lsl #23
+        add r3, r3, #0x3E800000         @ 0.25, 0.5, 1.0
+        vmov s0, r3
+        pop {r3, lr}
+        b 0x1B1818
+        .ltorg""")
     HOOKS["STA"] = (0xA8AA80, 0xE51FF004, "b", f"""
         push {{r4, r5, r6, r7, r8, r9, r10, lr}}
-        vpush {{d8}}
-        bl @@STQ@@
-        vmov s16, r3
-        vcvt.f32.s32 s16, s16
-        ldr r3, =0x3E800000             @ 1/4
-        vmov s0, r3
-        vmul.f32 s16, s16, s0
         add r5, r0, #0x100
         add r5, r5, #4
         mov r8, #2
@@ -2822,15 +2828,13 @@ if STEPS120:
         blx r1
         ldr r1, =0x10B4
         strb r0, [r1, r7]
-        vmov.f32 s0, s16
         mov r0, r7
-        bl 0x1B1818
+        bl @@STD@@
         b 2b
     3:  add r5, r5, #0x4300             @ (1 << 6) - 1 + (1 << 10), times 16
         add r5, r5, #0xF0
         subs r8, r8, #1
         bne 1b
-        vpop {{d8}}
         pop {{r4, r5, r6, r7, r8, r9, r10, pc}}
         .ltorg""")
     HOOKS["STB"] = (0xA8AA88, 0xE51FF004, "b", f"""
@@ -2845,6 +2849,38 @@ if STEPS120:
         pop {{r4, lr}}
         bxlt lr
         b 0x171790
+        .ltorg""")
+    # The same constant 1.0 where a screen steps its sheets itself: one element of the DS-like layer at a time (code.bin 0x16D774, from the
+    # layer's drawing 0xB4DD38: the town chosen on the map of towns, the button chosen in a match), and the screens' own lists (0x1B1818).
+    # Both are drawn on every pass, so what blinks went 4x at 120.
+    HOOKS["STF"] = (None, None, None, """
+        ldr ip, =0x10B8
+        mla r4, ip, r3, r1
+        ldr r1, [r4, #8]
+        cmp r1, #0
+        popeq {r4, pc}
+        ldr r1, [r0]
+        ldr r1, [r1]
+        blx r1
+        ldr r1, =0x10B4
+        strb r0, [r1, r4]
+        mov r0, r4
+        pop {r4, lr}
+        b @@STD@@
+        .ltorg""")
+    HOOKS["STE"] = (0xA8A3B8, 0xE51FF004, "b", """
+        cmp r2, #1
+        bxhi lr
+        push {r4, lr}
+        add r0, r0, r1, lsl #4
+        add r0, r0, #0x3FC
+        addeq r0, r0, #0x20             @ the second of the screen's two lists
+        ldr r1, [r0, #4]
+        cmp r1, #0
+        ldrne r2, [r0, #8]
+        cmpne r2, r3
+        popls {r4, pc}
+        b @@STF@@
         .ltorg""")
 
 
@@ -2892,6 +2928,13 @@ def layout():
             avail = {(b[0], b[1]): b for b in cro_blocks() if b[1] - b[0] >= 24 and b[0] not in taken
                      and not any(b[2] <= x < b[3] for x in pinned)}
             got = split(src, avail)
+            if not got:                         # last: also what is left at the end of the blocks taken
+                for b in cro_blocks():
+                    if b[0] in taken:
+                        lo = max(w for w in caves if b[0] <= w < b[1]) + 4
+                        if b[1] - lo >= 24:
+                            avail[(lo, b[1])] = b
+                got = split(src, avail)
             if got:
                 words, at, blks = got
                 for b in blks:
