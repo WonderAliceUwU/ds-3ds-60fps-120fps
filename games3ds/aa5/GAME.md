@@ -40,7 +40,7 @@ pictures side by side). `n/n` = script commands in the same order out of the one
 | Chains and locks scene (commands 227-238) | 60.1 / 120.3 | 7/7, 3 | 6 pictures equal |
 | Costume screen | 48.1 / 94.7 (loads included) | - | |
 
-- **Script of every scene**: one scene in five being compared (`survey.py`), the first 57 of 497 run the same commands in the same order in both; still running when this was written.
+- **Script of every scene**: one scene in five being compared (`survey.py`), 60 of 497 scenes, first 7.5 s: the same commands in the same order in all 60. Stopped there (guide: one of each kind is enough). 9 flagged for timing: the investigation menu waiting for a key, and a load.
 - **Counters** (`notes/rates.py`: whole heap, both rates, values that move steadily): lobby, mood matrix, testimony, investigation menu, final review.
   642-913 values follow time in the last three. The ones that count updates are the global frame number 0x57AEB0, its copies in drawing objects (+0x188, the
   frame a buffer was last used) and the game's own frames-per-second counter at 0x08B80ED4 (it reads 59 in the original, **119** with the patch).
@@ -54,6 +54,9 @@ pictures side by side). `n/n` = script commands in the same order out of the one
   original. Menu changes chain several waits: up to 8 VBlanks (0.13 s) sooner. It does not build up inside a text or an animation.
 
 ### Not checked
+- **What still changes at 60 on the screens, and the delay of keys and touch**: `notes/smooth.py` measures both; only the investigation menu was read. There: nothing
+  stuck at 60 (89 moving tiles on top, 1 below), and the highlight answers in 25 ms instead of 50 (bench, without the display's own delay). The other 18 places
+  were left running to `out/aa5/sm.log` and `sm2.log`: read those first, then fix what shows "stuck", then one final pass.
 - **Anything on the Retroid**: different images a second, 4+ launches with New Game (black screen of the old cheat), 16:9, sound by ear, heat, frame time.
 - Sound against picture: the bench has no reference for music; only the start of each script command was compared.
 - The scenes of the survey were run for 7.5 s each from their start, with a key pressed every 10 VBlanks: not to their end.
@@ -71,7 +74,7 @@ pictures side by side). `n/n` = script commands in the same order out of the one
 - [x] Answer to keys: ~2 VBlanks sooner than the original, never later.
 - [x] Difficulty: no reaction windows or random damage found in what was opened; penalties take the same amount.
 - [ ] Device: different images a second, sound, heat, 16:9, New Game 4+ times. `gl`: no such bench for 3DS, only the software renderer was used.
-- [ ] Long run: 10 minutes of random play running when this was written.
+- [ ] Long run: random play with the patch, 12,000 of 36,000 VBlanks (200 s) seen without a stop at 119.5-120.2 updates a second; the rest in `out/aa5/queue2.log`.
 - [x] Patch from power-on (New Game with the IPS) and put over running states.
 
 ## How the game keeps time (MT Framework, `sMain`)
