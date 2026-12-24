@@ -352,7 +352,9 @@ late_buttons:
     mrs   r6, cpsr
     orr   r0, r6, #0x80
     msr   cpsr_c, r0
-    ldr   r1, =0x228            @ line 2, interrupt on, the VBlank one stays on. At line 0 they may be the old ones
+    ldrh  r1, [r4, #-2]         @ the VBlank and the HBlank ones stay as they are: the title's background needs the second
+    and   r1, r1, #0x18
+    orr   r1, r1, #0x220        @ line 2, interrupt on. At line 0 they may be the old ones
     strh  r1, [r4, #-2]
     ldr   r1, [r5]
     orr   r1, r1, #4
@@ -367,7 +369,8 @@ late_buttons:
     nop
     msr   cpsr_c, r0
     b     1b
-2:  mov   r1, #8
+2:  ldrh  r1, [r4, #-2]
+    and   r1, r1, #0x18
     strh  r1, [r4, #-2]
     ldr   r1, [r5]
     bic   r1, r1, #4
