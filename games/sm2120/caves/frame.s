@@ -1,4 +1,7 @@
-@ One pass of the main loop, at 120 Hz with two pictures.
+@ One pass of the main loop, at 120 Hz.
+@
+@ In play (MODE 3) a pass is half a step of the original and one picture: 120 steps a second, see steps.s. The rest of
+@ this file's work is for menus, dialogues and pauses (MODE 2), a step of the original and two pictures:
 @
 @ The game runs 60 fixed steps a second, 1 VBlank each. It keeps them. While the display refreshes at 120 Hz a step
 @ has two VBlanks. STEP sends the 3D of step k-1, runs the logic of step k and fills the draw lists. Here:
@@ -20,13 +23,51 @@ frame:
     ldr   r1, =MAGIC
     cmp   r0, r1
     blne  init
+    bl    patch_itcm
     bl    spr_turn
     ldr   r5, =VCOUNTER
     ldr   r6, =SYNC_FLAGS
     ldr   r0, [r4, #MODE - DATA]
     cmp   r0, #2
+    bne   7f
+    ldr   r1, [r4, #IN_PLAY - DATA]
+    cmp   r1, #2
+    ldrge r1, [r4, #REST - DATA]
+    rsbsge r1, r1, #0
+    blt   8f                    @ not in play, or resting
+    mov   r0, #1
+    str   r0, [r4, #PHASE - DATA]   @ LEVEL_UPDATE turns it to 0
+    mov   r0, #0
+    str   r0, [r4, #LATE - DATA]
+    str   r0, [r4, #PUSHED - DATA]
+    mov   r0, #3
+    str   r0, [r4, #MODE - DATA]
+7:  cmp   r0, #3
     bne   1f
-    @ At 120 Hz the game's own catch-up (a second, undrawn step after two late syncs) would count a VBlank as a
+    @ Half a step is due every VBlank. One missing: the game's own catch-up makes two in this pass and draws one.
+    ldr   r1, [r5]
+    ldr   r2, [r4, #DUE - DATA]
+    subs  r3, r1, r2
+    movmi r3, #0
+    cmp   r3, #16
+    movgt r2, r1
+    movgt r3, #0
+    ldr   r12, [r4, #LATE - DATA]
+    cmp   r3, #1
+    movlt r0, #0
+    movge r0, #1
+    addge r2, r2, #1
+    addge r12, r12, #4
+    sublt r12, r12, #1
+    cmp   r12, #0
+    movlt r12, #0
+    str   r12, [r4, #LATE - DATA]
+    add   r2, r2, #1
+    str   r2, [r4, #DUE - DATA]
+    strb  r0, [r6, #4]
+    strb  r0, [r6, #8]
+    b     1f
+8:  @ At 120 Hz the game's own catch-up (a second, undrawn step after two late syncs) would count a VBlank as a
     @ step. Here a step is due every 2: ask for the catch-up only when a whole step is missing.
     ldr   r1, [r5]
     ldr   r2, [r4, #DUE - DATA]
@@ -63,7 +104,20 @@ frame:
     bne   back_to_60
     mov   r0, #2                @ asked in every step: a save state does not keep it
     str   r0, [r7]
+    ldr   r2, [r4, #PLAYED - DATA]
+    mov   r1, #0
+    str   r1, [r4, #PLAYED - DATA]
     ldr   r1, [r4, #MODE - DATA]
+    cmp   r1, #3
+    beq   play
+    ldr   r3, [r4, #IN_PLAY - DATA]
+    cmp   r2, #0
+    addne r3, r3, #1
+    moveq r3, #0
+    str   r3, [r4, #IN_PLAY - DATA]
+    ldr   r3, [r4, #REST - DATA]
+    subs  r3, r3, #1
+    strge r3, [r4, #REST - DATA]
     cmp   r1, #2
     beq   1f
     str   r0, [r4, #MODE - DATA]
@@ -116,12 +170,40 @@ keep:
     pop   {r4-r8, lr}
     bx    lr
 
+@ After half a step. r2: the level went on
+play:
+    cmp   r2, #0
+    beq   1f                    @ a pause, a dialogue, the end of the level
+    ldr   r0, [r4, #LATE - DATA]
+    cmp   r0, #TOO_LATE
+    ldrge r0, [r4, #PHASE - DATA]
+    cmpge r0, #1
+    blt   keep
+    ldr   r0, [r4, #REST_N - DATA]  @ the ARM9 is not fast enough here: whole steps for a while, longer each time
+    str   r0, [r4, #REST - DATA]
+    mov   r0, r0, lsl #1
+    cmp   r0, #REST_MAX
+    movgt r0, #REST_MAX
+    str   r0, [r4, #REST_N - DATA]
+1:  mov   r0, #2
+    str   r0, [r4, #MODE - DATA]
+    str   r0, [r4, #PHASE - DATA]
+    mov   r0, #0
+    str   r0, [r4, #IN_PLAY - DATA]
+    ldr   r0, [r5]
+    str   r0, [r4, #DUE - DATA]
+    b     forget
+
 back_to_60:
+    mov   r0, #2
+    str   r0, [r4, #PHASE - DATA]
+    mov   r0, #0
+    str   r0, [r4, #IN_PLAY - DATA]
     ldr   r0, [r4, #MODE - DATA]
     mov   r1, #1
     cmp   r0, #2
     str   r1, [r4, #MODE - DATA]
-    streq r1, [r7]
+    strge r1, [r7]
 @ Nothing to blend from in the next step.
 forget:
     mov   r0, #0
@@ -365,6 +447,10 @@ init:
     str   r1, [r4]
     mov   r0, #1
     str   r0, [r4, #MODE - DATA]
+    mov   r0, #2
+    str   r0, [r4, #PHASE - DATA]
+    mov   r0, #REST_MIN
+    str   r0, [r4, #REST_N - DATA]
     ldr   r0, =NODES_A
     str   r0, [r4, #NODES_C - DATA]
     ldr   r0, =NODES_B
@@ -385,17 +471,15 @@ init:
 @ in the middle of a step: at 120 Hz each of those waits is two.
 sync:
     ldr   r12, =DATA
-    ldr   r0, [r12, #MODE - DATA]
-    cmp   r0, #2
-    ldreq r0, =STEP_SYNCED
-    cmpeq r0, lr
+    ldr   r0, =STEP_SYNCED
+    cmp   r0, lr
     bne   1f
 sync_once:
     push  {lr}
     ldr   pc, =VBLANK_SYNC + 4
 1:  ldr   r0, [r12, #MODE - DATA]
     cmp   r0, #2
-    bne   sync_once
+    blt   sync_once
     ldr   r0, [r12, #DUE - DATA]
     add   r0, r0, #2
     str   r0, [r12, #DUE - DATA]
@@ -428,7 +512,7 @@ vblank_calls:
     ldr   r1, =DATA
     ldr   r2, [r1, #MODE - DATA]
     cmp   r2, #2
-    bxne  lr
+    bxlt  lr
     ldr   r2, [r1, #VB_ODD - DATA]
     eors  r2, r2, #1
     str   r2, [r1, #VB_ODD - DATA]

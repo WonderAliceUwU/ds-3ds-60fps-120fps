@@ -13,6 +13,8 @@
 .equ VBLANK_SYNC, 0x02038C24
 .equ RENDER,      0x0215F078    @ pointer to the render manager: +0 the 4 lists (+4 array, +0xC count)
 .equ VIDEO,       0x02160678    @ pointer to the video that is playing, 0 without one
+.equ GAME_MODE,   0x0215B438    @ 14 play, 8 pause, 20 dialogue, 17 title
+.equ IN_LEVEL,    14
 .equ SYNC_FLAGS,  0x0215D6F8    @ +4: the last sync came late, +8: the one before too (both: the game runs a step undrawn)
 .equ VCOUNT,      0x04000006
 .equ SWAP_REG,    0x04000540
@@ -37,7 +39,7 @@
 @ --- the caves' data ---
 .equ DATA,     0x023E4000
 .equ MAGICV,   DATA             @ MAGIC once the area is cleared
-.equ MODE,     DATA + 0x04      @ 2: 120 Hz, an extra picture between steps. 1: 60 Hz, the original game
+.equ MODE,     DATA + 0x04      @ 3: 120 Hz, 120 steps a second. 2: 120 Hz, an extra picture between steps. 1: 60 Hz, the original game
 .equ DUE,      DATA + 0x08      @ VBlank at which the current step should end
 .equ NODES_N,  DATA + 0x0C      @ entries in the current NODES table
 .equ NODES_C,  DATA + 0x10      @ the current NODES table (the other is the last step's)
@@ -66,6 +68,14 @@
 .equ REC_ON,   DATA + 0x6C
 .equ STEPS,    DATA + 0x70      @ steps, counted
 .equ RHYTHM,   DATA + 0x74      @ log2 of the parts of a first move: like the last moves seen
+.equ PHASE,    DATA + 0x78      @ 0, 1: halves of a step (MODE 3), 2: a whole one (steps.s)
+.equ PLAYED,   DATA + 0x7C      @ 1: the level went on in this pass, no pause and no dialogue
+.equ PUSHED,   DATA + 0x80      @ speed pushed between the two halves, and by how much
+.equ PUSH_BY,  DATA + 0x84
+.equ IN_PLAY,  DATA + 0x88      @ steps of play in a row
+.equ LATE,     DATA + 0x8C      @ grows with every half that takes more than its VBlank, shrinks with the others
+.equ REST,     DATA + 0x90      @ steps left without halves, after too many late ones
+.equ REST_N,   DATA + 0x94      @ how many the next time
 .equ NODES_A,  DATA + 0xC0      @ 256 x (instance | buffer)
 .equ NODES_B,  NODES_A + 0x400
 .equ NODES_MAX, 256
@@ -78,7 +88,7 @@
 .equ SAVE,     OAM_NEXT + 0x800  @ what the in-between picture overwrites: (words) (address, count), from the bottom up
 .equ SAVE_END, SAVE + 0x6000
 .equ DATA_END, SAVE_END
-.equ MAGIC,    0x73326D32
+.equ MAGIC,    0x73326D33
 
 @ 64 bytes for each thing drawn with sprites in a step:
 @   +0 who, +8 x, +12 y, +16 first entry (main, sub), +20 first matrix (main, sub), +24 how far in x, in y it was,
@@ -105,3 +115,7 @@
 .equ TURN_MAX, 0xE00            @ largest change of a rotation element (4096 = 1): about 50 degrees in one step
 .equ MOVE_MAX, 0x1800           @ largest move in one step, running is 244
 .equ BONE_MAX, 0x4000           @ the same for a bone in its model: the cars are bones that drive 6592 a step
+
+.equ TOO_LATE, 64               @ LATE: 16 late halves close together
+.equ REST_MIN, 600              @ steps: 10 seconds
+.equ REST_MAX, 9600

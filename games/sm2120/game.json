@@ -18,5 +18,9 @@
     "The videos play at their own 15 images a second.",
     "Screens that stay still, screen fades and effects that change their drawing instead of moving (flashes, lamp glow) keep their original rate."
   ],
-  "blocks": true
+  "blocks": true,
+  "bench": {
+    "step": "02000964",
+    "native": 60
+  }
 }

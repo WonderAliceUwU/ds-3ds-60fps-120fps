@@ -17,7 +17,7 @@ from asm import assemble  # noqa: E402
 
 CAVES = os.path.join(ROOT, "games", "sm2120", "caves")
 ROM = os.path.join(ROOT, "roms", "Spiderman 2.nds")
-FILES = ["data.s", "frame.s", "blend.s", "sprites.s"]
+FILES = ["data.s", "frame.s", "blend.s", "sprites.s", "steps.s"]
 BASE, END = 0x023EC000, 0x023F0000      # memory of the ARM7's heap, never used; see caves/data.s
 # main() writes this pointer (to one of its locals, always the same) after the start-up code has run
 GUARD = (0x0215F078, 0x023C39A4)
@@ -33,8 +33,30 @@ SITES = [   # (address, cave, original instruction, note)
     (0x0200CA98, "note_text", "push {r4-r7, lr}", "text"),
     (0x0200CB80, "note_string", "push {r4-r7, lr}", "text"),
     (0x0200CC64, "note_letter", "push {r4-r6, lr}", "text"),
+    (0x02034BFC, "step_half", "push {r4, lr}", "level: half a step"),
+    (0x02034C20, "count_level", "str r1, [r0]", "level clock"),
+    (0x02034C28, "contacts", "bl 0x01FFAEF8", "contacts between objects"),
+    (0x02038004, "count_steps", "str r1, [r0]", "steps done"),
+    (0x02006604, "count_01", "str r0, [r1]", "counter"),
+    (0x02009B48, "count_12", "str r1, [r2]", "enemy: timer"),
+    (0x0200A94C, "count_01", "str r0, [r1]", "chapter: timer"),
+    (0x0200A990, "count_01", "str r0, [r1]", "chapter: timer"),
+    (0x0200D3BC, "count_12", "str r1, [r2]", "slow motion: what is left"),
+    (0x0200D3E0, "count_01", "str r0, [r1]", "slow motion: until it is back"),
+    (0x0200D434, "count_01", "strne r0, [r1]", "chapter clock"),
+    (0x02018900, "count_01", "str r0, [r1]", "background that moves by itself"),
+    (0x02021430, "count_23", "str r2, [r3]", "hero: timer"),
+    (0x02028300, "push_once", "bl 0x02000DBC", "jump button held, slow motion"),
+    (0x02028318, "push_once", "bl 0x02000DBC", "jump button held"),
+    (0x020467DC, "count_01", "str r0, [r1]", "camera: timer"),
+    (0x020488B0, "count_23", "str r2, [r3]", "camera: timer"),
+    (0x0203B524, "move_half", "push {r4-r6, lr}", "position and speed"),
+    (0x0204CFCC, "anim_half", "ldr r2, [r4, #0xb4]", "animations"),
+    (0x0204D10C, "count_02", "strgt r0, [r2]", "blend between animations"),
+    (0x0204D11C, "count_02", "str r0, [r2]", "blend between animations"),
     (0x02051628, "div_ready", "bx lr", "divider restored: wait for its result (ARM9 at x3, x4)"),
 ]
+CALLS = ["vblank_calls", "count_level", "count_01", "count_02", "count_12", "count_23", "anim_half"]   # `bl` in the place of another instruction
 PER_PART = 30       # words of a group; with its condition it fills one delivered part (18 lines)
 
 HEADER = """\
@@ -79,7 +101,9 @@ def render():
         out += cond + code[i:i + PER_PART] + ["D2000000 00000000"]
     out += ["", "## Where the game calls them"] + cond
     for addr, name, was, note in SITES:
-        w = (0xEB000000 if was.startswith("bl ") or name == "vblank_calls" else 0xEA000000) | (labels[name] - addr - 8 >> 2) & 0xFFFFFF
+        call = was.startswith("bl ") or name in CALLS
+        cond = assemble(addr, was)[0][1] & 0xF0000000
+        w = cond | (0x0B000000 if call else 0x0A000000) | (labels[name] - addr - 8 >> 2) & 0xFFFFFF
         out.append(f"{addr:08X} {w:08X}   # was {was}: {note}")
     return "\n".join(out + ["D2000000 00000000"]) + "\n", len(words)
 
