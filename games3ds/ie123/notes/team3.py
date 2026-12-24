@@ -36,6 +36,8 @@ if __name__ == "__main__":
     for base, row in ((PARTY, squad[:4]), (MGR + 0x40C, squad + [0] * (16 - len(squad)))):      # starters; squad by place
         for n, i in enumerate(row):
             e.write(base + 2 * n, i, 2)
+    for n in range(4):                                      # place of each starter: 0 = the match leaves that one out (0xAB4528)
+        e.write(PARTY + 10 + n, n + 1 if n < len(squad) else 0, 1)
     for _ in range(10):
         e.step(None)
     e.save_state(out)
