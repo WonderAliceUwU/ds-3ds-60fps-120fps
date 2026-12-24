@@ -11,7 +11,7 @@ HERO = 0x0202A424       # update of the hero, r0
 
 def machine(st, new, arm9=None):
     """The game at a state: as it is, or with the codes."""
-    return M("sm2120", 2 if new else 1, arm9 or (4 if new else 2), st, codes=new or None)
+    return M("sm2120", 2 if new else 1, arm9 or (4 if new else 2), st, codes=bool(new))
 
 
 def play(m, new, seq, n, each, extra=(), hook=None):

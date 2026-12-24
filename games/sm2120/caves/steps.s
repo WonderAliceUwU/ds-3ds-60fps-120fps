@@ -70,6 +70,18 @@ count_anim:
     addeq r0, r0, #4
     bx    lr
 
+@ Site 0x01FFC2A8: `bl`, was `add r0, r1, r0`: the same in slow motion.
+count_slow:
+    ldr   r12, =PHASE
+    ldr   r12, [r12]
+    cmp   r12, #1
+    addhi r0, r1, r0
+    bxhi  lr
+    movlo r0, r0, asr #1
+    subeq r0, r0, r0, asr #1
+    add   r0, r1, r0
+    bx    lr
+
 @ Site 0x0204CFCC: `bl`, was `ldr r2, [r4, #0xB4]`. r4 instance, r1 quarters of a step. The function has pushed {r4, lr}.
 @ The first half only goes on: turning back to the start and ending belong to the second, which ends where the step does.
 anim_half:
@@ -253,6 +265,7 @@ patch_itcm:
     strne r3, [r1]
     b     1b
 2:  .word 0x01FFC2D4, count_anim, 0xEB000000
+    .word 0x01FFC2A8, count_slow, 0xEB000000
     .word 0x01FFA964, slice_once, 0xEB000000
     .word 0x01FF9A00, contacts_end, 0xEA000000
     .word 0x01FF99EC, think, 0xEB000000
