@@ -34,6 +34,11 @@
 .equ M_TITLE,  0x48         @ the title's work, when it owes its whole picture (it has drawn the half-way one)
 .equ M_TRAIL,  0x4C         @ 1 = the title drew twice in this turn
 .equ M_AFSET,  0x50         @ who writes the place of a layer: 1 = the setter of the library (at B), 2 = this cave (half way)
+.equ M_LATE,   0x54         @ layers whose place was set inside the VBlank work, one bit each
+.equ M_LATEW,  0x58         @ and the ones that it left half way: whole at A
+.equ M_AFU,    0x5C         @ layers whose new rotation and size wait in the library's work, one bit each
+.equ M_ZOOM,   0x60         @ not 0 = a layer turns or changes its size in this turn
+.equ ZOOM_MAX, 24           @ pixels: then many sprites with the same drawing go over it, and a longer way is another sprite
 .equ AFF,      0x023CF000   @ 4 layers x 64 (main 2, 3, sub 2, 3): rotation and size
 .equ AF_FLAG,  16           @ +0 the values the game wants (4 registers), +16 flags
 .equ AF_SETV,  32           @ what the setter wrote
@@ -41,6 +46,7 @@
 .equ AF_D,     1            @ half way on screen: the whole goes at the next A
 .equ AF_S,     2            @ written outside of the VBlank work: it counts if nothing else comes in it
 .equ AF_P,     4            @ and it was the library's setter
+.equ AF_M,     16           @ A already showed the way to the values of this turn
 .equ AF_L,     8            @ the last one was the library's setter: a plain place, that bg_some can show half way
 .equ CAML,     0x023CEFC0   @ the title's last whole camera (9 words), where the track moves by itself (T_SEP)
 .equ BGT,      0x023CE100   @ 8 layers x 64: 7 values of the last turn, 7 last changes
@@ -175,6 +181,7 @@ m_tasks:
     mov r0, #0
     str r0, [r4, #M_TASKS]
     bl af_settle
+    bl bg_late
     ldr r0, [r4, #M_TRAIL]
     cmp r0, #0
     blne t_trail
@@ -256,6 +263,10 @@ m_mid:
     push {r4, r5, r6, r7, r8, r9, r10, r11, lr}
     ldr r4, =MV
     bl af_whole
+    ldr r0, [r4, #M_LATEW]
+    mov r1, #0
+    str r1, [r4, #M_LATEW]
+    bl bg_some
     ldr r0, [r4, #M_READY]
     cmp r0, #1
     bne mm_end
@@ -290,10 +301,15 @@ m_end:
     bl mb_back
 me_bg:
     ldr r0, [r4, #M_PEND]
+    ldr r2, [r4, #M_LATEW]
+    orr r0, r0, r2
     mov r1, #0
     str r1, [r4, #M_PEND]
+    str r1, [r4, #M_LATEW]
     cmp r5, #2
     ldreq r1, [r4, #M_FA]
+    ldreq r2, [r4, #M_AFU]
+    biceq r1, r1, r2
     orreq r0, r0, r1
     mov r1, #0
     bl bg_some
@@ -340,9 +356,14 @@ bp_l:
     bl bg_get
     add r0, r8, r4, lsl #5
     bl bg_store
+    ldr r0, =MV
+    ldr r0, [r0, #M_AFU]
+    mov r1, #1
+    tst r0, r1, lsl r4
     mov r0, r4
     mov r1, #2
-    bl bg_hws
+    bleq bg_hws
+    blne af_upd
     mov r0, sp
     bl bg_store
     b bp_n
@@ -356,6 +377,105 @@ bp_n:
     blt bp_l
     add sp, sp, #32
     pop {r4, r5, r6, r7, r8, pc}
+
+@ after the VBlank work: layers that it moved itself, too late for A. Half way now, whole at the next A
+bg_late:
+    push {r4, r5, r6, r7, r8, r9, r10, r11, lr}
+    sub sp, sp, #64             @ the values to show, +32: the game's
+    ldr r4, =MV
+    ldr r9, [r4, #M_LATE]
+    mov r0, #0
+    str r0, [r4, #M_LATE]
+    ldr r0, [r4, #M_MODE]
+    cmp r0, #0
+    moveq r9, #0
+    mov r7, #0
+bt_l:
+    mov r0, #1
+    tst r9, r0, lsl r7
+    beq bt_n
+    mov r0, r7
+    bl bg_work
+    cmp r5, #0
+    beq bt_n
+    ldrb r0, [r5, #0x14]
+    cmp r0, #0
+    bne bt_n
+    mov r0, sp
+    bl bg_get
+    add r0, sp, #32
+    bl bg_get
+    ldr r8, =BGT
+    add r8, r8, r7, lsl #6
+    mov r10, #0                 @ not 0 = something half way
+    mov r6, #0
+bt_v:
+    ldr r0, [sp, r6, lsl #2]
+    ldr r11, [r8, r6, lsl #2]
+    str r0, [r8, r6, lsl #2]
+    sub r0, r0, r11
+    mov r0, r0, lsl #23
+    movs r0, r0, asr #23
+    beq bt_w
+    rsbs r1, r0, #0
+    movmi r1, r0
+    cmp r1, #BGNEAR/2
+    bgt bt_w
+    add r0, r0, #1
+    add r0, r11, r0, asr #1
+    str r0, [sp, r6, lsl #2]
+    mov r10, #1
+bt_w:
+    add r6, r6, #1
+    cmp r6, #2
+    blt bt_v
+    cmp r10, #0
+    beq bt_n
+    mov r0, sp
+    bl bg_store
+    mov r0, r7
+    mov r1, #2
+    bl bg_hws
+    add r0, sp, #32
+    bl bg_store
+    ldr r0, [r4, #M_LATEW]
+    mov r1, #1
+    orr r0, r0, r1, lsl r7
+    str r0, [r4, #M_LATEW]
+bt_n:
+    add r7, r7, #1
+    cmp r7, #8
+    blt bt_l
+    add sp, sp, #64
+    pop {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+
+@ r0 = layer: the library's own update of a layer with rotation and size, from the values in its work now
+af_upd:
+    push {r4, r5, r6, lr}
+    ldr r4, =MV
+    mov r1, #2
+    str r1, [r4, #M_AFSET]
+    ldr r5, =BGW
+    ldr r5, [r5]
+    ldrh r6, [r5, #4]           @ the layers that wait
+    mov r1, #1
+    mov r1, r1, lsl r0
+    strh r1, [r5, #4]
+    and r1, r0, #1
+    and r2, r0, #4
+    ldr r3, =AFF
+    add r3, r3, r1, lsl #6
+    add r3, r3, r2, lsl #5
+    ldr r1, [r3, #AF_FLAG]
+    orr r1, r1, #AF_M
+    str r1, [r3, #AF_FLAG]
+    ldr r12, =BGUPD
+    mov lr, pc
+    bx r12
+    strh r6, [r5, #4]
+    mov r0, #0
+    str r0, [r4, #M_AFSET]
+    pop {r4, r5, r6, pc}
 
 bg_hws:
     push {r4, lr}
@@ -456,6 +576,12 @@ ma_on:
 ma_task:
     push {r9, r10, r11}
     ldr r1, [r8, #AF_FLAG]
+    tst r1, #AF_M
+    beq ma_new
+    stmia r8, {r4, r5, r6, r7}
+    pop {r9, r10, r11}
+    b ma_out
+ma_new:
     tst r1, #AF_D
     bne ma_old                  @ again in the same turn: still from the values before it
     ldmia r8, {r2, r3, r9, r10}
@@ -575,6 +701,8 @@ af_settle:
     mov r2, #4
 as_l:
     ldr r1, [r12, #AF_FLAG]
+    bic r1, r1, #AF_M
+    str r1, [r12, #AF_FLAG]
     tst r1, #AF_S
     beq as_n
     tst r1, #AF_P
@@ -671,6 +799,7 @@ m_calc:
     str r0, [r4, #M_READY]
     mov r0, #0
     str r0, [r4, #M_FA]
+    str r0, [r4, #M_ZOOM]
     ldr r1, [r4, #M_KIND]
     cmp r1, #0
     streq r0, [r4, #M_D60]
@@ -770,6 +899,16 @@ la_lim:
     ldr r12, [sp, #28]
     orr r12, r12, r2
     str r12, [sp, #28]
+    cmp r2, #0
+    cmpne r11, #0
+    beq la_same
+    ldr r12, =BGD
+    add r12, r12, r7, lsl #3
+    mov r10, #0
+    str r10, [r12]
+    str r10, [r12, #4]
+    str r9, [r4, #M_ZOOM]
+la_same:
     cmp r2, r3
     movgt r2, #0
     cmn r2, r3
@@ -853,7 +992,15 @@ la_flags:
     add r0, r0, r2, lsl #6
     add r0, r0, r3, lsl #5
     ldr r0, [r0, #AF_FLAG]
-    tst r0, #AF_L
+    ldr r2, =BGW
+    ldr r2, [r2]
+    ldrh r2, [r2, #4]
+    ldr r3, [r4, #M_AFU]
+    bic r3, r3, r9
+    tst r2, r9
+    orrne r3, r3, r9
+    str r3, [r4, #M_AFU]
+    tsteq r0, #AF_L
     moveq r1, #0
 la_plain:
     tst r1, #1
@@ -1133,6 +1280,20 @@ oo_pair:
     mov r12, r12, lsr #16
     orr r12, r12, r1, lsl #16
     str r12, [r9, r3, lsl #2]
+    ldr r12, =MV
+    ldr r12, [r12, #M_ZOOM]
+    cmp r12, #0
+    beq oo_nozoom
+    rsbs r12, r1, #0
+    movmi r12, r1
+    cmp r12, #ZOOM_MAX
+    bgt oo_still
+    rsbs r12, r2, #0
+    movmi r12, r2
+    cmp r12, #ZOOM_MAX
+    ble oo_go
+    b oo_still
+oo_nozoom:
     ldr r12, [r8, r10, lsl #2]  @ its change in the last step
     push {r1, r2}
     mov r0, r1
@@ -1854,6 +2015,14 @@ bg_hw:
     ldr r1, [r1, #0x18]
     ldr r4, =0x1FF
 ms_now:
+@ inside the VBlank work, and not this cave's own call: bg_late sees to it
+    ldr r3, =MV
+    ldr r12, [r3, #M_TASKS]
+    cmp r12, #0
+    ldrne r12, [r3, #M_LATE]
+    movne r2, #1
+    orrne r12, r12, r2, lsl r6
+    strne r12, [r3, #M_LATE]
     ldr r2, [r7]
     ldr r12, =BGSET_CASES
     cmp r6, #7
@@ -1876,6 +2045,14 @@ m_set:
     str r12, [r3, #M_PEND]
     pop {r3, r4, r5, r6, r7, pc}
 ms_now:
+@ inside the VBlank work, and not this cave's own call: bg_late sees to it
+    ldr r3, =MV
+    ldr r12, [r3, #M_TASKS]
+    cmp r12, #0
+    ldrne r12, [r3, #M_LATE]
+    movne r2, #1
+    orrne r12, r12, r2, lsl r4
+    strne r12, [r3, #M_LATE]
     ldr r2, [r7]
     cmp r4, #7
     bx lr

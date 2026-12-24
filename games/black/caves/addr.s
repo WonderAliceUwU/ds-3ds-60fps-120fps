@@ -78,3 +78,4 @@
 .equ T_SEP,          0            @ 1 = the camera track moves outside of TITLE_FN
 .equ AFF_SITE,       0x0207D61C   @ G2x_SetBGAffine: its first write to the registers
 .equ AFF_ORIG,       0xE5805000
+.equ BGUPD,          0x02041B94   @ library: writes the layers whose bit is set in [BGW] + 4
