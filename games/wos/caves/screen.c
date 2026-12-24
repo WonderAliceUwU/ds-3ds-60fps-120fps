@@ -135,7 +135,7 @@ static u32 mix(u32 a, u32 b, s32 q)
         s32 x = a >> i & 31, y = b >> i & 31;
         c |= (u32)(x + (((y - x) * q + 2) >> 2)) << i;
     }
-    return c;
+    return c | (b & 0x8000);
 }
 
 // The picture that starts now is q quarters of the way.
