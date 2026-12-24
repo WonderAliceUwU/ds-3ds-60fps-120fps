@@ -1,0 +1,124 @@
+diff -ru a/src/ARM.cpp b/src/ARM.cpp
+--- a/src/ARM.cpp
++++ b/src/ARM.cpp
+@@ -31,6 +31,8 @@
+ 
+ namespace melonDS
+ {
++extern bool HookOn,MemOn; void HookExec(ARMv5*,u32); void HookMem(ARMv5*,u32,u32,int);
++
+ using Platform::Log;
+ using Platform::LogLevel;
+ 
+@@ -664,6 +666,7 @@
+ 
+                 // prefetch
+                 R[15] += 2;
++                if (HookOn) HookExec(this, R[15]-4);
+                 CurInstr = NextInstr[0];
+                 NextInstr[0] = NextInstr[1];
+                 if (R[15] & 0x2) { NextInstr[1] >>= 16; CodeCycles = 0; }
+@@ -680,6 +683,7 @@
+ 
+                 // prefetch
+                 R[15] += 4;
++                if (HookOn) HookExec(this, R[15]-8);
+                 CurInstr = NextInstr[0];
+                 NextInstr[0] = NextInstr[1];
+                 NextInstr[1] = CodeRead32(R[15], false);
+diff -ru a/src/CP15.cpp b/src/CP15.cpp
+--- a/src/CP15.cpp
++++ b/src/CP15.cpp
+@@ -27,6 +27,8 @@
+ 
+ namespace melonDS
+ {
++extern bool HookOn,MemOn; void HookExec(ARMv5*,u32); void HookMem(ARMv5*,u32,u32,int);
++
+ using Platform::Log;
+ using Platform::LogLevel;
+ 
+@@ -824,6 +826,7 @@
+ 
+ void ARMv5::DataRead8(u32 addr, u32* val)
+ {
++    if (MemOn) HookMem(this, addr, 0, 17);
+     if (!(PU_Map[addr>>12] & 0x01))
+     {
+         DataAbort();
+@@ -851,6 +854,7 @@
+ 
+ void ARMv5::DataRead16(u32 addr, u32* val)
+ {
++    if (MemOn) HookMem(this, addr, 0, 18);
+     if (!(PU_Map[addr>>12] & 0x01))
+     {
+         DataAbort();
+@@ -880,6 +884,7 @@
+ 
+ void ARMv5::DataRead32(u32 addr, u32* val)
+ {
++    if (MemOn) HookMem(this, addr, 0, 20);
+     if (!(PU_Map[addr>>12] & 0x01))
+     {
+         DataAbort();
+@@ -909,6 +914,7 @@
+ 
+ void ARMv5::DataRead32S(u32 addr, u32* val)
+ {
++    if (MemOn) HookMem(this, addr, 0, 20);
+     addr &= ~3;
+ 
+     if (addr < ITCMSize)
+@@ -930,6 +936,7 @@
+ 
+ void ARMv5::DataWrite8(u32 addr, u8 val)
+ {
++    if (MemOn) HookMem(this, addr, val, 1);
+     if (!(PU_Map[addr>>12] & 0x02))
+     {
+         DataAbort();
+@@ -958,6 +965,7 @@
+ 
+ void ARMv5::DataWrite16(u32 addr, u16 val)
+ {
++    if (MemOn) HookMem(this, addr, val, 2);
+     if (!(PU_Map[addr>>12] & 0x02))
+     {
+         DataAbort();
+@@ -988,6 +996,7 @@
+ 
+ void ARMv5::DataWrite32(u32 addr, u32 val)
+ {
++    if (MemOn) HookMem(this, addr, val, 4);
+     if (!(PU_Map[addr>>12] & 0x02))
+     {
+         DataAbort();
+@@ -1018,6 +1027,7 @@
+ 
+ void ARMv5::DataWrite32S(u32 addr, u32 val)
+ {
++    if (MemOn) HookMem(this, addr, val, 4);
+     addr &= ~3;
+ 
+     if (addr < ITCMSize)
+diff -ru a/src/GPU.cpp b/src/GPU.cpp
+--- a/src/GPU.cpp
++++ b/src/GPU.cpp
+@@ -40,6 +40,8 @@
+ 
+ namespace melonDS
+ {
++int gKeyLine=-1; unsigned gKeyNext=0;
++
+ using Platform::Log;
+ using Platform::LogLevel;
+ 
+@@ -2630,6 +2632,7 @@
+ 
+ void GPU::StartScanline(u32 line) noexcept
+ {
++    if ((int)line==gKeyLine) { NDS.SetKeyMask(0xFFF&~gKeyNext); gKeyLine=-1; }
+     if (line == 0)
+         VCount = 0;
+     else if (NextVCount != 0xFFFFFFFF)
