@@ -1,0 +1,22 @@
+{
+  "name": "Spider-Man 2",
+  "public_name": "Spider-Man 2 (USA) for WideMelon 120",
+  "rom": "roms/Spiderman 2.nds",
+  "gameid": "AS2E C15D283F",
+  "folder": "120 FPS",
+  "widescreen_3d": true,
+  "status": "wip",
+  "original_60": true,
+  "status_text": "Work in progress: measured on a computer, not tried on a device yet",
+  "completion": 70,
+  "summary": "Shows 120 fps in WideMelon 120. The game already runs at 60: its own 60 steps a second do not change, and the game draws an extra picture between two of them, with camera, characters, cars, shadows, icons and labels at their in-between places. In other emulators the game stays at its original 60.",
+  "known_issues": [
+    "Not tried on a device yet.",
+    "Only the menus and the first level have been checked. Later levels, bosses and saving have not.",
+    "Set the emulator's ARM9 clock to x2 or more. At x1 the speed is right, but in fights only 65 to 95 of the 120 images a second are different.",
+    "The buttons are still read 60 times a second, but are seen on screen sooner than in the original: 17 to 26 ms instead of 42.",
+    "The videos play at their own 15 images a second.",
+    "Screens that stay still, screen fades and effects that change their drawing instead of moving (flashes, lamp glow) keep their original rate."
+  ],
+  "blocks": true
+}
