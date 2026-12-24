@@ -275,6 +275,7 @@ WCAM = 0x42FBA0                # the scroll the pitch view shows (x, y in 1/4096
 LINES_AT = 0x42FA20            # LSCR: scroll shown for the lines (2 words); LSTART from +0x20: 16 lines of 4 words (whose position,
 #                                update count, x, y shown), then LTIP2's points (11 x, y)
 STEP_AT = 0x42F7B0             # STB: quarters of a step kept
+WHOLE = 0x42F7B4               # STQ: not 0 while something runs once per update of the match, not on every picture
 BAN_AT = 0x42F620              # BAN: VBlank of the last pass, then from +8 the true x, y of the 48 elements of the 2D layer manager
 MATCHON = 0x42F7AC             # MATCHW: the VBlank count while the pitch is on (as WORLD), 0 when it is not
 BAN_SHOWN = 0x42F7C0           # BAN: the x, y it left in each of them (to 0x42F940; bench buffers of gpulog.py and hook.py overlap it)
@@ -2783,6 +2784,11 @@ if INTRO120:
 STEPS120 = M30 and os.environ.get("IE_STEPS120", "1") == "1"
 if STEPS120:
     HOOKS["STQ"] = (None, None, None, f"""
+        ldr ip, =0x{WHOLE:X}
+        ldr ip, [ip]
+        cmp ip, #0
+        movne r3, #4                    @ called once per update of the original
+        bxne lr
         ldr ip, =0x{D2 + 0xC:X}         @ -> r3: quarters of a step (r0 stays)
         ldr ip, [ip]                    @ HALF: at 120
         cmp ip, #0
@@ -2808,6 +2814,22 @@ if STEPS120:
         pop {r3, lr}
         b 0x1B1818
         .ltorg""")
+
+    def whole_step(hook):
+        """The banner call of the match process (once per update, DEC): its sheets take the whole step of the original."""
+        a, o, how, src = hook
+        i = src.rindex("        b 0x")
+        fn = src[i:].split()[1]
+        assert src[i:].split() == ["b", fn, ".ltorg"], src
+        return a, o, how, src[:i] + f"""        push {{r4, lr}}
+        ldr r4, =0x{WHOLE:X}
+        str ip, [r4]                    @ DEC, not 0
+        bl {fn}
+        mov ip, #0
+        str ip, [r4]
+        pop {{r4, pc}}
+        .ltorg"""
+    HOOKS["R_B4DD38"] = whole_step(HOOKS["R_B4DD38"])
     HOOKS["STA"] = (0xA8AA80, 0xE51FF004, "b", f"""
         push {{r4, r5, r6, r7, r8, r9, r10, lr}}
         add r5, r0, #0x100

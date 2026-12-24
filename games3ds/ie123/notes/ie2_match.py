@@ -443,6 +443,8 @@ for _n, (_a, _o, _f) in DEC_CALLS.items():
         bxeq lr
         b 0x{_f:X}
         .ltorg""")
+if P.STEPS120:
+    HOOKS["R_BANNER"] = P.whole_step(HOOKS["R_BANNER"])
 
 
 # IE2 special-move 3D cutscenes: update method 0xB2F82C of iz2_CMainPlayScreenEvent3D (vtable 0xC16E8C +0x1C),
