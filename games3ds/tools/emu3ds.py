@@ -272,6 +272,27 @@ class Emu3DS:
         for _ in range(frames):
             self.step(keys)
 
+    # RasterizerSoftware's vtable slot for AddTriangle in the stock 2127.1 core: (slot, function, an empty method)
+    _ADD_TRIANGLE = (0x10B7C80, 0xBB5A34, 0xBB6D24)
+
+    def draw(self, on: bool):
+        """Turn the software renderer's triangles off or on (stock core only). Off, the game runs the same but the
+        pictures keep their old pixels: 20-100 times faster in 3D scenes, to travel through a game. Turn it on a
+        few frames before a screenshot."""
+        if self.core not in (CORE, CORE_DEBUG):
+            raise ValueError("draw() knows only the stock core")
+        slot, fn, empty = self._ADD_TRIANGLE
+        base = self._guard.base
+        word = C.c_uint64.from_address(base + slot)
+        if word.value not in (base + fn, base + empty):
+            raise RuntimeError("AddTriangle slot not found: another core build")
+        page = (base + slot) & ~0x3FFF
+        libc = C.CDLL(None)
+        libc.mprotect.argtypes = [C.c_void_p, C.c_size_t, C.c_int]
+        if libc.mprotect(page, 0x4000, 3):
+            raise RuntimeError("mprotect failed")
+        word.value = base + (fn if on else empty)
+
     # ---------- states ----------
     def save_state(self, path: str):
         path = path[:-3] if path.endswith(".xz") else path
@@ -495,6 +516,7 @@ def _install_guard(lib, core: str = CORE) -> None:
     lo, size = _text_section(core)
     if g.swguard_install(info.fbase + lo, info.fbase + lo + size) != 0:
         raise RuntimeError("swguard_install failed")
+    g.base = info.fbase
     return g
 
 
