@@ -18,7 +18,7 @@ GAME = os.path.join(ROOT, "games", "bfny120")
 CAVES = os.path.join(GAME, "caves")
 ROM = os.path.join(ROOT, "roms", "Spider-Man Battle for New York.nds")
 FILES = ["data.s", "frame.s", "blend.s", "pose.s", "sprites.s", "play.s"]
-BASE, END = 0x023DE000, 0x023E0000
+BASE, END = 0x023DD800, 0x023DFB00
 HEAP_END = (0x02028E44, 0x023E0000, 0x023CC000)     # literal of the function that creates the main heap: was, now
 # Everything else waits for that literal: no heap end changed, no caves
 GUARD = (HEAP_END[0], HEAP_END[2])
@@ -38,6 +38,8 @@ SITES = [   # (address, cave, original instruction, note)
     (0x02028EC8, "logic", "blx r1", "logic of a step, or its extra half"),
     (0x02052AE0, "play_objects", "bl 0x01FFB188", "the level updates its objects: play"),
     (0x02001160, "push_count", "ldr r0, [r5, #0xC]", "characters push each other once a step"),
+    (0x02033AA8, "root_bone", "bl 0x02096F60", "how far an animation carries the player"),
+    (0x02033AB8, "root_bone", "bl 0x02096F60", "the same"),
     (0x02033BA8, "root_speed", "bl 0x02086150", "speed left by an animation"),
     (0x02033BB8, "root_speed", "bl 0x02086150", "the same"),
     (0x020904B4, "integrate", "push {r3-r5, lr}", "moves an object: in two halves"),

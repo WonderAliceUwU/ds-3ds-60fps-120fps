@@ -25,6 +25,7 @@ play_frame:
     ldr   r0, [r7, #4]
     str   r0, [r4, #KEYS - DATA]
 1:  mov   r0, #0
+    str   r0, [r4, #DECIDED - DATA]
     str   r0, [r4, #PLAYING - DATA]
     str   r0, [r4, #IN_STEP - DATA]
     str   r0, [r4, #HALVED_N - DATA]
@@ -61,9 +62,11 @@ play_frame:
     ldr   r12, =READ_PAD
     blx   r12
     ldr   r0, [r7, #8]
+    str   r0, [r4, #RELEASED - DATA]
     orr   r0, r0, r6
     str   r0, [r7, #8]
     ldr   r0, [r7, #0xC]
+    str   r0, [r4, #PRESSED - DATA]
     orr   r0, r0, r9
     str   r0, [r7, #0xC]
 2:  ldr   r0, [r7, #4]
@@ -82,11 +85,14 @@ itcm_sites:
     adr   r0, 2f
     adr   r3, 3f
 1:  ldmia r0!, {r1, r2}
-    sub   r2, r2, r1            @ `bl`
+    movs  r12, r1, lsl #31      @ odd: `b`, else `bl`
+    bic   r1, r1, #1
+    sub   r2, r2, r1
     sub   r2, r2, #8
     mov   r2, r2, lsl #6
     mov   r2, r2, lsr #8
-    orr   r2, r2, #0xEB000000
+    orreq r2, r2, #0xEB000000
+    orrne r2, r2, #0xEA000000
     str   r2, [r1]
     cmp   r0, r3
     blo   1b
@@ -98,6 +104,11 @@ itcm_sites:
     .word 0x01FF84F4, keep_place
     .word 0x01FFDA1C, note_actor
     .word 0x01FFDB9C, add_4
+    .word 0x01FFC648, hold      @ rotations, moves
+    .word 0x01FFC8D4, hold
+    .word 0x01FFC9A8, hold
+    .word 0x01FFC724 + 1, hold_2
+    .word 0x01FFC800 + 1, hold_3
 3:
 
 @ Site 0x02028EC8 (`blx r1`): the logic of a step. r0, r1 = object, function
@@ -379,20 +390,43 @@ note_actor:
     ldr   r12, =CLOCK_EVENT
     bx    r12
 
-@ Site 0x01FF851C (`blx r1`): an object decides. In half 1 only the player, and only when a button changed.
+@ Site 0x01FF851C (`blx r1`): an object decides, once a step. The player, when a button changed, does it in half 1: a button is
+@ seen by the next picture. Then not in half 2, for its counters to go on by one a step, but if another button changed since.
 decide:
     ldr   r12, =DATA
     ldr   r2, [r12, #HALF - DATA]
     cmp   r2, #0
-    bxeq  r1
+    beq   1f
     ldr   r2, [r12, #KEYS_NEW - DATA]
-    tst   r2, #0xF0
+    bics  r2, r2, #0xC          @ Start and Select are for the level
     bxeq  lr
     ldr   r2, [r0]
     ldr   r2, [r2, #0x68]
     ldr   r3, =PLAYER_REACT
     cmp   r2, r3
-    bxeq  r1
+    bxne  lr
+    str   r0, [r12, #DECIDED - DATA]
+    bx    r1
+1:  ldr   r2, [r12, #DECIDED - DATA]
+    cmp   r2, r0
+    bxne  r1
+    mov   r2, #0
+    str   r2, [r12, #DECIDED - DATA]
+    ldr   r3, [r12, #PRESSED - DATA]
+    ldr   r2, [r12, #RELEASED - DATA]
+    orr   r12, r2, r3
+    bics  r12, r12, #0xC
+    bxeq  lr
+    push  {r4-r6, lr}           @ only what changed since then: a press counts once
+    ldr   r4, =PAD
+    ldr   r5, [r4, #8]
+    ldr   r6, [r4, #0xC]
+    str   r2, [r4, #8]
+    str   r3, [r4, #0xC]
+    blx   r1
+    str   r5, [r4, #8]
+    str   r6, [r4, #0xC]
+    pop   {r4-r6, lr}
     bx    lr
 
 @ Site 0x01FFDB9C (`add r0, r0, #4`): a clock of the actor's look, 4 a step
@@ -422,6 +456,48 @@ root_speed:
     cmp   r2, #0
     movne r1, r1, lsl #1
     str   r1, [r0, #0xC]
+    bx    lr
+
+@ Sites 0x02033AA8, 0x02033AB8 (`bl` FRAME_DATA): where an animation has carried its root bone, (+6, +8), by whole frames.
+@ In the middle of a frame, halfway. r0 = model, r1 = kind of data
+root_bone:
+    push  {r4-r7, lr}
+    mov   r4, r0
+    mov   r7, r1
+    ldr   r12, =FRAME_DATA
+    blx   r12
+    mov   r5, r0
+    ldr   r6, [r4, #0xB4]
+    tst   r6, #3
+    beq   9f
+    bic   r0, r6, #3
+    add   r0, r0, #4
+    str   r0, [r4, #0xB4]
+    mov   r0, r4
+    mov   r1, r7
+    ldr   r12, =FRAME_DATA
+    blx   r12
+    str   r6, [r4, #0xB4]
+    ldr   r1, [r0]
+    cmp   r1, #0
+    ble   9f
+    and   r6, r6, #3
+    ldr   r7, =ROOT
+    ldrsh r1, [r5, #6]
+    ldrsh r2, [r0, #6]
+    sub   r2, r2, r1
+    mul   r3, r2, r6
+    add   r1, r1, r3, asr #2
+    strh  r1, [r7, #6]
+    ldrsh r1, [r5, #8]
+    ldrsh r2, [r0, #8]
+    sub   r2, r2, r1
+    mul   r3, r2, r6
+    add   r1, r1, r3, asr #2
+    strh  r1, [r7, #8]
+    mov   r5, r7
+9:  mov   r0, r5
+    pop   {r4-r7, lr}
     bx    lr
 
 @ Site 0x020904B4 (first instruction): moves an object. r0 + 4 and + 0x1C: x and y as (3 words as they were set, speed,
@@ -471,6 +547,35 @@ integrate:
     bne   2b
     pop   {r4-r9, lr}
     bx    lr
+
+@ Keys of an animation: (u16 frame, u16 flags, value). Flag 1: keep the value until the next key. With keys on every frame
+@ it says nothing at 60, and at 120 the pose would stop every other picture: only believed when the next key is further.
+hold:                           @ sites `ldrh r0, [r12, #2]`: r12 = key, r8 = the next one, lr was 0
+    mov   r0, lr
+    ldrh  lr, [r12]
+    ldrh  r1, [r8]
+    sub   r1, r1, lr
+    cmp   r1, #1
+    mov   r1, r0
+    ldrneh r0, [r12, #2]
+    moveq r0, #0
+    mov   lr, #0
+    bx    r1
+hold_2:                         @ sites `ldrh r0, [lr, #2]`: lr = key, r5 = the next one
+    adr   r0, 1f
+    b     2f
+hold_3:
+    adr   r0, 1f + 4
+2:  ldr   r0, [r0]
+    push  {r0}
+    ldrh  r0, [lr]
+    ldrh  r1, [r5]
+    sub   r1, r1, r0
+    cmp   r1, #1
+    ldrneh r0, [lr, #2]
+    moveq r0, #0
+    pop   {pc}
+1:  .word 0x01FFC728, 0x01FFC804
 
 @ Site 0x02096C04 (first instruction): a model's step: fades by step, then its animation. r0 = model, r1 = speed
 model_step:

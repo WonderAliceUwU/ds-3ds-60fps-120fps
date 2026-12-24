@@ -3,7 +3,7 @@
 @ come from there, no address is the same.
 @ Code and data live in the last 80 KB of the game's heap. A code lowers the end of the heap before the game creates it
 @ (HEAP_END in build_codes.py), so the game never gives that memory out.
-@   0x023CC000 POSES and POOL, 0x023D0000 REC tables, 0x023D8000 NOWHERE, 0x023D9000 DATA, 0x023DE000 caves
+@   0x023CC000 POSES and POOL, 0x023D0000 REC tables, 0x023D8000 NOWHERE, 0x023D9000 DATA, 0x023DD800 caves
 
 @ --- the game ---
 .equ STEP,        0x02028E68    @ one pass of the main loop: send the 3D of the last step, logic, draw lists, VBlank
@@ -58,6 +58,7 @@
 .equ MODEL_STEP,    0x02096C04
 .equ ANIM_ADV,      0x02096D60
 .equ ANIM_END,      0x0209708C  @ (model, animation): its last frame
+.equ FRAME_DATA,    0x02096F60  @ (model, kind): data of the animation for its frame
 .equ DUE_MARK,      0x48414C46
 
 @ --- the caves' data ---
@@ -109,7 +110,11 @@
 .equ SPLIT,    DATA + 0xAC      @ 1: the object of now moves in two halves
 .equ CUR,      DATA + 0xB0
 .equ KIND,     DATA + 0xB4      @ what its update went through: 1 solid, 2 actor
-.equ NODES_A,  DATA + 0xC0      @ 192 x (instance | matrix buffer | pose buffer << 1)
+.equ DECIDED,  DATA + 0xB8      @ the player, if it decided in half 1
+.equ PRESSED,  DATA + 0xBC      @ buttons pressed and released between both halves
+.equ RELEASED, DATA + 0xC0
+.equ ROOT,     DATA + 0xC4      @ 3 words, for root_bone
+.equ NODES_A,  DATA + 0xE0      @ 192 x (instance | matrix buffer | pose buffer << 1)
 .equ NODES_B,  NODES_A + 0x300
 .equ NODES_MAX, 192
 .equ SHAD_A,   NODES_B + 0x300  @ 12 x (node, 4x3 matrix)
@@ -117,7 +122,7 @@
 .equ SHAD_MAX, 12
 .equ OAM_NEXT, SHAD_B + 12 * 52 @ the next picture of the sprites, both screens
 .equ SAVE,     OAM_NEXT + 0x800  @ what the in-between picture overwrites: (words) (address, count), from the bottom up
-.equ SAVE_END, 0x023DDFF0        @ a character in full is 1.8 KB
+.equ SAVE_END, 0x023DD7F0        @ a character in full is 1.8 KB
 .equ POSES,    0x023CC000       @ 32 x (model, its bones in POOL, | 1 while they are blended)
 .equ POSES_MAX, 32
 .equ POOL,     POSES + 8 * POSES_MAX   @ bones of the last step
