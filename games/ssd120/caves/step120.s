@@ -377,9 +377,53 @@ apply:
     str   r5, [sp, #4]
     mov   r1, sp
     ldr   r3, =0x020A68A1
+    add   r4, r0, #0x1F4
     blx   r3
+    ldmia r4, {r0, r1}          @ what it really moved: the states read it as a speed, so in units of a whole step
+    mov   r0, r0, lsl #2
+    mov   r1, r1, lsl #2
+    stmia r4, {r0, r1}
     add   sp, sp, #8
     pop   {r4, r5, r6, pc}
+
+@ ---- 020A7200, was blx r2; ldrsh r0, [r4, r6]: a quarter of the turn
+turn:
+    push  {r5, lr}
+    blx   r2
+    ldr   r12, =ST
+    ldr   r12, [r12, #oQ]
+    cmp   r12, #0
+    ldrneh r0, [r4, #0xA]
+    beq   1f
+    ldr   r12, [r12, #4]
+    mov   r0, r0, lsl #16
+    mov   r0, r0, asr #16
+    mul   r5, r0, r12
+    add   r0, r5, r0
+    mov   r0, r0, asr #2
+    sub   r0, r0, r5, asr #2
+    strh  r0, [r4, #0xA]
+1:  ldrsh r0, [r4, #0xE]
+    pop   {r5, pc}
+
+@ ---- the camera's ramps (bl 02024C04, r1 = how much of it) and its countdown (020C64CC, was subs r1, r0, #1; adds r0, r4, #0)
+ramp:
+    ldr   r12, =ST
+    ldr   r12, [r12, #oLIVE]
+    cmp   r12, #0
+    movne r1, r1, asr #2
+    ldr   pc, =0x02024C05
+camwait:
+    ldr   r12, =ST
+    ldr   r1, [r12, #oLIVE]
+    ldr   r12, [r12, #oG]
+    cmp   r1, #0
+    moveq r12, #3
+    cmp   r12, #3
+    mov   r1, r0
+    subeq r1, r0, #1
+    mov   r0, r4
+    bx    lr
 
 @ ---- 020A6886: bodies thrown keep as speed what they really moved: 4 times the quarter
 thrown:
