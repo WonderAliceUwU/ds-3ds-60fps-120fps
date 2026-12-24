@@ -134,7 +134,8 @@ def build():
     if P.WIDE:
         # Azahar fork, branch `wide-field`: the overworld in 16:9 on the wide display. Any other build ignores these lines.
         open(os.path.join(mod, "widescreen.txt"), "w").write(
-            f"field = bottom\nfield_flag = {P.WORLD:08X} {P.VBL_COUNT:08X}\nfield_map = 4:3\n")
+            f"field = bottom\nfield_flag = {P.WORLD:08X} {P.VBL_COUNT:08X}\nfield_map = 4:3\n"
+            + (f"match_flag = {P.MATCHON:08X} {P.VBL_COUNT:08X}\n" if P.WIDEM else ""))
     return report
 
 

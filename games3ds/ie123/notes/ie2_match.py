@@ -613,7 +613,7 @@ if P.INTERP120:
     # ball records 0x2C at mgr+0xF48 (IE1 +0xEF4), players 22 x 0x20 per entry at mgr+0x1EC0 (copy of the first 0x20
     # bytes of [player+0xE8]; IE1 22 x 0x28 at +0x1E6C). Match camera 0x085664BC (IE1 0x08609BA8, found by the
     # identical readers 0xAEF0DC / 0xAF5F54 = IE1 0xB58C68 / 0xB5E9D8).
-    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"] + (["FRAY", "FRAX", "FRBY", "FRBX", "WSPR", "WSPB", "LSCR", "LTIP2", "LTIP", "LSTART", "RIPR", "CNTA", "CNTB", "INTM", "BAN1", "BANE", "BANL", "BAN", "BANT", "INTD", "INTRO", "STQ", "STA", "STB"] if P.M30 else [])
+    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"] + (["FRAY", "FRAX", "FRBY", "FRBX", "WSPR", "WSPB", "LSCR", "LTIP2", "LTIP", "LSTART", "RIPR", "CNTA", "CNTB", "INTM", "BAN1", "BANE", "BANL", "BAN", "BANT", "INTD", "MATCHW", "INTRO", "STQ", "STA", "STB"] if P.M30 else [])
     _I2M = [_k for _k in _I2M if _k in P.HOOKS]
     _I2M = _I2M if ON and "MLOG" in P.HOOKS else []
     _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "SIZE", "EYE", "ANIM2", "ANIM", "SLIDE", "EV120B", "EV120"]
@@ -648,6 +648,7 @@ if P.INTERP120:
         "BAN": [("=0x08609B80", "=0x8566468", 1), ("=0x08614B14", "=0x8571E14", 1)],
         "INTRO": [("=0x08609B80", "=0x8566468", 1), ("=0xC34F04", "=0xC184A8", 1), ("=0xC346BC", "=0xC179E4", 1), ("0xAC6360", "0xA2F0B0", 1)]
                  + ([("=0xC34AE8", "=0xC17E88", 1)] if getattr(P, "INTRODLG", False) else []),
+        "MATCHW": [("=0xC339B4", "=0xC169B4", 1), ("=0xC346BC", "=0xC179E4", 1)],
         "WSPR": [("=0x8609BA8", "=0x85664BC", 1)], "WSPB": [("=0x8609BA8", "=0x85664BC", 1)],
         "LSTART": [("and r5, r5, #15", "and r5, r4, #15", 1), ("b 0xB37378", "b 0xAC71F4", 1), ("ldr ip, [r7, #0x24]", "ldr ip, [r7, #0x28]", 1), ("cmp ip, r5", "cmp ip, r4", 1)],
         "LTIP": [("mov r6, r4 ", "mov r6, r5 ", 1), ("ldrb r0, [r6, #0x179]", "ldr r0, [r6, #0xEC]\n        ldrb r0, [r0, #0x85]", 1),
@@ -789,6 +790,18 @@ def cro_blocks():
         C = _compact()
         _BLOCKS.extend(C.free_blocks())
     return _BLOCKS
+
+
+if P.WIDEM:         # touches past the sides of the 320 px screen (see TOUCH_WORDS in patch60)
+    WORDS.update({
+        0xB26E94: (0xE1D510B0, 0xE1D510F0),         # CMainPlayScreenAction, touch held: ldrh -> ldrsh
+        0xB26ED8: (0xE1D510B0, 0xE1D510F0),
+        0xB26EE4: (0xE1D510B0, 0xE1D510F0),
+        0xAA5294: (0xE3500000, 0xE3700001),         # last point: "< 0" -> "== -1"
+        0xAA5298: (0xB2840038, 0x02840038),
+        0xAA52A0: (0xB8800060, 0x08800060),
+        0xB6016C: (0xE1D410B0, 0xE1D410F0),         # CMainPlayScreenFormation
+    })
 
 
 def hooks_all():

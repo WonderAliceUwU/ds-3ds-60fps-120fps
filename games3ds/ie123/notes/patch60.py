@@ -197,19 +197,24 @@ INTERP120 = HZ120 and not FINE120 and os.environ.get("IE_INTERP120", "0") == "1"
 # M30 (INTERP120, matches): the match engine runs exactly as the original, one update of delta 2 per 1/30 s with the
 # original constants (no LIVE60 rescaling), and the passes in between only draw: see "M30" at D2T_M.
 WIDE = os.environ.get("IE_WIDE", "0") == "1"
-# Matches in 16:9 (WIDEM, `IE_WIDEMATCH=1`, IE1 only, study): the emulator sends touches past the sides of the 320 px screen as
-# x < 0 and x > 319; the game reads x without sign, and a negative last point as "no point yet"
+# Matches in 16:9 (WIDEM, `IE_WIDEMATCH=1`, both games): MATCHW tells the emulator that the pitch is on the bottom screen. It then
+# sends touches past the sides of the 320 px screen as x < 0 and x > 319; the game reads x without sign, and takes a negative last
+# point as "no point yet" (TOUCH_WORDS). With x in 0-319 these words change nothing.
 WIDEM = WIDE and os.environ.get("IE_WIDEMATCH", "0") == "1"
 TOUCH_WORDS = {
     0x14B954: (0xE1DD00B0, 0xE1DD00F0),         # HID x -> DS x (code.bin, both games): ldrh -> ldrsh,
     0x14B968: (0xEEB80A40, 0xEEB80AC0),         # vcvt from s32,
     0x14B97C: (0xEEBC0AC0, 0xEEBD0AC0),         # vcvt to s32
-    0xB85C10: (0xE1D510B0, 0xE1D510F0),         # IE1 match, touch held: ldrh -> ldrsh
+}
+TOUCH_WORDS1 = {
+    0xB85C10: (0xE1D510B0, 0xE1D510F0),         # CMainPlayScreenAction, touch held: ldrh -> ldrsh
     0xB85C1C: (0xE1D510B0, 0xE1D510F0),
     0xB85C88: (0xE1D510B0, 0xE1D510F0),
     0xB7AB04: (0xE3500000, 0xE3700001),         # last point: "< 0" -> "== -1"
     0xB7AB08: (0xB2840034, 0x02840034),
     0xB7AB10: (0xB8800060, 0x08800060),
+    0xBAF02C: (0xE1D680B0, 0xE1D680F0),         # CMainPlayScreenFormation (players moved before a kick-off;
+                                                #   0xBAF118 keeps x for the release, only looked up among the buttons: as it was)
 }
 M30 = INTERP120 and os.environ.get("IE_M30", "1") == "1"
 D2 = DIV + 0x20                # D2, carry, system tick of the last main-loop pass, HALF, MASK, OFS (virtual - real)
@@ -235,6 +240,7 @@ LINES_AT = 0x42FA20            # LSCR: scroll shown for the lines (2 words); LST
 #                                update count, x, y shown), then LTIP2's points (11 x, y)
 STEP_AT = 0x42F7B0             # STB: quarters of a step kept
 BAN_AT = 0x42F620              # BAN: VBlank of the last pass, then from +8 the true x, y of the 48 elements of the 2D layer manager
+MATCHON = 0x42F7AC             # MATCHW: the VBlank count while the pitch is on (as WORLD), 0 when it is not
 BAN_SHOWN = 0x42F7C0           # BAN: the x, y it left in each of them (to 0x42F940; bench buffers of gpulog.py and hook.py overlap it)
 SLIDE_AT = 0x42F9D0            # SLIDE: per moving stage model (2): 3 words shown last, 3 true ones
 INT_LIM = 0x4000               # larger moves in 1/60 s (warps, cuts) are not interpolated
@@ -2657,14 +2663,35 @@ if INTRO120:
         str r3, [ip, #0x{FINE + 8 - FLAG:X}]
         bx lr
         .ltorg""")
+    MATCHW_CALL = "\n        bl @@MATCHW@@" if WIDEM else ""
     DLG = """
     3:  ldr r3, =0xC34AE8
         cmp r2, r3
         bleq @@INTD@@
         b 1b
 """ if INTRODLG else ""
+    # The pitch is on the bottom screen while the main one is CMainPlayScreenAction (play, duels, prompts) or Formation (the look at
+    # the teams, "Empezar"); with any other (3D scenes, line-ups, dialogs, results) it is not. Between two screens (null) the word waits.
+    if WIDEM:
+        HOOKS["MATCHW"] = (None, None, None, f"""
+        ldr r2, [r0, #0x2C]
+        cmp r2, #0
+        bxeq lr
+        ldr r2, [r2]
+        ldr r3, =0xC339B4
+        cmp r2, r3
+        ldrne r3, =0xC346BC
+        cmpne r2, r3
+        ldr ip, =0x{VBL_COUNT:X}
+        ldreq r3, [ip]
+        orreq r3, r3, #1                @ (never 0 while it is on)
+        movne r3, #0
+        ldr ip, =0x{MATCHON:X}
+        str r3, [ip]
+        bx lr
+        .ltorg""")
     HOOKS["INTRO"] = (0xAEFC30, 0xEBFF59CA, "bl", f"""
-        push {{r0, r1, r4, lr}}
+        push {{r0, r1, r4, lr}}{MATCHW_CALL}
         mov r4, #1                      @ update the screens
         ldr r2, [r0, #0x2C]             @ main screen
         cmp r2, #0
@@ -2788,7 +2815,7 @@ def layout():
     """-> (cave words {addr: word}, hooks {name: (addr, orig, new)}, compacted functions {(lo, hi)})"""
     caves, hooks, free, start = {}, {}, [[PAD, PAD_END]], {}
     used, taken = set(), set()
-    pinned = ([a for a, *_ in HOOKS.values() if a is not None] + [a for a, *_ in ENTRIES.values()] + list(WORDS) + list(LIVE_WORDS)
+    pinned = ([a for a, *_ in HOOKS.values() if a is not None] + [a for a, *_ in ENTRIES.values()] + list(WORDS) + list(LIVE_WORDS) + (list(TOUCH_WORDS1) if WIDEM else [])
               + [a + 4 * i for a, o, _ in REWRITES.values() for i in range(len(o))])
     for name, (addr, orig, how, src) in HOOKS.items():
         for k, v in start.items():
@@ -3156,6 +3183,7 @@ def patches():
         p.update(label_words(p))
     if WIDEM:
         p.update(TOUCH_WORDS)
+        p.update(TOUCH_WORDS1)
     return p
 
 
