@@ -149,6 +149,8 @@ if P.M30:   # original match logic (patch60 M30): only the marks of live play an
         del HOOKS[_n]
     DEC_SITES.clear()
     WORDS.clear()
+if P.INTERP120:
+    WORDS[0xA32914] = (0x9A00000B, 0x9A000012)      # hops in a scene end at once with 0 steps, as 0xAC9A7C in patch60
 if P.MENU60:
     WORDS.update({    # auto-repeat in the main loop 0xBF3034 made real-time (see patch60 MENU60 WORDS)
         0xBF3028: (0xE3A0900E, 0xE5156008),  # mov sb, #0xe   -> ldr r6, [r5, #-8] (delta 0x8566468)

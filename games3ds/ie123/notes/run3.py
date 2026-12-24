@@ -31,7 +31,7 @@ def run(a):
     n = int(a[1])
     seq += [(None, None)] * (n - len(seq))
     ev = int(opt("--shot", "0"))
-    prev, new, delta, cam, watch, shots = None, [], [], [], [], []
+    prev, new, delta, cam, watch, shots, low, nodes = None, [], [], [], [], [], [], []
     for f in range(n):
         for _ in range(m):
             e.touch = seq[f][1]
@@ -40,10 +40,17 @@ def run(a):
             im = np.frombuffer(d, np.uint8).reshape(h, p)[:, :wd * 4].reshape(h, wd, 4)[:, :, 2::-1].copy()
             new.append([changed(im[:h // 2], prev[:h // 2]), changed(im[h // 2:], prev[h // 2:])] if prev is not None else [0, 0])
             prev = im
+            low.append(im[h // 2 + 168:h // 2 + 236:4, 48:350:8].copy())
             delta.append(rd(DELTA))
             c = rd(CAM)
             c = c + rd(c + 0x5F0) * 0x130 + 0x68 if c and rd(c + 0x5F0) < 8 else 0
             cam.append([rd(c + 4 * i, "s32") if c else 0 for i in range(6)])
+            row, nd = [], rd(NODES)
+            nd = rd(nd + 0x28) if nd else 0
+            while nd and len(row) < 64:
+                row.append([nd] + [rd(nd + 0xC + 4 * i, "s32") for i in range(3)])
+                nd = rd(nd + 0x20)
+            nodes.append(row + [[0] * 4] * (64 - len(row)))
             watch.append([rd(x, t) for x, t in w])
         if ev and f % ev == ev - 1:
             shots.append(im)
@@ -62,7 +69,7 @@ def run(a):
     print(nm, "new pictures per second, top", [int(new[i:i + 60 * m, 0].sum()) for i in range(0, len(new), 60 * m)],
           "bottom", [int(new[i:i + 60 * m, 1].sum()) for i in range(0, len(new), 60 * m)],
           "delta", sorted(collections.Counter(delta).items()))
-    np.savez(os.path.join(DIR, f"run3_{nm}.npz"), new=new, delta=delta, cam=np.array(cam), watch=np.array(watch), m=m)
+    np.savez(os.path.join(DIR, f"run3_{nm}.npz"), new=new, delta=delta, cam=np.array(cam), watch=np.array(watch), m=m, low=np.array(low), nodes=np.array(nodes))
 
 
 def cmp(x, y):

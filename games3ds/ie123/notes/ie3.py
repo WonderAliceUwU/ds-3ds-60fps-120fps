@@ -97,6 +97,8 @@ WORDS = {
     0xA9B950: (0xE35B0000, 0xE1A00080),
     0xA9B954: (0xE320F000, 0xE35B0000),
 }
+if P.INTERP120:
+    WORDS[0x969FEC] = (0x9A00000B, 0x9A000012)      # hops in a scene end at once with 0 steps, as 0xAC9A7C in patch60
 if P.MENU60:
     WORDS.update({  # auto-repeat in real time: counter += delta, fires above 32 (was +1 per update, above 16), then from 27
         0xBC76A4: (0xE3A0700E, 0xE3A0701B),     # mov r7, #27
@@ -180,6 +182,19 @@ def _build_hooks():
             a = f(a)
             o = _orig(a)
         HOOKS[n] = (a, o, how, src)
+    if "VM30" in HOOKS:
+        # Two more copies of the script VM's per-update function (IE2 has them too: 0xA54A90, 0xA560AC, never seen running
+        # there): the field scenes of IE3 run on the first one. Exits: 0x992390, and 0x996D8C with r0 = 1 (still running).
+        HOOKS["VMX_3"] = (None, None, None, """
+        mov r0, #1
+        b 0x996D8C""")
+        for t, site, out in (("B", 0x992270, "0x992390"), ("C", 0x996D20, "@@VMX_3@@")):
+            for n in ("VM0_2", "VM30"):
+                if n in HOOKS:
+                    _, _, how, src = HOOKS[n]
+                    assert src.count("0x98164C") == 1
+                    HOOKS[n + t] = (site if n == "VM30" else None, _orig(site) if n == "VM30" else None, how,
+                                    src.replace("0x98164C", out).replace("@@VM0_2@@", f"@@VM0_2{t}@@"))
     if P.INTERP120:
         # 0xBA8A78: the flags of `cmp r1, #0` (steps) are used after the multiplication, and r2 is not loaded yet
         HOOKS["ANIM2_3"] = (None, None, None, """

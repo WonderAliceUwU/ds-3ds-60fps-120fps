@@ -2100,6 +2100,11 @@ WORDS = {
     0xB4D5C8: (0xE35B0000, 0xE1A00080),  # cmp fp, #0  -> lsl r0, r0, #1
     0xB4D5CC: (0xE320F000, 0xE35B0000),  # nop         -> cmp fp, #0
 }
+if INTERP120:
+    # A character's hop in a scene (height [obj+0x30] by the field's steps): with 0 steps the engine asks "height 0?" and ends
+    # the hop. A draw-only pass has 0 steps, so every hop ended before it left the ground: now 0 steps does nothing.
+    # Same code in IE2 (0xA32914, ie2_match) and IE3 (0x969FEC, ie3).
+    WORDS[0xAC9A7C] = (0x9A00000B, 0x9A000012)      # bls 0xAC9AB0 -> bls 0xAC9ACC
 if M30:     # FADE_WORDS: the fade's rectangle in code.bin (both games) takes levels with a fraction, see FADEW
     WORDS.update({
         0x1597D8: (0xE1D000B4, 0xE0411005),  # level of a layer: (level, 4 bits of fraction), returned not 0 as before
