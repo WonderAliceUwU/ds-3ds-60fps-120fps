@@ -3,15 +3,17 @@
 
 Runs the game at 120 fps in WideMelon 120 (the game already adapts to any frame rate). No effect in other emulators.
 
-- **Status:** Work in progress: measured on a computer with WideMelon 120's core, not checked on a device yet
-- **Completion:** 40%
+- **Status:** Work in progress: field, battles and POW moves measured on a computer with WideMelon 120's core, not checked on a device yet
+- **Completion:** 65%
 - **Game ID:** `YWSE ACB0DF12`
 - **Codes:** 5 lines in 1 part
 - **melonDS import file:** [Sonic Chronicles - The Dark Brotherhood (USA).xml](Sonic%20Chronicles%20-%20The%20Dark%20Brotherhood%20%28USA%29.xml)
 
 **Known issues:**
 
-- Only the start of the game (Green Hill field) has been measured, on a computer. Battles and the rest are not checked yet.
+- Only the first zone has been measured, on a computer: walking, two battles, a chase and three POW moves. Later zones are not checked yet.
+- Walking is about 4 % slower than on a DS. Battles and POW move timing are the same as the original.
+- In our tests the tutorial video before the first battle with POW moves can freeze the game, also without the codes. Save before that battle.
 
 **What the code changes:**
 
