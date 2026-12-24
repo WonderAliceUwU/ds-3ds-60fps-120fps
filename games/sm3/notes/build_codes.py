@@ -17,7 +17,9 @@ import json
 import os
 import shutil
 import struct
+import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.abspath(__file__ + "/../../../..")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -30,6 +32,9 @@ VARS = 0x023DEFE0   # their variables (0x20 bytes), never written by the codes
 END = 0x023DFF00
 FILES = ["rate.s", "interval.s", "body.s", "jump.s", "anim.s", "threat.s", "clock.s", "gate30.s", "dodge.s", "stagger.s",
          "mover.s", "once.s", "pose.s", "web.s"]
+# The half-way pictures of the menus (F = 4 only) are C: a block of their own.
+HALF, HALF_DATA, HALF_END = 0x023D4000, 0x023D4C00, 0x023D7000
+HALF_FILES = ["halfhooks.s", "half.c"]
 GETTER = "bl 0x02048BA8"
 DIV, UDIV = "bl 0x0200D81C", "bl 0x0200DA28"
 
@@ -217,6 +222,25 @@ sample and the character push-apart per step.""", [
     ]),
 ]
 
+# Only at 120.
+SECTIONS_120 = [
+    ("""Half-way pictures in the menus, the title, the pause and the story scenes (cave sources: caves/half.c,
+caves/halfhooks.s): 60 steps a second as in the original, 120 pictures.""", [
+        (0x02048A7C, "bl {half_sync}", "bl 0x020092E4", "wait of the VBlank sync"),
+        (0x02015FD4, "bl {key_store}", "strh r2, [r0, #4]", "a sprite enters the list: whose it is"),
+        (0x020144BC, "bl {key_part11}", "bl 0x02014320", "parts of a drawing"),
+        (0x020147DC, "bl {key_part7}", "bl 0x02014320", None),
+        (0x02014A48, "bl {key_part8}", "bl 0x02014320", None),
+        (0x02013FB8, "bl {key_letter}", "bl 0x02015FB0", "letters"),
+        (0x02014014, "bl {key_letter}", "bl 0x02015FB0", None),
+    ]),
+]
+
+
+def sections(F):
+    return SECTIONS + (SECTIONS_120 if F == 4 else [])
+
+
 HEADER = {
     2: """\
 # Action Replay codes for this game: "ADDRESS VALUE" in hex, one per line.
@@ -232,6 +256,38 @@ HEADER = {
 """}
 
 
+def half():
+    """The C block: ([(address, word)], {name: address}). Needs a clang that knows ARM (Apple's does)."""
+    def run(*a):
+        r = subprocess.run(a, capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(r.stderr)
+        return r.stdout
+    gnu = "/opt/homebrew/bin/arm-none-eabi-"
+    with tempfile.TemporaryDirectory() as t:
+        objs = []
+        for f in HALF_FILES:
+            objs.append(f"{t}/{f}.o")
+            src = os.path.join(CAVES, f)
+            if f.endswith(".s"):
+                run(gnu + "as", "-mcpu=arm946e-s", src, "-o", objs[-1])
+            else:
+                run("clang", "--target=armv5te-none-eabi", "-mcpu=arm946e-s", "-O2", "-ffreestanding", "-fomit-frame-pointer",
+                    "-fno-builtin", "-fno-unroll-loops", "-fno-vectorize", "-fno-jump-tables", "-Wall", "-c", src, "-o", objs[-1])
+        with open(f"{t}/ld", "w") as f:
+            f.write("SECTIONS { . = %#x; .text : { *(.text .text.* .rodata .rodata.*) CODEEND = .; }\n" % HALF
+                    + "KEY = %#x; H = KEY + 0x10; KEYS = KEY + 0x40; PLACES = KEYS + 0x440; OLDKEY = PLACES + 0x440; OLDPLACE = OLDKEY + 0x400; OLD = OLDPLACE + 0x400;\n" % HALF_DATA
+                    + "HALF = OLD + 0x800; DATAEND = HALF + 0x800; /DISCARD/ : { *(.ARM*) *(.comment) *(.note*) } }")
+        run(gnu + "ld", "-T", f"{t}/ld", "-o", f"{t}/a.elf", *objs)
+        run(gnu + "objcopy", "-O", "binary", "-j", ".text", f"{t}/a.elf", f"{t}/a.bin")
+        names = {q[2]: int(q[0], 16) for q in (l.split() for l in run(gnu + "nm", f"{t}/a.elf").splitlines())
+                 if len(q) == 3 and q[2][0] != "$"}
+        b = open(f"{t}/a.bin", "rb").read()
+    if names["CODEEND"] > HALF_DATA or names["DATAEND"] > HALF_END:
+        raise SystemExit("the half-way caves do not fit")
+    return [(HALF + i, int.from_bytes(b[i:i + 4], "little")) for i in range(0, len(b), 4)], names
+
+
 def block(F, bench=0):
     """The caves as one block: ([(address, word)], {label: address})."""
     src = f".equ F, {F}\n.equ BENCH, {bench}\n.equ VARS, {VARS:#x}\n" + "\n".join(open(os.path.join(CAVES, f)).read() for f in FILES)
@@ -242,14 +298,14 @@ def block(F, bench=0):
     return words[:-len(names)], {n: v for n, (_, v) in zip(names, table)}
 
 
-def verify():
+def verify(F):
     """Every site must hold the instruction the list says."""
     if not os.path.exists(ROM):
         print("no ROM: original instructions not checked")
         return
     rom = open(ROM, "rb").read()
     off, _, base, size = struct.unpack_from("<4I", rom, 0x20)
-    for _, items in SECTIONS:
+    for _, items in sections(F):
         for addr, _, was, _ in items:
             if was:
                 (_, w), = assemble(addr, was)
@@ -262,9 +318,13 @@ def render(F, bench=0):
     words, labels = block(F, bench)
     if words[-1][0] >= END:
         raise SystemExit("the caves do not fit")
+    extra = []
+    if F == 4:
+        extra, names = half()
+        labels.update(names)
     seen = {}
     # one assembly for all sites is much faster than one each
-    todo = [(a, new.format(**{k: hex(v) for k, v in labels.items()})) for _, items in SECTIONS
+    todo = [(a, new.format(**{k: hex(v) for k, v in labels.items()})) for _, items in sections(F)
             for a, new, _, _ in items if isinstance(new, str)]
     for a, text in todo:
         op, target = text.split()
@@ -274,7 +334,10 @@ def render(F, bench=0):
     out = [HEADER[F], f"## Caves: {', '.join('caves/' + f for f in FILES)}"]
     # zero words are left out: the area is zero already
     out += [f"{a:08X} {v:08X}" for a, v in words if v]
-    for title, items in SECTIONS:
+    if extra:
+        out += ["", f"## Caves of the half-way pictures: {', '.join('caves/' + f for f in HALF_FILES)}"]
+        out += [f"{a:08X} {v:08X}" for a, v in extra if v]
+    for title, items in sections(F):
         out += [""] + ["## " + t for t in title.split("\n")]
         for a, new, was, note in items:
             out += [f"# {note}"] if note else []
@@ -312,7 +375,7 @@ def main():
     if F not in (2, 4):
         raise SystemExit("factor must be 2 or 4")
     out = os.path.join(ROOT, "games", "sm3" if F == 2 else "sm3120", "codes.txt")
-    verify()
+    verify(F)
     if "--bench" in sys.argv:
         make_bench(F)
         return
