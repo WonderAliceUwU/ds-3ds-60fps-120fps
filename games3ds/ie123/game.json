@@ -3,7 +3,7 @@
   "gameid": "00040000000BB800",
   "status": "wip",
   "completion": 65,
-  "summary": "IE1 and IE2 overworld, story scenes, matches, duels, special-move cutscenes, menus, title screens and the game selector at a real 60 fps at the original speed; pre-match dialogs and IE3 still at 30.",
+  "summary": "IE1 and IE2 overworld, story scenes, matches, duels, special-move cutscenes, menus, title screens and the game selector at a real 60 fps at the original speed; pre-match dialogs still at 30. IE3 at 120 fps on the bench, its matches at 30 in the 60 fps build.",
   "cheats": "games3ds/ie123/release/README.md",
   "cheats_label": "Azahar mod (patches)",
   "rows": [
@@ -22,8 +22,8 @@
     {
       "name": "Inazuma Eleven 3 (Inazuma Eleven 1-2-3)",
       "status": "wip",
-      "completion": 0,
-      "status_note": "Not started: runs at the original 30"
+      "completion": 55,
+      "status_note": "Field, scenes, dialogs and pause menu at 60 and 120; matches, duels and special moves at 120 only (30 in the 60 build). Bench only, not in the release package yet"
     }
   ]
 }

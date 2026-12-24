@@ -81,7 +81,7 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 |---|---|---|---|
 | Inazuma Eleven 1 (Inazuma Eleven 1-2-3) | Work in progress<br>Field, story scenes, matches, duels, special moves, menus and title screen at 60; pre-match dialogs still 30 | **90%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | `00040000000BB800` |
 | Inazuma Eleven 2 (Inazuma Eleven 1-2-3) | Work in progress<br>Field, story scenes, matches, duels, special moves, menus, title screen and the pre-match stadium flyover at 60; pre-match dialogs still 30 | **85%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | `00040000000BB800` |
-| Inazuma Eleven 3 (Inazuma Eleven 1-2-3) | Work in progress<br>Not started: runs at the original 30 | **0%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | `00040000000BB800` |
+| Inazuma Eleven 3 (Inazuma Eleven 1-2-3) | Work in progress<br>Field, scenes, dialogs and pause menu at 60 and 120; matches, duels and special moves at 120 only (30 in the 60 build). Bench only, not in the release package yet | **55%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | `00040000000BB800` |
 | Pokemon Omega Ruby (v1.4) | Work in progress<br>Test build. Thanks to Schlemmes: ideas from their [Omega Ruby 1.4 True 60 FPS Patch](https://www.reddit.com/r/PokemonROMhacks/comments/1y5x2ym/omega_ruby_14_true_60_fps_patch_release_1/) | **70%**<br>[Azahar mod](games3ds/oras/release14/README.md) | `000400000011C400` |
 | Super Mario 3D Land (EUR) | Work in progress<br>Real 60 at the original speed; World 1-1 checked, rest of the game not yet | **35%**<br>[Azahar mod](games3ds/sm3dl/release/README.md) | `0004000000053F00` |
 <!-- cheats-table:end -->
