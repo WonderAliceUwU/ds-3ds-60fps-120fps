@@ -48,8 +48,10 @@ User data on the Retroid:
 - **Overworld in 16:9 on the top display, map on the bottom one in 4:3 (2026-12-23): full version, installed on the Retroid**
   (`IE_HZ120=1 IE_INTERP120=1 IE_WIDE=1`, mod `mod120w`; needs Azahar branch `wide-field`, 27fae50e0). Seen there: IE1 clubhouse
   area, a dialog and the pause menu, 120 FPS on the counter. Player check pending. See "Overworld in 16:9: full version".
-- **Matches in 16:9 (2026-12-24): built, not on the Retroid yet**: a third switch, `external/ie123-120fps-16x9-partidos` (`IE_WIDE=1
-  IE_WIDEMATCH=1`), needs the emulator of branch `wide-field` with `match_flag`. See "Matches in 16:9: full version".
+- **Matches in 16:9 (2026-12-24): a third switch**, `external/ie123-120fps-16x9-partidos` (`IE_WIDE=1 IE_WIDEMATCH=1`), needs the
+  emulator of branch `wide-field` with `match_flag`. On the Retroid with 16880c705. Two faults the player saw there are fixed in the
+  emulator only, `f40d8b0f7` (mod files unchanged, not on the Retroid yet): the panel fills the 4:3 display and the duel's values keep
+  their shape. See "Matches in 16:9: panel and duel values".
 - **Mods on the Retroid are now switches** (game > Mods, External mods): `external/ie123-120fps` and `external/ie123-120fps-16x9`
   (on), one at a time; both off = the original game. The translation is the base folder. **Do not use `build_mod.py --push`** with
   this layout: it writes code.ips and CROs in the base folder, under the switches.
@@ -1168,6 +1170,27 @@ panel are whole on the 4:3 one. Everything else (3D scenes, goals, line-ups, dia
 - **Not tested**: the device, Vulkan, real speed, penalties, IE1 from a cold boot (no early save).
 - **Goal kicks** (restart kind 6, IE1 0xA9B21C, IE2 0x9FE500) only take a tap outside the area and forward; anything else beeps.
 - **Bench**: `out/wide/bot.py` (not in git) plays matches by itself and logs the screens, the flag and how each picture is composed.
+
+## Matches in 16:9: panel and duel values (2026-12-24, emulator `f40d8b0f7`, no change in the mod)
+Seen by the player on the Retroid, both games: the panel on the 4:3 display kept the 5:3 of the 3DS top screen, with bands; the values
+at the top of a duel were stretched on the 16:9 display.
+- **Panel**: a match's top picture was fitted whole in its place. Now it is laid out for the shape of the place
+  (`match_layout_policy.h`, only while the scene is a match): the picture fills the place, every flat piece is scaled back so that it
+  keeps its shape (0.8 in height for 4:3) about the middle, quad by quad; the scoreboard of a duel and what lies on it stay at the top
+  edge; backdrops and fades that cover everything are stretched. A place wider than 5:3 narrows the pieces instead.
+- **Duel values**: numbers, labels, element chart and the red and blue band are ONE quad as wide as the screen (IE1 texture 512x64,
+  IE2 256x32), so it was taken for a full-screen fade and left stretched. It is now narrowed like the other flat pieces, and its end
+  columns are repeated to the sides to go on with the band. It was the only such piece among all bottom-screen draws of four runs of
+  900-1900 VBlanks (live play, way in and out of duels, duels); 3D scenes (special moves) had none in 250-500 VBlanks per game.
+- **Checked on the bench** (software renderer, display shapes 16:9 over 4:3): live play and duels (1-1, 1-3, 2-3) in both games; touches
+  held at x -52 to 371 and y 3 to 236 reach the HID shared memory within a pixel in both games, and one on the lower display reaches
+  nothing; the IE2 stylus prompt from a cold boot starts the match with one tap; a match of each game goes
+  on to its end, the results and the overworld in 16:9. Old and new emulator give the same pictures outside matches (IE1
+  overworld, 160 different pictures; IE2 results and a dialog) and in an IE1 match with `mod120w` and `mod120`.
+- **Not tested**: Vulkan (the APK runs and loads a duel in the Android emulator without a crash, but no picture of the game is
+  seen there), the device, real speed. At 1x the narrowed panel loses some one-pixel lines (the top line of the IE2 clock); not seen at higher
+  resolutions.
+- **Bench** (not in git): `out/wide/duo.py` (pictures in the device's shapes), `edge.py` (touches), `same.py` (old against new).
 
 ## Matches in 16:9: feasibility (2026-12-23, bench only, `IE_WIDEMATCH=1`, IE1 touches only; not in any installed build)
 **Verdict: feasible.** With `field = bottom` alone (no `field_flag`, so always on) the pitch is widened as the world is.
