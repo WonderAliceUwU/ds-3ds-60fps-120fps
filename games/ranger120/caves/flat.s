@@ -161,6 +161,8 @@ PARTS:
 @ r0 = record. Has the same object, of the same class, been drawn in the last build?
 5:  ldr   r1, [r0, #12]
     ldrh  r12, [r6]
+    sub   lr, r12, #0x8F00
+    subs  r11, lr, #0xEC          @ r11 = 0: of the class of the cursors that jump from row to row
     mov   r12, r12, lsl #16
     orr   lr, r12, r9
     subs  r6, r1, lr              @ r6 = 0: yes
@@ -268,14 +270,21 @@ PARTS:
     bne   6b
     pop   {r4-r9, pc}
 
-@ Is r1 pixels, after a step of r2, a movement? Up to 8, or up to 48 if it goes on from the last one. A cursor that
-@ jumps does not, and is shown where it goes. No: r6 = 1.
+@ Is r1 pixels, after a step of r2, a movement? Up to 26, or up to 48 if it goes on from the last one. A cursor that
+@ jumps does not, and is shown where it goes: those move by whole rows, 8 or 16, and are of one class (r11 = 0).
+@ No: r6 = 1.
 GOES:
     movs  r0, r1
     rsbmi r0, r0, #0
     cmp   r0, #8
     bxls  lr
-    cmp   r0, #48
+    cmp   r0, #26
+    bhi   1f
+    cmp   r11, #0
+    bxne  lr
+    tst   r0, #7
+    bxne  lr
+1:  cmp   r0, #48
     movhi r6, #1
     bxhi  lr
 GOESON:
@@ -289,11 +298,11 @@ GOESON:
     movhi r6, #1
     bx    lr
 
-@ The same for a background: up to 32, or up to 100 (a page that slides) if it goes on.
+@ The same for a background: up to 64, or up to 100 (a page that slides) if it goes on.
 GOESBG:
     movs  r0, r1
     rsbmi r0, r0, #0
-    cmp   r0, #32
+    cmp   r0, #64
     bxls  lr
     cmp   r0, #100
     bls   GOESON
@@ -497,27 +506,31 @@ PART:
     ldrh  r3, [r0, #4]
     ldr   pc, =0x02026988
 
-@ The title: its scene in 3D is worked out from a count of steps in each picture. Two functions of its overlay draw what
-@ moves: SQUARE at 0x02100B68 (r1, r2, r3 = x, y, depth, [sp] = scale) and FLIER at 0x020FFBF4 (r2, r3 = x, y).
+@ The title: its scene in 3D is worked out from a count of steps in each picture. Functions of its overlay draw what
+@ moves: SQUARE at 0x02100B68 (r1, r2, r3 = x, y, depth, [sp] = scale), FLIER at 0x020FFBF4 (r2, r3 = x, y), GLINT at
+@ 0x020FFEE4, a light that pulses (r2 = x, [sp] = how much), and SHINE at 0x02100418, the light that crosses the logo.
+@ What is shown before the title has a copy of all of it in its own overlay, TDELTA bytes lower.
 @ Each thing drawn has a place in LIST, which only the field uses otherwise: number, x, y, depth, scale.
 SQUARE:
     push  {r4-r8, lr}
+    ldr   r8, =DATA
     ldr   r12, [sp, #24]          @ scale
+    ldr   r6, [r8, #TDELTA]
+    add   r6, r6, lr
     ldr   r4, =0x02100592 + 1
-    cmp   lr, r4
+    cmp   r6, r4
     ldreq r5, [sp, #24 + 12]      @ a star: its number is the r6 that the game's function saved
     andeq r4, r5, #15
     addeq r5, r5, #0x100
     beq   1f
     ldr   r4, =0x020FFEA6 + 1
-    cmp   lr, r4
+    cmp   r6, r4
     movne r5, #2
     movne r4, #28                 @ the first star
     bne   1f
-    ldr   r6, =DATA               @ a cloud: always the same ones, in the same order
-    ldr   r4, [r6, #QORD]
+    ldr   r4, [r8, #QORD]         @ a cloud: always the same ones, in the same order
     add   r5, r4, #1
-    str   r5, [r6, #QORD]
+    str   r5, [r8, #QORD]
     cmp   r4, #11
     movhi r4, #11
     add   r5, r4, #0x200
@@ -530,6 +543,10 @@ SQUARE:
     mov   r5, r0
     mov   r4, r2
     ldr   r12, =0x02100B70 + 1
+TITLEGO:                          @ on with the game's function, in the overlay that is there
+    ldr   r6, =DATA
+    ldr   r6, [r6, #TDELTA]
+    sub   r12, r12, r6
     bx    r12
 FLIER:
     push  {r1, r4-r8, r12, lr}
@@ -548,6 +565,37 @@ FLIER:
     mov   r5, r0
     mov   r4, r1
     ldr   r12, =0x020FFBFC + 1
+    b     TITLEGO
+GLINT:
+    push  {r1-r8, lr}
+    ldrsh r12, [sp, #36]
+    mov   r5, r2                  @ five of them, told apart by x: 15, 40, 87, 216, 240
+    mov   r4, r2, lsr #5
+    add   r4, r4, #30
+    mov   r1, #0
+    mov   r2, #0
+    mov   r3, #0
+    bl    TWO
+    str   r12, [sp, #36]
+    pop   {r1-r8, lr}
+    push  {r4-r7, lr}
+    sub   sp, sp, #4
+    mov   r5, r1
+    mov   r7, r2
+    ldr   r12, =0x020FFEEC + 1
+    b     TITLEGO
+SHINE:                            @ 225 of its units (7 pixels) a step, always
+    sub   r5, r0, r1
+    ldr   r2, =DATA
+    ldr   r3, [r2, #PASS]
+    cmp   r3, #1
+    subeq r5, r5, #112
+    mov   r4, #0
+    ldr   r3, =0x04000488
+    str   r4, [r3]
+    ldr   r12, =0x02100420 + 1
+    ldr   r2, [r2, #TDELTA]
+    sub   r12, r12, r2
     bx    r12
 
 @ r4 = place, r5 = number, r1, r2, r3, r12 = values. First picture: half way from the last step's, if they are of the
@@ -586,12 +634,22 @@ TWO:
     sub   r12, r12, r5, asr #1
     bx    lr
 
-@ Puts the jumps to SQUARE and FLIER in the overlay of the title, each time it has been loaded.
+@ Puts the jumps to the four in the overlay with the title (or in the one with its copy), each time it has been loaded.
+@ r4 = the game, r5 = DATA.
 TITLEIN:
-    push  {r6, r7}
+    push  {r4, r6, r7}
+    ldr   r0, [r4, #0x130]
+    ldr   r0, [r0]
+    ldr   r0, [r0, #0x1DC]
+    ldr   r1, =0x020FC335
+    cmp   r0, r1
+    moveq r4, #0
+    ldrne r4, =0x24B0
+    str   r4, [r5, #TDELTA]
     adr   r0, TITLEHOOKS
-    mov   r3, #2
+    mov   r3, #4
 1:  ldmia r0!, {r1, r2, r6, r7}
+    sub   r1, r1, r4
     ldr   r12, [r1]
     cmp   r12, r2
     ldreq r12, [r1, #4]
@@ -611,9 +669,11 @@ TITLEIN:
     mcr   p15, 0, r12, c7, c10, 4
 2:  subs  r3, r3, #1
     bne   1b
-    pop   {r6, r7}
+    pop   {r4, r6, r7}
     bx    lr
 TITLEHOOKS:
     .word 0x02100B68, 0xB085B5F0, 0x1C141C05, SQUARE
     .word 0x020FFBF4, 0xB087B5F0, 0x1C0C1C05, FLIER
+    .word 0x020FFEE4, 0xB081B5F0, 0x1C171C0D, GLINT
+    .word 0x02100418, 0x24001A45, 0x601C4B2E, SHINE
     .ltorg
