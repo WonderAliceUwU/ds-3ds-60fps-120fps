@@ -171,28 +171,52 @@ static void draw_sprites(s32 f)                              // f = ONE: this st
 }
 
 // ---- models (the logos of the opening, the title) ----
-typedef struct { u32 obj, clocks; s32 v[15], at[2]; } Model;     // position, turn, size; two animations and their place
+typedef struct { u32 obj, clocks; s32 v[15], at[4]; } Model;     // position, turn, size; its animations (+clocks: four of them) and their place
 static Model MODEL[2][4]; static u32 NMODEL[2];
 extern void model_body(u32 obj, const s32* pos, const s32* turn, const s32* size);
 static void (*const camera3d)(void) = (void*)F_CAMERA3D;
+static s32* anim(const Model* m, int j) { return j < (m->clocks == 0x60 ? 2 : 4) ? (s32*)R32(m->obj + m->clocks + j * 4) : 0; }
 
+// Textures that slide (water): this library only knows whole frames, so the animation's own function (+0xC of its object)
+// is asked for both steps and the result is put in between. Called by it instead of that function, only while drawing.
+typedef void (*Slide)(u32* out, s32* anim, u32 material);
+static struct { Slide was; s32 a, b, f; } WATER;
+static void water(u32* out, s32* anim, u32 material)
+{
+    u32 other[16]; s32 now = *anim;
+    for (int i = 0; i < 16; i++) other[i] = out[i];
+    *anim = WATER.a; WATER.was(out, anim, material);
+    *anim = WATER.b; WATER.was(other, anim, material);
+    *anim = now;
+    if (out[0] == other[0]) for (int i = 6; i < 11; i++) {   // size, (turn: left), place
+        s32 d = (s32)(other[i] - out[i]);
+        if (i != 8 && d < 0x20000 && d > -0x20000) out[i] = (s32)out[i] + (s32)(((s64)d * WATER.f) >> 12);
+    }
+}
+
+// The library shows whole frames of the bones' animation (JAC0) unless its data ask for what is between two of them: bits
+// 0-1 of the word +8. Asked for only while drawing.
 static void draw_model(u32 i, s32 f)
 {
     const Model *n = &MODEL[cur][i], *o = &MODEL[cur ^ 1][i];
-    s32 v[15], *clock[2] = { 0, 0 }, was[2];
+    s32 v[15], *clock[4] = { 0, 0, 0, 0 }, was[4]; u8 *ask = 0, flag = 0; s32* slides = 0;
     for (int j = 0; j < 15; j++) v[j] = f == ONE ? n->v[j] : lerp(o->v[j], n->v[j], f);
-    u32 *bones = 0, flags = 0;                               // the bones' animation: ask the library for what is between two keys
-    if (n->clocks) for (int j = 0; j < 2; j++) {
-        s32* c = clock[j] = (s32*)R32(n->obj + 0x64 + j * 4);
-        s32 a = o->at[j], b = n->at[j], end = R16(c[2] + 4) << 12;
+    if (n->clocks) for (int j = 0; j < 4; j++) {
+        s32* c = clock[j] = anim(n, j);
+        if (!c) continue;
+        s32 a = o->at[j], b = n->at[j]; u32 kind = R32(c[2]);
         was[j] = *c;
-        if (R32(c[2]) == 0x4341004A && f != ONE) { bones = (u32*)c[2] + 2; flags = *bones; *bones = flags | 3; }
-        if (b < a) b += end;                                 // it began again
+        if (f != ONE && kind == 0x4341004A) { ask = (u8*)c[2] + 8; flag = *ask; *ask = flag | 3; }
+        if (f != ONE && kind == 0x5441004D && !slides) {
+            slides = c; WATER.was = (Slide)c[3]; WATER.a = a; WATER.b = b; WATER.f = f; c[3] = (s32)water;
+        }
+        if (b < a) b += R16(c[2] + 4) << 12;                 // it began again
         *c = f == ONE || b - a > ONE ? n->at[j] : a + (((b - a) * f) >> 12);
     }
     model_body(n->obj, v, v + 3, v + 12);
-    for (int j = 0; j < 2; j++) if (clock[j]) *clock[j] = was[j];
-    if (bones) *bones = flags;
+    for (int j = 0; j < 4; j++) if (clock[j]) *clock[j] = was[j];
+    if (ask) *ask = flag;
+    if (slides) slides[3] = (s32)WATER.was;
 }
 
 // ---- the pictures ----
@@ -264,6 +288,9 @@ void scene_sprites(u32* m)                                   // PokemonSpriteMan
 enum { BATTLE = 1, SHOW, LOGO, TITLE };
 static const struct { u32 lr, kind; } SITES[] = {
     { 0x0223984F, BATTLE },                                  // particles, sprites
+    { 0x021E9BED, LOGO },                                    // opening: a model, its animation moves all of it
+    { 0x021EA8C7, LOGO },                                    // opening: particles
+    { 0x021E6531, TITLE },                                   // title: two models
 };
 
 void scene_swap(u32 a, u32 b, u32 lr)                        // asks for the swap 0x02026E50, instead of it
@@ -310,10 +337,10 @@ void scene_model(u32 obj, const s32* pos, const s32* turn, const s32* size, u32 
     u32 i = T.models++;
     Model *n = &MODEL[cur][i], *o = &MODEL[cur ^ 1][i];
     NMODEL[cur] = T.models;
-    n->obj = obj; n->clocks = lr == 0x021D1681;
+    n->obj = obj; n->clocks = lr == 0x021E6029 ? 0x6C : lr == 0x021E9BE5 ? 0x60 : 0;
     for (int j = 0; j < 3; j++) { n->v[j] = pos[j]; n->v[12 + j] = size[j]; }
     for (int j = 0; j < 9; j++) n->v[3 + j] = turn[j];
-    if (n->clocks) for (int j = 0; j < 2; j++) n->at[j] = *(s32*)R32(obj + 0x64 + j * 4);
+    for (int j = 0; n->clocks && j < 4; j++) { s32* c = anim(n, j); n->at[j] = c ? *c : 0; }
     if (NMODEL[cur ^ 1] <= i || o->obj != obj || T.lastmodels != T.step - 1) T.active = T.active == 1 ? 1 : 2;
     int in = T.active != 2 && ours();
     if (in && (NMODEL[cur ^ 1] <= i || o->obj != obj)) *o = *n;
