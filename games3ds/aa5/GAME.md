@@ -1,18 +1,18 @@
 # Phoenix Wright: Ace Attorney - Dual Destinies (USA, 00040000000F1400): 120 fps
 
-## Current status (2026-12-24)
+## Current status (2026-12-25)
 - **Patch written** (`release/00040000000F1400/`: `exefs/code.ips` + `refresh` = 2, built by `notes/make_ips.py`).
   Two changes: `mMaxFps` 60 -> 120, and the investigation cursor truncates to half pixels instead of whole ones.
 - **Bench coverage finished on the Mac** (stock core, software renderer, 60 VBlanks/s). No other per-update counter was found, so the
   patch did not change. **Nothing was tried on the Retroid** (not connected on 2026-12-24).
 - **The 120 must be real** (player's requirement): the game updates and draws 120 different images a second at the
   original speed. Frame generation off while measuring (`frame_gen_screens = 0` in the per-game ini).
-- `tools/codes.py export` not run (not published).
+- Not published: only the README row was regenerated (`tools/codes.py export`).
 
 ### Done
 - **A (the game itself takes ~120 updates a second)**: everything below that the game draws in real time, menus included. There is no part of kind B.
 - Seconds are the original's: the game multiplies by its own variable step, the patch only makes the step smaller.
-- Keys and touches are answered ~2 VBlanks sooner than in the original.
+- Keys and touches show on the screen in half the time: see "Fluidity and delay".
 
 ### Coverage
 How: same savestate, same keys and touches at the same VBlanks, original and patch (`notes/dual.py`, script commands and
@@ -47,16 +47,31 @@ pictures side by side). `n/n` = script commands in the same order out of the one
 - **Commands that wait** (0x23ABA8, a closed list): all read; their step number only goes up when a condition is met, never as a clock. The timer +0x2D4 adds the variable step.
 - **Random play**: the same random keys and touches at both rates, 3 seeds in the investigation menu, 1 in testimony, 1 in the final review, ~15 s each: same commands, same screens.
 
+### Fluidity and delay (`notes/smooth.py`)
+19 places, both screens, picture by picture: 12 pictures of the original against 24 of the patch over the same stretch of game time.
+- **Nothing visible is stuck at 60 (or 30)**: no 8x8 tile of the "stuck" ones changes one picture yes and one no. `smooth.py` marks some tiles in backlog,
+  menu_open, objection, mood, review, locks and verdict; seen one by one they are (a) glows and fades so slow that they move one colour level (8 of 255, the
+  step of the screen format) every few pictures, or (b) movement that started or ended inside the stretch. There is no picture in between to draw.
+- What moves by more than a pixel changes in every picture: cursor 110, camera turn 102, "Hold it!" 103, menus 80-97 changes a second on average per tile
+  (original 40-52). Text appears letter by letter at the original's pace.
+- From the press to the first picture that changes, in ms, original / patch. Bench, without the display and the emulator's own delay:
+
+| Place | Original | Patch |
+|---|---|---|
+| Move in a menu, next line (button), cursor, camera, backlog, save, testimony | 50 | 25 |
+| Open a menu entry | 50 | 17 |
+| Next line (touch), press a statement, title, final review | 67 | 33 |
+| Extras, next page | 67 | 42 |
+| Open the evidence list (touch) | 100 | 50 |
+
 ### What stays at the original rate, and why
+- Slow glows and fades: fewer than 60 changes a second in the original and in the patch, because the screen format has no level in between.
 - Movies: 24 pictures a second, set by the game (the player agreed they need no more).
 - Loading and saving: the rate dips while the game loads, in the original too (56.9 of 60, 112.8 of 120 with loads included). "Saving data" ends sooner.
 - Small constant lead: every wait ends at the first update after its time, so each one ends 0.5-1 VBlank (8-16 ms) sooner than in the
-  original. Menu changes chain several waits: up to 8 VBlanks (0.13 s) sooner. It does not build up inside a text or an animation.
+  original. Menu changes chain several waits: up to 11 VBlanks (0.18 s) sooner. It does not build up inside a text or an animation.
 
 ### Not checked
-- **What still changes at 60 on the screens, and the delay of keys and touch**: `notes/smooth.py` measures both; only the investigation menu was read. There: nothing
-  stuck at 60 (89 moving tiles on top, 1 below), and the highlight answers in 25 ms instead of 50 (bench, without the display's own delay). The other 18 places
-  were left running to `out/aa5/sm.log` and `sm2.log`: read those first, then fix what shows "stuck", then one final pass.
 - **Anything on the Retroid**: different images a second, 4+ launches with New Game (black screen of the old cheat), 16:9, sound by ear, heat, frame time.
 - Sound against picture: the bench has no reference for music; only the start of each script command was compared.
 - The scenes of the survey were run for 7.5 s each from their start, with a key pressed every 10 VBlanks: not to their end.
@@ -71,10 +86,10 @@ pictures side by side). `n/n` = script commands in the same order out of the one
 - [x] Changes between places: loads, losing, save, load, back to title.
 - [x] Real-time speeds: text, blinking bar, timers, animations, waits. Music: not checked.
 - [x] One press and one touch count once: lists, statements and menus advance the same number of places in both.
-- [x] Answer to keys: ~2 VBlanks sooner than the original, never later.
+- [x] Delay of keys and touch: 17-50 ms, 50-100 ms in the original.
 - [x] Difficulty: no reaction windows or random damage found in what was opened; penalties take the same amount.
 - [ ] Device: different images a second, sound, heat, 16:9, New Game 4+ times. `gl`: no such bench for 3DS, only the software renderer was used.
-- [ ] Long run: random play with the patch, 12,000 of 36,000 VBlanks (200 s) seen without a stop at 119.5-120.2 updates a second; the rest in `out/aa5/queue2.log`.
+- [x] Long run: 36,000 VBlanks (10 minutes) of random play with the patch, 119.3-120.2 updates a second all along, no stop. Memory use not measured.
 - [x] Patch from power-on (New Game with the IPS) and put over running states.
 
 ## How the game keeps time (MT Framework, `sMain`)
@@ -141,6 +156,7 @@ in `config/custom/00040000000F1400.ini`. It finds the game's projection in the s
 - `scenes.py`, `romfs.py`, `kinds.py`, `handlers.py N`: scene table (971 rows, 497 with a script file), files, commands of a script, code of a command.
 - `survey.py` + `compare.py`: every scene from its start at several rates, then the differences. `60+3` = the original against itself.
 - `dual.py NAME STATE "w60 A T160,120 s"`: the same actions at 60 and 120. `held.py`: what a held key or the circle pad moves.
+  `smooth.py [PLACE]`: what still changes at 60, and the delay of a press (~2 minutes a place).
   `rates.py STATE`: values that count updates. `soak.py STATE`: long random play.
 - `projscan.py STATE`: finds the projection matrices in a savestate's GPU command lists (16:9).
 - The first movie made the core's software renderer write out of range and crash (all builds, original too);
@@ -155,4 +171,5 @@ in `config/custom/00040000000F1400.ini`. It finds the game's projection in the s
 - Compare the original with itself before blaming the patch: a wait after a load took 52 to 62 VBlanks in the original alone (jump 0, 3, 7 VBlanks later).
 - A menu that waits for a key looks like a wait that runs fast if the test presses at fixed times. Look at what the wait waits for first.
 - Travel by writing `mFps` = 180 (six times the speed) and with the software renderer's triangles off; go back to 30 before touching the screen.
+- "Fewer changes than 120" is not "stuck at 60": check that a tile never changes twice in a row, and how big the change is.
 - A test from a savestate runs the state's code, not the IPS: write the IPS bytes over it (`AA5.load` does).
