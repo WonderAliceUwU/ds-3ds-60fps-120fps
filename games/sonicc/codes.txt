@@ -12,3 +12,52 @@
 023DB00C 04FFFA80
 # OS_WaitVBlankIntr: movs r0,#1 / adds r1,r0,#0  ->  bl 0x023DB000 (Thumb)
 020D9704 FC7CF301
+
+## Characters animated at 120 (cave sources: caves/anim.s, anim_move.s, anim_turn.s). The game moves skeletal
+## animations in whole frames, 30 poses a second at any refresh. These codes give the animation the time left over as
+## a fraction of a frame and turn on the interpolation of the NitroSystem library, which the game never uses.
+# Cave: fraction of a frame and interpolation flags.
+023DB010 60A8B51C
+023DB014 68A16AEC
+023DB018 4B0F680A
+023DB01C D117429A
+023DB020 2203688B
+023DB024 608B4313
+023DB028 888A2600
+023DB02C 68233A01
+023DB030 4293131B
+023DB034 692ADB02
+023DB038 D0042A00
+023DB03C 99080300
+023DB040 EF8CF50F
+023DB044 68230006
+023DB048 031B0B1B
+023DB04C 60234333
+023DB050 2B009B01
+023DB054 0000BD1C
+023DB058 4341004A
+# Animation update: str r0,[r5,#8] / cmp r3,#0  ->  bl 0x023DB010 (Thumb)
+0205A2C4 FEA4F380
+# Interpolated translation: moves of more than 32 units a frame (parts being hidden) stay as in the original.
+020CEA40 1C261C1A
+020CEA44 E0482500
+020CEA48 BCF06002
+020CEADC 412B144B
+020CEAE0 2B013301
+020CEAE4 4371D8B0
+020CEAE8 41291309
+020CEAEC E7AB1852
+# Cave: turns of more than 90 degrees in a frame stay as in the original.
+023DB060 2702B5F9
+023DB064 AD0EAC17
+023DB068 CD48CC07
+023DB06C 43714358
+023DB070 CD081840
+023DB074 1880435A
+023DB078 3F01D402
+023DB07C E001D1F4
+023DB080 900D2000
+023DB084 9A179907
+023DB088 BF00BDF9
+# Interpolated rotation: ldr r1,[sp] / ldr r2,[sp,#0x40]  ->  bl 0x023DB060 (Thumb)
+020CF16C FF78F30B

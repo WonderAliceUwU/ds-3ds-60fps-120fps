@@ -1,11 +1,14 @@
 # Sonic Chronicles - The Dark Brotherhood at 120 fps
 
-Internal ROM name `SONICCHRON`, game ID `YWSE ACB0DF12`. Codes in `codes.txt`, cave in `caves/refresh.s`.
+Internal ROM name `SONICCHRON`, game ID `YWSE ACB0DF12`. Codes in `codes.txt`, sources in `caves/`.
 Target: WideMelon 120 (`widemelon-120`, `docs/refresh-120hz.md`), not plain melonDS.
 
 ## Current status
 - 120 fps code written and measured on a computer with WideMelon 120's core (`tools/host` of widemelon-120):
-  first Green Hill fields, two battles, one chase, three POW moves. No code change was needed in battles.
+  first Green Hill fields, two battles, one chase, three POW moves.
+- **Real 120** (player's requirement: 120 updates and 120 different pictures a second, no repeated or generated
+  frames): reached in every moving scene measured, 118-119 a second. Characters needed codes of their own, because
+  the game animates them at 30 poses a second (see "Characters at 120").
 - Battles, chases and POW moves keep the original's timing (tables below).
 - Known difference: walking is about 4 % slower than on a DS (see "Speed of the clock"). Not fixed.
 - Tutorial videos do not need 120 (player's decision): they are left at their own pace.
@@ -18,15 +21,27 @@ Target: WideMelon 120 (`widemelon-120`, `docs/refresh-120hz.md`), not plain melo
 Same state saved at x1 for the three modes: original (60 Hz, ARM9 x1), original with ARM9 x2, patch (120 Hz,
 ARM9 x4). Times in seconds of console time from the state.
 
-| Different images a second | Original | x2 | Patch |
-|---|---|---|---|
-| Battle, actions being played (2 s averages) | 45-54 | 46-56 | 71-83 |
-| Chase (4 s averages) | 58-60 | 59-60 | 104-119 |
-| POW move Low Blow (1 s averages) | 31-60 | 58-60 | 107-120 |
-| Walking (Green Hill, two routes) | 30-33 | 56 | 106-111 |
+Per second, while something moves. "Steps" = game updates; "pictures" = updates whose 3D geometry differs from
+the one before, so a repeated picture does not count. The number of different screen images is the same +-1.
 
-The game makes 118 steps a second in battles with the patch; fewer images differ because parts of the
-picture stand still.
+| Scene | Original: steps / pictures | x2: steps / pictures | Patch: steps / pictures | Without the character codes |
+|---|---|---|---|---|
+| Walking (Green Hill) | 30 / 29 | 59 / 57 | 118 / 118 | 118 / 111 |
+| Battle, actions being played | 59 / 49 | 59 / 49 | 118 / 118 | 118 / 72 |
+| POW move Low Blow | 52 / 51 | 59 / 59 | 119 / 119 | 119 / 116 |
+| POW move Tantrum | 56 / 54 | 59 / 58 | 118 / 118 | - |
+| Chase | 59 / 59 | 59 / 59 | 119 / 119 | - |
+| Field near the camp (Amy) | - | - | 118 / 118 | - |
+| Battle, still camera: enemy alone / Sonic alone | - / 26, 33 | - / 24, 34 | - / 109, 114 | - / 24, 34 |
+
+(Sonic's box catches only a few of his polygons.) The display itself runs at 119.6 Hz, and the game misses about one frame a second.
+
+Where it is not 120, and why:
+- Tutorial videos: recorded at their own pace; the player does not need them at 120.
+- Texture and colour animations, and skeletal animations played backwards: still whole frames, 30 a second.
+- Parts that jump more than 32 units or turn more than 90 degrees in one frame: that frame is not interpolated, on
+  purpose (below). Rare: about 0.1 % of the turns in the game's animations.
+- Still screens (menus, dialogue at rest): nothing moves, so the pictures repeat although the game makes its steps.
 
 | Event | Original | x2 | Patch |
 |---|---|---|---|
@@ -41,6 +56,22 @@ picture stand still.
 | Axe Kick, "tap" prompt: closes between | 1.15-1.20 | 1.15-1.20 | 1.15-1.20 |
 
 Tantrum was compared by eye every 0.15 s: same animation length. The third kind of prompt was not seen.
+
+### Characters at 120
+The animation update (Thumb, 0x0205A21C) adds the ms of each step, moves the animation by whole frames of 33 ms and
+keeps the rest. So poses change 30 times a second at any refresh. The NitroSystem library can interpolate between
+frames when the animation's frame has a fraction and its resource has flag 1; all the game's resources have flags 0.
+- `caves/anim.s`: writes the ms left over as the fraction, sets flags 1 (interpolate) and 2 (last frame to first).
+  The game's own code reads the frame without the fraction, so nothing that depends on it changes.
+- `caves/anim_move.s`: the game hides model parts by moving them 366-503 units away in one frame (Sonic's body when
+  he becomes a ball). Interpolated, the hidden body flashed for one picture; the library's product also overflows
+  from 128 units. Moves of more than 32 units a frame stay as in the original.
+- `caves/anim_turn.s`: the same for turns of more than 90 degrees in a frame, which would squash the model.
+
+Checked with these codes: hits of battle 1, the first crate of the chase, the "follow" tolerance (0.18) and the
+"tap" opening (0.880) do not change; every picture of a battle, two POW moves and 4 s of chase compared with its two
+neighbours, no flash left in the battle or the POW moves. The limits were chosen from the 1026 skeletal animations
+in the ROM; only the ones in the scenes above were seen moving.
 
 ### Speed of the clock
 `0x02003EFC` turns timer ticks into whole ms and drops the rest at every step, so short steps lose more.
@@ -80,12 +111,17 @@ table. Cause unknown (the ROM copy is not ruled out; the save had its XP raised 
 | 0x0223CC40 | HP of the armadillo in the battle beside the camp | RAM diff |
 | 0x021D10F8 | party XP | RAM diff |
 | 0x02260600 / 0x02232E20 | Sonic / Amy in the camp battle: max HP; +70 level, +74... POW move levels | RAM diff |
+| 0x0205A21C | animation update (Thumb): this+8 ms left over, +0x0C speed, +0x10 loops, +0x2C NNSG3dAnmObj | disassembly |
+| 0x020CE444 | joint animation (NitroSystem); interpolated translation 0x020CE9E4, scale 0x020CEC44, rotation 0x020CF024 | disassembly |
 | 0x023FFDA0 | NitroSDK arena table: MAIN lo = hi = 0x023D6000 (the heap takes all of it) | RAM dump |
 
 ## Code caves (free memory in use)
 | Address | Purpose | Patched site |
 |---|---|---|
 | 0x023DB000-0x023DB00F | ask for 120 Hz, then the replaced instructions | 0x020D9704 |
+| 0x023DB010-0x023DB05B | fraction of a frame and interpolation flags | 0x0205A2C4 |
+| 0x023DB060-0x023DB08B | no interpolation of turns over 90 degrees | 0x020CF16C |
+| (in place) | no interpolation of moves over 32 units | 0x020CEA40-4B, 0x020CEADC-EF |
 
 The cave sits above the MAIN arena. 0x023D6000-0x023D6843 is used; nothing above it changed in 819 s of play
 compared frame by frame (`0x023D6000`-`0x023E0000`): boot, title, prologue, field, dialogue, battles, chase,
@@ -94,6 +130,7 @@ Check it again in later zones.
 
 ## To do
 - [x] Measure battles and POW moves at 120 Hz.
+- [x] 120 different pictures a second in moving scenes, characters included.
 - [x] Cave area free in the first zone, battles, chase and level up.
 - [ ] Retroid (player): general feel, and whether the POW tutorial hangs, with and without the codes.
 - [ ] Later zones, bosses and other characters' POW moves.
@@ -111,3 +148,7 @@ Check it again in later zones.
    levels in RAM; they appear on the next character's action wheel. For test states only.
 6. A "follow" prompt cannot be tested with fixed touches: the test host has to touch the circle where it was
    drawn, with a chosen delay, and compare the longest delay that passes.
+7. 120 steps a second do not mean 120 pictures: count the different geometry, and also each character alone with a
+   still camera. The moving camera hid that the characters ran at 30.
+8. After turning on an interpolation, compare each picture with both neighbours (far from both while they are alike
+   = a flash). It found the hidden body in seconds; looking at a few screenshots would have missed it.
