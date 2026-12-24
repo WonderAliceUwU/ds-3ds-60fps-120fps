@@ -25,6 +25,7 @@ tried). The logic stays at 30 steps and the pictures in between are made from th
   scene node and the view (kept in the renderable's free halfword +0x7A). Pieces of two steps are matched by key and order.
 - `stream.c` mixes the matrices. Model matrices come multiplied by the camera's, so the camera's change is taken out first.
   Level pieces use the camera matrix itself: theirs is rebuilt from the place of the eye (see lesson 1).
+- Particles come as groups of squares in one piece: groups are paired by scale and texture, squares by nearness.
 - `sprites.c`: sprites matched by tile, shape and nearness; layer offsets, affine layers, brightness and palette fades.
 - Camera cuts (over 25 degrees or 2 units in a step) and first steps after a change have no pictures in between.
 - Buttons and stylus: `LATE` waits for line 0, where the emulator renews them, if the first picture in between still fits.
@@ -59,16 +60,17 @@ those two sites from the table PATCHES.
 
 ## Tests (2026-12-24, on the Mac)
 The same random play on the original at 60 Hz and the patch at 120, step by step.
-- Room, town, dialogues, menus and 20 more areas, three of them boss fights, reached by making a door lead elsewhere (test only).
-  Real pictures the same as the original's in 14 of the 20 areas and all but one in 2 more. In the other 4 they part after a load
-  or a slow step that took one VBlank more or less: the game uses that time, so animations go 1/60 s apart. In 3 of those 4 the
-  original at x2 and at x4 part as well.
+- Room, town, menus and 20 more areas, three of them boss fights, reached by making a door lead elsewhere (test only). Final code,
+  200 steps each: all real pictures the same as the original's in 18 of 24 scenes. In the other 6 they part after a load or a
+  slow step: the game uses the time it took. The original at x2 against itself at x4 parts in those 6 and in 4 more.
+- No flashes in those 24. All steps have their 3 pictures in between but 0-5 %, up to 27 % in one stretch of a boss fight.
 - One step in a menu's load took one VBlank more than the original.
-- Every in-between polygon against the straight path: 99 % within 0.9 px. No flashes in the 20 areas.
+- Every in-between polygon against the straight path: 99 % within 0.9 px.
 - Sprites and layers against their path: about 1 % of the moving ones over a pixel off in menus, at starts and stops.
 - Button to picture: 75 ms to 29 ms. Touch: 108 to 87 ms.
 - States: saved at 60 and loaded at 120, the other way round, and with the codes off: all go on.
-- OpenGL: 581 and 584 different pictures of 587 in two areas, no errors.
+- OpenGL: 578 to 584 different pictures of 587 in three areas, no errors. In two of them the real pictures match the original's
+  (median under 0.6 % of the pixels); the third had a load, so the times do not line up.
 - WideMelon's own widescreen (core only, 16:9, six areas): the 3D scenery fills the sides and nothing was seen missing. Not looked at
   in the app itself.
 
@@ -80,3 +82,5 @@ The same random play on the original at 60 Hz and the patch at 120, step by step
 4. A loading thread can hold the main one: never write layer registers without looking at the line first.
 5. Identical sprites (letters, eyes) need matching in passes, near ones first.
 6. Compare with the original at the same ARM9 speed before calling a difference a fault.
+7. The order of the particle groups changes from step to step with the same number of words. Mixing by place gave, now and
+   then, one bubble as big as the screen in one picture. Only a second random run showed it: use several seeds.
