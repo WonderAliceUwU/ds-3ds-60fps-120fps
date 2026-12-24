@@ -24,6 +24,9 @@ SAREA_VT = 0x54EC14
 CAVE, BOX = 0x51B800, 0x51BF00
 
 
+IPS = "games3ds/aa5/release/00040000000F1400/exefs/code.ips"
+
+
 class AA5(Emu3DS):
     def __init__(self, tag, ips=None):
         self.tag = tag
@@ -43,6 +46,13 @@ class AA5(Emu3DS):
         self.run(1)
         if max:
             self.write(self.read(SMAIN) + 0x30, float(max))
+        if max == 120:  # the state holds the original code: put the release IPS over it, so that it is what is tested
+            d, i = open(IPS, "rb").read(), 5
+            while d[i:i + 3] != b"EOF":
+                o, n = int.from_bytes(d[i:i + 3], "big"), int.from_bytes(d[i + 3:i + 5], "big")
+                for k in range(0, n, 4):
+                    self.write(0x100000 + o + k, int.from_bytes(d[i + 5 + k:i + 9 + k], "little"))
+                i += 5 + n
 
     def go(self, n, keys=None):
         self.run(n, keys)
