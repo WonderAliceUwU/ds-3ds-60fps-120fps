@@ -1,14 +1,106 @@
 # Action Replay codes for this game: "ADDRESS VALUE" in hex, one per line.
-# Single source of truth: the XML is built from here with  tools/codes.py xml games/<game>
-# Group with "## Title" and comment each code with its reason.
+# Written by notes/build.py from caves/*.s: change those, not this file.
+# The XML is built from here with  tools/codes.py xml games/<game>
 
 ## 120 fps in WideMelon 120 (cave source: caves/refresh.s). The game has no frame limiter: it waits one
-## VBlank per step and moves everything by the real time between steps, so it only needs a 120 Hz display.
-## The cave makes every step ask WideMelon 120 for it (register 0x04FFFA80 = 2). Other emulators ignore it.
-# Cave: ask for 120 Hz, then the two replaced instructions.
-023DB000 21024802
-023DB004 20016001
-023DB008 47702101
-023DB00C 04FFFA80
-# OS_WaitVBlankIntr: movs r0,#1 / adds r1,r0,#0  ->  bl 0x023DB000 (Thumb)
+## VBlank per step and moves by the real time between steps, so every step asks WideMelon 120 for a
+## 120 Hz display (register 0x04FFFA80 = 2; 60 while wireless is on). Other emulators ignore it.
+# Cave 023DB000-023DB02F
+023DB000 68004808
+023DB004 28002101
+023DB008 2102D100
+023DB00C 68024806
+023DB010 2A026001
+023DB014 2101D000
+023DB018 60014804
+023DB01C 21012001
+023DB020 00004770
+023DB024 021B6FD0
+023DB028 04FFFA80
+023DB02C 023DBF18
+# OS_WaitVBlankIntr: movs r0,#1 / adds r1,r0,#0  ->  bl ASK
 020D9704 FC7CF301
+
+## Fix for the game's own hang in videos with a fast ARM9 (caves/video.s): wait for the card before
+## reading the size of the next packet.
+# Cave 023DB040-023DB05B
+023DB040 E92D4010
+023DB044 E5950000
+023DB048 E5901000
+023DB04C E5911014
+023DB050 E12FFF31
+023DB054 E59500F8
+023DB058 E8BD8010
+# video player: ldr r0,[r5,#0xf8]  ->  bl WAIT
+020C7B44 EB0C4D3D
+
+## The game's clock (caves/clock.s): steps are counted at the pace of the original (POW moves, victory)
+## and the ms of two half steps add up to the ms of the original's step.
+# Cave 023DB060-023DB0DF
+023DB060 68184B1D
+023DB064 69986158
+023DB068 6809491C
+023DB06C D1042802
+023DB070 685A0849
+023DB074 42912000
+023DB078 6059D004
+023DB07C 30016860
+023DB080 20016060
+023DB084 47706018
+023DB088 4D13B468
+023DB08C 6AA2682E
+023DB090 2E006AE0
+023DB094 68AED00A
+023DB098 68EB60AB
+023DB09C 696D60E9
+023DB0A0 D1032D00
+023DB0A4 D0012E00
+023DB0A8 00180032
+023DB0AC 4770BC68
+023DB0B0 4A09B40C
+023DB0B4 68136B20
+023DB0B8 2B006911
+023DB0BC 1809D102
+023DB0C0 E0056111
+023DB0C4 D5001A40
+023DB0C8 21002000
+023DB0CC 63206111
+023DB0D0 BC0C6B61
+023DB0D4 00004770
+023DB0D8 023DBF00
+023DB0DC 027FFC3C
+# step counter: ldr r0,[r4,#4] / adds r0,#1  ->  bl COUNT
+02003F00 F8AEF3D7
+# its str r0,[r4,#4] is done in the cave  ->  nop; adds r0,r4,#0
+02003F04 1C2046C0
+# ldr r2,[r4,#0x28] / ldr r0,[r4,#0x2c]  ->  bl SINCE
+02003F1C F8B4F3D7
+# ldr r1,[r4,#0x34] / ldr r0,[r4,#0x30]  ->  bl GIVE
+02003F4C F8B0F3D7
+
+## Things that count steps (caves/steps.s): the victory sequence and the title menu's waits.
+# Cave 023DB100-023DB147
+023DB100 6809490D
+023DB104 D0022900
+023DB108 28005820
+023DB10C 480B4770
+023DB110 48094700
+023DB114 28006800
+023DB118 4809D002
+023DB11C 47705820
+023DB120 47004808
+023DB124 68094904
+023DB128 D0022900
+023DB12C 00010005
+023DB130 B0144770
+023DB134 0000BD70
+023DB138 023DBF00
+023DB13C 0203CC81
+023DB140 00001548
+023DB144 0203CCA9
+# victory: ldr r0,[r4,r0] / cmp r0,#0  ->  bl WIN
+0203C790 FCB6F39E
+# its last countdown: ldr r0,=0x1548 / ldr r0,[r4,r0]  ->  bl DOWN
+0203CC80 FA47F39E
+# title menu: adds r5,r0,#0 / adds r1,r5,#0  ->  bl TITLE
+0209B8E8 FC1CF33F
