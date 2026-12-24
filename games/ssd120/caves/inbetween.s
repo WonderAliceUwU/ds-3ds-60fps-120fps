@@ -2,9 +2,9 @@
 @ The logic keeps its 30 steps a second. The game's own scene drawing (0x02018168) runs 4 times a step at 120 Hz
 @ (2 at 60 Hz), and every matrix it sends (camera, objects, bones) is placed k/4 of the way from the step before to
 @ this one. The last drawing of a step has the game's own values. Nothing the logic reads is changed.
-@ Code 0x02000000, state 0x02001700, table of the step before 0x02001800-0x02003FFF: 16 KB under the ARM9 program,
+@ Code 0x02000000, state in free ITCM (0x01FFCB00-0x01FFFFFF), table of the step before 0x02001800-0x02003FFF: 16 KB under the ARM9 program,
 @ that the game never uses.
-    .equ ST,    0x02001700
+    .equ ST,    0x01FFCB00      @ (free ITCM)
     .equ TAB,   0x02001800      @ 256 entries of 40 bytes
     .equ oMAGIC,0
     .equ oSTEP, 4               @ step number
@@ -133,13 +133,16 @@ setup:
     beq   1f
     mov   r2, r5                @ first time: clear state and table
     mov   r3, #0
-    ldr   r6, =TAB + 256*40
+0:  str   r3, [r2], #4
+    cmp   r2, #0x02000000
+    blo   0b
+    ldr   r2, =TAB
+    add   r6, r2, #256*40
 0:  str   r3, [r2], #4
     cmp   r2, r6
     blo   0b
     str   r1, [r5, #oMAGIC]
-    bl    install
-1:
+1:  bl    install
     ldr   r1, =REG
     mov   r0, #2
     str   r0, [r1]
@@ -444,6 +447,25 @@ camera:
     pop   {r4, lr}
     ldr   r12, =0x0202DEE1
     bx    r12
+
+@ ---- camera shaking (020C6434): one shake a step, as in the original, also when the camera moves every quarter
+shake:
+    ldr   r12, =ST
+    ldr   r2, [r12, #oLIVE]
+    cmp   r2, #0
+    ldrne r2, [r12, #oG]
+    cmpne r2, #0
+    ldr   r3, =SPR - 16
+    ldmiane r3, {r1, r2, r12}
+    stmiane r0, {r1, r2, r12}
+    bxne  lr
+    push  {r0, r3, r4, lr}
+    ldr   r2, =0x020C6721
+    bl    call2
+    pop   {r0, r3, r4, lr}
+    ldmia r0, {r1, r2, r12}
+    stmia r3, {r1, r2, r12}
+    bx    lr
 
 @ ---- matrix of an object: hook at 0x020242CC (adds r4,#8; adds r0,r4,#0)
 object:

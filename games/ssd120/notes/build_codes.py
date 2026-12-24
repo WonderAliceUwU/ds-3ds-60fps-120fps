@@ -11,7 +11,7 @@ import tempfile
 G = os.path.abspath(__file__ + "/../..")
 BIN = os.environ.get("ARM_NONE_EABI", "/opt/homebrew/bin/arm-none-eabi-")
 BASE = 0x02000000
-LIMIT = 0x1700  # the state of the caves starts here
+LIMIT = 0x1800  # the table of matrices starts here
 
 
 def assemble():
@@ -62,6 +62,7 @@ PATCHES = [
     hook(0x020A6898, "apply", "movement of a character"),
     hook(0x020A7200, "turn", "turn of a character"),
     *(hook(a, "ramp", "ramps of the camera") for a in (0x020C64DE, 0x020C64E8, 0x020C64F2)),
+    hook(0x020C6434, "shake", "shaking of the camera, once a step"),
     hook(0x020C64CC, "camwait", "countdown of the camera"),
     hook(0x020A6886, "thrown", "speed of a body thrown = 4 x what it moved"),
     hook(0x020A5278, "tick", "states of a character"),
