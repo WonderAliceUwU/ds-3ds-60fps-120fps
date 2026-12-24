@@ -1138,6 +1138,12 @@ User data on the Retroid:
 `notes/ie3.py` holds every word; `build_mod.py` puts them in `romfs/cro/ina_main3ogre.cro` (`IE_IE3=0` leaves the file out). 120 build
 9556 words, 60 build 2213 (most are functions packed by `compact.py` to make room). In the 60 build the gate keeps matches at 30.
 
+**Order of work (the player's choice, 2026-12-24)**: 60 and 120 together, one area at a time (field, dialogs, menus and title, matches, duels,
+special moves): each site gets its 60 and its 120 value in the same pass, from `ie3.py`, and both rates are tested before the next area. The
+60 build stays correct on its own: the 120 one is built on it and it is the fallback. The Ogre first, states made there; Spark and Bomber run
+the same CRO, so a short check of a field, a menu and a match in each is enough. Exception: the match hooks only matter at 120 (pictures in
+between, logic at the original 30), so the 60 build has none.
+
 **One CRO, three versions.** Spark, Bomber and Ogre all load `ina_main3ogre` at 0x939000 (size 0x352000, code 0x939180-0xBD4F48, data
 0x87EB000, bss 0x87EF034). It is IE2's engine recompiled: `align3.py` aligns the two (243482 words, 22431 literals, cached), so an IE2 cave
 is translated address by address; `MANUAL` in ie3.py has the few the alignment misses.
@@ -1163,6 +1169,8 @@ counter at +0x8BC4.
 | Scene with two dialogs, A | boxes on at 166, 452 / 162, 448 / 160, 446; text grows at the original speed |
 | The same by touch, taps of 6 and of 40 | one box per tap in the three; 4-6 sooner than the original |
 | Pause menu: 20 presses over players, objects, strategies, data, resources, save | same final picture after every press; answers 1-3 sooner |
+| Spark and Bomber, first field: about 4 s of walking | bottom screen 30 / 60 / 82-107 new pictures/s; legs within 3 % of the original, 60 and 120 end in the same spot |
+| Spark and Bomber, pause menu, 10 presses | same final picture (at most 0.42 % of it differs, moving things); answers 1-4 sooner |
 | Player list, page arrow held 6-60 | same page after each |
 | Glow of the chosen row | rises every 30 / 30 / 30 |
 | Title | 5 new pictures/s in the three: almost a still picture |
@@ -1173,8 +1181,8 @@ IE2's title are not ported). The glow steps 30 times a second also at 120.
 
 **Not checked**: a match, duel or special move of IE3 (the only way tried was about 15 s of walking in the first field, no encounter); random
 encounters and their rate; shops, equipment and technique lists with something in them; the hold delays in IE3's own screens (none of those
-opened uses one; the shared code was measured on IE2's technique list); the stylus prompt; other fields than the first; a scene in Spark and
-Bomber; the fades against the original frame by frame; anything on the Retroid.
+opened uses one; the shared code was measured on IE2's technique list); the stylus prompt; other fields than the first of each version; a
+scene in Spark and Bomber; the fades against the original frame by frame; anything on the Retroid.
 
 **Hand-resolved match sites for the next stretch** (IE2 -> IE3): HBB A29D00 -> 95E610; BLINK AA5B64 -> 9F42A8; MSTATE AA6280 -> 9F4AD8; CNTA
 AC8FE0 -> A78510 (`add r2, r2, #1`: other registers); CNTB AC9004 -> A78538; EVENT3D B2F8E0 -> A1DA40; TAIL B25FFC -> A05C2C; B05F10 ->
