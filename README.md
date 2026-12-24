@@ -12,6 +12,13 @@ the level in 16:9: Action Replay codes for DS games, and Gateway codes or Azahar
   <sub>Sonic Rush, the same moment of the same run. Left: the original. Right: widescreen, with more level at both sides</sub>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/inazuma-widescreen.png" width="700" alt="A walk in Inazuma Eleven 2 and a match of Inazuma Eleven 1, twice each: on the left the original, with the map or the scoreboard above and the game below; on the right the game in 16:9 above and the map or the scoreboard below">
+  <br>
+  <sub>Inazuma Eleven 2 and 1 (3DS), the same moments. Left: the original, with the game on the small lower screen. Right: the game above in 16:9,
+  with more field at both sides, and the map or the scoreboard below. Work in progress: there is no package to install yet</sub>
+</p>
+
 ## Which emulator
 
 | You want | Use |
@@ -57,7 +64,7 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 | Pokemon - White Version 2 (USA, Europe) | **75%**<br>[code](cheats/Pokemon%20-%20White%20Version%202%20%28USA%2C%20Europe%29.md) · [.xml](cheats/Pokemon%20-%20White%20Version%202%20%28USA%2C%20Europe%29.xml) | **75%**<br>[code](cheats/Pokemon%20White%20Version%202%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20White%20Version%202%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `IRDO 012AF769` |
 | Pokemon Black (USA, Europe) | **85%**<br>[code](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29.md) · [.xml](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29.xml) | **85%**<br>[code](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `IRBO 106820A5` |
 | Pokemon Platinum (USA) | **85%**<br>[code](cheats/Pokemon%20Platinum%20%28USA%29.md) · [.xml](cheats/Pokemon%20Platinum%20%28USA%29.xml) | **90%**<br>[code](cheats/Pokemon%20Platinum%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Platinum%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `CPUE D074D1B3` |
-| Pokemon Ranger (USA) | the original already runs at 60 | **85%**<br>[code](cheats/Pokemon%20Ranger%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Ranger%20%28USA%29%20for%20WideMelon%20120.xml) | — | `ARGE 05EE47DF` |
+| Pokemon Ranger (USA) | the original already runs at 60 | **88%**<br>[code](cheats/Pokemon%20Ranger%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Ranger%20%28USA%29%20for%20WideMelon%20120.xml) | — | `ARGE 05EE47DF` |
 | Pokemon SoulSilver (USA) | **65%**<br>[code](cheats/Pokemon%20SoulSilver%20%28USA%29.md) · [.xml](cheats/Pokemon%20SoulSilver%20%28USA%29.xml) | **80%**<br>[code](cheats/Pokemon%20SoulSilver%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20SoulSilver%20%28USA%29%20for%20WideMelon%20120.xml) | — | `IPGE 2D5118CA` |
 | Sonic Chronicles - The Dark Brotherhood (USA) | — | **85%**<br>[code](cheats/Sonic%20Chronicles%20-%20The%20Dark%20Brotherhood%20%28USA%29.md) · [.xml](cheats/Sonic%20Chronicles%20-%20The%20Dark%20Brotherhood%20%28USA%29.xml) | — | `YWSE ACB0DF12` |
 | Sonic Rush (USA) | the original already runs at 60 | **90%**<br>[code](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120.xml) | **85%**<br>[code](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.md) · [.xml](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.xml) | `ASCE 5DAD0049` |
@@ -82,7 +89,9 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 
 Everything here is work in progress: it works, but may still have bugs. The percentage is a rough estimate of how much
 of the game already plays right at that rate; some parts may keep the original one. The 120 fps codes cover menus, texts and the
-title as well as the game itself, and each game is one single cheat to turn on. In Black and White 2, battles and menus are now part of it: delete
+title as well as the game itself, and each game is one single cheat to turn on.
+In Web of Shadows and Spider-Man 3 the game itself takes 120 steps a second while you play; in most of the others its own steps stay as they
+were and real pictures, drawn by the game, are added between them. In Black and White 2, battles and menus are now part of it: delete
 the old add-on folders if you had them.
 
 Most 120 fps codes have only been measured on a computer so far. On a Retroid Pocket Duo, Web of Shadows and

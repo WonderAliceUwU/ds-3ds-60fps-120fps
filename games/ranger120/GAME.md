@@ -4,16 +4,17 @@ Game ID `ARGE 05EE47DF`. Target: WideMelon 120, whose display refreshes at 120 H
 0x04FFFA80). `codes.txt` is **generated** by `notes/build_codes.py` from `caves/*.s`: never edit it by hand.
 
 ## Current status
-- 2026-12-24: 1645 codes. The field, captures, the title, the menus and both screens' sprites and backgrounds show up to 120
+- 2026-12-24: 1834 codes. The field, captures, the title, the menus and both screens' sprites and backgrounds show up to 120
   different pictures a second. Measured on the Mac in WideMelon 120's core only: **not tried on a device**.
 - Buttons and stylus answer sooner: 15.9 ms on average from the press to the first picture that shows it, against 41.0 in
   the original.
 - The game itself is untouched: 60 steps a second. The same buttons and strokes give the same positions and captures.
 - Still at 60, because there is nothing between two steps: letters that appear, sprite animation frames, glows, moves of one
   pixel, fades (the console has 16 levels), the opening letter (one pixel every 3 steps), blinking arrows that change place.
-- Still at 60, although it could be done: the first step of a fast slide, the lights that pulse in the title, the yellow
-  ring of a finished loop, and whatever other scenes than the field and the title draw in 3D (warning, credits, travel,
-  save complete). Wireless is left at 60 on purpose.
+- Still at 60, although it could be done: the light that crosses the logo in the travel scene, less than a second. That
+  drawing also starts a sound and places sprites, so it cannot simply be drawn twice.
+- Left at 60 on purpose: wireless, and the credits (their names move one pixel a step, so there is nothing in between).
+- The 3D of the opening letter, the name screen and "save complete" does not move: it only appears and fades.
 - Without the register, or with the emulator set to 60 Hz, the game is the original.
 
 ## Why this way
@@ -60,15 +61,18 @@ pictures; what the console's screen and touch panel add is not in it.
 - `caves/flat.s`, the 2D of both screens, for every menu and window at once:
   - OAMB replaces the function that builds a screen's list of sprites at the end of each step, and builds a second list with
     each sprite half way. A sprite's parts are compared one by one if they are the same as before; otherwise they move as
-    their object. Up to 8 px in a step always counts as a movement, up to 48 only if it goes on from the step before: a
-    cursor that jumps is never shown in the middle. Rotation and size are mixed too.
+    their object. Up to 26 px in a step counts as a movement, up to 48 only if it goes on from the step before. Slides
+    start at 9-25 px. What jumps goes over 48, or is a cursor of one class (vtable 0x020E8FEC) that moves by whole rows: 8 or
+    16 px of that class are a jump. Rotation and size are mixed too. Backgrounds: up to 64 px, up to 100 if it goes on.
   - EXEC notes the offsets of the backgrounds as the game's VBlank queue sets them. TAIL, at the end of the VBlank
     interrupt, puts the half-way list and offsets over the game's at S+1 and the game's own back at S+2.
   - WAVE: the pages of the browser's upper screen open in two halves with an offset set line by line, read from memory while
     the picture is drawn. It is read from a copy made in the VBlank, or a page would be cut in two.
   - PART: sparks and the pieces of a broken line, half of their last move back.
-  - SQUARE and FLIER, in the title's overlay: clouds, stars and what flies past. The title is worked out from a count of
-    steps, so what it draws is kept by place and mixed with the step before. TITLEIN puts them in when the overlay is loaded.
+  - SQUARE, FLIER, GLINT and SHINE, in the title's overlay: clouds and stars, what flies past, the lights that pulse, the
+    light that crosses the logo. The title is worked out from a count of steps, so what it draws is kept by place and mixed
+    with the step before. TITLEIN puts them in when the overlay is loaded. What is shown before the title (ModeWarning) has
+    a copy of the same functions in its own overlay, 0x24B0 bytes lower (TDELTA).
 - **Stylus**: the game samples it every VBlank and averages the last samples. At 120 Hz there are twice as many, so every
   second one is used (VBL and PEN hooks): the averages are the original's, three samples of this step and one before.
 - `caves/interp.s`: camera, sprites (OBJ) and shadows (BILL) are drawn with the average of the last two steps; the game's
@@ -76,6 +80,8 @@ pictures; what the console's screen and touch panel add is not in it.
   Nor is a scale that was over 4 times as big: the band that opens a capture flashed wide for one picture.
 - Average of two whole pixels: the lower whole pixel, for camera and sprites alike. Otherwise the player shakes by 1 px.
 - LINE: the last point of the line being drawn is half way to the one before. Loops are counted from other data.
+- LOOPS: the yellow ring of a finished loop widens and narrows by 0x2000 a step and fades by 3 levels of 31. In between it has
+  the average width and colour. Its points go back after drawing; they are kept in the free end of the list of records.
 - BGANIM and ADVANCE run once a step: animated tiles, and sprites whose animation moves on when they are drawn. What
   waits for the real picture (tiles, the line's glow) is done by BGLATE and FRAME when there is no time for that one.
 - The caves are in the ARM7's part of main memory, behind its program. The ARM9 may not touch it (protection region 2),
@@ -133,7 +139,28 @@ Checked again with the 2D part (2026-12-24):
 | Press to picture, field and field menu | 15.9 ms, as before |
 | Long random runs with the recompiler | 3 runs of 10 minutes at 120 Hz (108000 steps, field, captures, menus): no freeze |
 
+Last round (2026-12-24): ring, starts of slides, title lights, and scenes opened by program.
+
+| What | Before | Now |
+|---|---|---|
+| Ring of a finished loop, widening and narrowing | 60 | 120 |
+| What is shown before the title (stars, then the title), new pictures a second, busiest half second | 62 | 120 |
+| Title's lights: steps in which they change by two or more levels and the picture in between is between both | 0 | 356 of 448 |
+| First step of the slides of the field menu | 60 | half way: 2-4 more pictures each time a menu opens |
+
+| Checked | Result |
+|---|---|
+| 13 scenes of the game's table: 12 run (all but wireless), about 5-10 s each, x1, x2, x4, 50 runs | equal, but for the cases below |
+| Capture won, same strokes, 700 steps, x1 and x4 (900 at x2) | equal (one picture at x2). Same memory at the end, but 7 words after a load |
+| Layers against each other, 7 runs | none uneven |
+| Credits | were broken: no names on the lower screen. Now equal, 1200 steps, x1 and x2 |
+| Recompiler against interpreter, 4 runs, 2528 pictures | equal |
+| Codes on, 60 Hz only: capture, menu, before the title | equal |
+| Press to picture | 15.9 ms, as before |
+| Long random runs with the recompiler: capture, field menu, title | 3 runs of 10 minutes at 120 Hz (108000 steps): no freeze; at most 25 steps in a row without a picture in between |
+
 Pictures that differ:
+- Before the title, at x2, the original shows a cloud wrong for one picture now and then (not at x4). The patch does not.
 - The browser's pages open one step later against the rest than in the original (see WAVE): 3 to 6 pictures each time.
 - After a load in the title, the mosaic of the fade is one step off, on a nearly black picture.
 - At x1, letters of a dialog can come one step sooner, and a picture in between can take the place of a real one.
@@ -148,6 +175,7 @@ A load ends about one 60 Hz picture later than in the original.
 
 ## Not checked
 - Any real device, and how it feels.
+- Taps in the dictionary (opened by program it has no data, and the original stops there too); from the menu it was not reached.
 - Bosses, later areas, field moves, vehicles, wireless; anything beyond about the first 20 minutes.
 - **Running out of energy**: captures were lost because the Pokemon escaped; no Pokemon tried here takes energy away.
 - Other regions of the game.
@@ -162,6 +190,9 @@ A load ends about one 60 Hz picture later than in the original.
 | 0x01FFEC6C, 0x020F4590 | offset of a split background for a line; its 8 records of 0x24 bytes (distance at +0xC) |
 | 0x02026864 | draws 128 pieces of 16 bytes: type, wait, size, colour, angle, x, y, move x, move y |
 | 0x020FC335, 0x02100B68, 0x020FFBF4 | title (overlay 0): draw, a square, what flies past |
+| line object | finished loops: points at +0x1014 (0xC00 each), and at +0x4C14 (20 each) segments, state, width, colour |
+| 0x020FFEE4, 0x02100418 | title (overlay 0): a light that pulses, the light that crosses the logo |
+| 0x020FA3A1, 0x020FA9E0 | draw of the scene before the title (overlay 1; travel has the same address), of the credits (overlay 8) |
 | 0x02001238, 0x02001242 | main loop: logic (0x020014C0), drawing (0x02001494) |
 | 0x02000304 | wait for the VBlank (Thumb) |
 | 0x0210A859 | ModeField's draw (scene vtable +0x1DC) |
@@ -181,4 +212,8 @@ A load ends about one 60 Hz picture later than in the original.
 4. Look at every picture that differs in a long run, not at the first ones. An icon one step late, thousands of steps in,
    showed that a half-way picture that replaces the real one skipped the animated tiles.
 5. The buttons that reset the game only count on every second step, in the original too: a check that seems to differ there does not.
-6. A test state must be saved without the codes (`clean` in `notes/compare.py`; `notes/host_lib.diff` is the library it needs).
+6. A scene never opened hides faults: the credits had no text for a whole version. Any scene opens at once by writing its factory
+   object to [[0x020F18C8]+0x6C]: a word in 0x021DC0A0-0x021DC108 that holds the factory's vtable (title 0x020E5FF8, field
+   0x020E5F84, names 0x020E5F00, letter 0x020E5E04, before the title 0x020E5D88, travel 0x020E5C90, credits 0x020E5C10, save complete
+   0x020E5B84, check 0x020E5AFC, dictionary 0x020E5A04, download choice 0x020E5E7C, copyright 0x020E5D08, wireless 0x020E5A88).
+7. A test state must be saved without the codes (`clean` in `notes/compare.py`; `notes/host_lib.diff` is the library it needs).

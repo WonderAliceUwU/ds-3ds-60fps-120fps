@@ -12,7 +12,7 @@
   "known_issues": [
     "Not tried on a device yet.",
     "Fades to black, two minigames with 3D on both screens, the 3D dealer and balls in four other minigames, and wireless play stay at 60.",
-    "Characters' poses, animated tiles and small effects still change 60 times a second: what is smoother is everything that moves across the screen.",
+    "Drawn sprites' poses, animated tiles and small effects still change 60 times a second, as does the star that opens the minigames' screens. What moves across the screen and the poses of 3D characters are at 120.",
     "Set the emulator's ARM9 clock to x2 or more: at x1 the world map stays at 60 and some busy levels fall to it at times.",
     "Compared with the original for some seconds in every level, including the bosses' rooms and each power-up; the game has not been played from start to end."
   ],

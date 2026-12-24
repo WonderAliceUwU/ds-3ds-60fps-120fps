@@ -27,7 +27,7 @@ SWAPREC:
     subs  r12, r12, #1
     bne   1b
     str   r12, [r0, #ORDP]
-    bx    lr
+    b     ASWAP
 
 @ SPR0-SPR5: starts of the six functions that put a set of sprites on a screen: r0 its cells, r1 x, r2 y (pixels).
 .macro SPRITE name, regs, back
@@ -278,10 +278,15 @@ modgo:
     mov   r6, sp
     cmp   r7, #0
     addne r7, sp, #48
-8:  mov   r0, r5
+8:  bl    ANIMS                   @ and its pose (anim.s)
+    mov   r0, r5
     mov   r1, r6
     mov   r2, r7
     bl    modgo
+9:  subs  r9, r9, #16             @ the real frames again
+    ldmiapl r8!, {r0-r3}
+    stmiapl r3, {r0, r1}
+    bpl   9b
     add   sp, sp, #60
     pop   {r4-r11, pc}
 
@@ -637,5 +642,15 @@ TABLEBACK:
     strne r2, [r0]
     cmp   r1, #0
     strne r3, [r1]
+    bx    lr
+@ DIVWAIT: end of 0x01FF8000 (was `bx lr`), which gives a thread its division and root back when it goes on: they start
+@ again. If it had already seen them ready it read them half done: a wrong number, seen as one picture with the camera
+@ far away. Now it goes on when they are ready. r1: the control register of the root.
+DIVWAIT:
+    ldrh  r0, [r1, #-0x30]
+    ldrh  r2, [r1]
+    orr   r0, r0, r2
+    tst   r0, #0x8000
+    bne   DIVWAIT
     bx    lr
     .ltorg
