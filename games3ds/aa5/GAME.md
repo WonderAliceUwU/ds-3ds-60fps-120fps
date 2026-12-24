@@ -1,0 +1,64 @@
+# Phoenix Wright: Ace Attorney - Dual Destinies (USA, 00040000000F1400): 120 fps
+
+## Current status (2026-12-24)
+- **Patch written** (`release/00040000000F1400/`: `exefs/code.ips` + `refresh` = 2, built by `notes/make_ips.py`).
+  Two changes: `mMaxFps` 60 -> 120, and the investigation cursor truncates to half pixels instead of whole ones.
+- **Checked on the bench only** (stock core, 60 VBlanks/s): it boots, `mMaxFps` reads 120, delta 0.25. The software
+  renderer does ~1-3 VBlanks/s here, too slow to reach New Game in a reasonable time.
+- **Not checked yet: anything on the Retroid** (it was not connected). To do there, in Azahar RF 120, with the old
+  cheat moved aside: 4+ launches with New Game, intro movie, dialogue; text speed, animations, music and timers
+  against the original; measured frame rate.
+- `tools/codes.py export` not run (not published).
+
+## How the game keeps time (MT Framework, `sMain`)
+`sMain` is at `*0x57AE38` (heap, 0x08B80DE0 in every boot seen). Field names come from the property table at 0x3BF1B0.
+
+| Offset | Name | Value | Notes |
+|---|---|---|---|
+| +0x2C | mFps | 30.0 | unit of the delta time: delta 1.0 = 1/30 s. Many functions read it as "frames per second" |
+| +0x30 | mMaxFps | 60.0 | limiter; 24.0 while a movie plays |
+| +0x34 | mActualFps | measured | updates per second, averaged over 1 s or more (0x3BFB7C) |
+| +0x56 | fixed-step flag | 0 | when set, delta is always 1 |
+| +0x5C | mDeltaTime | 0.5 at 60 | objects get it scaled at +0x1C |
+| +0x60 | mDeltaTimeBorder | 20 | above it the delta becomes 1 (hitch) |
+| +0x64 | mDeltaTimeLimite | 3 | clamp |
+
+- Set once in the constructor 0x26C718 (`vldr` at 0x26CD50/54, literals 0x26CFA0 = 30.0 and 0x26CFA4 = 60.0).
+- Limiter and delta: 0x3BFF1C..0x3C00F4. It sleeps until `elapsed * mFps >= mFps / mMaxFps`, then
+  `mDeltaTime = elapsed * mFps`, all from the system tick. So the game already runs at a variable rate, and raising
+  mMaxFps keeps the speed wherever code uses the delta.
+- 0x38E90C (60.0 or 30.0) is **not** the limiter: 0x39F750 divides that value (+0x10C of an object) by mFps to get a
+  playback rate for it.
+
+## Why the old cheat goes black after New Game
+The cheat writes 60.0 to 0x08B80E10, which is `sMain.mMaxFps`, over and over. The movie player's state machine
+(0x203800; states jump table at 0x203874) does this before every movie:
+1. state 2 (0x203A7C): saves mMaxFps in +0x238 and sets it to **24.0**;
+2. state 3 (0x203B70): **waits until |mActualFps - 24| <= 1**, and only then starts the movie;
+3. at the end (0x2036D4) it puts the saved mMaxFps back.
+
+With the cheat rewriting 60, the measured rate stays near 60 and step 2 never ends: black screen. It gets through only
+if the rate happens to measure 23-25 at that moment, which fits it being intermittent (failed 4/4 in regular Azahar RF,
+1/4 in RF 120). This is read from the code; the wait itself was not observed live. The patch changes the initial value
+only, so the movie still gets its 24 and 120 comes back afterwards.
+
+## The patch
+- 0x26CFA4: 60.0 -> 120.0.
+- 0x2F47E0 (cursor move, called from the investigation code 0x29652C) -> cave at 0x26C734. The original does
+  `pos += int(stick * delta)`: truncating at 120 loses up to a pixel twice as often. The cave does
+  `int(2 * stick * delta) / 2`, the same speed at delta 0.25 as the original at 0.5.
+- The cave sits in a run of 39 no-ops (`mov r0, r0`, 0x26C730..0x26C7C8) inside the constructor, now jumped over.
+- Must be used with `refresh` = 2: without it the display has only 60 VBlanks a second.
+
+## Tools (notes/)
+- `make_ips.py OUT.ips [--code code.bin]`: builds the patch, checks the original bytes. `--base 15 --max 60` gives the
+  120 fps delta on a 60 VBlank emulator, everything at half speed.
+- `bench.py TAG VBLANKS [--ips F] [--keys 700:A] [--cheat] ...`: runs it, logs sMain, screenshots. The page table search
+  of `emu3ds` takes 15-35 s per boot or state load in this game.
+
+## Lessons
+- A heap address in someone else's cheat can be an engine field: read the property registration table first. MT
+  Framework registers its fields by name (`mFps`, `mMaxFps`, `mDeltaTime`), with inline strings.
+- Do not force a limiter from a cheat when the game changes it itself; change the initial value in the code.
+- Look for `vcvt.s32` right after a multiplication by the delta: truncating per update depends on the frame rate.
+  Of ~90 candidates here nearly all were vertex packing; only the cursor was real.
