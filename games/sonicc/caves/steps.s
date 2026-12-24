@@ -41,3 +41,16 @@ TITLE:
     bx lr
 1:  add sp, #0x50
     pop {r4, r5, r6, pc}
+
+@ Fades to and from black (menus, screens), 0x020C3CFC: 16 levels, one per step. The DS has no level in between.
+@ hook 0x020C3D00: adds r4,r0,#0 / ldr r0,[r4,#0x1c] -> bl FADE
+FADE:
+    ldr r1, =REAL
+    ldr r1, [r1]
+    cmp r1, #0
+    beq 1f
+    movs r4, r0
+    ldr r0, [r4, #0x1c]
+    bx lr
+1:  add sp, #0x14
+    pop {r4, r5, pc}
