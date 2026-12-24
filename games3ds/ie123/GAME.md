@@ -6,7 +6,7 @@ versions) and IE3 (three versions), picked from a hexagon menu on the bottom scr
 
 Emulator: Azahar on the Retroid Pocket Duo, **New 3DS mode**. ROM: `roms/Inazuma Eleven 1-2-3.3ds`
 (temporary copy, 2.2 GB). `code.bin` (extracted with `games3ds/tools/ctr.py code`) loads at
-0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, MARM/INT_MAX/MSTEP 0x42F600-0x42F60B, BAN_AT 0x42F620-0x42F7A7, STEP_AT 0x42F7B0, BAN_SHOWN 0x42F7C0-0x42F93F, HGATE (once SAVE) 0x42FA10, INTERP120 INT 0x42FC00-0x42FF67, DIV/FINE/D2 0x42FF80-0x42FFBF, TOUCHED 0x42FFC8).
+0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, MARM/INT_MAX/MSTEP 0x42F600-0x42F60B, BAN_AT 0x42F620-0x42F7A7, MATCHON 0x42F7AC (matches in 16:9 only), STEP_AT 0x42F7B0, BAN_SHOWN 0x42F7C0-0x42F93F, HGATE (once SAVE) 0x42FA10, INTERP120 INT 0x42FC00-0x42FF67, DIV/FINE/D2 0x42FF80-0x42FFBF, TOUCHED 0x42FFC8).
 Ghidra export in `out/ie123/ghidra/` (`-processor ARM:LE:32:v6 -loader-baseAddr 0x00100000`, ~5 min,
 only 4379 functions found and `refs.tsv` empty: disassemble with capstone when needed).
 
@@ -48,7 +48,8 @@ User data on the Retroid:
 - **Overworld in 16:9 on the top display, map on the bottom one in 4:3 (2026-12-23): full version, installed on the Retroid**
   (`IE_HZ120=1 IE_INTERP120=1 IE_WIDE=1`, mod `mod120w`; needs Azahar branch `wide-field`, 27fae50e0). Seen there: IE1 clubhouse
   area, a dialog and the pause menu, 120 FPS on the counter. Player check pending. See "Overworld in 16:9: full version".
-- **Matches in 16:9 (2026-12-23): feasible, study only**, see "Matches in 16:9: feasibility".
+- **Matches in 16:9 (2026-12-24): built, not on the Retroid yet**: a third switch, `external/ie123-120fps-16x9-partidos` (`IE_WIDE=1
+  IE_WIDEMATCH=1`), needs the emulator of branch `wide-field` with `match_flag`. See "Matches in 16:9: full version".
 - **Mods on the Retroid are now switches** (game > Mods, External mods): `external/ie123-120fps` and `external/ie123-120fps-16x9`
   (on), one at a time; both off = the original game. The translation is the base folder. **Do not use `build_mod.py --push`** with
   this layout: it writes code.ips and CROs in the base folder, under the switches.
@@ -1137,6 +1138,22 @@ fit; without IE_WIDE the build is byte-identical to the sixth round. Azahar poli
 Retroid: IE1 from a cold boot, saves unchanged. **Not measured**: IE2 on the Retroid, a door crossing, other maps, matches there.
 
 **Matches in 16:9**: see the next section.
+
+## Matches in 16:9: full version (2026-12-24, `IE_WIDE=1 IE_WIDEMATCH=1`, mod `mod120wm`)
+Live play, duels and the look at the teams before a kick-off are on the 16:9 display, more pitch at both sides; scoreboard and duel
+panel are whole on the 4:3 one. Everything else (3D scenes, goals, line-ups, dialogs, results, menus, penalties) is as it was.
+- **Flag**: MATCHON 0x42F7AC, a VBlank stamp like WORLD. `MATCHW`, called from INTRO on every pass of the play manager (r0; main screen
+  at +0x2C), stamps it while the main screen's vtable is CMainPlayScreenAction (IE1 0xC339B4, IE2 0xC169B4) or Formation (0xC346BC,
+  0xC179E4), writes 0 with any other, leaves it while the pointer is null. Another phase does not run it, so the stamp goes stale.
+- **widescreen.txt**: `match_flag = 0042F7AC 002B3AFC` besides the three lines of the world. The emulator (branch `wide-field`) tags each
+  buffer as none / world / match: a match's top picture is never cropped, and touches go on past the sides (x -53 to 372 on 16:9). The
+  world still clamps them to 0-319. Without the line the emulator does what it did, so the two older mods are not affected.
+- **Touch** (`TOUCH_WORDS`, `TOUCH_WORDS1`, `ie2_match.WORDS`): x read with sign in the Action screen of both games (IE2 0xB26E94, 0xB26ED8,
+  0xB26EE4) and in Formation when players are moved (IE1 0xBAF02C, IE2 0xB6016C); "no last point" is == -1 (IE2 0xAA5294-A0).
+- **Do not make 0xBAF118 (IE1) / 0xB60178 (IE2) signed**: `ldrsh r0,[r6]; str; ldrh r0,[r6,#2]; str` ran on the bench with y = x, so
+  Empezar did not answer. With `ldrh` it is right. That x is only looked up among the buttons, where a negative one finds nothing anyway.
+  Why the recompiler does that is not known; same registers in a row is what the failing place has and the others do not.
+- **Bench**: `out/wide/bot.py` (not in git) plays matches by itself and logs the screens, the flag and how each picture is composed.
 
 ## Matches in 16:9: feasibility (2026-12-23, bench only, `IE_WIDEMATCH=1`, IE1 touches only; not in any installed build)
 **Verdict: feasible.** With `field = bottom` alone (no `field_flag`, so always on) the pitch is widened as the world is.
