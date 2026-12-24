@@ -1178,8 +1178,8 @@ panel are whole on the 4:3 one. Everything else (3D scenes, goals, line-ups, dia
 ## Overworld in 16:9: characters at the ends, bag and pause menu (2026-12-24, emulator `c29a32469`)
 **Characters.** The routine that draws a billboard (characters, their shadows and marks) skips it when its screen x, in DS pixels, is
 outside -16..271; the 16:9 picture shows -42.7..298.7. IE1 0xABBCF0 / 0xABBCF4 (in 0xABBB9C), IE2 0xAF1A34 / 0xAF1A38: now -64..319
-(`WORLD_CULL1`, `ie2_match.py`). Drawing only: over walks of 1000-1100 VBlanks, some of it with B held, the pictures differ from the
-original only in the outer 43 columns of 400, and at the end the heap differs only in the two code words and, in IE1, in six words of that
+(`WORLD_CULL1`, `ie2_match.py`). Drawing only: in both games, walking and running (B held) for 900-1100 VBlanks each, the pictures differ from the
+original only in the outer 43 columns of 400, and at the end the heap differs only in the two code words and, in one IE1 walk, in six words of that
 routine's own scratch (0x8655A7C-0x8655AB0, used by nothing else). The same routine draws the players of an IE1 match, so
 those near the ends are no longer missing there either. The limits above and below need no change (tried: nothing more is seen).
 Doors and objects in 3D are never culled by the sides.
@@ -1199,7 +1199,7 @@ bag, touched in the middle and at the edges, do what they did at the old place, 
 open it counts as outside, which closes it, as in the original); 4:3 display: 18-20 pictures of the menu cycle identical, both
 games; live play and a duel give the same pictures as before (but for the players at the ends in IE1); touches to x -52..371 in matches; IE2
 stylus prompt with one tap. Work: the same pictures are repeated with and without the change, and the bench's time per VBlank is the
-same within its noise (IE1 41.4 / 41.3 ms, IE2 30.1 / 29.1 ms). **Not tested**: the device, Vulkan, real speed.
+same within its noise (before and after: IE1 41.6 and 41.3 ms, IE2 30.0 and 29.2 ms, three runs each). **Not tested**: the device, Vulkan, real speed.
 - **Bench** (not in git): `ov.py` puts a new build's CRO words over an older state (a state carries the code it was made with), `btn.py`
   (taps), `flat.py` (pictures of a script), `walkcmp.py` / `walkdif.py` (walks), `cost.py` (time per VBlank).
 
@@ -2019,7 +2019,8 @@ writes them right after load_state (before the JIT compiles them).
 
 ## Lessons
 - A wider view needs its own look for culls in every engine and for every kind of thing drawn: the overworld's scenery is never culled by
-  the sides, its characters and the match's players are, at 4:3, and it shows only as players that are not there. Compare a list of positions in memory with the picture, or drag a player across the edge.
+  the sides, its characters and the match's players are, at 4:3, and it shows only as players that are
+  not there. Compare a list of positions in memory with the picture, or drag a player across the edge.
 - The software renderer's threads fight each other over small triangles: a bench core that rasterises on the calling thread
   (`process_scanline()` instead of `sw_workers.QueueWork`, sw_rasterizer.cpp, never committed) is many times faster in 3D scenes, and
   several runs fit side by side. DRAWS (`ie.nodraw`) are constants in compiled code: they need the state out and in again.
