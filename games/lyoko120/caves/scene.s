@@ -364,7 +364,9 @@ DOT:
     bx    lr
 
 @ Sprite: +0x50 turn, +0x5C and +0x60 size, +0x6C and +0x70 place, +0x94 and +0x98 corner. Record: +8 turn, +12 size,
-@ +20 place, +28 corner. Places in between are rounded up: the backgrounds round down (see LAYER).
+@ +20 place, +28 corner, then what its animation adds (many menus slide this way; it is in the sprite's view, +0x10):
+@ +36 animation or 0, +40 size, +48 place (two halfwords), +52 turn and flags (view +0x7C, +0xA0, +0xA8, +0xAC).
+@ Places in between are rounded up: the backgrounds round down (see LAYER).
 SPRITE:
     push  {lr}
     bl    FIND
@@ -377,7 +379,10 @@ SPRITE:
     stmia lr!, {r0, r1, r2, r3, r12}
     ldr   r0, [r7, #0x94]
     ldr   r1, [r7, #0x98]
-    stmia lr, {r0, r1}
+    stmia lr!, {r0, r1}
+    push  {r3, r12, lr}
+    bl    SPRITEANIM
+    pop   {r3, r12, lr}
     cmp   r6, #0
     beq   9f
     ldr   r0, [r6, #20]
@@ -390,8 +395,18 @@ SPRITE:
     add   r0, r2, #JUMP2D
     cmp   r0, #JUMP2D*2
     bcs   9f
-    sub   r3, r3, r1, asr #1
+    orr   r0, r3, r1               @ from a whole pixel to another: a whole one too (the game has two ways to draw a sprite
+    sub   r3, r3, r1, asr #1       @ and they do not round alike)
+    movs  r0, r0, lsl #20
+    addeq r3, r3, #0x800
+    moveq r3, r3, lsr #12
+    moveq r3, r3, lsl #12
+    orr   r0, r12, r2
     sub   r12, r12, r2, asr #1
+    movs  r0, r0, lsl #20
+    addeq r12, r12, #0x800
+    moveq r12, r12, lsr #12
+    moveq r12, r12, lsl #12
     str   r3, [r7, #0x6C]
     str   r12, [r7, #0x70]
     ldr   r0, [r6, #8]             @ the turn: 16 bits
@@ -412,11 +427,70 @@ SPRITE:
     ldr   r1, [r4, #16]
     AVG   r0, r0, r1
     str   r0, [r7, #0x60]
-9:  add   r1, r4, #36
+9:  add   r1, r4, #56
     mov   r0, #2
     bl    DONE
     cmp   r0, r0
     pop   {pc}
+
+@ The animation's part. Not if the image changes in this step: drawing sets it up then. Uses r0-r3, r12.
+SPRITEANIM:
+    push  {r8, r9, lr}
+    mov   r0, #0
+    str   r0, [r4, #36]
+    ldr   r8, [r7, #0x10]
+    cmp   r8, #0
+    beq   9f
+    ldr   r0, [r7, #0x40]
+    ldr   r1, [r7, #0x44]
+    cmp   r0, r1
+    bne   9f
+    ldr   r0, [r8, #0x9C]          @ it has one of its own
+    cmp   r0, #1
+    bne   9f
+    ldr   r9, [r8, #0x7C]
+    add   r0, r8, #0xA0
+    ldmia r0, {r0, r1, r2, r3}
+    add   r12, r4, #36
+    str   r9, [r12], #4
+    stmia r12, {r0, r1, r2, r3}
+    cmp   r6, #0
+    beq   9f
+    ldr   r12, [r6, #36]
+    cmp   r9, #0
+    cmpne r12, r9
+    bne   9f
+    ldr   r12, [r6, #48]           @ how far across and down
+    mov   r0, r2, lsl #16
+    sub   r0, r0, r12, lsl #16
+    mov   r0, r0, asr #16
+    mov   r1, r2, asr #16
+    sub   r1, r1, r12, asr #16
+    add   r3, r0, #64
+    cmp   r3, #128
+    addcc r3, r1, #64
+    cmpcc r3, #128
+    bcs   9f                       @ it starts again
+    mov   r3, r2, asr #16
+    sub   r3, r3, r1, asr #1
+    sub   r2, r2, r0, asr #1
+    strh  r2, [r8, #0xA8]
+    strh  r3, [r8, #0xAA]
+    ldr   r0, [r6, #40]
+    ldr   r1, [r4, #40]
+    AVG   r0, r0, r1
+    str   r0, [r8, #0xA0]
+    ldr   r0, [r6, #44]
+    ldr   r1, [r4, #44]
+    AVG   r0, r0, r1
+    str   r0, [r8, #0xA4]
+    ldr   r0, [r6, #52]
+    ldr   r1, [r4, #52]
+    sub   r0, r1, r0
+    mov   r0, r0, lsl #16
+    sub   r1, r1, r0, asr #17
+    strh  r1, [r8, #0xAC]
+9:  pop   {r8, r9, pc}
 
 @ Background: +0x18 and +0x1C place (the function that draws it rounds down).
 LAYER:
@@ -700,6 +774,14 @@ R_SPRITE:
     str   r3, [r7, #0x60]
     str   r8, [r7, #0x6C]
     str   r10, [r7, #0x70]
+    ldr   r0, [r4, #36]
+    cmp   r0, #0
+    beq   R_NEXT
+    ldr   r8, [r7, #0x10]
+    add   r0, r4, #40
+    ldmia r0, {r0, r1, r2, r3}
+    add   r8, r8, #0xA0
+    stmia r8, {r0, r1, r2, r3}
     b     R_NEXT
 R_LAYER:
     ldmia r0, {r1, r2}

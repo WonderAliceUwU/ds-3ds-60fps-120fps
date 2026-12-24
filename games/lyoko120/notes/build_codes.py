@@ -21,7 +21,7 @@ LISTSIZE = 0x6000
 MAIN = (0x020564A4, 0xE24DD084)     # second word of the function that draws: the game is in memory
 FIELDS = "MAGIC HZ TICK SHOWT STEPT HALF HALFDONE GO WHICH CUR CURN PREV PREVN PREVEND LOOK END BEGIN PEAK USEDOK".split()
 SYM = {"DATA": DATA, **{n: i * 4 for i, n in enumerate(FIELDS)}, "LISTA": DATA + 0x100, "LISTB": DATA + 0x100 + LISTSIZE,
-       "LISTSIZE": LISTSIZE, "CUTMOVE": 0x4000, "CUTTURN": 0x6C0, "JUMP3D": 0x4000, "JUMP2D": 0x20000, "MARGIN": 48,
+       "LISTSIZE": LISTSIZE, "CUTMOVE": 0x4000, "CUTTURN": 0x6C0, "JUMP3D": 0x4000, "JUMP2D": 0x40000, "MARGIN": 48,
        "OAMMGR": 0x021749A0, "OAMBUF": 0x020F87E4, "OAMCOPY": DATA + 0x100 + 2 * LISTSIZE + 0x100}
 FILES = [("frame.s", "120 pictures a second: each step is drawn twice"),
          ("scene.s", "Every object half way between two steps"),

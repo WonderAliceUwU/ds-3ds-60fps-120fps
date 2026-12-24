@@ -109,10 +109,10 @@ KHALF:
     mov   r3, r0, lsl #7
     sub   r3, r3, r1, lsl #7
     mov   r3, r3, asr #23          @ how far right
-    add   r1, r2, #32
-    cmp   r1, #64
-    addcc r1, r3, #32
-    cmpcc r1, #64
+    add   r1, r2, #64
+    cmp   r1, #128
+    addcc r1, r3, #64
+    cmpcc r1, #128
     bcs   4f
     ldrh  r0, [r12]
     sub   r1, r0, r2, asr #1
