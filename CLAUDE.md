@@ -83,6 +83,8 @@ git config). The pre-commit hook refuses these patterns.
   When the user confirms a game on the Retroid, set its `status` to "done".
 - 120 fps codes run only in WideMelon 120: never judge them in DeSmuME. The player uses its OpenGL renderer; wireless play is not needed.
 - Menus, title, texts and both screens are part of a 120 fps patch, not an extra.
+- In a 120 fps patch the game itself should take 120 steps a second in play, as in Web of Shadows, not only show 120 pictures. If the engine does not
+  allow it, GAME.md says why (`docs/METHOD-120.md`, section 2).
 - States used for measuring are saved **with cheats off**. `N-patch.dst` is not valid for measuring.
 - DeSmuME on this Mac may not reach 60 in heavy scenes where the Retroid does. Validate physics with
   `"axis": "steps"` (see `tools/test.py`); real-time speed is judged on the Retroid.
