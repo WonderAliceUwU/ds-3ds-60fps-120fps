@@ -6,6 +6,8 @@ while the game asks for it (ARM9 register 0x04FFFA80). The codes are **generated
 the 60 fps code (`games/sm3/caves/*.s`), with the step factor F = 4. Never edit `codes.txt` by hand.
 
 ## Current status
+- 2026-12-24: 1642 codes, 55 parts. **Menus, title, logos, pause, credits and story scenes also at 120** (section "Menus"
+  below), and in play the web sight follows the stylus in every step. Not tried on the Retroid yet.
 - 2026-12-22: 1096 codes, 39 parts. Measured per original step in DeSmuME and in real time in WideMelon 120's core. The player
   tried the version before the web lines on the Retroid: it runs well, only the held web line looked jagged. The
   fix of the line is **not tried on the Retroid yet**.
@@ -15,8 +17,9 @@ the 60 fps code (`games/sm3/caves/*.s`), with the step factor F = 4. Never edit 
 
 ## How it works
 - `games/sm3/caves/rate.s` runs after each VBlank sync. In gameplay (limiter on, game steps advancing) it writes 2 to
-  0x04FFFA80; in videos, menus with the limiter off and loading (no new step in 3 loops) it writes 1. If the
-  register then reads 2, an original step is made of 4 game steps; otherwise of 2.
+  0x04FFFA80, and also with the limiter off (menus, title, scenes) while steps advance; when loading (no new step in 3
+  loops) it writes 1. If the register then reads 2, an original step in play is made of 4 game steps; otherwise of 2.
+  With the limiter off the game keeps its 60 steps and each one is shown as two pictures.
 - **Without the register** (any other emulator) it reads 0 and the same codes run at 60, exactly as the 60 fps code.
 - One factor: speeds / n, accelerations / n^2, durations in steps x n, counters that count original steps
   advance in one of the n. The halves and quarters that do not divide are carried by the phase, not dropped.
@@ -53,9 +56,33 @@ at any moment in % of its range, after removing a constant delay of up to 0.15 s
 - The 120 codes with the register missing give the 60 rows digit for digit in the five scenes.
 - Before the poses were blended: 50 / 85 (60 / 120) different images a second in the walk, 51 / 82 in the jump, 47 / 74 in
   the run and jump, 57 / 110 in the swing. The fight has fewer than steps because much of it stands still.
-- Cold boot with the codes on: 0 % at 120 Hz in the logos, title and menus, 100 % once playing.
 - ARM9 clock: the swing and the fight run at 118 and 114 steps/s even at x1, 118 and 117 at x2. In three boss fights, x1 /
   x2 / x4: 116 / 119 / 119, 84 / 119 / 119 and 114 / 119 / 119, the same with and without the blended poses.
+
+## Menus, title, pause and scenes (2026-12-24)
+Outside play the limiter is off: 60 steps a second, and everything that moves on both screens is sprites (the backgrounds
+never scroll and nothing is drawn in 3D). `caves/half.c` and `caves/halfhooks.s` (F = 4 only) work at the VBlank sync:
+- every sprite gets a key when it enters its list: the drawing and the number of the part, or the text and the letter;
+- each step first shows the LAST step's sprites (their tiles are the ones in VRAM) moved half of the way to where the same
+  key is now, then the real ones. One step (1/60 s) of delay, two pictures per step;
+- drawings go by the place of the whole drawing, so all their parts move the same and those leaving the screen follow;
+  turned and enlarged ones also get the half-way matrix;
+- a drawing that jumps more than 16 pixels and uncovers parts whose tiles are not loaded has no half-way picture on that
+  screen in that step (the whole screen waits, so nothing splits).
+
+Measured in WideMelon 120's core, eight scenes (saved games, pause with stats, moves, map and shop, credits, biographies, a
+story scene of 40 s, the logos): 120 Hz in every picture once started; 67,000 moves of a sprite, all within a pixel of the
+middle or waiting with their whole screen, no group split. In the title and scenes every picture of the original is there,
+in order. OpenGL: real pictures of the title equal to the original's, no GL errors. With the display at 60 the pictures are
+those of the 60 fps code. In play, without touches, 840 of 840 pictures equal to the previous codes'; with touches
+only the few with the sight differ. Five random runs of 60 s with savestates: no hang, always at 120 Hz.
+
+In play the health bars over the enemies already moved at 120. The web sight moved 30 times a second (the gestures read
+the stylus at 30): it now reads the stylus in every step (`pen_*` in `halfhooks.s`), the gestures still at 30.
+
+Left as they are, nothing half-way to draw or not worth it: fades (master brightness, one of its 16 levels per step), texts,
+panels and health that appear or change at once, the four colours of the selected item, the animation of the loading
+screen, animated icons. A new part at the edge of the screen appears only in the real picture (8 ms later).
 
 ## Poses (DeSmuME)
 `.venv/bin/python games/sm3120/notes/poses.py` (~20 s, after the two bench builds), with and without the blend:
