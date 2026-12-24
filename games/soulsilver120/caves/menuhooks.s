@@ -1,7 +1,7 @@
 @ Pokemon SoulSilver (US), 120 pictures a second outside the free overworld: ways into the C caves (menu.c, layers.c).
     .syntax unified
     .arm
-    .global BEGIN, SETOFFSET, RUNSCROLL, SWAPREQ, sprites_body, MODEL3D, model_body
+    .global TASK, BRIGHTNESS, FADE, SOUND, BEGIN, SETOFFSET, RUNSCROLL, SWAPREQ, sprites_body, MODEL3D, model_body
 @ Bg_SetOffset, site 0x0201BCA6 (Thumb, was adds r0,r4,r6 + ldr r1,[r0,#0x14]): r4 BgConfig, r5 layer, r6 = layer * 0x2C.
 @ It writes the register at once, in the middle of the step. Now it waits for the end, together with the sprites.
 SETOFFSET:
@@ -77,5 +77,38 @@ BEGIN:
     ldr   r12, =0x0201A4DD
     blx   r12
     pop   {r3, lr}
+    bx    lr
+@ In the free overworld at 120 these ran 4 times too fast: the banner with the name of the place, fades that go on after
+@ a door, sound fades. There they run in one step of 4. T.step is counted by scene_begin, FLAG by the gate.
+@ SysTaskManager_ExecuteTasks, site 0x0201F8A8 (was ldr r1,[r0,#0x10] + blx r2, back at 0x0201F8AC): r2 = the task.
+TASK:
+    ldr   r1, [r0, #0x10]
+    ldr   r3, =0x021EF8F9       @ overlay 1: banner
+    cmp   r2, r3
+    bxne  r2
+    ldr   r3, =0x023DF0F0
+    ldrb  r3, [r3]
+    cmp   r3, #0
+    bxeq  r2
+    ldr   r3, =T
+    ldr   r3, [r3]
+    tst   r3, #3
+    bxeq  r2
+    bx    lr
+BRIGHTNESS:                     @ main loop 0x02000E2A, was bl 0x0200B594
+    ldr   r12, =0x0200B595
+    b     1f
+FADE:                           @ 0x02000E2E, was bl 0x0200FB2C
+    ldr   r12, =0x0200FB2D
+    b     1f
+SOUND:                          @ 0x02000E3C, was bl 0x02004208
+    ldr   r12, =0x02004209
+1:  ldr   r3, =0x023DF0F0
+    ldrb  r3, [r3]
+    cmp   r3, #0
+    ldrne r3, =T
+    ldrne r3, [r3]
+    tstne r3, #3
+    bxeq  r12
     bx    lr
     .ltorg

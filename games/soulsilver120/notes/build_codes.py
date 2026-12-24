@@ -110,6 +110,8 @@ scene3d.c, menuhooks.s). The code, then the calls to it.""",
     [f"{a:08X} {v:08X}" for a, v in CODE]
     + entry(0x0201A08C, NAME["vblank"], 3, "VBlank interrupt")
     + tblx(0x02000DB4, NAME["BEGIN"], "main loop: the step begins")
+    + tblx(0x0201F8A8, NAME["TASK"], "a task: the place's banner at its speed") + tblx(0x02000E2A, NAME["BRIGHTNESS"], "main loop: brightness")
+    + tblx(0x02000E2E, NAME["FADE"], "main loop: fades") + tblx(0x02000E3C, NAME["SOUND"], "main loop: sound fades")
     + tblx(0x02000DFE, NAME["wait1"], "main loop: OS_WaitIrq, first") + tblx(0x02000E1E, NAME["wait2"], "main loop: OS_WaitIrq, second")
     + tblx(0x02000E10, NAME["scene_late_swap"], "main loop: the swap asked for")
     + tblx(0x0201BCA6, NAME["SETOFFSET"], "Bg_SetOffset: write the register") + entry(0x0201EEB4, NAME["RUNSCROLL"], 3, "Bg_RunScheduledUpdates")
