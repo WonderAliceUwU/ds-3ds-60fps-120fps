@@ -112,13 +112,13 @@ EVENT3D = (0xA1DA40, 27, """
         {CAM}
         bl {CAVE}
         bne 0xA1DAAC
-        ldr r0, [pc, #0x48]             @ 0xA1DAB8: 0x87F8CC4
+        ldr r0, [pc, #0x38]             @ 0xA1DAB8: 0x87F8CC4
         bl 0xAC0B38
         sub r1, r0, #0x1000
         subs r1, r1, #0x11
         moveq r1, #1
         movne r1, #0
-        ldr r4, [pc, #0x4C]             @ 0xA1DAD0
+        ldr r4, [pc, #0x38]             @ 0xA1DAD0
         ldr r0, [r4]
         bl 0xA42700
         ldr r0, [r4]
@@ -308,6 +308,8 @@ def _patches():
         a, n, src = EVENT3D
         w = P.assemble(a, src.format(CAM=M2._EV3D_CAM, CAVE=f"0x{start['EV120_2']:X}"))
         assert len(w) == n, len(w)
+        lits = [C.w(x + 8 + (w[x] & 0xFFF)) for x in sorted(w) if w[x] & 0x0FFF0000 == 0x059F0000]
+        assert lits == [0x87EB0FC, 0x87F8CC4, 0x87EB0FC], [hex(v) for v in lits]
         p.update({x: (C.w(x), w[x]) for x in w})
     if not only or "WORDS" in only:
         p.update(WORDS)
