@@ -51,7 +51,7 @@ static void until_game_vblank(void)                          // shows what is in
         if (D.have && k >= 1 && k <= 3) {
             sprites_between(k * (ONE / 4));
             next_tick(t);
-            if (D.tick == t && in_time()) { sprites_put(); layers_put(k * (ONE / 4)); slide_put(); D.shown++; }
+            if (D.tick == t && in_time()) { sprites_put(); layers_put(k * (ONE / 4)); slide_put(); fade_put(k); curtain_put(k + 1); D.shown++; }
             else D.late++;
         } else next_tick(t);
     }
@@ -63,8 +63,10 @@ void begin(void)                                             // start of the mai
     D.matched = 0;
     D.have = 0;
     scene_begin();
-    if (!D.mode) return;
+    if (!D.mode) { fade_forget(); return; }
     sprites_keep();
+    fade_keep();
+    curtain_keep();
     layers_keep();
     slide_keep();
     D.have = 1;
@@ -77,7 +79,7 @@ void wait1(u32 clear, u32 mask)                              // the wait that ma
 
 void wait2(u32 clear, u32 mask)                              // the wait for the end of the step
 {
-    if (D.mode) { until_game_vblank(); if (D.touched) sprites_back(); }
+    if (D.mode) { until_game_vblank(); if (D.touched) sprites_back(); fade_end(); }
     else os_wait(clear, mask);
     D.start = D.tick;
     layers_end();

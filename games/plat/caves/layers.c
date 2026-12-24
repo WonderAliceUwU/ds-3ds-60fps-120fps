@@ -173,3 +173,66 @@ void slide_set(u32 k)                                        // before the VBlan
     for (int i = 0; i < 4; i++) { s32 d = SLNEW[i] - SLOLD[i]; if (i == 2) d = (s8)d;  /* the map repeats every 256 */ v[i] = k >= 4 ? SLNEW[i] : SLOLD[i] + (d * (s32)k >> 2); }
 }
 void slide_put(void) { if (slide && slide_now() == slide) ((void (*)(u32, u32))0x0226BA89)(0, slide); }
+
+// Fades (master brightness of both screens). The value of a step is written at its beginning and the next one is not
+// known, so in between it goes on as it came; it stops at the ends.
+static u16 WAS[2], NOW[2]; static u32 faded, seen;
+#define BRIGHT(e) R16(0x0400006C + (e) * 0x1000)
+void fade_keep(void)
+{
+    for (int e = 0; e < 2; e++) { WAS[e] = seen ? NOW[e] : BRIGHT(e); NOW[e] = BRIGHT(e); }
+    seen = 1; faded = 0;
+}
+void fade_forget(void) { seen = 0; }
+void fade_put(u32 k)
+{
+    for (int e = 0; e < 2; e++) {
+        s32 a = WAS[e] & 31, b = NOW[e] & 31; u32 kind = NOW[e] >> 14 ? NOW[e] & 0xC000 : 0;
+        if (!kind || a == b || (a && (WAS[e] & 0xC000) != kind)) continue;
+        if (!(faded >> e & 1) && BRIGHT(e) != NOW[e]) continue;      // the step's logic put another one
+        s32 v = b + (b - a) * (s32)k / 4;                    // towards b: never past the next value
+        BRIGHT(e) = kind | (v < 0 ? 0 : v > 16 ? 16 : v);
+        faded |= 1 << e;
+    }
+}
+void fade_end(void) { for (int e = 0; e < 2; e++) if (faded >> e & 1) BRIGHT(e) = NOW[e]; faded = 0; }
+
+// Curtains between menus: an interrupt per line (0x0200F61D) opens or shuts each line of a screen from a table of 192
+// bytes, +0xC0 of its block, which the game fills in the VBlank that begins the step. Here the lines that change do so
+// in four parts, from the edge that is moving; the table is the game's own in the last refresh of the step.
+static u8 *CURTAIN[2]; static u8 OLDLINE[2][192], NEWLINE[2][192];
+void curtain_put(u32 f)                                      // f: 1 to 4 quarters
+{
+    for (int e = 0; e < 2; e++) {
+        u8 *c = CURTAIN[e];
+        if (!c || R32(GSYSTEM + 8) != 0x0200F61D || (u8*)(R32(R32(GSYSTEM + 0xC) + e * 4)) != c - 0xC0) continue;
+        const u8 *o = OLDLINE[e], *n = NEWLINE[e];
+        for (int a = 0; a < 192;) {
+            u8 v = n[a];
+            if (o[a] == v) { c[a++] = v; continue; }
+            int b = a; while (b < 192 && o[b] != n[b] && n[b] == v) b++;
+            int part = (b - a) * f >> 2, above = a && o[a - 1] == v, below = b < 192 && o[b] == v;
+            if (!above && !below) { above = !a; below = !above; }
+            int top = above && below ? part >> 1 : above ? part : 0, low = b - (part - top);
+            for (int i = a; i < b; i++) c[i] = i - a < top || i >= low ? v : o[i];
+            a = b;
+        }
+    }
+}
+void curtain_keep(void)
+{
+    int on = R32(GSYSTEM + 8) == 0x0200F61D;
+    for (int e = 0; e < 2; e++) {
+        u8* was = CURTAIN[e];
+        u32 p = on ? R32(GSYSTEM + 0xC) : 0, q = p ? R32(p + e * 4) : 0;
+        CURTAIN[e] = q && R32(p + 8 + e * 4) == 0x020107D9 ? (u8*)q + 0xC0 : 0;
+        if (!CURTAIN[e]) continue;
+        for (int i = 0; i < 192; i++) { OLDLINE[e][i] = NEWLINE[e][i]; NEWLINE[e][i] = CURTAIN[e][i]; }
+        if (was != CURTAIN[e]) {                             // it begins: until now all lines were as most are
+            int sum = 0;
+            for (int i = 0; i < 192; i++) sum += NEWLINE[e][i];
+            for (int i = 0; i < 192; i++) OLDLINE[e][i] = sum > 96;
+        }
+    }
+    curtain_put(1);
+}
