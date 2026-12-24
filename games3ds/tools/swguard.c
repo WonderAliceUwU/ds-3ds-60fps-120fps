@@ -4,7 +4,8 @@
  * read far outside the emulated memory blocks and the process dies (thread "SwRenderer workers",
  * LookupTexel). This handler turns such a fault into "the load returned 0": if the faulting PC is
  * a load instruction inside the core's __text and the thread is a SwRenderer worker, the
- * destination register(s) are zeroed and the instruction is skipped. Only texel values change;
+ * destination register(s) are zeroed and the instruction is skipped. A faulting store is skipped too
+ * (Dual Destinies writes pixels out of range when its first movie starts). Only pixels change;
  * emulated CPU state is never touched. Any other fault is passed on (default action: crash).
  *
  * Built by emu3ds.py on first use:  clang -O2 -shared -o out/azahar/swguard.dylib swguard.c
@@ -33,9 +34,10 @@ static void handler(int sig, siginfo_t *si, void *ctx) {
         char name[64] = {0};
         pthread_getname_np(pthread_self(), name, sizeof name);
         uint32_t insn = *(const uint32_t *)pc;
-        int is_load = ((insn & 0x0a000000) == 0x08000000) && (insn & (1u << 22));
-        if (is_load && strstr(name, "SwRenderer")) {
-            if (!(insn & (1u << 26))) {           /* general-purpose register load */
+        int is_mem = (insn & 0x0a000000) == 0x08000000;
+        int is_load = is_mem && (insn & (1u << 22));
+        if (is_mem && strstr(name, "SwRenderer")) {
+            if (is_load && !(insn & (1u << 26))) {           /* general-purpose register load */
                 set_reg(uc, insn & 31);
                 if ((insn & 0x3a000000) == 0x28000000)  /* LDP: second register */
                     set_reg(uc, (insn >> 10) & 31);

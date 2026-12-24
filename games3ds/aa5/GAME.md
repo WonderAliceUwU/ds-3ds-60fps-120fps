@@ -3,8 +3,10 @@
 ## Current status (2026-12-24)
 - **Patch written** (`release/00040000000F1400/`: `exefs/code.ips` + `refresh` = 2, built by `notes/make_ips.py`).
   Two changes: `mMaxFps` 60 -> 120, and the investigation cursor truncates to half pixels instead of whole ones.
-- **Checked on the bench only** (stock core, 60 VBlanks/s): it boots, `mMaxFps` reads 120, delta 0.25. The software
-  renderer does ~1-3 VBlanks/s here, too slow to reach New Game in a reasonable time.
+- **Checked on the bench only** (stock core): it boots and on the title `mActualFps` reads 119.8-120.0 (original:
+  60.0), delta 0.25. The software renderer does ~1-3 VBlanks/s here, so runs are short.
+- **16:9 top screen**: no game patch needed as far as can be seen without the device. Per-game setting of the
+  emulator, see "16:9" below. Not tried on the Retroid yet.
 - **Not checked yet: anything on the Retroid** (it was not connected). To do there, in Azahar RF 120, with the old
   cheat moved aside: 4+ launches with New Game, intro movie, dialogue; text speed, animations, music and timers
   against the original; frame rate.
@@ -54,11 +56,28 @@ only, so the movie still gets its 24 and 120 comes back afterwards.
 - The cave sits in a run of 39 no-ops (`mov r0, r0`, 0x26C730..0x26C7C8) inside the constructor, now jumped over.
 - Must be used with `refresh` = 2: without it the display has only 60 VBlanks a second.
 
+## 16:9
+The Azahar forks have a 16:9 top screen (`[Layout] wide_top_screen = true`, Vulkan only) that can be set for one game
+in `config/custom/00040000000F1400.ini`. It finds the game's projection in the shader uniforms, squeezes the scene by
+15/16 so that more of it shows at the sides, and keeps flat (w = 1) drawing in proportion.
+- The game's cameras (uCamera: near +0x30, far +0x34, aspect +0x38, fov +0x3C) use aspect 5/3 by default (0x2809D8);
+  every perspective matrix is made by 0x41E838(near, far, fov, aspect).
+- The matrix reaches the GPU already multiplied by the camera, x y z w reversed, in float uniforms c0-c3. That is the
+  form the fork recognises since its commit 45de9bb (made for Monster Hunter 3 Ultimate, the same engine).
+  `notes/projscan.py` runs the fork's test on the command lists of a savestate: on the title, every top screen matrix
+  is found with ratio 1.6667 and the bottom screen ones have 1.3333, which the fork leaves alone.
+- To look at on the device: things that vanish at the new side strips (the game culls for 5:3), backgrounds and fades
+  drawn as a flat 400x240 picture (bars or stretching), and that the installed build includes 45de9bb.
+
 ## Tools (notes/)
 - `make_ips.py OUT.ips [--code code.bin]`: builds the patch, checks the original bytes. `--base 15 --max 60` gives the
   120 fps delta on a 60 VBlank emulator, everything at half speed.
 - `bench.py TAG VBLANKS [--ips F] [--keys 700:A] [--cheat] ...`: runs it, logs sMain, screenshots. The page table search
   of `emu3ds` takes 15-35 s per boot or state load in this game.
+
+- `projscan.py STATE`: finds the projection matrices in a savestate's GPU command lists (16:9).
+- The first movie made the core's software renderer write out of range and crash (all builds, original too);
+  `games3ds/tools/swguard.c` now skips such stores as well as loads.
 
 ## Lessons
 - A heap address in someone else's cheat can be an engine field: read the property registration table first. MT
