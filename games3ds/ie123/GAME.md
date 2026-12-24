@@ -1161,6 +1161,11 @@ panel are whole on the 4:3 one. Everything else (3D scenes, goals, line-ups, dia
   starts the match. IE1 live play, 120 VBlanks without touches: the heap 0x08500000-0x08700000 is that of the mod without it but for 4
   fixed words, 60 new pictures in 60 runs (a run is 2 VBlanks). Touches held at x -40, -30, -1, 10, 160, 330 and 358 reach both games
   as such; a goal kick was taken with a tap at (-30, 30). Special move, IE1: fades to black, full screen, black, wide pitch.
+- **Whole matches on the bench**: IE2 from the cold boot (goal, half time, second half, end, back to the overworld in 16:9) and an IE1
+  friendly from a state (the same, 1-1). The side sprites were added when both were at the second half: the words went over the states,
+  and the cold boot was repeated with the final files up to the start of the match. Every change of display was in black. Side sprites:
+  200 VBlanks of IE1 without touches differ from the mod without them only in code and one sprite's animation counters.
+- **Not tested**: the device, Vulkan, real speed, penalties, IE1 from a cold boot (no early save).
 - **Goal kicks** (restart kind 6, IE1 0xA9B21C, IE2 0x9FE500) only take a tap outside the area and forward; anything else beeps.
 - **Bench**: `out/wide/bot.py` (not in git) plays matches by itself and logs the screens, the flag and how each picture is composed.
 
