@@ -9,11 +9,22 @@ BACK: push  {r1-r3}
     ldr   r12, [r12, #ACC]
     rsb   r12, r12, #P
     mul   r1, r0, r12
+    mov   r0, r1, asr #31         @ -1 if negative: work with -x - 1, SHARE is rounded up
+    eor   r1, r1, r0
     ldr   r12, =SHARE
-    smull r2, r3, r1, r12
-    mov   r0, r2, lsr #16
-    orr   r0, r0, r3, lsl #16
+    umull r2, r3, r1, r12
+    mov   r2, r2, lsr #16
+    orr   r2, r2, r3, lsl #16
+    eor   r0, r0, r2
     pop   {r1-r3}
+    bx    lr
+
+@ LIVE: something on screen is moving: 120 Hz is worth it, also in loading screens and lists where neither
+@ actors nor the front-end menu run. Uses r0, r12.
+LIVE: ldr   r12, =VBLANKS
+    ldr   r0, [r12]
+    ldr   r12, =DATA
+    str   r0, [r12, #GAME]
     bx    lr
 
 @ CAMP: the camera that flies along a path between menu screens (update 0x02055B2D, entry of its vtable at
@@ -102,7 +113,11 @@ FADE: push  {r4-r8, lr}
     bl    LEVELS
     add   r0, r4, #8
     stmia r0, {r2, r3}            @ after it
-1:  bl    LEVELS
+1:  ldmia r4, {r0, r1, r6, r7}
+    cmp   r0, r6
+    cmpeq r1, r7
+    blne  LIVE
+    bl    LEVELS
     ldmia r4, {r0, r1, r6, r7}
     mov   r5, r12
     cmp   r2, r6                  @ something set another level meanwhile: leave it
@@ -133,7 +148,7 @@ LEVELS: ldr r12, =0x25D4
 @ OBJ: the sprite list of a screen (r0 = its sprite manager) becomes OAM entries. Site 0x02090C20 (ARM bl),
 @ was `bl 0x0208F190`. The list holds nodes in drawing order: {next, prev, x | y << 16, palette | affine
 @ << 16, -, shape, tile}, freed by the builder. Each node is looked for in the list of the tick before: same
-@ shape, and up to 16 pixels away. What was found goes to MOVERS and OBJS moves its entries in between.
+@ shape, and up to 16 pixels away; the one in the same place of the list, else the nearest. What was found goes to MOVERS and OBJS moves its entries in between.
 @ - A node that has a twin exactly in place did not move.
 @ - If another node took the old place, digits or icons were exchanged: nothing slid.
 @ - Text (shape 0, single letters) never slides in this game.
@@ -188,34 +203,38 @@ OBJ: push  {r4-r11, lr}
     cmp   r0, #0
     addeq r10, r10, #1
     beq   8f
-    mov   r12, r7                 @ r12 = old node, r2 = last candidate
+    cmp   r8, r9                  @ first the same place of the list (a bar made of equal pieces)
+    bhs   12f
+    add   r12, r7, r8, lsl #3
+    ldmia r12!, {r2, r3}
+    cmp   r2, r0
+    bne   12f
+    cmp   r3, r1
+    beq   7f                      @ did not move
+    bl    NEAR
+    cmp   r3, #32
+    movls r2, r12
+    bls   6f
+12: push  {r4, r8}                @ then the nearest one: r12 = old node, r2 = best, r8 = its distance
+    mov   r12, r7
     mov   r2, #0
-    add   lr, r7, r9, lsl #3
-5:  cmp   r12, lr
-    bhs   6f
+    mov   r8, #33
+    add   r4, r7, r9, lsl #3
+5:  cmp   r12, r4
+    bhs   13f
     ldr   r3, [r12], #8
     cmp   r3, r0
     bne   5b
     ldr   r3, [r12, #-4]
     cmp   r3, r1
-    beq   7f                      @ did not move
-    push  {r1, r3}
-    mov   r1, r1, lsl #16
-    sub   r1, r1, r3, lsl #16
-    add   r1, r1, #0x100000
-    cmp   r1, #0x200000           @ |dx| <= 16 (unsigned)
-    pop   {r1, r3}
-    bhi   5b
-    push  {r1, r3}
-    mov   r1, r1, asr #16
-    sub   r1, r1, r3, asr #16
-    add   r1, r1, #16
-    cmp   r1, #32
-    pop   {r1, r3}
-    bhi   5b
-    cmp   r2, #0
-    moveq r2, r12
+    moveq r2, #0
+    beq   13f
+    bl    NEAR
+    cmp   r3, r8
+    movlo r8, r3
+    movlo r2, r12
     b     5b
+13: pop   {r4, r8}
 6:  cmp   r2, #0
     beq   7f
     ldr   r3, [r2, #-4]           @ is the old place taken?
@@ -262,6 +281,21 @@ OBJ: push  {r4-r11, lr}
     mov   r0, r4
     bl    OBJ1
     pop   {r4-r11, pc}
+@ NEAR: r3 = distance |dx| + |dy| between the places r1 and r3, or 0x100 if either is over 16.
+NEAR: push {r0, r2}
+    mov   r0, r1, lsl #16
+    sub   r0, r0, r3, lsl #16
+    movs  r0, r0, asr #16
+    rsbmi r0, r0, #0
+    mov   r2, r1, asr #16
+    subs  r2, r2, r3, asr #16
+    rsbmi r2, r2, #0
+    cmp   r0, #16
+    cmpls r2, #16
+    addls r3, r0, r2
+    movhi r3, #0x100
+    pop   {r0, r2}
+    bx    lr
 @ r5 = block of the sprite manager r0. Uses r12.
 OBJB: ldr  r12, =0x0210E174
     ldr   r12, [r12]
@@ -287,6 +321,7 @@ OBJ1: push {r4-r10, lr}
     ldr   r6, [r5, #ONMOV]
     cmp   r6, #0
     popeq {r4-r10, pc}
+    bl    LIVE
     ldr   r7, [r5, #OSHAD]
     add   r8, r5, #OMOV
     mrs   r9, cpsr

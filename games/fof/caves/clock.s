@@ -161,10 +161,12 @@ MAP: ldr  r12, =50000
 @ 20 Hz: input, HUD, 2D sprites, character swap, and every countdown that is "one per run".
 @ Two of the others show their last step half-way instead (caves/screen.s): the 2D task (fades) and the one
 @ that builds the sprite lists. Tasks with another period are not touched. The front-end menu manager
-@ (0x0210495C) stamps GAME, like the actors do.
+@ (0x0210495C) and the task of the mini-games (0x0210927C) stamp GAME, like the actors do.
 RUNG: ldr r2, [r0]
     ldr   r3, =0x0210495C
+    ldr   r12, =0x0210927C
     cmp   r2, r3
+    cmpne r2, r12
     ldreq r3, =VBLANKS
     ldreq r3, [r3]
     ldreq r12, =DATA
