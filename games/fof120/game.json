@@ -13,7 +13,7 @@
   "120 fps only in WideMelon 120. In other emulators the same codes give 60 fps at the right speed.",
   "Set the emulator's ARM9 clock to x2 or more: at x1 the images drop to 70-100 a second.",
   "Levels with 3D on both screens (the city streets, some bosses): the DS draws one 3D screen at a time, so each screen gets half of the images (60 a second). Levels with 3D on one screen get the full 120.",
-  "Menus and videos stay at the original rate, with the display at 60 Hz.",
+  "Menus run at 120 too. A few drawings in them (the title's spider, the hexagon icons, texts) have only the original's 20 pictures a second, and videos keep their own rate.",
   "Fights are not identical move by move: hits land at the same moment within 1/20 s, but enemies then choose differently.",
   "2-player wireless runs at 60 fps: at 120 Hz the two consoles do not stay in step.",
   "Not tried on a device yet. On a computer: start of every scene, bosses, special attacks, mini-games, saving and 2-player wireless; not whole levels from start to end."

@@ -8,21 +8,20 @@
 @ VBlank. What decides things (states, AI, input, timers, counters) runs on one pass of every P, the
 @ "tick"; what moves (physics, animation, camera) runs every pass with its exact share of a tick.
 @
-@ DATA block (0x020E3400-0x020E39FF, PUSH included): old start-up code, see GAME.md. TKM clears it the first
+@ DATA block (0x020E3800-0x020E53FF, everything below included): old start-up code, see GAME.md. TKM clears it the first
 @ time and sets READY; the codes that call the other caves wait for READY. Never written by a code.
-    .equ DATA,    0x020E3400
-    .equ DATASZ,  0x600
+    .equ DATA,    0x020E3800
+    .equ DATASZ,  0x1C00
     .equ PREVV,   0x00          @ VBlank counter at the previous pass
     .equ DT,      0x04          @ this pass's length in steps (1/60 s or 1/120 s), 0..P
     .equ R,       0x08          @ steps since the last tick boundary, after this pass (0..P)
     .equ RP,      0x0C          @ the same before this pass
     .equ N,       0x10          @ 1 if this pass crossed a tick boundary
-    .equ TICK,    0x14          @ 1 if the logic runs in this pass (N, or always in the front-end menus)
+    .equ TICK,    0x14          @ 1 if the logic runs in this pass (= N)
     .equ STAMP,   0x18          @ tick counter
     .equ ACC,     0x1C          @ steps done since the tick pass began, this pass included (1..P)
     .equ ACCB,    0x20          @ the same before this pass (0 on the tick pass)
-    .equ GAME,    0x24          @ VBlank counter when the actors last ran
-    .equ FRONT,   0x28          @ VBlank counter when the front-end menu manager last ran
+    .equ GAME,    0x24          @ VBlank counter when the actors or the front-end menu last ran
     .equ HZ,      0x2C          @ 2 while the display refreshes at 120 Hz, else 1
     .equ NACT,    0x30          @ actors in ACTORS
     .equ CUR,     0x34          @ where the search in ACTORS starts
@@ -39,6 +38,20 @@
     .equ MAXMOVE, 14
     .equ PUSH,    DATA + 0x400     @ 24 x {actor, STAMP, x, y, z}: contact pushes since the last LAST pass (PU, IP)
     .equ MAXPUSH, 24            @ (0x1E0 bytes)
+    .equ FADES,   DATA + 0x5E0     @ fade levels of the two screens before and after the last tick (FADE)
+    .equ CAMS,    DATA + 0x600     @ menu camera (CAMP): object, then eye and target
+    .equ COLD,    0x04          @   at the last tick
+    .equ CNEW,    0x1C          @   after its step
+    .equ CSHOWN,  0x34          @   as shown
+    .equ OBJDATA, DATA + 0x680     @ sprites (OBJ), a block per screen:
+    .equ OBJSZ,   0xA00
+    .equ ONMOV,   0x00          @   nodes that moved
+    .equ OSIDE,   0x04          @   which list is the newest
+    .equ ONUM,    0x08          @   nodes in it
+    .equ OSHAD,   0x0C          @   the OAM copy it was built into
+    .equ OMOV,    0x10          @   MAXMOV x {entry | entries << 8, step, taken off now}
+    .equ MAXMOV,  32
+    .equ OLIST,   0x200         @   2 x 128 x {shape, x | y << 16}
 @ Game
     .equ VBLANKS,   0x0210E1D8  @ VBlank counter
     .equ FRAMEUS,   0x021096B4  @ main loop period in us (16667)
