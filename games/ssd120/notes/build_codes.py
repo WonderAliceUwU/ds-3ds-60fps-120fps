@@ -11,7 +11,7 @@ import tempfile
 G = os.path.abspath(__file__ + "/../..")
 BIN = os.environ.get("ARM_NONE_EABI", "/opt/homebrew/bin/arm-none-eabi-")
 BASE = 0x02000000
-LIMIT = 0x1800  # the table of matrices starts here
+LIMIT = 0x2000  # the lists of sprites start here
 
 
 def assemble():
@@ -36,6 +36,12 @@ def blx(at, to):
 NOP = 0x46C0
 
 
+def bl_arm(at, to):
+    """ARM BL to ARM code, as two halfwords."""
+    w = 0xEB000000 | (to - at - 8) >> 2 & 0xFFFFFF
+    return [w & 0xFFFF, w >> 16]
+
+
 def hook(at, name, what):
     return at, lambda s: blx(at, s[name]), what
 
@@ -47,6 +53,7 @@ PATCHES = [
     (0x020242CC, lambda s: blx(0x020242CC, s["object"]), "matrix of an object, in between two steps"),
     (0x02018DB6, lambda s: blx(0x02018DB6, s["sprite"]) + [NOP] * 4, "sprite in the scene: position from that matrix"),
     (0x0202F3E4, lambda s: blx(0x0202F3E4, s["bone"]) + [NOP], "bone matrix, in between two steps"),
+    (0x02031648, lambda s: bl_arm(0x02031648, s["texture"]), "textures that slide, in between two steps"),
     hook(0x020382E0, "layer", "layer of tiles: position in between"),
     hook(0x02038448, "layera", "its opacity"),
     hook(0x020384E4, "layert", "fraction of a pixel of its position"),

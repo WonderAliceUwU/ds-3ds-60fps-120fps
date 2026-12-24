@@ -5,7 +5,7 @@
 @ Code 0x02000000, state in free ITCM (0x01FFCB00-0x01FFFFFF), table of the step before 0x02001800-0x02003FFF: 16 KB under the ARM9 program,
 @ that the game never uses.
     .equ ST,    0x01FFCB00      @ (free ITCM)
-    .equ TAB,   0x02001800      @ 256 entries of 40 bytes
+    .equ TAB,   0x01FFD800      @ (free ITCM, to its end) 256 entries of 40 bytes
     .equ oMAGIC,0
     .equ oSTEP, 4               @ step number
     .equ oK,    8               @ quarter being drawn, 1-4; 0 out of the drawing
@@ -14,9 +14,10 @@
     .equ oTWICE,0x1C            @ 1: this step has already drawn the scene once, 3: that drawing was left out, 2: the step before was so
     .equ oM43,  0x20            @ scratch 3x4 matrix
     .equ oJNT,  0x60            @ scratch NNS joint result (0x58 bytes)
+    .equ LATE,  0x01FFCF00
     .equ SPR,   0x01FFCFE0      @ free ITCM. Sprites drawn (0), moving (4), quarter of the last picture (8), fades (12-24), scene drawn (28)
-    .equ DRAWN, 0x01FFD000      @ per sprite: object, its first word, x | y << 16, first entry | end << 8 | screen << 16
-    .equ MOVES, 0x01FFE000      @ per moving sprite: its entries in the game's copy, in the OAM, dx | dy << 16, how many
+    .equ DRAWN, 0x02002000      @ per sprite: object, its first word, x | y << 16, first entry | end << 8 | screen << 16
+    .equ MOVES, 0x02003000      @ per moving sprite: its entries in the game's copy, in the OAM, dx | dy << 16, how many
     .equ MAGIC, 0x53443132
     .equ REG,   0x04FFFA80      @ WideMelon 120: refresh asked for (x60 Hz); reads 2 if 120 Hz is available
     .equ COUNT, 0x02158078      @ the game's VBlank count since the last step
@@ -136,15 +137,43 @@ setup:
 0:  str   r3, [r2], #4
     cmp   r2, #0x02000000
     blo   0b
-    ldr   r2, =TAB
-    add   r6, r2, #256*40
+    ldr   r2, =DRAWN
+    add   r6, r2, #0x2000
 0:  str   r3, [r2], #4
     cmp   r2, r6
     blo   0b
     str   r1, [r5, #oMAGIC]
 1:  bl    install
-    ldr   r1, =REG
-    mov   r0, #2
+    @ A processor too slow for four quarters (ARM9 at x1): 40 long steps more than good ones, and the game goes back
+    @ to its own step at 60 Hz for a minute. LATE: balance, refresh of the last step, steps left at 60 Hz
+    ldr   r4, =LATE
+    ldr   r3, [r4, #8]
+    subs  r3, r3, #1
+    strpl r3, [r4, #8]
+    movpl r0, #1
+    bpl   3f
+    ldr   r0, [r5, #oLIVE]
+    ldr   r1, [r5, #oG]
+    cmp   r0, #0
+    cmpne r1, #3
+    bne   2f
+    ldr   r0, [r5, #oTICK]
+    ldr   r1, [r4, #4]
+    str   r0, [r4, #4]
+    sub   r0, r0, r1
+    ldr   r1, [r4]
+    sub   r0, r0, #6
+    cmp   r0, #14               @ 6-20 refreshes instead of 4 (more is a load)
+    addlo r1, r1, #1
+    subshs r1, r1, #1
+    movmi r1, #0
+    cmp   r1, #40
+    ldrhs r0, =1800
+    strhs r0, [r4, #8]
+    movhs r1, #20
+    str   r1, [r4]
+2:  mov   r0, #2
+3:  ldr   r1, =REG
     str   r0, [r1]
     ldr   r0, [r1]
     cmp   r0, #2
@@ -652,6 +681,57 @@ layerend:
     str   r0, [r12]
     add   sp, sp, #0xBC
     pop   {r4, r5, r6, r7, lr}
+    bx    lr
+    .ltorg
+
+@ ---- texture: called (ARM) at 0x02031648 with the texture matrix ready at sp+8 (its movement at sp+0x38, +0x3C, 0x10000 = a
+@ texel), r6 = number of the material, the render state in the r5 kept at sp+0x50. Textures that slide: in between two steps.
+texture:
+    ldr   r12, =ST
+    ldr   r2, [r12, #oK]
+    cmp   r2, #0
+    moveq r2, #0x12
+    bxeq  lr
+    push  {r0, r1, r4, r5, r6, r7, r8, lr}      @ sp + 0x20
+    ldr   r0, [sp, #0x70]
+    ldr   r0, [r0, #4]
+    mov   r0, r0, lsl #10
+    orr   r0, r6, r0, lsr #4
+    orr   r0, r0, #0x60000000
+    ldr   r4, [sp, #0x58]
+    ldr   r5, [sp, #0x5C]
+    mov   r6, r4, asr #4
+    mov   r7, r5, asr #4
+    sub   sp, sp, #48
+    mov   r1, #4096
+    mov   r2, #0
+    mov   r3, #0
+    str   r1, [sp]
+    str   r2, [sp, #4]
+    str   r2, [sp, #8]
+    str   r2, [sp, #12]
+    str   r1, [sp, #16]
+    str   r2, [sp, #20]
+    str   r2, [sp, #24]
+    str   r2, [sp, #28]
+    str   r1, [sp, #32]
+    str   r6, [sp, #36]
+    str   r7, [sp, #40]
+    str   r2, [sp, #44]
+    mov   r1, sp
+    mov   r2, sp
+    bl    lerp43
+    ldr   r1, [r0, #36]
+    ldr   r2, [r0, #40]
+    sub   r1, r1, r6
+    sub   r2, r2, r7
+    add   r4, r4, r1, lsl #4
+    add   r5, r5, r2, lsl #4
+    add   sp, sp, #48
+    str   r4, [sp, #0x58]
+    str   r5, [sp, #0x5C]
+    pop   {r0, r1, r4, r5, r6, r7, r8, lr}
+    mov   r2, #0x12
     bx    lr
     .ltorg
 
