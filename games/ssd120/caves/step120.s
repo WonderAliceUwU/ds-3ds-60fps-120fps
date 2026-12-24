@@ -19,6 +19,7 @@
     .equ oTPREV,0xE0            @ touch in the last whole step (8 bytes)
     .equ oSAVE, 0xE8            @ the real values meanwhile (4 + 4 + 8 bytes)
     .equ oHERO, 0xF8            @ 1: the character being updated is Spider-Man
+    .equ oCUT,  0xFC            @ 1: a button ends the step of the hero now
     .equ PAD,   0x0215E004      @ +2 held, +4 before, +6 pressed, +8 released
     .equ TOUCH, 0x0215E044      @ 8 bytes now, 8 bytes before
     .equ VTHERO,0x021310DC
@@ -98,14 +99,14 @@ gate:
     ldr   r0, [r6, #4]
     cmp   r0, #0
     beq   3f
-    ldr   r1, [r7, #0x18]       @ somebody gave it another speed: a new step starts
+    ldr   r1, [r7, #0x18]       @ somebody gave it another speed (a jump): the step goes on from that one
     ldr   r2, [r6, #16]
     cmp   r1, r2
-    ldreq r1, [r7, #0x1C]
-    ldreq r2, [r6, #20]
-    cmpeq r1, r2
-    movne r0, #0
-    strne r0, [r6, #4]
+    strne r1, [r6, #8]
+    ldr   r1, [r7, #0x1C]
+    ldr   r2, [r6, #20]
+    cmp   r1, r2
+    strne r1, [r6, #12]
 3:  cmp   r0, #3
     movne r0, #1
     moveq r0, #0
@@ -119,11 +120,20 @@ gate:
     mov   r0, r4
     ldr   r1, =0x01FFA5B5
     bl    call
-    ldr   r0, [r6, #4]
-    add   r0, r0, #1
-    and   r0, r0, #3
-    str   r0, [r6, #4]
+    ldr   r3, [r6, #4]
+    ldr   r0, [r5, #oCUT]
+    cmp   r0, #0
+    beq   4f
+    add   r3, r3, #1
+    mov   r2, r6
+    mov   r1, r7
+    bl    part
+    mov   r3, #3
+4:  add   r3, r3, #1
+    and   r3, r3, #3
+    str   r3, [r6, #4]
     mov   r0, #0
+    str   r0, [r5, #oCUT]
     str   r0, [r5, #oQ]
     str   r0, [r5, #oHOLD]
     pop   {r4, r5, r6, r7, r8, pc}
@@ -159,6 +169,28 @@ slot:
     cmp   r1, #0
     strne r12, [r2, #24]
 4:  pop   {r4, r5, r6, r7, pc}
+
+@ a step ends after r3 quarters: the speed has changed that part of the way (r1 = actor, r2 = slot)
+part:
+    push  {r4, r5, r6, r7, lr}
+    add   r1, r1, #0x18
+    add   r2, r2, #8
+    mov   r7, #2
+1:  ldr   r4, [r1]
+    ldr   r5, [r2, #8]          @ V1
+    cmp   r4, r5
+    bne   2f
+    ldr   r6, [r2]              @ V0
+    sub   r5, r5, r6
+    mul   r4, r5, r3
+    add   r4, r6, r4, asr #2
+    str   r4, [r1]
+    str   r4, [r2, #8]
+2:  add   r1, r1, #4
+    add   r2, r2, #4
+    subs  r7, r7, #1
+    bne   1b
+    pop   {r4, r5, r6, r7, pc}
 
 @ ---- 30 Hz view of the input, for what still runs once a step: presses of the 4 passes, and what was held a step ago
 viewon:
@@ -225,10 +257,37 @@ ctrl:
     ldr   r2, [r12, #oHERO]
     ldr   r1, [r1, #4]
     cmp   r2, #0
-    bne   1f
+    bne   2f
     cmp   r1, #0
     bxne  lr
 1:  ldr   pc, =0x020A9035
+2:  cmp   r1, #3
+    beq   1b
+    push  {r4, r5, r6, lr}      @ a button while moving: its step ends here, so it answers in this same pass
+    ldr   r4, [r5, #0x13C]
+    ldr   r6, [r4, #4]          @ buttons waiting
+    ldr   r1, =0x020A9035
+    blx   r1
+    ldr   r0, [r4, #4]
+    cmp   r0, r6
+    ble   4f
+    ldr   r0, [r4, #0xF4]
+    ldr   r0, [r0]
+    adr   r1, moving
+3:  ldr   r2, [r1], #4
+    cmp   r2, #0
+    beq   4f
+    cmp   r2, r0
+    bne   3b
+    ldr   r12, =ST
+    mov   r0, #1
+    str   r0, [r12, #oCUT]
+    mov   r0, #0
+    str   r0, [r12, #oHOLD]
+4:  pop   {r4, r5, r6, pc}
+moving:
+    .word 0x0212dfb8, 0x0212f710, 0x0212fc38, 0x0212fe14, 0x0212f5a8, 0x0212e988, 0x0212dddc, 0x0212f050  @ HeroBasicMotion, WallCrawl, WebSwing, WebZip, WallActions, Hover, Glide, StupidCrawl
+    .word 0
 
 @ ---- 01FFAA44, was blx r2: new speed from the one at the start of the step
 vel:
@@ -440,10 +499,16 @@ trans:
     beq   1f
     ldr   r12, =ST
     ldr   r1, [r12, #oQ]
+    ldr   r3, [r0, #4]
     cmp   r1, r0
     moveq r1, #3
     movne r1, #0
+    addeq r3, r3, #1
     str   r1, [r0, #4]
+    mov   r2, r0
+    cmp   r3, #0
+    ldrne r1, [r5, #0xF0]
+    blne  part
 1:  pop   {r4, lr}
     add   r0, r4, #0x34
     bx    lr
