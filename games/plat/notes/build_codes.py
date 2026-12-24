@@ -202,7 +202,8 @@ def sections_120(F):
         ("""## Menus, dialogue, title, battles: three pictures in between each two steps (cave sources: caves/menu.c, layers.c,
 ## menuhooks.s). The code, then the calls to it.""",
          fmt(code)
-         + entry(0x02017728, name["vblank"], 3, "VBlank interrupt")
+         + blx(0x02017730, name["VBL"], "VBlank interrupt")
+         + halves(0x0209179E, name["SUMMARY"], "a Pokemon's summary: the swap")
          + halves(0x02000DCE, name["wait1"], "main loop: OS_WaitIrq, first") + halves(0x02000DEE, name["wait2"], "main loop: OS_WaitIrq, second")
          + halves(0x0201919E, name["SETOFFSET"], "Bg_SetOffset: write the register")
          + entry(0x0201C2B8, name["RUNSCROLL"], 3, "Bg_RunScheduledUpdates")

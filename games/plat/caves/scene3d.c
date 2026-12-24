@@ -264,6 +264,7 @@ void scene_sprites(u32* m)                                   // PokemonSpriteMan
 enum { BATTLE = 1, SHOW, LOGO, TITLE };
 static const struct { u32 lr, kind; } SITES[] = {
     { 0x0223CF87, BATTLE },                                  // particles, sprites
+    { 0x020917A3, SHOW },                                    // a Pokemon's summary: sprites
     { 0x021D6E75, SHOW },                                    // opening, second half: sprites, particles
     { 0x021D421F, LOGO },                                    // opening, first half: models, particles
     { 0x021D16F1, TITLE },                                   // title: a model

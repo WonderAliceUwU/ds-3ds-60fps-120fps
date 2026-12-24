@@ -25,6 +25,15 @@ the 60 fps codes, byte for byte the ones from before it existed (`build_codes.py
     kept in RAM now (`caves/itemcache120.s`). Pastoria, Canalave and Oreburgh hold 120 at x2 too since then.
 - 2026-12-24, fourth round: **menus, dialogue, opening, title, transitions and battles** (see "Outside the free
   overworld"). The logic stays at 30 steps a second and three pictures are drawn in between. The overworld is as before.
+- 2026-12-24, fifth round, three things found while doing the same for SoulSilver (3718 codes, 128 parts, plus the extra):
+  - **Hang** when the codes are switched on in the middle of a game. Reproduced: data abort at 0x02017730, 1 of 168 times, with
+    the ARM9 at x1. The VBlank hook was several words at the handler's entry, and codes are written during the VBlank, when the
+    handler may be running. It is one aligned word further in now (VBL in `menuhooks.s`): 0 of 168.
+  - **A Pokemon's summary** stayed at 30: it writes the swap register itself (0x0209179E) and not through the usual function.
+    In between now (SUMMARY in `menuhooks.s`, `SITES`). Its condition page also draws a shape of its own, so there it stays at 30.
+  - **Sprites that a menu clears by itself** in the middle of a step: in SoulSilver the old ones stayed on screen. Here the
+    situation happens at many changes of menu, but **no visible trace could be reproduced** (42 random runs of 24 s in seven
+    screens give the same pictures with and without the fix). The fix (`whose` in `layers.c`) is in as a precaution.
 - Without the emulator's register, or with the emulator set to 60 Hz, the game stays exactly like the original
   (same positions and same pixels after booting and walking with the codes on).
 
@@ -41,14 +50,14 @@ already known: refreshes 1, 2 and 3 show the last step on its way there (1/4, 2/
 - **Fades** (master brightness): the next value is not known, so they go on as they came, never past the ends.
 - **Curtain between menus** (line interrupt 0x0200F61D, table at +0xC0 of its block): 8 lines a refresh instead of 32 a step.
 - **3D**: only scenes listed in `SITES` (scene3d.c), by who asks for the swap 0x020241BC: battle, the two halves of the
-  opening, title. The Pokemon sprite manager is copied (0x340 bytes); the live blocks of the particle library are copied
+  opening, title, a Pokemon's summary. The Pokemon sprite manager is copied (0x340 bytes); the live blocks of the particle library are copied
   and exchanged with memory while an in-between picture is drawn, then put back. The real picture is drawn from the
   copies, so it is exact. The title model's bone animation needs the library's interpolation flags (+8 of the JAC, bits
   0-1), set only while drawing.
 - **Any other 3D scene**: drawn as always; its swap waits for refresh 3 so that it changes together with the 2D side.
 
 What stays at 30 because there is nothing half-way, or on purpose: letters appearing, animation frames, 1-pixel moves,
-cursor jumps, palette changes, the 3D map and characters behind a dialogue or a menu and during events, evolution,
+cursor jumps, palette changes, the condition page of a Pokemon's summary, the 3D map and characters behind a dialogue or a menu and during events, evolution,
 hatching, trades, contests, and the encounter effect before a battle.
 
 ### Measured (2026-12-24, computer, core and OpenGL)
@@ -66,6 +75,18 @@ Same keys at the same times, original at 60 Hz against these codes, both at ARM9
 | Overworld: walk, run, turns, ledge, lake | as before |
 | 156 movement actions, doors, Jubilife, Hearthome, Veilstone, Sunyshore (advanced save) at x4 | as before |
 | Random keys, three runs of 4 minutes (advanced save, two battles) | no hang (longest still picture 2.5 s), never stuck at 60, no late picture |
+
+Fifth round, only what the three fixes can touch:
+| Check | Result |
+|---|---|
+| Codes of before against these, 17 scenes (battle, title, opening, menus, overworld), 12809 refreshes | not one picture differs |
+| Summary, different pictures in the second a Pokemon moves, original / before / now | 25 / 33 / 59 |
+| Summary, 8 s through its pages | 95 of 105 of the original's pictures found exactly, the others differ by 1 to 601 pixels while a page or Pokemon changes; no picture shown by mistake |
+| Codes switched on in the middle of the game, 168 times (x4, x2, x1) | goes on every time |
+| Random touches, 18 runs of 8 s in nine screens | same number of touches in the same places in all; same end in 15, and the other 3 are the Poketch's wandering drawing and two battles one step apart |
+| ARM9 x4, x2, x1, fixed 60 Hz, soft reset, cold boot, delivered form | as in the fourth round |
+| OpenGL: summary, battle, title | every picture of the original appears, 0.000 % different |
+| Random keys, two runs of 100 s | no hang, never at 60, no late picture |
 
 Seen, not fixed (it was so before too): where a script of the story starts again on every step and holds the player (the
 made state "sunyshore", without the story's flags), one step in two is taken for a free one and the game goes at 48 steps a
@@ -216,6 +237,8 @@ the battery files.
 - Two emulator objects alive at once in one process gave false differences: run one after the other.
 - A cave that delays a register write must let interrupts through: line effects call the same function.
 - Moving a model's position without its bones makes it shake; look for the animation's own interpolation flag first.
+- Codes are written during the VBlank: hook an interrupt handler with one aligned word, never at its entry, and try switching the
+  codes on at many moments with the ARM9 at x1 too.
 - A value extrapolated for a fade must be rounded towards the last one, or it steps back at the next.
 
 ## Code caves
@@ -223,8 +246,8 @@ the battery files.
 |---|---|---|
 | 0x023DF060 / 0x023DF200 | `anim.s`, `anim3d.s` (shared) | as at 60 |
 | 0x023DF100, 0x023DF340 | `overlay.s`, `mapprop.s` (shared) | as at 60 |
-| 0x023D8000-0x023DAB53 | `menu.c`, `layers.c`, `scene3d.c`, `menuhooks.s` | 0x02017728, 0x02000DCE, 0x02000DE0, 0x02000DEE, 0x0201919E, 0x0201C2B8, 0x0201469C, 0x02007768, 0x0201CA74, 0x020241BC |
-| 0x023C0000-0x023D2920 | their variables and copies (not written by the codes) | |
+| 0x023D8000-0x023DAC4F | `menu.c`, `layers.c`, `scene3d.c`, `menuhooks.s` | 0x02017730, 0x0209179E, 0x02000DCE, 0x02000DE0, 0x02000DEE, 0x0201919E, 0x0201C2B8, 0x0201469C, 0x02007768, 0x0201CA74, 0x020241BC |
+| 0x023C0000-0x023D2923 | their variables and copies (not written by the codes) | |
 | 0x023DF260, 0x023DED00 | `gate120.s`, `load120.s` | 0x02000DC4 |
 | 0x023DF6A0 | `cross120.s` | 0x02065C76, 0x02065EA0, 0x02065C98, 0x02066560 |
 | 0x023DFD60 | `wall120.s` | 0x020668EC, 0x02067068, 0x02066764, 0x02066368, 0x020663DC |
