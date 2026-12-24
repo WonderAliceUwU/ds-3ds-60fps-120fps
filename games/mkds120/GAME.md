@@ -278,7 +278,7 @@ instead of ES 3.2: same shaders, another driver), original against 120, both in 
 |---|---|---|
 | Races of every mode, 32 courses, 50-150cc (50 states) | every kart, race and camera, step by step, 45 s | equal, 0 steps differ (final codes) |
 | Races, battle, mission, VS, time trial, ghost (11) | the same against the original itself, 60 s; one at ARM9 x2 | equal |
-| Kart, sparks, smoke, scenery (3 drives, final codes; 8 before) | polygons of every picture | as in a346f28, which the player tried for the shaking only |
+| Kart, sparks, smoke, scenery (3 drives, final codes; 8 before) | polygons of every picture | exactly as in a346f28, whose kart moves as in the version the player confirmed (61875fb) |
 | Menus, race, battle | random buttons, 3 seeds, 60 s each | no stop, never stuck at 60. "Flashes" it reports are the map's gravel and the course pictures changing, which the original has too |
 | From power-on, automatic ARM9 | 10 minutes of random buttons, 2 seeds | no stop, 120 Hz all the time |
 | Race start | the flash described above | gone; none in 6 other random plays |

@@ -1,5 +1,5 @@
 # every course: animation frames changing per step; pairs written twice; writes during the drawing (after 0x02062284)
-import sys;sys.path.insert(0,'tools');sys.path.insert(0,'/private/tmp/claude-501/s/956255350377/scratchpad')
+import sys;sys.path.insert(0,'tools');sys.path.insert(0,'<temp>')
 from wm import *; from collections import Counter,defaultdict
 st=sys.argv[1]; m=M('mkds120',1,4,st); m.f(n=300)
 exec_on(0x02064628,0x02087E84,0x02015284,0x0201578C,0x2015BA8,0x02062284,0x0203A0DC)
