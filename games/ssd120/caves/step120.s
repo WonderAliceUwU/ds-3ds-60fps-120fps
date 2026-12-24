@@ -32,6 +32,49 @@
     sub   \v, \v, r4, asr #2
     .endm
 
+@ ---- a bullet (r4 = process, r7 = object, r5 = ST; the registers of gate are on the stack): a quarter of its speed
+@ (+0x10, +0x14) in every pass. Its picture and its life count in the first one, the way and the hits in all.
+bullet:
+    ldr   r2, [r4, #0xC]
+    ldr   r3, [r5, #oG]
+    cmp   r2, #3                @ running; if not, as the others
+    cmpne r3, #0
+    popne {r4, r5, r6, r7, r8, pc}
+    mov   r6, r4
+    ldr   r0, [r7, #0x10]
+    ldr   r1, [r7, #0x14]
+    push  {r0, r1}
+    quart r0, r3
+    quart r1, r3
+    push  {r0, r1}
+    str   r0, [r7, #0x10]
+    str   r1, [r7, #0x14]
+    cmp   r3, #0
+    mov   r0, r6
+    ldreq r1, =0x01FFA5B5
+    movne r0, r7
+    ldrne r1, =fly
+    bl    call
+    pop   {r0, r1, r2, r3}
+    ldr   r6, [r7]
+    ldr   r4, =0x0212B984       @ still there?
+    cmp   r6, r4
+    popne {r4, r5, r6, r7, r8, pc}
+    ldr   r6, [r7, #0x10]
+    cmp   r6, r0
+    movne r2, r6, lsl #2        @ sent back by somebody
+    str   r2, [r7, #0x10]
+    ldr   r6, [r7, #0x14]
+    cmp   r6, r1
+    movne r3, r6, lsl #2
+    str   r3, [r7, #0x14]
+    pop   {r4, r5, r6, r7, r8, pc}
+fly:
+    push  {r4, lr}
+    sub   sp, sp, #0x10
+    mov   r4, r0
+    ldr   pc, =0x020408A5       @ the rest of the game's own update: way, hits, end
+
 @ ---- vtable of Map: its update
 mapstep:
     ldr   r12, =ST
@@ -90,6 +133,9 @@ gate:
     ldr   r2, =0x020A92A1
     cmp   r1, r2
     beq   2f
+    ldr   r2, =0x0204088D
+    cmp   r1, r2
+    beq   bullet
     ldr   r1, [r5, #oG]
     cmp   r1, #0
     popne {r4, r5, r6, r7, r8, pc}
