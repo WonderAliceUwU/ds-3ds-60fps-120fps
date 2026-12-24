@@ -153,3 +153,23 @@ void layers_end(void)                                        // in the VBlank th
 }
 
 void __aeabi_memcpy4(u32* to, const u32* from, u32 n) { for (n >>= 2; n--;) *to++ = *from++; }   // the compiler calls it for structs
+
+// Battle, the buttons of the lower screen come in sliding: a VBlank task (0x0226BA89) places the layers and windows, and
+// an interrupt per line (0x0226BB95) splits the screen, both from one block: +8, +A windows, +C, +E offsets, +10 the last
+// one in use, +12 kind. In between, the block holds a middle value; for the end of the step it gets its own back.
+static s16 SLOLD[4], SLNEW[4]; static u32 slideold, slide;
+static u32 slide_now(void) { return R32(GSYSTEM + 8) == 0x0226BB95 && R32(0x0226BB94) == 0x1C04B570 ? R32(GSYSTEM + 0xC) : 0; }
+void slide_keep(void)                                        // start of a step
+{
+    slideold = slide_now(); slide = 0;
+    if (slideold) for (int i = 0; i < 4; i++) SLOLD[i] = ((s16*)slideold)[4 + i];
+}
+void slide_set(u32 k)                                        // before the VBlank of quarter k
+{
+    u32 p = slide_now();
+    if (!p || p != slideold) { slide = 0; return; }
+    s16* v = (s16*)p + 4;
+    if (!slide) { slide = p; for (int i = 0; i < 4; i++) SLNEW[i] = v[i]; }
+    for (int i = 0; i < 4; i++) { s32 d = SLNEW[i] - SLOLD[i]; if (i == 2) d = (s8)d;  /* the map repeats every 256 */ v[i] = k >= 4 ? SLNEW[i] : SLOLD[i] + (d * (s32)k >> 2); }
+}
+void slide_put(void) { if (slide && slide_now() == slide) ((void (*)(u32, u32))0x0226BA89)(0, slide); }

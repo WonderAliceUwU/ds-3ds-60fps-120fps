@@ -1,7 +1,7 @@
 @ Pokemon Platinum (US), 120 pictures a second outside the free overworld: ways into the C caves (menu.c, layers.c).
     .syntax unified
     .arm
-    .global SETOFFSET, RUNSCROLL
+    .global SETOFFSET, RUNSCROLL, SWAPREQ, sprites_body
 @ Bg_SetOffset, site 0x0201919E (Thumb, was adds r0,r4,r6 + ldr r1,[r0,#0x14]): r4 BgConfig, r5 layer, r6 = layer * 0x2C.
 @ It writes the register at once, in the middle of the step. Now it waits for the end, together with the sprites.
 SETOFFSET:
@@ -9,6 +9,9 @@ SETOFFSET:
     ldr   r0, [r3]              @ mode
     ldr   r1, [r3, #20]         @ logic
     ands  r0, r0, r1
+    mrsne r1, cpsr              @ interrupts (VBlank tasks, lines) write at once, as always
+    andne r1, r1, #0x1F
+    cmpne r1, #0x12
     beq   1f
     cmp   r5, #7
     bhi   1f
@@ -37,4 +40,16 @@ RUNSCROLL:
     strh  r0, [r4, #4]
     strh  r0, [r4, #6]
     pop   {r4, pc}
+@ The game asks for the swap of the 3D side, entry 0x020241BC: with who asks.
+SWAPREQ:
+    mov   r2, lr
+    ldr   r3, =scene_swap
+    bx    r3
+@ PokemonSpriteManager_DrawSprites 0x02007768 after its first call: push {r3-r7,lr}, sub sp,#0x20, adds r5,r0,#0.
+sprites_body:
+    push  {r3-r7, lr}
+    sub   sp, sp, #0x20
+    mov   r5, r0
+    ldr   r3, =0x02007773
+    bx    r3
     .ltorg

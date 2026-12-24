@@ -45,10 +45,13 @@ static void until_game_vblank(void)                          // shows what is in
     u32 v0 = D.gvb;
     while (D.gvb == v0) {
         u32 t = D.tick + 1, k = t - D.start;
+        scene_swap_now();
+        scene_picture();
+        slide_set(k);
         if (D.have && k >= 1 && k <= 3) {
             sprites_between(k * (ONE / 4));
             next_tick(t);
-            if (D.tick == t && in_time()) { sprites_put(); layers_put(k * (ONE / 4)); D.shown++; }
+            if (D.tick == t && in_time()) { sprites_put(); layers_put(k * (ONE / 4)); slide_put(); D.shown++; }
             else D.late++;
         } else next_tick(t);
     }
@@ -59,9 +62,11 @@ void begin(void)                                             // start of the mai
     D.logic = 1;
     D.matched = 0;
     D.have = 0;
+    scene_begin();
     if (!D.mode) return;
     sprites_keep();
     layers_keep();
+    slide_keep();
     D.have = 1;
 }
 

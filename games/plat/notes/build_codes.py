@@ -27,14 +27,15 @@ def words(base, name, F, lo=0, hi=1 << 32, syms={}):
     return [(a, v) for a, v in assemble(base, src) if lo <= a < hi]
 
 
-MENU, MENU_DATA, MENU_END = 0x023D8000, 0x023D0000, 0x023DED00   # C caves: code, variables (not written by the codes), limit
-MENU_FILES = ("menu.c", "layers.c")
+MENU, MENU_DATA, MENU_FAR, MENU_END = 0x023D8000, 0x023D0000, 0x023C0000, 0x023DED00   # C caves: code, variables (not written by the codes), limit
+MENU_FILES = ("menu.c", "layers.c", "scene3d.c")
 LINK = """SECTIONS {
   . = %#x; .text : { *(.text .text.*) *(.rodata .rodata.*) . = ALIGN(4); CODEEND = .; }
   . = %#x; .bss (NOLOAD) : { D = .; . += 0x200; *(.bss .bss.*) *(COMMON) . = ALIGN(4); BUFEND = .; }
+  . = %#x; .far (NOLOAD) : { *(.far) FAREND = .; }
   .data : { *(.data .data.*) }
   /DISCARD/ : { *(.ARM*) *(.comment) *(.note*) }
-}""" % (MENU, MENU_DATA)
+}""" % (MENU, MENU_DATA, MENU_FAR)
 
 
 def menu():
@@ -56,7 +57,7 @@ def menu():
         run("arm-none-eabi-objcopy", "-O", "binary", "-j", ".text", f"{t}/a.elf", f"{t}/a.bin")
         names = {q[2]: int(q[0], 16) for q in (l.split() for l in run("arm-none-eabi-nm", f"{t}/a.elf").splitlines()) if len(q) == 3 and q[2][0] != "$"}
         b = open(f"{t}/a.bin", "rb").read()
-    if names["CODEEND"] > MENU_END or names["BUFEND"] > MENU:
+    if names["CODEEND"] > MENU_END or names["BUFEND"] > MENU or names["FAREND"] > MENU_DATA:
         raise SystemExit(f"the menu caves do not fit: code to {names['CODEEND']:08X}, variables to {names['BUFEND']:08X}")
     return [(MENU + i, int.from_bytes(b[i:i + 4], "little")) for i in range(0, len(b), 4)], names
 
@@ -204,7 +205,9 @@ def sections_120(F):
          + entry(0x02017728, name["vblank"], 3, "VBlank interrupt")
          + halves(0x02000DCE, name["wait1"], "main loop: OS_WaitIrq, first") + halves(0x02000DEE, name["wait2"], "main loop: OS_WaitIrq, second")
          + halves(0x0201919E, name["SETOFFSET"], "Bg_SetOffset: write the register")
-         + entry(0x0201C2B8, name["RUNSCROLL"], 3, "Bg_RunScheduledUpdates")),
+         + entry(0x0201C2B8, name["RUNSCROLL"], 3, "Bg_RunScheduledUpdates")
+         + entry(0x0201469C, name["scene_particles"], 3, "ParticleSystem_DrawAll") + entry(0x02007768, name["scene_sprites"], 3, "PokemonSpriteManager_DrawSprites")
+         + entry(0x020241BC, name["SWAPREQ"], 3, "ask for the swap of the 3D side") + blx(0x02000DE0, name["scene_late_swap"], "main loop: the swap asked for")),
         ("""## 120 fps in the free overworld (cave sources: caves/gate120.s, load120.s): one step per VBlank at 120 Hz while the field
 ## map runs and no script, dialogue, warp or menu does. Asks WideMelon 120 for 120 Hz there and 60 Hz elsewhere,
 ## where the game keeps its own 30. Without that emulator's register nothing changes.""",
