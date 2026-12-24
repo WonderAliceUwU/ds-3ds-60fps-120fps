@@ -1,0 +1,21 @@
+{
+  "name": "Spider-Man - Shattered Dimensions",
+  "public_name": "Spider-Man - Shattered Dimensions (USA) for WideMelon 120",
+  "rom": "roms/Spiderman Shattered Dimensions.nds",
+  "gameid": "B3PE BA2AAFFD",
+  "folder": "120 FPS",
+  "guard": ["02018168", "4C07B538"],
+  "status": "wip",
+  "status_text": "Work in progress: measured on a computer, not tried on a device yet",
+  "completion": 70,
+  "summary": "Shows 120 fps in WideMelon 120 instead of 30: running, web swinging, wall crawling, combat and the scenes made with the game's own graphics. The game itself is not changed: it keeps its own 30 steps a second, so speed, jumps, hits and timers are the original ones, and three more pictures are drawn between every two, with the camera, the characters and the scenery at their places in between. In other emulators, or with the display at 60 Hz, it shows 60.",
+  "known_issues": [
+    "Not tried on a device yet.",
+    "Buttons are still read 30 times a second, as in the original; they show about 20 ms sooner.",
+    "Menus, the comic scenes, the lower screen (map and messages) and fades stay as in the original (up to 30).",
+    "Animated textures and effects made of drawn frames (dust, flashes, the cyan sparks) change picture 30 times a second; their position moves at 120.",
+    "Set the ARM9 clock to x2 or more.",
+    "Checked up to the end of the first level (Mysterio) and the start of the way to the Noir portal. The Noir, 2099 and Ultimate levels, other bosses and the challenges have not been checked."
+  ],
+  "blocks": true
+}

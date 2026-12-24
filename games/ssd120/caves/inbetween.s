@@ -1,0 +1,398 @@
+@ Spider-Man: Shattered Dimensions (USA): real in-between pictures.
+@ The logic keeps its 30 steps a second. The game's own scene drawing (0x02018168) runs 4 times a step at 120 Hz
+@ (2 at 60 Hz), and every matrix it sends (camera, objects, bones) is placed k/4 of the way from the step before to
+@ this one. The last drawing of a step has the game's own values. Nothing the logic reads is changed.
+@ Code 0x02000000, state 0x02001700, table of the step before 0x02001800-0x02003FFF: 16 KB under the ARM9 program,
+@ that the game never uses.
+    .equ ST,    0x02001700
+    .equ TAB,   0x02001800      @ 256 entries of 40 bytes
+    .equ oMAGIC,0
+    .equ oSTEP, 4               @ step number
+    .equ oK,    8               @ quarter being drawn, 1-4; 0 out of the drawing
+    .equ oMODE, 12              @ 1: the display runs at 120 Hz
+    .equ oPHASE,16              @ 1 after the odd refresh of each pair
+    .equ oTWICE,0x1C            @ 1: this step has already drawn the scene once
+    .equ oM43,  0x20            @ scratch 3x4 matrix
+    .equ oJNT,  0x60            @ scratch NNS joint result (0x58 bytes)
+    .equ MAGIC, 0x53443132
+    .equ REG,   0x04FFFA80      @ WideMelon 120: refresh asked for (x60 Hz); reads 2 if 120 Hz is available
+    .equ COUNT, 0x02158078      @ the game's VBlank count since the last step
+
+@ ---- 0x02000000: draw the scene (replaces 0x02018169 in the vtable at 0x02127A08); r0 = scene
+@ Comic scenes draw it twice a step, the first time from another place: those steps are left as they are, with no pictures
+@ in between, or the two drawings would not fit.
+scene:
+    ldr   r1, =0x020EFAE7       @ the usual caller
+    cmp   lr, r1
+    ldrne r2, =ST
+    movne r3, #1
+    strne r3, [r2, #oTWICE]
+    ldrne pc, =0x02018169
+    push  {r4, r5, r6, r7, r8, lr}
+    mov   r4, r0
+    ldr   r5, =ST
+    ldr   r0, [r5, #oMAGIC]
+    ldr   r1, =MAGIC
+    cmp   r0, r1
+    beq   1f
+    mov   r2, r5                @ first time: clear state and table
+    mov   r3, #0
+    ldr   r6, =TAB + 256*40
+0:  str   r3, [r2], #4
+    cmp   r2, r6
+    blo   0b
+    str   r1, [r5, #oMAGIC]
+1:  ldr   r0, [r5, #oSTEP]
+    add   r0, r0, #1
+    str   r0, [r5, #oSTEP]
+    ldr   r1, =REG
+    mov   r0, #2
+    str   r0, [r1]
+    ldr   r0, [r1]
+    cmp   r0, #2
+    moveq r7, #1                @ quarters a refresh lasts: 1 at 120 Hz, 2 at 60 Hz
+    movne r7, #2
+    moveq r0, #1
+    movne r0, #0
+    ldr   r1, [r5, #oMODE]
+    cmp   r0, r1
+    movne r2, #0
+    strne r2, [r5, #oPHASE]
+    strne r0, [r5, #oMODE]
+    ldr   r1, =0x02FE0000       @ VBlank handler in the SDK's table (DTCM)
+    ldr   r2, =0x01FF8840
+    ldr   r0, [r1]
+    cmp   r0, r2
+    adreq r0, vblank
+    streq r0, [r1]
+    ldr   r0, [r5, #oTWICE]
+    mov   r1, #0
+    str   r1, [r5, #oTWICE]
+    cmp   r0, #0
+    movne r0, #4
+    strne r0, [r5, #oK]
+    bne   whole
+    bl    since                 @ the logic took half the step or more: only the whole picture is sure to be in time
+    cmp   r0, #2
+    movhs r0, #4
+    strhs r0, [r5, #oK]
+    bhs   whole
+next:
+    bl    since
+    add   r0, r0, r7
+    cmp   r0, #4
+    movhs r0, #4
+    str   r0, [r5, #oK]
+    beq   whole
+    bhi   whole
+    ldr   r8, =0x021580B4
+    ldr   r8, [r8]
+    mov   r0, r8
+    ldr   r1, =0x020C8D29       @ reset of the geometry engine
+    bl    call
+    mov   r0, r4
+    ldr   r1, =0x0201818D       @ camera and layers
+    bl    call
+    ldr   r1, =0x0202DC99       @ wait for the lists to be sent
+    bl    call
+    ldr   r0, [r8, #0x14]
+    ldr   r0, [r0]
+    mov   r1, #1
+    orr   r0, r1, r0, lsl #1
+    ldr   r1, =0x04000540       @ swap
+    str   r0, [r1]
+    mov   r0, #0
+    str   r0, [r5, #oK]
+    bl    since                 @ (now, not before drawing: a late picture is not shown until the refresh after)
+    mov   r6, r0
+2:  bl    since                 @ to the next refresh
+    cmp   r0, r6
+    bne   next
+    mov   r0, #0
+    mcr   p15, 0, r0, c7, c0, 4
+    b     2b
+whole:
+    mov   r0, r4
+    ldr   r1, =0x02018169
+    bl    call
+    mov   r0, #0
+    str   r0, [r5, #oK]
+    pop   {r4, r5, r6, r7, r8, pc}
+call:
+    bx    r1
+
+@ quarters of a step since the last one ended
+since:
+    ldr   r1, =COUNT
+    ldr   r0, [r1]
+    ldr   r1, [r5, #oPHASE]
+    add   r0, r1, r0, lsl #1
+    bx    lr
+
+@ ---- VBlank: at 120 Hz the game only sees one of each two. In the other one only the textures waiting are sent
+@ (0x020C8C70 does nothing unless the queue is ready): the first in-between picture already needs them.
+vblank:
+    ldr   r12, =ST
+    ldr   r0, [r12, #oMODE]
+    cmp   r0, #0
+    beq   3f
+    ldr   r0, [r12, #oPHASE]
+    eors  r0, r0, #1
+    str   r0, [r12, #oPHASE]
+    beq   3f
+    ldr   r0, =0x021580B4
+    ldr   r0, [r0]
+    cmp   r0, #0
+    ldrne pc, =0x020C8C71
+    bx    lr
+3:  ldr   pc, =0x01FF8840
+    .ltorg
+
+@ ---- camera: hook at 0x0201AF76 (bl 0x0202DEE0), after the view matrix is written
+camera:
+    push  {r4, lr}
+    ldr   r12, =ST
+    ldr   r0, [r12, #oK]
+    cmp   r0, #0
+    ldrne r1, =0x0215E27C
+    movne r2, r1
+    movne r0, #1
+    blne  lerp43
+    pop   {r4, lr}
+    ldr   r12, =0x0202DEE1
+    bx    r12
+
+@ ---- matrix of an object: hook at 0x020242CC (adds r4,#8; adds r0,r4,#0)
+object:
+    add   r4, r4, #8
+    mov   r0, r4
+    ldr   r12, =ST
+    ldr   r3, [r12, #oK]
+    cmp   r3, #0
+    bxeq  lr
+    push  {r4, lr}
+    mov   r1, r4
+    add   r2, r12, #oM43
+    bl    lerp43
+    pop   {r4, lr}
+    bx    lr
+
+@ ---- position of a sprite in the scene: hook at 0x02018DB6, reads it from the object, not from the matrix returned
+sprite:
+    ldr   r3, [sp, #4]
+    ldr   r0, [r3, #0x0C]
+    str   r0, [sp, #0x78]
+    ldr   r0, [r3, #0x10]
+    str   r0, [sp, #0x7C]
+    ldr   r0, [r3, #0x14]
+    str   r0, [sp, #0x80]
+    bx    lr
+
+@ ---- bone: hook at 0x0202F3E4 (ldr r0,[r0]; ldr r1,[r1]; blx r1); r5 = NNSG3dRS
+bone:
+    ldr   r0, [r0]
+    ldr   r1, [r1]
+    ldr   r12, =ST
+    ldr   r3, [r12, #oK]
+    cmp   r3, #0
+    bxeq  r1
+    ldr   r2, [r5, #4]          @ render object
+    ldr   r3, [r2, #0x10]       @ no joint animation: a fixed pose
+    cmp   r3, #0
+    bxeq  r1
+    push  {r1, r4, r5, r6, r7, lr}
+    mov   r4, r0
+    ldrb  r3, [r5, #0xAE]       @ node
+    mov   r2, r2, lsl #10
+    orr   r5, r3, r2, lsr #4
+    orr   r5, r5, #0x40000000
+    add   r6, r12, #oJNT
+    mov   r12, r6
+    ldmia r4!, {r0, r1, r2, r3, r7, lr}
+    stmia r12!, {r0, r1, r2, r3, r7, lr}
+    mov   r7, r0
+    ldmia r4!, {r0, r1, r2, r3}
+    stmia r12!, {r0, r1, r2, r3}
+    tst   r7, #2                @ no rotation
+    moveq r0, #0
+    beq   4f
+    mov   r0, #4096
+    mov   r1, #0
+    mov   r2, #0
+    mov   r3, #0
+    stmia r12!, {r0, r1, r2, r3}
+    stmia r12!, {r0, r1, r2, r3}
+    stmia r12!, {r0}
+    add   r4, r4, #36
+    b     5f
+4:  ldmia r4!, {r0, r1, r2, r3, lr}
+    stmia r12!, {r0, r1, r2, r3, lr}
+    ldmia r4!, {r0, r1, r2, r3}
+    stmia r12!, {r0, r1, r2, r3}
+5:  tst   r7, #4                @ no translation
+    ldmia r4!, {r0, r1, r2}
+    movne r0, #0
+    movne r1, #0
+    movne r2, #0
+    stmia r12!, {r0, r1, r2}
+    sub   r4, r4, #0x58
+    mov   r0, r5
+    add   r1, r6, #0x28
+    mov   r2, r1
+    bl    lerp43
+    cmp   r3, #0                @ placed in between?
+    bicne r7, r7, #6
+    strne r7, [r6]
+    movne r0, r6
+    moveq r0, r4
+    pop   {r1, r4, r5, r6, r7, lr}
+    bx    r1
+    .ltorg
+
+@ ---- lerp43: r0 key, r1 matrix of this step (9 + 3 words), r2 where to put the one in between (may be r1).
+@ Returns r0 = matrix to use, r3 = 1 if it is in between. In the last quarter keeps the matrix for the next step.
+@ Entry: key, step (16 bits), 0, 9 x s16, 0, 3 words.
+lerp43:
+    push  {r4, r5, r6, r7, r8, r9, r10, r11, lr}
+    ldr   r12, =ST
+    ldr   r3, =TAB
+    ldr   r4, =0x9E3779B1
+    ldr   r5, [r12, #oSTEP]
+    mul   r6, r0, r4
+    mov   r6, r6, lsr #24
+    mov   r7, #12               @ probes
+    mov   r8, #0                @ free entry
+find:
+    add   r9, r6, r6, lsl #2
+    add   r9, r3, r9, lsl #3
+    ldr   r10, [r9]
+    cmp   r10, r0
+    beq   found
+    cmp   r8, #0
+    bne   6f
+    ldrh  r10, [r9, #4]
+    sub   r10, r5, r10
+    mov   r10, r10, lsl #16
+    cmp   r10, #0x20000         @ not used in this step or the one before
+    movhs r8, r9
+6:  add   r6, r6, #1
+    and   r6, r6, #255
+    subs  r7, r7, #1
+    bne   find
+    movs  r9, r8
+    beq   asis                  @ full
+    ldr   r4, [r12, #oK]
+    cmp   r4, #4
+    beq   keep
+    b     asis
+found:
+    ldr   r4, [r12, #oK]
+    cmp   r4, #4
+    beq   keep
+    ldrh  r10, [r9, #4]
+    add   r10, r10, #1
+    eor   r10, r10, r5
+    movs  r10, r10, lsl #16
+    bne   asis                  @ not drawn in the step before
+    @ far away or turned more than 90 degrees: not the same movement
+    add   r3, r9, #0x1C
+    add   r7, r1, #36
+    ldr   r11, =0x10000
+    mov   lr, #3
+7:  ldr   r6, [r3], #4
+    ldr   r8, [r7], #4
+    subs  r6, r6, r8
+    rsbmi r6, r6, #0
+    cmp   r6, r11
+    bhi   asis
+    subs  lr, lr, #1
+    bne   7b
+    add   r3, r9, #8
+    mov   r7, r1
+    mov   lr, #3
+8:  ldrsh r6, [r3], #2
+    ldr   r8, [r7], #4
+    mul   r10, r6, r8
+    ldrsh r6, [r3], #2
+    ldr   r8, [r7], #4
+    mla   r10, r6, r8, r10
+    ldrsh r6, [r3], #2
+    ldr   r8, [r7], #4
+    mlas  r10, r6, r8, r10
+    bmi   asis
+    subs  lr, lr, #1
+    bne   8b
+    @ rotation, row by row
+    str   r2, [r12, #0x14]
+    add   r3, r9, #8
+    mov   lr, #3
+9:  ldmia r1!, {r6, r7, r8}
+    mul   r10, r6, r6           @ is it a pure rotation?
+    mla   r10, r7, r7, r10
+    mla   r10, r8, r8, r10
+    sub   r10, r10, #0x1000000
+    add   r10, r10, #0x40000
+    str   r10, [r12, #0x18]
+    ldrsh r10, [r3], #2
+    ldrsh r11, [r3], #2
+    ldrsh r0, [r3], #2
+    sub   r6, r6, r10
+    mul   r6, r4, r6
+    add   r6, r10, r6, asr #2
+    sub   r7, r7, r11
+    mul   r7, r4, r7
+    add   r7, r11, r7, asr #2
+    sub   r8, r8, r0
+    mul   r8, r4, r8
+    add   r8, r0, r8, asr #2
+    ldr   r10, [r12, #0x18]
+    cmp   r10, #0x80000
+    bhs   10f
+    mul   r10, r6, r6           @ back to length 1: q * (3 - |q|^2) / 2
+    mla   r10, r7, r7, r10
+    mla   r10, r8, r8, r10
+    mov   r10, r10, lsr #12
+    rsb   r10, r10, #0x3000
+    mul   r6, r10, r6
+    mul   r7, r10, r7
+    mul   r8, r10, r8
+    mov   r6, r6, asr #13
+    mov   r7, r7, asr #13
+    mov   r8, r8, asr #13
+10: stmia r2!, {r6, r7, r8}
+    subs  lr, lr, #1
+    bne   9b
+    add   r3, r9, #0x1C
+    mov   lr, #3
+11: ldr   r6, [r1], #4
+    ldr   r7, [r3], #4
+    sub   r6, r6, r7
+    mul   r6, r4, r6
+    add   r6, r7, r6, asr #2
+    str   r6, [r2], #4
+    subs  lr, lr, #1
+    bne   11b
+    ldr   r0, [r12, #0x14]
+    mov   r3, #1
+    pop   {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+keep:
+    str   r0, [r9]
+    strh  r5, [r9, #4]
+    add   r3, r9, #8
+    mov   lr, #9
+    mov   r7, r1
+12: ldr   r6, [r7], #4
+    strh  r6, [r3], #2
+    mov   r8, r6, lsl #16
+    cmp   r6, r8, asr #16       @ does not fit (scale of 8 or more): do not use it
+    strhne r8, [r9, #4]
+    subs  lr, lr, #1
+    bne   12b
+    add   r3, r3, #2
+    ldmia r7, {r6, r8, r10}
+    stmia r3, {r6, r8, r10}
+asis:
+    mov   r0, r1
+    mov   r3, #0
+    pop   {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+    .ltorg
