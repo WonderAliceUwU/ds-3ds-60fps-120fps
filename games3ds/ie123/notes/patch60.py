@@ -216,6 +216,36 @@ TOUCH_WORDS1 = {
     0xBAF02C: (0xE1D680B0, 0xE1D680F0),         # CMainPlayScreenFormation (players moved before a kick-off;
                                                 #   0xBAF118 keeps x for the release, only looked up among the buttons: as it was)
 }
+# The pitch's sprites (players, ball, names, cursors) are skipped outside x 0-255 (DS pixels) by one function (IE1 0xB58C3C, IE2
+# 0xAEF0B0), and the marks over a player and the arrows to players out of sight are kept inside 0-255: with WIDEM both go to the
+# sides of 16:9 (-42.7 to 298.7: skipped past -48 and 300, marks kept in -40 to 296).
+CULL_WORDS1 = {
+    0xB58C3C: (0xE0922000, 0xE2800030),
+    0xB58C40: (0x4A000006, 0xE0922000),
+    0xB58C44: (0xE3500C01, 0x52700F57),
+    0xB58C48: (0xAA000004, 0x4A000004),
+    0xAC0824: (0xE3510000, 0xE3710028),
+    0xAC0828: (0xB3A01000, 0xB3E01027),
+    0xAC082C: (0xE263CC01, 0xE263CF4A),
+    0xAC0834: (0xB2631C01, 0xB2631F4A),
+    0xAC1374: (0xE3500000, 0xE3700028),
+    0xAC1378: (0xB3A00000, 0xB3E00027),
+    0xAC1380: (0xE35000F0, 0xE3500F46),
+    0xAC1384: (0xC3A000F0, 0xC3A00F46),
+    0xAC14BC: (0xE3510000, 0xE3710028),
+    0xAC14C0: (0xB3A01000, 0xB3E01027),
+    0xAC14C4: (0xE2623C01, 0xE2623F4A),
+    0xAC14CC: (0xB2621C01, 0xB2621F4A),
+    0xAC15F8: (0xE3500000, 0xE3700028),
+    0xAC15FC: (0xB3A00000, 0xB3E00027),
+    0xAC1600: (0xE2623C01, 0xE2623F4A),
+    0xAC1608: (0xB2620C01, 0xB2620F4A),
+    0xAC1710: (0xE35C0000, 0xE37C0028),
+    0xAC1714: (0xB3A0C000, 0xB3E0C027),
+    0xAC1718: (0xE2617C01, 0xE2617F4A),
+    0xAC1720: (0xB261CC01, 0xB261CF4A),
+}
+TOUCH_WORDS1.update(CULL_WORDS1)
 M30 = INTERP120 and os.environ.get("IE_M30", "1") == "1"
 D2 = DIV + 0x20                # D2, carry, system tick of the last main-loop pass, HALF, MASK, OFS (virtual - real)
 TOUCHED = D2 + 0x28            # INPUTI: the text window's touched mark, kept over the draw-only passes

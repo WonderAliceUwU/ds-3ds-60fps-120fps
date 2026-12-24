@@ -1150,9 +1150,18 @@ panel are whole on the 4:3 one. Everything else (3D scenes, goals, line-ups, dia
   world still clamps them to 0-319. Without the line the emulator does what it did, so the two older mods are not affected.
 - **Touch** (`TOUCH_WORDS`, `TOUCH_WORDS1`, `ie2_match.WORDS`): x read with sign in the Action screen of both games (IE2 0xB26E94, 0xB26ED8,
   0xB26EE4) and in Formation when players are moved (IE1 0xBAF02C, IE2 0xB6016C); "no last point" is == -1 (IE2 0xAA5294-A0).
+- **Sprites at the sides** (`CULL_WORDS1`, and the same in `ie2_match.WORDS`): the match skips players, ball, names and cursors outside
+  x 0-255 (DS pixels) in one function, IE1 0xB58C3C / IE2 0xAEF0B0: players were missing in the new strips and vanished when moved
+  there. It now skips past -48 and 300 (16:9 shows -42.7 to 298.7). Marks over a player and arrows to players out of sight were kept in
+  0-255: now in -40 to 296. Drawing only.
 - **Do not make 0xBAF118 (IE1) / 0xB60178 (IE2) signed**: `ldrsh r0,[r6]; str; ldrh r0,[r6,#2]; str` ran on the bench with y = x, so
   Empezar did not answer. With `ldrh` it is right. That x is only looked up among the buttons, where a negative one finds nothing anyway.
   Why the recompiler does that is not known; same registers in a row is what the failing place has and the others do not.
+- **Checked on the bench** (final files, software renderer, New/Old 3DS as the states were): cold boot to the IE2 stylus prompt, one tap
+  starts the match. IE1 live play, 120 VBlanks without touches: the heap 0x08500000-0x08700000 is that of the mod without it but for 4
+  fixed words, 60 new pictures in 60 runs (a run is 2 VBlanks). Touches held at x -40, -30, -1, 10, 160, 330 and 358 reach both games
+  as such; a goal kick was taken with a tap at (-30, 30). Special move, IE1: fades to black, full screen, black, wide pitch.
+- **Goal kicks** (restart kind 6, IE1 0xA9B21C, IE2 0x9FE500) only take a tap outside the area and forward; anything else beeps.
 - **Bench**: `out/wide/bot.py` (not in git) plays matches by itself and logs the screens, the flag and how each picture is composed.
 
 ## Matches in 16:9: feasibility (2026-12-23, bench only, `IE_WIDEMATCH=1`, IE1 touches only; not in any installed build)
@@ -1949,6 +1958,11 @@ writes them right after load_state (before the JIT compiles them).
   watchpoint; `fpsobj.py` cSysFPS dump.
 
 ## Lessons
+- A wider view needs its own look for culls in every engine: the overworld never culls by the sides, the match does, at 4:3, and it
+  shows only as players that are not there. Compare a list of positions in memory with the picture, or drag a player across the edge.
+- The software renderer's threads fight each other over small triangles: a bench core that rasterises on the calling thread
+  (`process_scanline()` instead of `sw_workers.QueueWork`, sw_rasterizer.cpp, never committed) is many times faster in 3D scenes, and
+  several runs fit side by side. DRAWS (`ie.nodraw`) are constants in compiled code: they need the state out and in again.
 - A state or picture that lacks something in the software renderer may be an emulator bug, not the bench: the portraits and the pause
   fade were blank because a shader never writes a W it uses (0 on the CPU, 1 in the generated shaders). Fixed in Azahar 27fae50e0.
 - Always check a real cold boot on the device: the bright sides of the pause fade could not be seen on the bench.
