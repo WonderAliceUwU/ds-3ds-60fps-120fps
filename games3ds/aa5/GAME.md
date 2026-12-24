@@ -3,27 +3,76 @@
 ## Current status (2026-12-24)
 - **Patch written** (`release/00040000000F1400/`: `exefs/code.ips` + `refresh` = 2, built by `notes/make_ips.py`).
   Two changes: `mMaxFps` 60 -> 120, and the investigation cursor truncates to half pixels instead of whole ones.
-- **Checked on the bench only** (stock core, 60 VBlanks/s, one run each of original, patch and original + old cheat):
-  - Updates a second (`mActualFps`): title, episode card and first dialogue 119.7-120.1 with the patch, 60.0 original
-    (dips while loading in both). These are game updates; different images on a 120 Hz display are for the device.
-  - New Game: original and patch go to mMaxFps 24 and play the movie (24.0 measured), then 60 / 120 comes back at the
-    same VBlank. With the old cheat mMaxFps stays 60 and both screens stay black for 900 VBlanks (15 s): cause proven.
-  - Speed: the whole intro movie (~3 min) in step with the original; the first two dialogue lines appear letter by
-    letter at the same pace (same text at the same moment, constant 0.3 s offset from loading).
-  - First 3D scene (courthouse lobby, Apollo talking): same savestate continued with mMaxFps 60 and 120
-    (`bench.py --max`, so the limiter value alone, not the IPS file). 59.9 / 119.8 updates a second, the same text at
-    the same moment, and the pose change + mouth + white flash run at the same pace (120 is ~2 VBlanks ahead all along,
-    it does not grow). Small movements only: no walking camera, trial, investigation, music or timers checked.
-- **16:9 top screen**: no game patch needed as far as can be seen without the device. Per-game setting of the
-  emulator, see "16:9" below. Not tried on the Retroid yet.
-- **Not checked yet: anything on the Retroid** (it was not connected on 2026-12-24). To do there, in Azahar RF 120, with the old
-  cheat moved aside: 4+ launches with New Game, intro movie, dialogue; text speed, animations, music and timers
-  against the original; frame rate.
+- **Bench coverage finished on the Mac** (stock core, software renderer, 60 VBlanks/s). No other per-update counter was found, so the
+  patch did not change. **Nothing was tried on the Retroid** (not connected on 2026-12-24).
 - **The 120 must be real** (player's requirement): the game updates and draws 120 different images a second at the
-  original speed. Frame generation off while measuring (`frame_gen_screens = 0` in the per-game ini); VBlanks or
-  presents a second do not count, repeated images do not count. Measure different images and game updates a second in
-  scenes that always move, and list the scenes that stay below 120. Movies have their own rate (the game sets 24).
+  original speed. Frame generation off while measuring (`frame_gen_screens = 0` in the per-game ini).
 - `tools/codes.py export` not run (not published).
+
+### Done
+- **A (the game itself takes ~120 updates a second)**: everything below that the game draws in real time, menus included. There is no part of kind B.
+- Seconds are the original's: the game multiplies by its own variable step, the patch only makes the step smaller.
+- Keys and touches are answered ~2 VBlanks sooner than in the original.
+
+### Coverage
+How: same savestate, same keys and touches at the same VBlanks, original and patch (`notes/dual.py`, script commands and
+pictures side by side). `n/n` = script commands in the same order out of the ones run; the number after it is the largest difference in VBlanks.
+
+| Place | Updates/s original / patch | Commands equal | Other checks |
+|---|---|---|---|
+| Boot, title, New Game, first movie, episode card, first lines | 60.0 / 119.7-120.1 | - | movie at 24.0, whole movie in step |
+| 3D dialogue scene (courthouse lobby) | 59.9 / 119.8 | 5/5 | text and gestures at the same pace |
+| Testimony, statements | 60.2 / 120.3 | 40/40, 3 | next and previous statement, life bar blinks in phase |
+| Press a statement | 60.2 / 120.3 | 17/17, 6 | |
+| Present wrong evidence, penalty | 60.2 / 120.3 | 22/22, 8 | |
+| Judge's question, answer with evidence | 60.1 / 120.1 | no command runs | list, held key, touch |
+| Mood matrix, testimony | 60.1 / 120.1 | no command runs | 7 pictures equal letter by letter |
+| Mood matrix, explanation part | 60.2 / 120.2 | 16/16, 5 | 10 pictures 6 VBlanks apart equal |
+| Final evidence review, two scenes | 60.2 / 120.2 | 18/18, 2 | |
+| Bracelet scene (command 175) | 60.2 / 120.2 | 27/27, 4 | |
+| Investigation menu, Talk, topics | 60.2 / 120.2 | 4/4, 8 | |
+| Examine in 3D: cursor, camera turn, point at a thing | 60.0 / 119.9 | 16/16, 8 | cursor 2.0, 1.5 and 0.5 px per VBlank in both, full and partial tilt |
+| Evidence list opened from testimony | 59.8 / 118.2 | 5/5, 1 | |
+| Backlog | 59.7 / 119.5 | - | held key 7.5 px per VBlank in both |
+| Save, overwrite, return to title, Continue, load | 60.1 / 119.9 | 7/7, 1 | |
+| Extras | 56.9 / 112.8 (loads included) | - | |
+| Losing: life bar down to empty, verdict, Try again | 59.8 / 119.6 | 90/90, 11 | bar bursts and letters fall in phase |
+| Chains and locks scene (commands 227-238) | 60.1 / 120.3 | 7/7, 3 | 6 pictures equal |
+| Costume screen | 48.1 / 94.7 (loads included) | - | |
+
+- **Script of every scene**: one scene in five being compared (`survey.py`), the first 57 of 497 run the same commands in the same order in both; still running when this was written.
+- **Counters** (`notes/rates.py`: whole heap, both rates, values that move steadily): lobby, mood matrix, testimony, investigation menu, final review.
+  642-913 values follow time in the last three. The ones that count updates are the global frame number 0x57AEB0, its copies in drawing objects (+0x188, the
+  frame a buffer was last used) and the game's own frames-per-second counter at 0x08B80ED4 (it reads 59 in the original, **119** with the patch).
+- **Commands that wait** (0x23ABA8, a closed list): all read; their step number only goes up when a condition is met, never as a clock. The timer +0x2D4 adds the variable step.
+- **Random play**: the same random keys and touches at both rates, 3 seeds in the investigation menu, 1 in testimony, 1 in the final review, ~15 s each: same commands, same screens.
+
+### What stays at the original rate, and why
+- Movies: 24 pictures a second, set by the game (the player agreed they need no more).
+- Loading and saving: the rate dips while the game loads, in the original too (56.9 of 60, 112.8 of 120 with loads included). "Saving data" ends sooner.
+- Small constant lead: every wait ends at the first update after its time, so each one ends 0.5-1 VBlank (8-16 ms) sooner than in the
+  original. Menu changes chain several waits: up to 8 VBlanks (0.13 s) sooner. It does not build up inside a text or an animation.
+
+### Not checked
+- **Anything on the Retroid**: different images a second, 4+ launches with New Game (black screen of the old cheat), 16:9, sound by ear, heat, frame time.
+- Sound against picture: the bench has no reference for music; only the start of each script command was compared.
+- The scenes of the survey were run for 7.5 s each from their start, with a key pressed every 10 VBlanks: not to their end.
+- Movies after the first one, end credits (opening them cold hangs the original too), downloadable content, StreetPass/SpotPass.
+- Answering the mood matrix (choosing an emotion) and pointing at a spot of a picture: their explanations and lists were opened, the choice itself was not.
+- Curves of hair and clothes: compared only as pictures and in `rates.py`, not joint by joint.
+
+### Checklist of `docs/METHOD-120.md`, section 5
+- [x] List of places from the game's tables (scene table, screens, special commands), each with a state: the table above.
+- [x] Rate and same speed in every kind of place; random with 3 seeds in one kind only (see Not checked for the rest).
+- [x] Both screens, menus, title, texts, cursors, fades.
+- [x] Changes between places: loads, losing, save, load, back to title.
+- [x] Real-time speeds: text, blinking bar, timers, animations, waits. Music: not checked.
+- [x] One press and one touch count once: lists, statements and menus advance the same number of places in both.
+- [x] Answer to keys: ~2 VBlanks sooner than the original, never later.
+- [x] Difficulty: no reaction windows or random damage found in what was opened; penalties take the same amount.
+- [ ] Device: different images a second, sound, heat, 16:9, New Game 4+ times. `gl`: no such bench for 3DS, only the software renderer was used.
+- [ ] Long run: 10 minutes of random play running when this was written.
+- [x] Patch from power-on (New Game with the IPS) and put over running states.
 
 ## How the game keeps time (MT Framework, `sMain`)
 `sMain` is at `*0x57AE38` (heap, 0x08B80DE0 in every boot seen). Field names come from the property table at 0x3BF1B0.
@@ -85,6 +134,11 @@ in `config/custom/00040000000F1400.ini`. It finds the game's projection in the s
 - `bench.py TAG VBLANKS [--ips F] [--keys 700:A] [--cheat] ...`: runs it, logs sMain, screenshots. The page table search
   of `emu3ds` takes 15-35 s per boot or state load in this game.
 
+- `aa5.py`: `AA5` (load a state at 60 or with the release IPS at 120, call a function of the game, jump to a scene, open a screen, log the script).
+- `scenes.py`, `romfs.py`, `kinds.py`, `handlers.py N`: scene table (971 rows, 497 with a script file), files, commands of a script, code of a command.
+- `survey.py` + `compare.py`: every scene from its start at several rates, then the differences. `60+3` = the original against itself.
+- `dual.py NAME STATE "w60 A T160,120 s"`: the same actions at 60 and 120. `held.py`: what a held key or the circle pad moves.
+  `rates.py STATE`: values that count updates. `soak.py STATE`: long random play.
 - `projscan.py STATE`: finds the projection matrices in a savestate's GPU command lists (16:9).
 - The first movie made the core's software renderer write out of range and crash (all builds, original too);
   `games3ds/tools/swguard.c` now skips such stores as well as loads.
@@ -95,3 +149,7 @@ in `config/custom/00040000000F1400.ini`. It finds the game's projection in the s
 - Do not force a limiter from a cheat when the game changes it itself; change the initial value in the code.
 - Look for `vcvt.s32` right after a multiplication by the delta: truncating per update depends on the frame rate.
   Of ~90 candidates here nearly all were vertex packing; only the cursor was real.
+- Compare the original with itself before blaming the patch: a wait after a load took 52 to 62 VBlanks in the original alone (jump 0, 3, 7 VBlanks later).
+- A menu that waits for a key looks like a wait that runs fast if the test presses at fixed times. Look at what the wait waits for first.
+- Travel by writing `mFps` = 180 (six times the speed) and with the software renderer's triangles off; go back to 30 before touching the screen.
+- A test from a savestate runs the state's code, not the IPS: write the IPS bytes over it (`AA5.load` does).

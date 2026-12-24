@@ -2,8 +2,8 @@
   "name": "Phoenix Wright: Ace Attorney - Dual Destinies (USA)",
   "gameid": "00040000000F1400",
   "status": "wip",
-  "completion": 30,
-  "summary": "120 fps as an Azahar RF 120 mod (movies stay at their own 24): New Game, the intro movie and the first dialogue checked on the bench at the original speed, not yet played on the Retroid.",
+  "completion": 70,
+  "summary": "120 fps as an Azahar RF 120 mod (movies stay at their own 24): trials, investigation, minigames, menus, saving and losing opened on the bench at 120 updates a second and the original speed; not yet played on the Retroid.",
   "known_issues": [
     "Not tested on the Retroid yet",
     "Needs an emulator that reads the refresh file (Azahar RF 120)"
