@@ -1,6 +1,6 @@
 # Pokemon Black: menus, dialogs and title at 120 fps (WideMelon 120)
 
-Optional add-on to `games/black120/` (same ROM, game ID `IRBO 106820A5`): both folders must be on. Works with or without
+Optional add-on to `games/black120/` (same ROM, game ID `IRBO 106820A5`): delivered inside its cheat (`"joins"` in game.json). Works with or without
 the battles folder. **Generated** by `.venv/bin/python games/black/notes/build_menu.py black` from `games/black/caves/menu.s`,
 `jnt.s` and `addr.s`; never edit `codes.txt`. White 2 (`games/white2120menus/`) uses the same source.
 

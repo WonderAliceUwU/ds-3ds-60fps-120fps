@@ -1,6 +1,6 @@
 # Pokemon White 2: battles at 120 fps (WideMelon 120)
 
-Optional add-on to `games/white2120/` (game ID `IRDO 012AF769`): both folders must be on. **Generated** by
+Optional add-on to `games/white2120/` (game ID `IRDO 012AF769`): delivered inside its cheat (`"joins"` in game.json). **Generated** by
 `.venv/bin/python games/black/notes/build_battle.py white2` from `games/black/caves/battle.s` and
 `games/white2/caves/addr.s`. How it works, memory, traps, what stays at 60 and the figures: `games/black120battle/GAME.md`.
 

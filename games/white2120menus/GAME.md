@@ -1,6 +1,6 @@
 # Pokemon White 2: menus, dialogs and title at 120 fps (WideMelon 120)
 
-Optional add-on to `games/white2120/` (game ID `IRDO 012AF769`): both folders must be on, from the same build.
+Optional add-on to `games/white2120/` (game ID `IRDO 012AF769`): delivered inside its cheat (`"joins"` in game.json), from the same build.
 **Generated** by `.venv/bin/python games/black/notes/build_menu.py white2` from `games/black/caves/menu.s`, `jnt.s` and
 `games/white2/caves/addr.s`. How it works, figures of both games, what stays and what is not verified:
 `games/black120menus/GAME.md`.

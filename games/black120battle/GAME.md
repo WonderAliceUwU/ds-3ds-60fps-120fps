@@ -1,6 +1,6 @@
 # Pokemon Black: battles at 120 fps (WideMelon 120)
 
-Optional add-on to `games/black120/` (same ROM, game ID `IRBO 106820A5`): both folders must be on. **Generated** by
+Optional add-on to `games/black120/` (same ROM, game ID `IRBO 106820A5`): delivered inside its cheat (`"joins"` in game.json). **Generated** by
 `.venv/bin/python games/black/notes/build_battle.py black` from `games/black/caves/battle.s` and `addr.s`; never edit
 `codes.txt`. White 2 (`games/white2120battle/`) uses the same source. Rebuild it after any change in `field.s`: it
 jumps into that cave.

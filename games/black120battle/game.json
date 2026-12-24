@@ -4,6 +4,7 @@
   "rom": "roms/Pokemon Black.nds",
   "gameid": "IRBO 106820A5",
   "folder": "120 FPS battles",
+  "joins": "black120",
   "status": "wip",
   "status_text": "Work in progress: measured on a computer in WideMelon 120's core, not checked on a device yet",
   "completion": 75,

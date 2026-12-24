@@ -18,7 +18,10 @@ export the public per-game cheat files.
      "after": "sonicrush120",             # optional: the public .xml also has that game's folder, before this one
      "widescreen_3d": true,               # optional: 3D game checked with WideMelon's own widescreen (needs no code)
      "guard": ["02000DF8", "F0096325"],   # optional, see below
-     "blocks": true}                      # optional: deliver runs of writes as block writes (type E)
+     "blocks": true,                      # optional: deliver runs of writes as block writes (type E)
+     "single": true,                      # optional: one cheat of any length (only for WideMelon 120)
+     "joins": "black120"}                 # optional: no folder or page of its own; its codes are delivered
+                                          # inside that game's cheat, after its own ones
 
 "guard" (address, value): every delivered part is wrapped in "5<addr> <value>" ... "D2000000 00000000",
 so nothing is written until that word of the game's own code is in RAM. Needed when the emulator boots
@@ -33,8 +36,10 @@ Conditional codes (3-A ... D0/D2) are allowed; parts are cut only where no condi
 melonDS on the Retroid only keeps ONE imported XML (importing another wipes the
 previous one), so `cheats/master.xml` holds ALL of the player's cheats. This script
 replaces only the given game's folder and leaves everything else untouched.
-Each cheat holds at most 18 pairs, because longer cheats get cut off on the Retroid. To fit more,
-runs of 3+ consecutive 32-bit writes are delivered as AR block writes (type E, see pack).
+Codes for any melonDS (60 fps) go in cheats of at most 18 pairs: melonDS on Android used to cut longer ones.
+That limit was removed upstream in October 2025 ("Remove cheat code size limit") and WideMelon 120 does not
+have it, so its codes (folder "120 FPS", or "single": true) are ONE cheat per game, whatever their length.
+Runs of 3+ consecutive 32-bit writes are delivered as AR block writes (type E, see pack).
 """
 from __future__ import annotations
 
@@ -118,6 +123,23 @@ def load_game(gdir: str) -> dict:
         return json.load(f)
 
 
+def is_single(g: dict) -> bool:
+    """Delivered as one cheat of any length: only for codes that need WideMelon 120, which has no limit."""
+    return g.get("single", g.get("folder", "60 FPS") == "120 FPS")
+
+
+def joined(gdir: str) -> List[str]:
+    """Folders of the sets delivered inside this one (game.json "joins"), in name order."""
+    here = os.path.abspath(gdir)
+    return [d for d in sorted(glob.glob(os.path.join(os.path.dirname(here), "*")))
+            if os.path.exists(os.path.join(d, "game.json")) and load_game(d).get("joins") == os.path.basename(here)]
+
+
+def game_groups(gdir: str):
+    """read_groups of the game, followed by those of the sets that join it."""
+    return [g for d in [gdir] + joined(gdir) for g in read_groups(os.path.join(d, "codes.txt"))]
+
+
 def gameid(rom: str) -> str:
     """Game code + inverted CRC32 of the first 0x200 header bytes (R4/melonDS cheat format)."""
     h = open(rom, "rb").read(0x200)
@@ -125,15 +147,23 @@ def gameid(rom: str) -> str:
 
 
 def check(gdir: str) -> List[Code]:
-    groups = read_groups(os.path.join(gdir, "codes.txt"))
+    g = load_game(gdir)
+    groups = game_groups(gdir)
     main, extras = split_groups(groups)
     codes = [c for _, cs in main for c in cs]
     errors, seen = [], {}
+    for d in joined(gdir):
+        if any(load_game(d).get(k) != g.get(k) for k in ("gameid", "guard", "blocks")):
+            errors.append(f"{os.path.basename(d)}: game ID, guard or blocks differ from the set it joins")
     for name, cs in [("main", codes)] + extras:
         if cs and depth_after(cs)[-1]:
             errors.append(f"{name}: a condition is not closed with D0000000/D2000000 at the end")
+    prev = None
     for a, v in [c for _, cs in groups for c in cs]:
         t, addr = a >> 28, a & 0x0FFFFFFF
+        # "5<addr> <what an earlier code wrote>" right before: a hook put on purpose over that code's own
+        chained = t == 0 and prev == (0x50000000 | addr, seen.get(a))
+        prev = (a, v)
         if a >> 24 in (0xD0, 0xD2):
             continue
         if t > 0xA:
@@ -142,13 +172,14 @@ def check(gdir: str) -> List[Code]:
             errors.append(f"{a:08X}: address not aligned for its size")
         if not 0x02000000 <= addr < 0x02400000:
             errors.append(f"{a:08X}: outside main RAM (0x02000000-0x023FFFFF)")
-        if t <= 2 and a in seen and seen[a] != v:
+        if t <= 2 and a in seen and seen[a] != v and not chained:
             errors.append(f"{a:08X}: duplicated with different values ({seen[a]:08X} and {v:08X})")
         seen[a] = v
-    guard, blocks = load_game(gdir).get("guard"), load_game(gdir).get("blocks", False)
-    print(f"{len(codes)} codes, {len(chunked(codes, guard, blocks))} parts of up to {PAIRS_PER_CHEAT}."
-          + (" Each part guarded." if guard else "")
-          + "".join(f" Extra \"{n}\": {len(cs)} codes, {len(chunked(cs, guard, blocks))} part(s)." for n, cs in extras))
+    guard, blocks, single = g.get("guard"), g.get("blocks", False), is_single(g)
+    print(f"{len(codes)} codes, " + ("one cheat." if single else
+                                     f"{len(chunked(codes, guard, blocks))} parts of up to {PAIRS_PER_CHEAT}.")
+          + (" Guarded." if guard else "")
+          + "".join(f" Extra \"{n}\": {len(cs)} codes, {len(chunked(cs, guard, blocks, single))} part(s)." for n, cs in extras))
     for e in errors:
         print("ERROR", e)
     if errors:
@@ -184,18 +215,18 @@ def block_item(words: List[Code], depth: int) -> dict:
     return {"lines": lines, "depth": depth, "after": depth, "block": words}
 
 
-def chunked(codes: List[Code], guard=None, blocks=False) -> List[List[Code]]:
+def chunked(codes: List[Code], guard=None, blocks=False, single=False) -> List[List[Code]]:
     """Parts of at most PAIRS_PER_CHEAT lines (packed with block writes, see pack), cut only where
     no condition is open, each wrapped in the game's guard condition if it has one (game.json "guard").
     With blocks (game.json "blocks": true) runs of writes become block writes; one that does not fit
-    is split between parts."""
-    size = PAIRS_PER_CHEAT - (2 if guard else 0)
+    is split between parts. With single, everything is one part."""
+    size = float("inf") if single else PAIRS_PER_CHEAT - (2 if guard else 0)
     queue = pack(codes) if blocks else [{"lines": [c], "depth": d0, "after": d1, "block": None}
                                          for c, d0, d1 in zip(codes, [0] + depth_after(codes), depth_after(codes))]
     out, cur, used = [], [], 0
     while queue:
         it = queue.pop(0)
-        n = len(it["lines"])
+        n = len(it["lines"]) + (2 if guard and it["depth"] and not it["after"] else 0)   # guard asked again, below
         if used + n <= size:
             cur.append(it); used += n
             continue
@@ -215,20 +246,27 @@ def chunked(codes: List[Code], guard=None, blocks=False) -> List[List[Code]]:
                 raise SystemExit("a conditional block is longer than one part")
             queue[:0] = cur[j:] + [it]
             cur = cur[:j]
-        out.append([c for x in cur for c in x["lines"]]); cur, used = [], 0
+        out.append(cur); cur, used = [], 0
     if cur:
-        out.append([c for x in cur for c in x["lines"]])
+        out.append(cur)
     if guard:
         g = (0x50000000 | int(guard[0], 16), int(guard[1], 16))
-        out = [[g] + part + [(0xD2000000, 0)] for part in out]
+        # An "if" inside a false one is skipped, not counted, so the D0 that ends it ends the guard instead and
+        # what follows would be written. So the guard is asked again after every condition that closes.
+        end = (0xD2000000, 0)
+        out = [[g] + [x for it in part for x in (it["lines"] + ([end, g] if it["depth"] and not it["after"] else []))]
+               + [end] for part in out]
+        out = [part[:-3] + [end] if part[-3:] == [end, g, end] else part for part in out]
+    else:
+        out = [[c for x in part for c in x["lines"]] for part in out]
     return out
 
 
-def build_folder(codes: List[Code], folder: str, extras=(), guard=None, blocks=False) -> str:
-    chunks = chunked(codes, guard, blocks)
+def build_folder(codes: List[Code], folder: str, extras=(), guard=None, blocks=False, single=False) -> str:
+    chunks = chunked(codes, guard, blocks, single)
     out = ["    <folder>", f"<name>{escape(folder)}</name>"]
     for name, cs in extras:
-        ch = chunked(cs, guard, blocks)
+        ch = chunked(cs, guard, blocks, single)
         for k, chunk in enumerate(ch, 1):
             body = " ".join(f"{a:08X} {v:08X}" for a, v in chunk)
             label = name if len(ch) == 1 else f"{name} part {k} of {len(ch)}"
@@ -239,8 +277,10 @@ def build_folder(codes: List[Code], folder: str, extras=(), guard=None, blocks=F
         body = " ".join(f"{a:08X} {v:08X}" for a, v in chunk)
         out += [
             "<cheat>",
-            f"<name>{escape(folder)} part {k} of {len(chunks)}</name>",
-            f"<note>Enable ALL {len(chunks)} parts. A single long cheat gets cut off.</note>",
+            f"<name>{escape(folder)}</name>" if single else f"<name>{escape(folder)} part {k} of {len(chunks)}</name>",
+            "<note>Only for WideMelon 120. Never together with the 60 FPS codes.</note>" if single and folder == "120 FPS"
+            else "<note>Only for WideMelon 120.</note>" if single
+            else f"<note>Enable ALL {len(chunks)} parts. A single long cheat gets cut off.</note>",
             f"<codes>{body}</codes>",
             "</cheat>",
         ]
@@ -250,18 +290,23 @@ def build_folder(codes: List[Code], folder: str, extras=(), guard=None, blocks=F
 
 def update_xml(gdir: str, master: str = MASTER) -> str:
     g = load_game(gdir)
+    if g.get("joins"):
+        raise SystemExit(f"these codes are delivered inside games/{g['joins']}: run it on that folder")
     codes = check(gdir)
-    _, extras = split_groups(read_groups(os.path.join(gdir, "codes.txt")))
+    _, extras = split_groups(game_groups(gdir))
     folder_name = g.get("folder", "60 FPS")
     xml = open(master, encoding="utf-8", newline="").read()
     nl = "\r\n" if "\r\n" in xml else "\n"
-    folder = build_folder(codes, folder_name, extras, g.get("guard"), g.get("blocks", False)).replace("\n", nl)
+    folder = build_folder(codes, folder_name, extras, g.get("guard"), g.get("blocks", False),
+                          is_single(g)).replace("\n", nl)
+    old_folders = [folder_name] + [load_game(d).get("folder", "60 FPS") for d in joined(gdir)]
 
     gid = re.escape(g["gameid"])
     game_re = re.compile(r"(<game>(?:(?!</game>).)*?<gameid>" + gid + r"</gameid>)(.*?)(</game>)", re.S)
     m = game_re.search(xml)
     if m:
-        fold_re = re.compile(r"\s*<folder>\s*<name>" + re.escape(escape(folder_name)) + r"</name>.*?</folder>", re.S)
+        fold_re = re.compile(r"\s*<folder>\s*<name>(?:" + "|".join(re.escape(escape(f)) for f in old_folders)
+                             + r")</name>.*?</folder>", re.S)
         inner = fold_re.sub("", m.group(2)).rstrip()
         new_game = m.group(1) + inner + nl + folder + nl + "  " + m.group(3)
         xml = xml[:m.start()] + new_game + xml[m.end():]
@@ -317,7 +362,8 @@ def safe_filename(title: str) -> str:
 def render_md(short: str, g: dict, groups) -> str:
     groups, extras = split_groups(groups)
     codes = [c for _, cs in groups for c in cs]
-    chunks = chunked(codes, g.get("guard"), g.get("blocks", False))
+    single = is_single(g)
+    chunks = chunked(codes, g.get("guard"), g.get("blocks", False), single)
     status = g.get("status", "wip")
     title = public_title(g)
     out = [f"<!-- {GENERATED.format(short=short)} -->", f"# {title}: {g.get('folder', '60 FPS').lower()}", ""]
@@ -327,7 +373,7 @@ def render_md(short: str, g: dict, groups) -> str:
         f"- **Status:** {g.get('status_text') or STATUS.get(status, status)}",
         *([f"- **Completion:** {g['completion']}%"] if "completion" in g else []),
         f"- **Game ID:** `{g['gameid']}`",
-        f"- **Codes:** {len(codes)} lines in {len(chunks)} part{'s' if len(chunks) > 1 else ''}",
+        f"- **Codes:** {len(codes)} lines in " + ("one cheat" if single else f"{len(chunks)} part{'s' if len(chunks) > 1 else ''}"),
         f"- **melonDS import file:** [{safe_filename(title)}.xml]({quote(safe_filename(title))}.xml)",
         "",
     ]
@@ -343,7 +389,8 @@ def render_md(short: str, g: dict, groups) -> str:
         (f"Add every part below as an Action Replay cheat and enable **all {len(chunks)}**. "
          f"Parts hold at most {PAIRS_PER_CHEAT} lines because melonDS on Android cuts longer cheats off."
          if len(chunks) > 1 else "Add the code below as an Action Replay cheat and enable it.")
-        + " On melonDS you can instead import the `.xml` file (Cheats, Import).",
+        + (" In WideMelon 120 it is easier to import the `.xml` file (Cheats, Import)." if single
+           else " On melonDS you can instead import the `.xml` file (Cheats, Import)."),
         "",
     ]
     for k, chunk in enumerate(chunks, 1):
@@ -351,7 +398,7 @@ def render_md(short: str, g: dict, groups) -> str:
             out += [f"### Part {k} of {len(chunks)}", ""]
         out += ["```"] + [f"{a:08X} {v:08X}" for a, v in chunk] + ["```", ""]
     for name, cs in extras:
-        ch = chunked(cs, g.get("guard"), g.get("blocks", False))
+        ch = chunked(cs, g.get("guard"), g.get("blocks", False), single)
         out += [f"## Optional: {name}", "",
                 f"Not needed for {g.get('folder', '60 FPS').lower()}: add it as its own cheat only if you want it"
                 + (f" (all {len(ch)} parts)." if len(ch) > 1 else "."), ""]
@@ -364,12 +411,12 @@ def render_md(short: str, g: dict, groups) -> str:
 
 
 def render_xml(short: str, g: dict, codes: List[Code], extras=()) -> str:
-    folder = build_folder(codes, g.get("folder", "60 FPS"), extras, g.get("guard"), g.get("blocks", False))
+    folder = build_folder(codes, g.get("folder", "60 FPS"), extras, g.get("guard"), g.get("blocks", False), is_single(g))
     if g.get("after"):   # codes that must be applied after another set: one file with both folders, in that order
         d = os.path.join(ROOT, "games", g["after"])
         first, (main, ex) = load_game(d), split_groups(read_groups(os.path.join(d, "codes.txt")))
         folder = build_folder([c for _, cs in main for c in cs], first.get("folder", "60 FPS"), ex,
-                              first.get("guard"), first.get("blocks", False)) + "\n" + folder
+                              first.get("guard"), first.get("blocks", False), is_single(first)) + "\n" + folder
     return (f"<?xml version='1.0' encoding='UTF-8'?>\n<!-- {GENERATED.format(short=short)} -->\n"
             f"<codelist>\n  <name>{escape(public_title(g))} {g.get('folder', '60 FPS').lower()}</name>\n  <game>\n"
             f"    <name>{escape(g['name'])}</name>\n    <gameid>{g['gameid']}</gameid>\n"
@@ -400,7 +447,10 @@ def export() -> None:
         if g.get("status") not in STATUS:
             print(f"{short}: skipped (game.json has no status \"done\"/\"wip\")")
             continue
-        groups = read_groups(os.path.join(gdir, "codes.txt"))
+        if g.get("joins"):
+            print(f"{short}: delivered inside {g['joins']}")
+            continue
+        groups = game_groups(gdir)
         main, extras = split_groups(groups)
         codes = [c for _, cs in main for c in cs]
         if not codes:
@@ -455,12 +505,10 @@ def export() -> None:
             if folder.startswith("Widescreen"):   # needs WideMelon 120, with or without the 120 fps codes
                 row["wide"] = row.pop(folder)
                 continue
-            if folder == "120 FPS battles":   # add-on to the 120 fps codes: same cell, below them
-                row[folder] = "<br>Battles (add-on): " + row[folder].replace("<br>", " ")
-            if not folder.startswith("120 FPS"):
+            if folder != "120 FPS":
                 row["title"] = title
     table = [TABLE_START, "### DS", "", "| Game | 60 fps (any melonDS) | 120 fps (WideMelon 120) | Widescreen (WideMelon 120) | Game ID |", "|---|---|---|---|---|"]
-    table += [f"| {r['title']} | {r.get('60 FPS', '—')} | {r.get('120 FPS', '—')}{r.get('120 FPS battles', '')} | {r.get('wide', '—')} | `{gid}` |" for gid, r in ds.items()]
+    table += [f"| {r['title']} | {r.get('60 FPS', '—')} | {r.get('120 FPS', '—')} | {r.get('wide', '—')} | `{gid}` |" for gid, r in ds.items()]
     table += ["", "### 3DS", "", "| Game | Status | 60 fps (Azahar) | Game ID |", "|---|---|---|---|", *n3ds, TABLE_END]
     readme = open(README, encoding="utf-8").read()
     if TABLE_START not in readme:
