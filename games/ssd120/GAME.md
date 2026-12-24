@@ -47,6 +47,35 @@ original's units (per step), so no threshold changes; the four quarters add up e
 - How it was checked: `notes/play_stats.py` (states, lengths, speeds, damage; random play), and counting how often each
   read-change-write instruction runs per original step in both versions: 4 times more = a counter that was missed.
 
+### State of way A (2026-12-24, stopped half way)
+Done, in `codes.txt` (NOT exported: `cheats/` and `game.json` still have the version with the logic at 30, commit 9f60dd6):
+- Characters (hero, enemies, bosses) and bullets (ProjectileBullet, a quarter of the speed each pass) at 120 steps.
+- Comics: layers of tiles drawn as 3D (0x020382C8), blended in position, opacity and zoom. Their first drawing of each step is left out.
+- Both screens: sprites slide at 120 (0x02011DB6 notes which OAM entries each sprite object owns; the VBlank moves them).
+- Fades: one level a change instead of two. 120 Hz is asked for from the title on. START and SELECT are seen in any quarter.
+- State of the caves: free ITCM 0x01FFCB00-0x01FFFFFF (checked zero in 16 states of the original).
+
+Measured:
+- All 91 maps, 100 steps of random play from spawn 1: none stopped. The only one under 109 pictures a second with movement is 55 (101;
+  map 13 gives 52, its original 15 instead of 30). This was BEFORE the comics, sprites, fades, shaking and bullets: repeat it.
+- `notes/play_stats.py`, 14 maps with enemies or bosses, 2 seeds, 600 steps: hits taken 87 | 88 (health 1374 | 1415), hits given 39 | 38.
+  Before the bullets.
+- `notes/still.py`, 22 maps, nobody plays, 400 steps: most characters within 2 units of the original. They part in 5, 7, 18, 39, 70, 72
+  and 81; supposed to be the random choices of the AI or attacks a step apart, NOT proved.
+- AI controllers run once a step in maps 5, 7 and 81. Bullets fly at 84 units a second in both (map 75).
+- From power-on: same step count as the original within 1 to 9 steps over 26 s, up to the new game menu.
+
+Left to do:
+- `notes/maps.py codes 1-91 1` (change of map with the codes on): only maps 1 to 8 done, all fine.
+- Bosses Vulture and Calypso: not found at spawn 1 of any map, never run. Definitions: vtable 0x02131E7C (Vulture), 0x021328B4 (Calypso).
+  Other spawn points and the inside of the levels have not been visited (a wrong spawn number aborts the game).
+- At 30 steps, blended: rockets, veer, tracer, grenades, boomerang, explosions, beams, web line, doors, objects, scripts, HUD. Rockets and
+  veer could go like bullets (enter their update at the call of +0xC8), not tried. Animated backgrounds and palettes also stay at 30.
+- Repeat rate / same / shake / look / random / delay / logic / gl after the last changes, at ARM9 x4, x2 and x1 and at 60 Hz; a 10 minute
+  random run; sound; save and load; reset. The challenges (23-37) and their clocks against the original.
+- Then `game.json`, `codes.py check`, `codes.py xml` / `export`, and the four lists of section 5.
+- The states are in the temporary folder: `notes/maps.py orig 1-91 1` makes them again from a state in play called a1.
+
 ### Opening any map
 MapID 1-91 (0x5B; 92 and up abort). 0x020CF434(InGame, &MapID, spawn point) goes to it; called from a small routine put in
 place of the call at 0x020CF32E (r4 = InGame there). The current ID is at [[[InGame+8]+0x78]-4+0xC]+0x158, spawn +0x15C.
