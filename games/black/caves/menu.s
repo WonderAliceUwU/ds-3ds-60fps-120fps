@@ -803,7 +803,7 @@ oam_one:
     bxeq lr
     push {r8, r9, lr}
     sub sp, sp, #20
-    mov r0, #12
+    mov r0, #40
     str r0, [sp, #S_MAX]
     ldr r0, =PAIRED
     mov r1, #0
@@ -862,7 +862,7 @@ oo_l:
     cmp r1, #0
     beq oo_near
     ldr r1, [sp, #S_MAX]
-    subs r1, r1, #1
+    bl s_time
     bmi oo_near
     bl oo_lsearch
     cmp r3, #0
@@ -875,7 +875,7 @@ oo_near:
     beq oo_pair
 oo_scan:
     ldr r1, [sp, #S_MAX]
-    subs r1, r1, #1
+    bl s_time
     str r1, [sp, #S_MAX]
     mvnmi r3, #0
     blpl oo_search
@@ -996,6 +996,16 @@ oo_n:
     blne oam_new
     add sp, sp, #20
     pop {r8, r9, pc}
+
+@ r1 = searches left: one less, and none when A is close (a search takes up to 8 lines at normal speed). N = none left
+s_time:
+    ldr r3, =0x04000006
+    ldrh r3, [r3]
+    sub r3, r3, #150
+    cmp r3, #42
+    movlo r1, #0
+    subs r1, r1, #1
+    bx lr
 
 @ quarters: sprites that came in from outside the screen with the layer that moves
 oam_new:
