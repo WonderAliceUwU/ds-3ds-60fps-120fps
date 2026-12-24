@@ -27,6 +27,9 @@ typedef struct {
     u32 delayed;             // the game's swap waits for its moment
     u32 parts, spr;          // what the step drew
     u32 nmove, full;
+    u32 fresh;               // this step's place among the two kept was taken
+    u32 kind;                // of the scene, 0: not one of these
+    u32 models, lastmodels;  // how many it drew; the last step that did
     u32 count[4];            // for the tests: drawn here, busy, late, as always
 } State;
 State T;
@@ -167,7 +170,39 @@ static void draw_sprites(s32 f)                              // f = ONE: this st
     sprites_body(TMP.w);
 }
 
+// ---- models (the logos of the opening, the title) ----
+typedef struct { u32 obj, clocks; s32 v[15], at[2]; } Model;     // position, turn, size; two animations and their place
+static Model MODEL[2][4]; static u32 NMODEL[2];
+extern void model_body(u32 obj, const s32* pos, const s32* turn, const s32* size);
+static void (*const camera3d)(void) = (void*)0x020203ED;
+
+static void draw_model(u32 i, s32 f)
+{
+    const Model *n = &MODEL[cur][i], *o = &MODEL[cur ^ 1][i];
+    s32 v[15], *clock[2] = { 0, 0 }, was[2];
+    for (int j = 0; j < 15; j++) v[j] = f == ONE ? n->v[j] : lerp(o->v[j], n->v[j], f);
+    u32 *bones = 0, flags = 0;                               // the bones' animation: ask the library for what is between two keys
+    if (n->clocks) for (int j = 0; j < 2; j++) {
+        s32* c = clock[j] = (s32*)R32(n->obj + 0x64 + j * 4);
+        s32 a = o->at[j], b = n->at[j], end = R16(c[2] + 4) << 12;
+        was[j] = *c;
+        if (R32(c[2]) == 0x4341004A && f != ONE) { bones = (u32*)c[2] + 2; flags = *bones; *bones = flags | 3; }
+        if (b < a) b += end;                                 // it began again
+        *c = f == ONE || b - a > ONE ? n->at[j] : a + (((b - a) * f) >> 12);
+    }
+    model_body(n->obj, v, v + 3, v + 12);
+    for (int j = 0; j < 2; j++) if (clock[j]) *clock[j] = was[j];
+    if (bones) *bones = flags;
+}
+
 // ---- the pictures ----
+static void fresh(void)                                      // the first thing kept in a step
+{
+    if (T.fresh) return;
+    T.fresh = 1; cur ^= 1;
+    KEPT[cur].step = SPR[cur].step = NMODEL[cur] = 0;
+}
+
 static u32 quarter(void)                                     // which part of the step the next VBlank shows
 {
     s32 k = D.tick + 1 - D.start;
@@ -181,7 +216,7 @@ static int particles_at(u32 k)
     return draw_particles(&KEPT[cur ^ 1], ROOMS[cur ^ 1]);
 }
 
-void scene_begin(void) { T.step++; T.active = T.closed = T.parts = T.spr = 0; T.drawn = 0; }
+void scene_begin(void) { T.step++; T.active = T.closed = T.parts = T.spr = T.fresh = T.models = 0; T.drawn = 0; }
 
 static int ours(void)                                        // may this step be drawn here
 {
@@ -195,8 +230,7 @@ int scene_particles(void)                                    // ParticleSystem_D
 {
     int n = 0;
     if (D.mode && T.siteok && !T.parts) {
-        cur ^= 1;
-        SPR[cur].step = 0;
+        fresh();
         T.parts = 1;
         keep_particles();
         if (KEPT[cur ^ 1].step == T.step - 1 && !T.full) match_particles();
@@ -215,7 +249,7 @@ int scene_particles(void)                                    // ParticleSystem_D
 void scene_sprites(u32* m)                                   // PokemonSpriteManager_DrawSprites 0x02007768, instead of it
 {
     if (!D.mode || !T.siteok || T.spr) { ((void (*)(u32*))0x02008B79)(m); sprites_body(m); T.active = 2; return; }
-    if (!T.parts) { cur ^= 1; KEPT[cur].step = 0; }
+    fresh();
     T.spr = 1;
     sprites_step(m);
     Sprites *n = &SPR[cur], *o = &SPR[cur ^ 1];
@@ -226,14 +260,23 @@ void scene_sprites(u32* m)                                   // PokemonSpriteMan
     else draw_sprites(ONE);
 }
 
-static const u32 SITES[] = { 0x0223CF87, 0 };                // who asks for the swap in the scenes drawn here
+// Who asks for the swap in the scenes drawn here, and the order of their parts
+enum { BATTLE = 1, SHOW, LOGO, TITLE };
+static const struct { u32 lr, kind; } SITES[] = {
+    { 0x0223CF87, BATTLE },                                  // particles, sprites
+    { 0x021D6E75, SHOW },                                    // opening, second half: sprites, particles
+    { 0x021D421F, LOGO },                                    // opening, first half: models, particles
+    { 0x021D16F1, TITLE },                                   // title: a model
+};
 
 void scene_swap(u32 a, u32 b, u32 lr)                        // asks for the swap 0x020241BC, instead of it
 {
-    int ok = 0;
-    for (const u32* s = SITES; *s; s++) if (lr == *s) ok = 1;
-    T.siteok = ok; T.sitestep = T.step;
-    if (ok && T.active == 1 && T.spr) { T.swap = a | b << 1; SWAP = T.swap; T.closed = 1; T.count[0]++; return; }
+    u32 ok = 0;
+    for (u32 i = 0; i < sizeof SITES / sizeof SITES[0]; i++) if (lr == SITES[i].lr) ok = SITES[i].kind;
+    int same = ok == T.kind;
+    T.kind = T.siteok = ok; T.sitestep = T.step;
+    if (T.models) T.lastmodels = T.step;
+    if (ok && same && T.active == 1) { T.swap = a | b << 1; SWAP = T.swap; T.closed = 1; T.count[0]++; return; }
     T.count[3]++;
     PENDING[1] = a; PENDING[2] = b; PENDING[0] = 1;
 }
@@ -245,8 +288,11 @@ void scene_picture(void)                                     // in the waits: th
     if (GXSTAT & 0x08000000) { T.count[1]++; return; }       // the last one still waits for its VBlank
     T.drawn = k;
     reset();
-    if (T.parts && particles_at(k)) { reset(); camera2d(); }
-    draw_sprites(k * (ONE / 4));
+    if (T.models) { camera3d(); for (u32 i = 0; i < T.models; i++) draw_model(i, k * (ONE / 4)); if (T.parts) reset(); }
+    if (T.kind == SHOW) camera2d();
+    if (T.kind == SHOW && T.spr) draw_sprites(k * (ONE / 4));
+    if (T.parts && particles_at(k) && T.kind == BATTLE) { reset(); camera2d(); }
+    if (T.kind == BATTLE && T.spr) draw_sprites(k * (ONE / 4));
     SWAP = T.swap;
 }
 
@@ -258,4 +304,21 @@ void scene_late_swap(void)                                   // main loop, was b
 void scene_swap_now(void)                                    // the last refresh of the step: with the sprites and layers
 {
     if (T.delayed && (s32)(D.tick - D.start) >= 3) { T.delayed = 0; ((void (*)(void))0x020241CD)(); }
+}
+
+void scene_model(u32 obj, const s32* pos, const s32* turn, const s32* size, u32 lr)   // Easy3D: draw a model, 0x0201CA74
+{
+    if (!D.mode || !D.logic || !T.siteok || T.models >= 4) { model_body(obj, pos, turn, size); return; }
+    fresh();
+    u32 i = T.models++;
+    Model *n = &MODEL[cur][i], *o = &MODEL[cur ^ 1][i];
+    NMODEL[cur] = T.models;
+    n->obj = obj; n->clocks = lr == 0x021D1681;
+    for (int j = 0; j < 3; j++) { n->v[j] = pos[j]; n->v[12 + j] = size[j]; }
+    for (int j = 0; j < 9; j++) n->v[3 + j] = turn[j];
+    if (n->clocks) for (int j = 0; j < 2; j++) n->at[j] = *(s32*)R32(obj + 0x64 + j * 4);
+    if (NMODEL[cur ^ 1] <= i || o->obj != obj || T.lastmodels != T.step - 1) T.active = T.active == 1 ? 1 : 2;
+    int in = T.active != 2 && ours();
+    if (in && (NMODEL[cur ^ 1] <= i || o->obj != obj)) *o = *n;
+    draw_model(i, in ? (s32)T.drawn * (ONE / 4) : ONE);
 }

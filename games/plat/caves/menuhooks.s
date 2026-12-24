@@ -1,7 +1,7 @@
 @ Pokemon Platinum (US), 120 pictures a second outside the free overworld: ways into the C caves (menu.c, layers.c).
     .syntax unified
     .arm
-    .global SETOFFSET, RUNSCROLL, SWAPREQ, sprites_body
+    .global SETOFFSET, RUNSCROLL, SWAPREQ, sprites_body, MODEL3D, model_body
 @ Bg_SetOffset, site 0x0201919E (Thumb, was adds r0,r4,r6 + ldr r1,[r0,#0x14]): r4 BgConfig, r5 layer, r6 = layer * 0x2C.
 @ It writes the register at once, in the middle of the step. Now it waits for the end, together with the sprites.
 SETOFFSET:
@@ -52,4 +52,22 @@ sprites_body:
     mov   r5, r0
     ldr   r3, =0x02007773
     bx    r3
+@ Easy3D: draw a model, entry 0x0201CA74 (r0 object, r1 position, r2 turn, r3 size): with who asks.
+MODEL3D:
+    push  {r12, lr}
+    str   lr, [sp]
+    bl    scene_model
+    pop   {r12, lr}
+    bx    lr
+@ The game's own after push {r4-r6,lr}, adds r5,r0,#0, adds r0,r1,#0, adds r4,r2,#0, adds r6,r3,#0, blx (position).
+model_body:
+    push  {r4-r6, lr}
+    mov   r5, r0
+    mov   r0, r1
+    mov   r4, r2
+    mov   r6, r3
+    ldr   r12, =0x020AF4BC
+    blx   r12
+    ldr   r12, =0x0201CA83
+    bx    r12
     .ltorg

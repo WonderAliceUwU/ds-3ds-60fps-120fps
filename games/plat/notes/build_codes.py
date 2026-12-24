@@ -207,7 +207,7 @@ def sections_120(F):
          + halves(0x0201919E, name["SETOFFSET"], "Bg_SetOffset: write the register")
          + entry(0x0201C2B8, name["RUNSCROLL"], 3, "Bg_RunScheduledUpdates")
          + entry(0x0201469C, name["scene_particles"], 3, "ParticleSystem_DrawAll") + entry(0x02007768, name["scene_sprites"], 3, "PokemonSpriteManager_DrawSprites")
-         + entry(0x020241BC, name["SWAPREQ"], 3, "ask for the swap of the 3D side") + blx(0x02000DE0, name["scene_late_swap"], "main loop: the swap asked for")),
+         + entry(0x020241BC, name["SWAPREQ"], 3, "ask for the swap of the 3D side") + ["0201CA74 46C04778   # Thumb bx pc + nop, ARM ldr pc,[pc,#-4] (Easy3D: draw a model)", "0201CA78 E51FF004", f"0201CA7C {name['MODEL3D']:08X}"] + blx(0x02000DE0, name["scene_late_swap"], "main loop: the swap asked for")),
         ("""## 120 fps in the free overworld (cave sources: caves/gate120.s, load120.s): one step per VBlank at 120 Hz while the field
 ## map runs and no script, dialogue, warp or menu does. Asks WideMelon 120 for 120 Hz there and 60 Hz elsewhere,
 ## where the game keeps its own 30. Without that emulator's register nothing changes.""",
