@@ -2,7 +2,8 @@
 @
 @ The game runs a fixed step. With the codes a step lasts 1 VBlank (interval 0x02134C70 = 1) instead of 2,
 @ so one original step (1/30 s) becomes n = 1 << SH game steps:
-@   SH = 0  limiter off (cutscenes, menus with their own timing: 60 steps a second in the original too)
+@   SH = 0  limiter off (cutscenes, menus with their own timing: 60 steps a second in the original too, and at
+@           120 Hz each step is shown for two pictures, see half.c)
 @   SH = 1  60 Hz display: 60 steps a second
 @   SH = 2  120 Hz display (WideMelon 120): 120 steps a second. Only in the F = 4 build, and only while
 @           the emulator offers it: its register 0x04FFFA80 reads 2 there and 0 elsewhere, where the same
@@ -46,27 +47,25 @@ rate_update:
     ldr   r5, =SPEED_REG
     ldr   r4, [r12, #GOLD - SHV]
     str   r2, [r12, #GOLD - SHV]
-    cmp   r3, #1
-    bne   1f
     ldr   r1, [r12, #STALL - SHV]
-    cmp   r4, r2                @ G stands still (loading, paused): leave 120 after 3 iterations
+    cmp   r4, r2                @ G stands still (loading): leave 120 after 3 iterations
     addeq r1, r1, #1
     movne r1, #0
     cmp   r1, #3
     movgt r1, #3
     str   r1, [r12, #STALL - SHV]
-    bge   1f
+    movge r4, #1
+    movlt r4, #2
 .if BENCH                      @ DeSmuME has no 120 Hz: run the 120 steps anyway (tests by game step)
     mov   r1, #2
 .else
     ldr   r1, [r5]
 .endif
-    cmp   r1, #2
+    str   r4, [r5]              @ limiter off: 120 Hz too, with 60 steps and half-way pictures (half.c)
+    cmp   r3, #1
+    cmpeq r4, #2
+    cmpeq r1, #2
     moveq r3, #2
-1:  cmp   r3, #2
-    moveq r4, #2
-    movne r4, #1
-    str   r4, [r5]
 .endif
     str   r3, [r12]
     mov   r1, #1

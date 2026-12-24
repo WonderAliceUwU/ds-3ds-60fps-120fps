@@ -29,6 +29,12 @@
 @ inside OS_WaitIrq stays valid when the code is first written). Measures the frame's tail: the work
 @ after the field (on the bike, map streaming costs ~60 lines there, walking ~8).
 @ TAIL = max(new tail, TAIL - 4): a spike is remembered for a while.
+.equ MENU, 0x023CC000   @ menu.s, first words: its three entry points
+.if F == 2
+.equ ANIMAT, 0x023DE800   @ anim.s
+.else
+.equ ANIMAT, 0x023DE700
+.endif
 loopend:
     ldr r2, =0x023DFC50
     ldr r3, [r2]
@@ -547,20 +553,20 @@ patch:
     ldr r1, [r0]
     ldr r2, =0x0206EB7C
     cmp r1, r2
-    ldreq r1, =0x023DE800
+    ldreq r1, =ANIMAT
     streq r1, [r0]
 @ cutscene track getters (Thumb, 4-aligned) -> anim.s trk entries: "bx pc, nop, ldr pc,[pc,#-4], .word"
     ldr r4, =0x02011610
     ldr r1, =0x6A811C0A
-    ldr r2, =0x023DE804
+    ldr r2, =ANIMAT+4
     bl thpatch
     ldr r4, =0x02011638
     ldr r1, =0x6AC11C0A
-    ldr r2, =0x023DE808
+    ldr r2, =ANIMAT+8
     bl thpatch
     ldr r4, =0x02011660
     ldr r1, =0x6B011C0A
-    ldr r2, =0x023DE80C
+    ldr r2, =ANIMAT+12
     bl thpatch
 .endif
     ldr r4, =LOOP_SITE
@@ -721,6 +727,14 @@ prologue:
 @ cleared as each turn starts, so here it tells if the turn already ran past its first VBlank (then the
 @ extra draw starts at once, if it still fits).
 refresh:
+@ optional add-on (menu.s): zero there without it. It takes over the turns where the field did not run
+    push {lr}
+    ldr r12, =MENU
+    ldr r2, [r12]
+    cmp r2, #0
+    movne lr, pc
+    bxne r12
+    pop {lr}
     push {r4, r5, r6, r7, r8, r9, r10, r11, lr}
     ldr r4, =0x023DFC70
     ldmia r4, {r5, r6, r7}
@@ -748,6 +762,8 @@ rf_on:
     mov r1, #1
     bl waitirq
     bl clrvbl
+    mov r9, #4
+    bl menu_hook
 @ still the running field? (its overlay in place: the table entry is ours)
     ldr r0, =TBL_LOGIC
     ldr r0, [r0]
@@ -775,6 +791,8 @@ rf_wait:
     mov r1, #1
     bl waitirq
     bl clrvbl
+    mov r9, #8
+    bl menu_hook
 @ L+R+START+SELECT resets the game, which would forget to go back to 60 Hz: do it now
     ldr r0, =0x04000130
     ldrh r0, [r0]
@@ -787,6 +805,14 @@ rf_wait:
 
 waitirq:
     ldr pc, =OS_WAITIRQ
+
+@ r9 = 4 after the first of the two waits, 8 after the second
+menu_hook:
+    ldr r12, =MENU
+    ldr r2, [r12, r9]!
+    cmp r2, #0
+    bxeq lr
+    bx r12
 
 @ clear the VBlank bit of the IRQ check flags, with IRQs off
 clrvbl:

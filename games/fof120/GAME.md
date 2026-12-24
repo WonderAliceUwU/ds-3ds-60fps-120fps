@@ -5,7 +5,8 @@ memory map. The codes are **generated**: `.venv/bin/python games/fof/notes/build
 `codes.txt` from the sources of the 60 fps version (`games/fof/caves/*.s`) with F = 4. Never edit it by hand.
 
 ## Current status
-- 2026-12-22: 911 codes (33 parts). Measured on the Mac only, in WideMelon 120's core and in DeSmuME.
+- 2026-12-24: 1285 codes (45 parts); menus, mini-games, loading and fades are now drawn at 120 too (see "Menus, HUD and
+  fades"). Gameplay is unchanged, picture by picture in the street. Measured on the Mac only, in WideMelon 120's core and in DeSmuME.
   **Not tried on the Retroid.**
 - Checked against the original: movement, fights, all special attacks, the 4 mini-games, saving, a power-on
   boot, all 44 scenes of the game (every level part and boss arena), Survival with each partner, and
@@ -18,7 +19,8 @@ memory map. The codes are **generated**: `.venv/bin/python games/fof/notes/build
   camera and rendering run on every pass with its share of the step, so there are no timers to multiply and
   no accelerations to divide: the one factor F sets the length of the tick, P = 3F/2.
 - `caves/clock.s` (ARM9 code of the game) writes `0x04FFFA80`: 2 (120 Hz) while the actors have run in the
-  last 16 VBlanks, 1 (60 Hz) in menus and videos. The main loop's period follows: 8333 or 16667 us.
+  last 16 VBlanks, or the front-end menu or a mini-game runs, or a sprite or a fade is moving; 1 (60 Hz) in videos, pauses,
+  still loading screens and wireless. The main loop's period follows: 8333 or 16667 us.
 - **Without 120 Hz** (the register does not read 2: another emulator, or the refresh locked at 60) every
   VBlank counts as two steps. The same codes then give 60 fps at the right speed.
 - **3D in both screens** (city streets, some bosses): the DS has one 3D engine, and the game draws each screen
@@ -26,6 +28,37 @@ memory map. The codes are **generated**: `.venv/bin/python games/fof/notes/build
   20 in the original). The table counts the images of the console, where one screen or the other changes.
   Levels with 3D in one screen and a map in the other get the full 120.
 - ARM9 clock, images that change per second at x1 / x2 / x4: park 97 / 119 / 119, street 70 / 119 / 119.
+
+## Menus, HUD and fades (`caves/screen.s`)
+The menus use the same tasks as the levels, so they run on the same clock: logic on one pass in 6 and 3D
+animation by share. Three things needed code of their own. All are shown half-way between the last two steps and
+reach the original's place on the last pass before the next step.
+- CAMP: the camera that flies between menu screens moved a fixed length per call.
+- OBJ: the sprite lists of both screens. Nodes of the same shape are matched with the list of the step before.
+- FADE: the brightness of both screens.
+
+| Part | Original, new images/s | Now |
+|---|---|---|
+| Camera flights, panels opening, characters on their stand, web store | 20 | 120 |
+| Light that slides along the frame (upper screen) | 20 | 120 at whole pixels: 8 px a step give 5-6 places, 100-120 |
+| Fades to and from black | 20 | up to 80 (the DS has 16 levels of brightness) |
+| "Loading" sign, boss health bar sliding in, small moving marks | 20 | one image per pixel moved |
+| Moving sprites of the mini-games | 20 | up to 120 |
+| Wireless menus and mini-games | 20 | 60 (see "wireless") |
+
+**Left at 20, nothing half-way to draw:** the spider of the title, the hexagon icons and their lines, the ends of
+the sliding light, numbers, texts and lists that change at once: each step is another picture. Menus at rest
+and the pause screen are still. Videos keep their 10-12 images a second.
+
+Checks (Mac, software and OpenGL):
+- Every step of the original appears in the new run, equal pixel by pixel, within 1/60 s (main menu flight: 100 % of
+  92 steps on each screen). After a load the new one is up to 0.2 s ahead, because loading is shorter.
+- Layers: in every pass all moving sprites stand at the same share of their step as the 3D (828 samples, 5
+  scenes, 0 out of place).
+- Rate: 19.9 steps a second through 90 s of random keys and touches in 5 runs, loads and pauses included. In
+  videos 10-12, like the original. No crash.
+- 12 fights with the keys 1/60 s apart: the same health lost as the original in all.
+- Power-on with the packed codes in OpenGL up to the first flight.
 
 ## Measured: original, 60 and 120, same keys, same time
 `notes/host_scenes.py` (WideMelon 120's core on the Mac). 1 unit = 4096; the hero is about 2 tall and
@@ -97,7 +130,7 @@ The fourth entry of the special menu did nothing without an enemy in reach, in a
 
 ### Mini-games, saving, wireless
 - The 4 mini-games (Extras) with the same stylus moves: same digits, clock, dial and results on the same
-  frames. They and the menus are 2D screens that keep the original 20 steps a second at 60 Hz.
+  frames. Their logic keeps the original 20 steps a second; what moves is drawn in between.
 - Saving after a boss: the 512 bytes of the save are identical in the original, 60, 120 and 120@60. The save
   loads after a power-on with these codes (coins and progress right). Web Store and the menus around it OK.
 - **Wireless co-op runs at 60, on purpose.** Two consoles in one program on the Mac (LocalMP) connect, enter the

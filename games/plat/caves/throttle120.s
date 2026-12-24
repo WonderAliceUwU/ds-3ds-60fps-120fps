@@ -91,6 +91,8 @@ swap:
 @ Main loop: ReadKeypadAndTouchpad, site 0x02000D8C. ACC = presses since the last step with STEP % F = 0.
 input:
     stmfd sp!, {r4, lr}
+    ldr   r12, litBegin         @ caves/menu.c
+    blx   r12
     ldr   r12, litRead
     blx   r12
     ldr   r0, litSys
@@ -175,6 +177,7 @@ litFlag:   .word 0x023DF0F0
 litSys:    .word 0x021BF67C
 litAcc:    .word 0x023DFB40     @ 5 words (not written by the codes)
 litRead:   .word 0x02017B9D
+litBegin:  .word BEGIN
 litFade:   .word 0x0200F27D
 litSound:  .word 0x02003BD9
 litBright: .word 0x0200ABF1

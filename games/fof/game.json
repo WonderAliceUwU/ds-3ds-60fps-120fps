@@ -10,7 +10,7 @@
   "Levels with 3D on both screens (the city streets, some bosses): the DS draws one 3D screen at a time, so each screen gets half of the images (30 a second).",
   "In heavy levels some emulators stay near 20 fps (DeSmuME does). If it happens, set the emulated ARM9 clock to x2.",
   "Fights are not identical move by move: hits land at the same moment within 1/20 s, but enemies then choose differently.",
-  "Mini-games and menus stay at the original rate.",
+  "Menus run at 60 too. A few drawings in them (the title's spider, the hexagon icons, texts) have only the original's 20 pictures a second, and videos keep their own rate.",
   "Not tried on a device yet. On a computer: start of every scene, bosses, special attacks, mini-games, saving and 2-player wireless; not whole levels from start to end."
  ],
  "blocks": true

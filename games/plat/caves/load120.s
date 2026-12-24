@@ -1,5 +1,5 @@
 @ Pokemon Platinum (US), 120 fps (F = 4 only): second half of the gate, with the CPU load fallback. Reached from
-@ gate120.s with r0 = 1 if the next step may run at 120, r4 = gSystem. Built at 0x023DFC80 by notes/build_codes.py.
+@ gate120.s with r0 = 1 if the next step may run at 120, r4 = gSystem. Built at 0x023DED00 by notes/build_codes.py.
 @ A step at 120 must fit in 1/120 s, or the game runs in slow motion: large cities do not fit with the ARM9 at x2.
 @ HIST keeps which of the last 16 steps at 120 overran (gSystem.frameCounter != 0). 6 or more: the original 30
 @ for WAIT x 8 steps, then 120 is tried again. WAIT starts at 8 (2 s) and doubles each time up to 128 (34 s), and
@@ -46,15 +46,19 @@ load:
     mov   r1, #0
     strh  r1, [r12, #8]
     strb  r1, [r12, #0xD]
-3:  ldrh  r1, [r12, #0xA]
+3:  mov   r3, r0                @ the free overworld could run at 120
+    ldrh  r1, [r12, #0xA]
     cmp   r1, #0
     subne r1, r1, #1
     strneh r1, [r12, #0xA]
     movne r0, #0
-    ldr   r2, litReg
-    add   r1, r0, #1
-    str   r1, [r2]              @ ask for 120 Hz (2) or 60 Hz (1)
     strb  r0, [r12]
+    stmfd sp!, {r0, lr}
+    eor   r1, r3, r0            @ 1: it could, but stays at 30 (LEFT)
+    ldr   r3, litGate           @ caves/menu.c: asks for 120 Hz (2) or 60 Hz (1), clock of the menus
+    blx   r3
+    ldmfd sp!, {r0, lr}
+    ldr   r12, litFlag
     ldrb  r1, [r12, #3]
     add   r1, r1, #1
     strb  r1, [r12, #3]
@@ -62,4 +66,4 @@ load:
     orr   r0, r0, r1
     b     0x023DF120            @ ovpatch (caves/overlay.s): returns cmp r0,#0 + bx lr
 litFlag: .word 0x023DF0F0
-litReg:  .word 0x04FFFA80
+litGate: .word GATE

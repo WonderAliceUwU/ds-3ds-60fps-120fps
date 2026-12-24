@@ -173,6 +173,8 @@ ADV_VT2 = [
 # IE2 adventure phase (field, pause menu and the menu screens behind it) at 60 (session 10, port of patch60
 # HOOKS["ADV"]): adventure screen-manager dispatcher 0xB3624C (same bytes as IE1's 0xB926BC; the other copy,
 # 0xA2F0B0, is the base class used by the other phase managers), called from the main loop at 0xBF3314.
+if P.MENU60 and P.WIDE:
+    HOOKS["WORLD"] = (None, None, None, P.world_text(0xC17188, 0xC15EBC, 0xC185E0, P.MENUS2, 0xB36250))
 if P.MENU60:
     HOOKS["ADV"] = (0xB3624C, 0xE3510000, "b", f"""
         ldr r2, [r0, #0x2C]             @ main screen
@@ -191,7 +193,7 @@ if P.MENU60:
         str r2, [ip]{P.ADVFINE}
     done:
         cmp r1, #0
-        b 0xB36250
+        b {"@@WORLD@@" if P.WIDE else "0xB36250"}
     table:
         .word {", ".join(f"0x{v:X}" for v in ADV_VT2)}, 0
         .ltorg""")
@@ -611,7 +613,7 @@ if P.INTERP120:
     # ball records 0x2C at mgr+0xF48 (IE1 +0xEF4), players 22 x 0x20 per entry at mgr+0x1EC0 (copy of the first 0x20
     # bytes of [player+0xE8]; IE1 22 x 0x28 at +0x1E6C). Match camera 0x085664BC (IE1 0x08609BA8, found by the
     # identical readers 0xAEF0DC / 0xAF5F54 = IE1 0xB58C68 / 0xB5E9D8).
-    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"] + (["FRAY", "FRAX", "FRBY", "FRBX", "WSPR", "WSPB", "LSCR", "LTIP2", "LTIP", "LSTART", "RIPR", "CNTA", "CNTB", "INTM", "BAN1", "BANE", "BANL", "BAN", "BANT", "INTD", "INTRO", "STQ", "STA", "STB"] if P.M30 else [])
+    _I2M = ["HMID", "HPIT", "HEX", "HEY", "HGX", "HGY", "HBB", "HMOD", "MARK", "MLOG2", "MLOGL", "MLOGS", "BLINK", "RIPD", "RIPF", "MLOG"] + (["FRAY", "FRAX", "FRBY", "FRBX", "WSPR", "WSPB", "LSCR", "LTIP2", "LTIP", "LSTART", "RIPR", "CNTA", "CNTB", "INTM", "BAN1", "BANE", "BANL", "BAN", "BANT", "INTD", "MATCHW", "INTRO", "STQ", "STD", "STA", "STB", "STF", "STE"] if P.M30 else [])
     _I2M = [_k for _k in _I2M if _k in P.HOOKS]
     _I2M = _I2M if ON and "MLOG" in P.HOOKS else []
     _I2 = ["ICOPY", "RESTN", "RESTI", "LERP", "MIDE", "MIDC", "MIDS", "MIDB", "MID", "FIELDI", "INPUTI", "SIZE", "EYE", "ANIM2", "ANIM", "SLIDE", "EV120B", "EV120"]
@@ -619,7 +621,7 @@ if P.INTERP120:
     _I2_SITES = {"MID": (0xBF33F4, 0xEBFBFB40, "bl"), "FIELDI": (0xA4366C, 0xC3A00002, "blgt"),
                  "INPUTI": (0xBF2FBC, 0xE3540000, "bl"), "SIZE": (0xBF00BC, 0xEBF8C7E7, "bl"), "EYE": (0xBF3860, 0xEBF7E8BA, "bl"), "ANIM": (0xBF28FC, 0xE0010190, "bl"), "SLIDE": (0xA30EF4, 0xEB02E3D5, "bl"),
                  "MLOG": (0xB25F8C, 0xEBFE009B, "bl"),
-                 "STA": (0x9EDB58, 0xE51FF004, "b"), "STB": (0x9EDB60, 0xE51FF004, "b"),
+                 "STA": (0x9EDB58, 0xE51FF004, "b"), "STB": (0x9EDB60, 0xE51FF004, "b"), "STE": (0x9ED478, 0xE51FF004, "b"), "STD": (0x9ED390, 0xE51FF004, "b"),
                  "BANT": (0xAE58F4, 0xE1A03000, "bl"), "INTRO": (0xA6180C, 0xEBFF3627, "bl"),
                  "BLINK": (0xAA5B64, 0xE320F000, "bl"), "RIPD": (0xAA6EC8, 0x12400001, "blne"),
                  "RIPF": (0xAA6EE0, 0xE2801001, "bl"),
@@ -638,7 +640,7 @@ if P.INTERP120:
         "MID": [("b 0xB5B5C8", "b 0xAF20FC", 1)], "MIDE": [("b 0xB5B5C8", "b 0xAF20FC", 1)],
         "MIDS": [("=0x86099E0", "=0x85662A8", 1)],
         "EYE": [("b 0xA8AA78", "b 0x9EDB50", 1)],
-        "INPUTI": [("=0x861C714", "=0x8579D5E", 1), ("=0x861C738", "=0x8579D84", 1)],   # text window +0x3F6E, +0x3F94
+        "INPUTI": [("=0x861C714", "=0x8579D5E", 1), ("=0x861C738", "=0x8579D84", 2)],   # text window +0x3F6E, +0x3F94
         "SIZE": [("b 0xABA82C", "b 0xA22060", 1)], "SLIDE": [("b 0xB53198", "b 0xAE9E50", 1)],
         "HPIT": [("bl 0xB383B8", "bl 0xAC8940", 1)] + ([("=0x8609BA8", "=0x85664BC", 1), ("=0x8609BAC", "=0x85664C0", 1)] if P.M30 else []),
         "STQ": [(f"=0x{P.DELTA:X}", "=0x8566468", 1)],
@@ -646,6 +648,7 @@ if P.INTERP120:
         "BAN": [("=0x08609B80", "=0x8566468", 1), ("=0x08614B14", "=0x8571E14", 1)],
         "INTRO": [("=0x08609B80", "=0x8566468", 1), ("=0xC34F04", "=0xC184A8", 1), ("=0xC346BC", "=0xC179E4", 1), ("0xAC6360", "0xA2F0B0", 1)]
                  + ([("=0xC34AE8", "=0xC17E88", 1)] if getattr(P, "INTRODLG", False) else []),
+        "MATCHW": [("=0xC339B4", "=0xC169B4", 1), ("=0xC346BC", "=0xC179E4", 1)],
         "WSPR": [("=0x8609BA8", "=0x85664BC", 1)], "WSPB": [("=0x8609BA8", "=0x85664BC", 1)],
         "LSTART": [("and r5, r5, #15", "and r5, r4, #15", 1), ("b 0xB37378", "b 0xAC71F4", 1), ("ldr ip, [r7, #0x24]", "ldr ip, [r7, #0x28]", 1), ("cmp ip, r5", "cmp ip, r4", 1)],
         "LTIP": [("mov r6, r4 ", "mov r6, r5 ", 1), ("ldrb r0, [r6, #0x179]", "ldr r0, [r6, #0xEC]\n        ldrb r0, [r0, #0x85]", 1),
@@ -789,6 +792,48 @@ def cro_blocks():
     return _BLOCKS
 
 
+if P.WIDE:          # the world's sprites at the sides of 16:9 (see WORLD_CULL1 in patch60)
+    WORDS.update({
+        0xAF1A34: (0xE2800010, 0xE2800040),
+        0xAF1A38: (0xE3500E12, 0xE3500E18),
+    })
+if P.WIDEM:         # touches past the sides of the 320 px screen (see TOUCH_WORDS in patch60)
+    WORDS.update({
+        0xB26E94: (0xE1D510B0, 0xE1D510F0),         # CMainPlayScreenAction, touch held: ldrh -> ldrsh
+        0xB26ED8: (0xE1D510B0, 0xE1D510F0),
+        0xB26EE4: (0xE1D510B0, 0xE1D510F0),
+        0xAA5294: (0xE3500000, 0xE3700001),         # last point: "< 0" -> "== -1"
+        0xAA5298: (0xB2840038, 0x02840038),
+        0xAA52A0: (0xB8800060, 0x08800060),
+        0xB6016C: (0xE1D410B0, 0xE1D410F0),         # CMainPlayScreenFormation
+        # sprites and marks past the sides of 4:3 (see CULL_WORDS1 in patch60)
+        0xAEF0B0: (0xE0922000, 0xE2800030),
+        0xAEF0B4: (0x4A000006, 0xE0922000),
+        0xAEF0B8: (0xE3500C01, 0x52700F57),
+        0xAEF0BC: (0xAA000004, 0x4A000004),
+        0xA29094: (0xE3510000, 0xE3710028),
+        0xA29098: (0xB3A01000, 0xB3E01027),
+        0xA2909C: (0xE263CC01, 0xE263CF4A),
+        0xA290A4: (0xB2631C01, 0xB2631F4A),
+        0xA29B74: (0xE3500000, 0xE3700028),
+        0xA29B78: (0xB3A00000, 0xB3E00027),
+        0xA29B80: (0xE35000F0, 0xE3500F46),
+        0xA29B84: (0xC3A000F0, 0xC3A00F46),
+        0xA29EF8: (0xE3510000, 0xE3710028),
+        0xA29EFC: (0xB3A01000, 0xB3E01027),
+        0xA29F00: (0xE2623C01, 0xE2623F4A),
+        0xA29F08: (0xB2621C01, 0xB2621F4A),
+        0xA2A01C: (0xE3530000, 0xE3730028),
+        0xA2A020: (0xB3A03000, 0xB3E03027),
+        0xA2A024: (0xE262CC01, 0xE262CF4A),
+        0xA2A02C: (0xB2623C01, 0xB2623F4A),
+        0xA2A134: (0xE3530000, 0xE3730028),
+        0xA2A138: (0xB3A03000, 0xB3E03027),
+        0xA2A13C: (0xE262CC01, 0xE262CF4A),
+        0xA2A144: (0xB2623C01, 0xB2623F4A),
+    })
+
+
 def hooks_all():
     h = dict(HOOKS)
     for n, (a, o, c, i) in DEC_SITES.items():
@@ -808,7 +853,8 @@ def _cached(name, fn):
     here = os.path.dirname(os.path.abspath(__file__))
     key = "|".join(f"{os.path.getmtime(os.path.join(here, f))}" for f in
                    ("ie2_match.py", "ie2_field.py", "compact.py", "patch60.py", "hook.py"))
-    key += "|" + os.environ.get("IE2_ONLY", "") + "|" + str(ON) + "|" + str(P.LIVE60) + "|" + str(FADE60) + "|" + str(CAM3D) + "|" + str(VM30) + "|" + str(P.TEXTW) + "|" + str(P.FINE120) + "|" + str(P.INTERP120) + "|" + str(P.HZ120) + "|" + str(P.M30)
+    key += "|" + os.environ.get("IE2_ONLY", "") + "|" + str(ON) + "|" + str(P.LIVE60) + "|" + str(FADE60) + "|" + str(CAM3D) + "|" + str(VM30) + "|" + str(P.TEXTW) + "|" + str(P.FINE120) + "|" + str(P.INTERP120) + "|" + str(P.HZ120) + "|" + str(P.M30) + ("|wide" if P.WIDE else "")
+    key += "|" + ",".join(f"{k}={v}" for k, v in sorted(os.environ.items()) if k.startswith("IE_") and k not in ("IE_MOD_OUT", "IE_SAVESRC", "IE_SAVEDIR"))
     cache = os.path.join(here, "..", "..", "..", "out", "ie123", f"ie2_match.{name}.json")
     try:
         c = json.load(open(cache))
@@ -817,7 +863,9 @@ def _cached(name, fn):
     except (OSError, ValueError, KeyError):
         pass
     p = fn()
-    json.dump({"key": key, "p": p}, open(cache, "w"))
+    with open(f"{cache}.{os.getpid()}", "w") as f:       # (builds with other options may run at the same time)
+        json.dump({"key": key, "p": p}, f)
+    os.replace(f"{cache}.{os.getpid()}", cache)
     return p
 
 

@@ -176,7 +176,7 @@ random: 0x0207CC58 -> 0x0207D014 picks player state 83/84/85 = rand % 3 (seed 0 
 | 0x02134C68 | VBlank counter, ++ at 0x0204899C | boot hook, 1191 at frame 1199 |
 | 0x02134C6C | next allowed frame (target) | static |
 | 0x02134C70 | interval in VBlanks | static |
-| 0x02134C74 | limiter enable (byte), 0 during boot, 1 in gameplay | boot hook, gameplay states |
+| 0x02134C74 | limiter enable (byte): 1 in gameplay, 0 in boot, menus, title and scenes (60 steps/s) | boot hook, survey of every screen |
 | 0x02133CB8 | global step counter (+1 per game step, BSS) | RAM diff: +10/20 frames at 30, +20 with limiter off |
 | 0x02134730 | player X (s32), also at 0x0225B570 (heap object). Running = 460/step | RAM diff while holding Right, state 1 |
 | 0x02134C70 | limiter interval; the code sets it to 1 | static + substep loop |
@@ -213,6 +213,9 @@ random: 0x0207CC58 -> 0x0207D014 picks player state 83/84/85 = rand % 3 (seed 0 
 | 0x01FFC37C | attachment point (out, object, point, index) = position + matrix +0x154 * entry of the frame (time >> 2); table lookup 0x0205A2F4 (first word = how many). The swing's hand is bone 6 | fit of 40 steps, error < 1 unit |
 | 0x021197B8 / 0x01FF8B78 | layer vtable / ITCM sampler of keyframed models (background objects), which do interpolate | disassembly |
 | 0x02136EA0 | hero health (0 = defeated); stats block: +0xA8 threat, +0x120 mission time, +0x114 its limit | RAM diff in five fights |
+| 0x0212D904 / 0x0212DD10 | sprite lists, upper / lower screen: +0 OAM address, +4 count, +8 matrices, +0xC 128 sprites | disassembly, watchpoints |
+| 0x02015FB0 / 0x02014AA8 / 0x02013F50 | add a sprite / draw a drawing (r2 = its place) / draw a letter | stack traces |
+| 0x0207C0C8 | web sight: place = touch state (x, y) + offset | watchpoint on the sprite's place |
 | 0x02137134 / 0x02137140 | stage group / mission to load; forced while a save loads they start any level (0x02137138, 0x0213713C = 0) | RAM, `notes/bosses.py` of sm3120 |
 | 0x020C9E04 | mission table, 0x38 per row, 53 rows | disassembly |
 | 0x02118448 | vtable of thrown objects; created by 0x020510F0; +0x54/+0x58 X/Y, +0x1E4 state, +0x1E8 life; contact check 0x02051A34 | RAM |
@@ -231,6 +234,7 @@ original instructions, are in `notes/build_codes.py` and repeated as comments in
 |---|---|
 | `rate.s` | SH, n - 1 and the phase of each step; WideMelon 120's register (F = 4 build) |
 | `interval.s` | helpers for the 142 users of the interval: durations, clock durations, speeds, accelerations, camera smoothing |
+| `half.c`, `halfhooks.s` | F = 4 only, block of their own at 0x023D4000-0x023D7000: half-way pictures of the menus and scenes; sight at the stylus |
 | `body.s` | physics body at half a tick per step (120) |
 | `jump.s` | jump hold boost: onset, amount and release |
 | `anim.s` | animation time per step |
@@ -348,3 +352,6 @@ word the game used: 0x023AA6BC).
     yet). Look at the first and last steps of whatever appears, not only at the middle.
 30. A value that is drawn and also moves somebody: going on past its last entry moved the end of the web pull by 1100
     units. Extrapolate only what is just drawn.
+31. Half-way pictures of sprites: the tiles in VRAM belong to the last step, so show the LAST sprites moved forward, never
+    the new ones moved back. Match them by who drew them, and move a drawing by its own place, not part by part.
+32. A pointer can be read at the original's rate by the gestures and in every step by what is drawn.

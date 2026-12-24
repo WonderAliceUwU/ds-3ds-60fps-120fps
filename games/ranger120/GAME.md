@@ -4,13 +4,16 @@ Game ID `ARGE 05EE47DF`. Target: WideMelon 120, whose display refreshes at 120 H
 0x04FFFA80). `codes.txt` is **generated** by `notes/build_codes.py` from `caves/*.s`: never edit it by hand.
 
 ## Current status
-- 2026-12-23: 911 codes. The field and captures show up to 120 different pictures a second. Measured on the Mac in WideMelon 120's
-  core only: **not tried on a device**.
+- 2026-12-24: 1645 codes. The field, captures, the title, the menus and both screens' sprites and backgrounds show up to 120
+  different pictures a second. Measured on the Mac in WideMelon 120's core only: **not tried on a device**.
 - Buttons and stylus answer sooner: 15.9 ms on average from the press to the first picture that shows it, against 41.0 in
   the original.
 - The game itself is untouched: 60 steps a second. The same buttons and strokes give the same positions and captures.
-- Still at 60: title, the upper screen (map, styler), menus, text, sprite animation frames, particles, the pieces of a
-  broken line, the yellow ring of a finished loop.
+- Still at 60, because there is nothing between two steps: letters that appear, sprite animation frames, glows, moves of one
+  pixel, fades (the console has 16 levels), the opening letter (one pixel every 3 steps), blinking arrows that change place.
+- Still at 60, although it could be done: the first step of a fast slide, the lights that pulse in the title, the yellow
+  ring of a finished loop, and whatever other scenes than the field and the title draw in 3D (warning, credits, travel,
+  save complete). Wireless is left at 60 on purpose.
 - Without the register, or with the emulator set to 60 Hz, the game is the original.
 
 ## Why this way
@@ -47,8 +50,25 @@ pictures; what the console's screen and touch panel add is not in it.
 - LATER, in STEP: halts until the first stylus sample of the next picture (line 2), and only then the game reads its input. If
   the last steps took over 150 lines, 60 steps go without waiting. This changes only with the stylus up for 4 steps, because
   the step in which it changes is one picture longer or shorter: inside a stroke, the line would get a different point.
-- FRAME replaces the call to the drawing. Only in ModeField, with no scene change pending: asks for 120 Hz, draws half way,
-  swaps, waits, draws the real state. If the half-way picture took too long, it takes the place of the real one.
+- Only the field and its menus wait: other scenes write fades straight to the registers, and the first lines of a picture
+  showed the old one.
+- FRAME replaces the call to the drawing. In every scene but wireless, with no scene change pending, it asks for 120 Hz. The
+  field and the title (table SCENES) draw half way, swap, wait, draw the real state. The others draw once: only their
+  2D is mixed. If the half-way picture took too long, it takes the place of the real one.
+- The 3D queue has to be through before the swap. With a full queue at x1 the swap waited past the VBlank, and the step
+  lasted one 60 Hz picture more.
+- `caves/flat.s`, the 2D of both screens, for every menu and window at once:
+  - OAMB replaces the function that builds a screen's list of sprites at the end of each step, and builds a second list with
+    each sprite half way. A sprite's parts are compared one by one if they are the same as before; otherwise they move as
+    their object. Up to 8 px in a step always counts as a movement, up to 48 only if it goes on from the step before: a
+    cursor that jumps is never shown in the middle. Rotation and size are mixed too.
+  - EXEC notes the offsets of the backgrounds as the game's VBlank queue sets them. TAIL, at the end of the VBlank
+    interrupt, puts the half-way list and offsets over the game's at S+1 and the game's own back at S+2.
+  - WAVE: the pages of the browser's upper screen open in two halves with an offset set line by line, read from memory while
+    the picture is drawn. It is read from a copy made in the VBlank, or a page would be cut in two.
+  - PART: sparks and the pieces of a broken line, half of their last move back.
+  - SQUARE and FLIER, in the title's overlay: clouds, stars and what flies past. The title is worked out from a count of
+    steps, so what it draws is kept by place and mixed with the step before. TITLEIN puts them in when the overlay is loaded.
 - **Stylus**: the game samples it every VBlank and averages the last samples. At 120 Hz there are twice as many, so every
   second one is used (VBL and PEN hooks): the averages are the original's, three samples of this step and one before.
 - `caves/interp.s`: camera, sprites (OBJ) and shadows (BILL) are drawn with the average of the last two steps; the game's
@@ -70,8 +90,12 @@ Different pictures a second on the lower screen:
 | Walking straight, by place and direction | 56-60 | 77-120, usually 96-111 |
 | Capture, drawing the line | 59-60 | 110-120 |
 | Capture, Pokemon moving, no line | 54 | 82-95 |
-| Capture, 200 steps with lines breaking | 47 | 65 (the pieces stay at 60) |
-| Standing still; field menu; a dialog | 9-12; 14; 33 | 9-12; 14; 34 |
+| Capture, 200 steps with lines breaking: mean, busiest half second | 48, 58 | 64, 92 |
+| Title, upper screen | 60 | 120 |
+| "Touch the lower screen", stars: mean, busiest half second | 40, 60 | 79, 120 |
+| Field menu opening; a menu inside it opening: busiest half second | 46; 46-54 | 82; 70-92 |
+| The same, upper screen | 18-40 | 34-54 |
+| A dialog; the opening letter (nothing moves but letters and glows) | 50; 34 | 50; 34 |
 
 Against the original, step by step with the same input and the same clock (`notes/compare.py`). "Equal" = every real picture
 has the same pixels on both screens.
@@ -94,7 +118,25 @@ has the same pixels on both screens.
 | Memory of the caves filled with a pattern, original game: power-on, field, capture | nothing writes there |
 | Long random runs with the recompiler | 3 runs of 10 minutes at 120 Hz (108000 steps): no freeze |
 
+Checked again with the 2D part (2026-12-24):
+
+| What | Result |
+|---|---|
+| Every scene reached so far (title, name, letter, prologue, field, dialogs, the six menus, captures), taps and buttons at random, about 80 runs of 200-900 steps, x1, x2, x4 | equal, but for the cases below |
+| A capture won, 900 steps | equal, one picture differs |
+| Layers against each other: all that moves alike between two real pictures is equally far in the one in between (sprites, backgrounds; 7 runs, about 1 million sprite positions) | yes; one pixel once, two sprites that have nothing to do with each other |
+| Pictures in between that look like neither neighbour (flashes) | none seen in the worst of 10 runs |
+| Presses and taps, also in the menus | each counts once: the memory of the game's objects ends the same |
+| After a load the pictures in between come back | in 4-10 steps, never stuck at 60 |
+| Recompiler against interpreter, same input, 5 runs of about 700 pictures | equal |
+| Codes on, 60 Hz only: capture, menu, title | equal |
+| Press to picture, field and field menu | 15.9 ms, as before |
+| Long random runs with the recompiler | 3 runs of 10 minutes at 120 Hz (108000 steps, field, captures, menus): no freeze |
+
 Pictures that differ:
+- The browser's pages open one step later against the rest than in the original (see WAVE): 3 to 6 pictures each time.
+- After a load in the title, the mosaic of the fade is one step off, on a nearly black picture.
+- At x1, letters of a dialog can come one step sooner, and a picture in between can take the place of a real one.
 - Entering or leaving tall grass, the character's shadow goes one step earlier. In the original the shadow is left alone for one
   picture, because the sprite's drawing decides it and the shadow is drawn first.
 - For 3 pictures when a menu opens: the first 24 lines of the upper screen. For one, the box that says a capture is complete.
@@ -114,6 +156,12 @@ A load ends about one 60 Hz picture later than in the original.
 ## Memory map (USA)
 | Address | What it is |
 |---|---|
+| 0x020292A0 | builds a list of sprites: manager 0x0212383C (lower screen), 0x021292B4 (upper). +4 entries, +8 list, +0x408 objects |
+| 2D object | drawing [vtable+0x10], next +0x44, x +4, y +8, offsets +0x3E, +0x40 |
+| 0x020B6780, 0x020B1174 | run a command of the VBlank queue (0x5F-0x62, 0x7F-0x82 = offsets), end of the VBlank interrupt |
+| 0x01FFEC6C, 0x020F4590 | offset of a split background for a line; its 8 records of 0x24 bytes (distance at +0xC) |
+| 0x02026864 | draws 128 pieces of 16 bytes: type, wait, size, colour, angle, x, y, move x, move y |
+| 0x020FC335, 0x02100B68, 0x020FFBF4 | title (overlay 0): draw, a square, what flies past |
 | 0x02001238, 0x02001242 | main loop: logic (0x020014C0), drawing (0x02001494) |
 | 0x02000304 | wait for the VBlank (Thumb) |
 | 0x0210A859 | ModeField's draw (scene vtable +0x1DC) |
@@ -132,4 +180,5 @@ A load ends about one 60 Hz picture later than in the original.
    picture, not only the state.
 4. Look at every picture that differs in a long run, not at the first ones. An icon one step late, thousands of steps in,
    showed that a half-way picture that replaces the real one skipped the animated tiles.
-5. A test state must be saved without the codes (`clean` in `notes/compare.py`; `notes/host_lib.diff` is the library it needs).
+5. The buttons that reset the game only count on every second step, in the original too: a check that seems to differ there does not.
+6. A test state must be saved without the codes (`clean` in `notes/compare.py`; `notes/host_lib.diff` is the library it needs).

@@ -1,11 +1,13 @@
 # Pokemon Black: battles at 120 fps (WideMelon 120)
 
-Optional add-on to `games/black120/` (same ROM, game ID `IRBO 106820A5`): both folders must be on. **Generated** by
+Optional add-on to `games/black120/` (same ROM, game ID `IRBO 106820A5`): delivered inside its cheat (`"joins"` in game.json). **Generated** by
 `.venv/bin/python games/black/notes/build_battle.py black` from `games/black/caves/battle.s` and `addr.s`; never edit
 `codes.txt`. White 2 (`games/white2120battle/`) uses the same source. Rebuild it after any change in `field.s`: it
 jumps into that cave.
 
 ## Current status
+- 2026-12-24: rebuilt for the menus folder (`games/black120menus/`): the overworld, battles and menus folders must come from the
+  same build. With that folder the 2D of the touch screen goes half way too.
 - 2026-12-22: first version (641 codes, 22 parts; White 2: 708, 24 parts). Measured on the Mac only, in WideMelon 120's
   core. **Not on the Retroid yet**: speed there and feel are unknown. `codes.py export` not run (shared files).
 

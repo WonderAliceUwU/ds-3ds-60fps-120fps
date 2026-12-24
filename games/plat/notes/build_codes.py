@@ -9,7 +9,9 @@ assembler symbols; no rate-dependent value is written by hand anywhere else.
 """
 import difflib
 import os
+import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.abspath(__file__ + "/../../../..")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -23,6 +25,41 @@ def words(base, name, F, lo=0, hi=1 << 32, syms={}):
     src = f".equ F, {F}\n.equ SH, {F.bit_length() - 1}\n"
     src += "".join(f".equ {k}, {v:#x}\n" for k, v in syms.items()) + open(os.path.join(CAVES, name)).read()
     return [(a, v) for a, v in assemble(base, src) if lo <= a < hi]
+
+
+MENU, MENU_DATA, MENU_FAR, MENU_END = 0x023D8000, 0x023D0000, 0x023C0000, 0x023DED00   # C caves: code, variables (not written by the codes), limit
+MENU_FILES = ("menu.c", "layers.c", "scene3d.c")
+LINK = """SECTIONS {
+  . = %#x; .text : { *(.text .text.*) *(.rodata .rodata.*) . = ALIGN(4); CODEEND = .; }
+  . = %#x; .bss (NOLOAD) : { D = .; . += 0x200; *(.bss .bss.*) *(COMMON) . = ALIGN(4); BUFEND = .; }
+  . = %#x; .far (NOLOAD) : { *(.far) FAREND = .; }
+  .data : { *(.data .data.*) }
+  /DISCARD/ : { *(.ARM*) *(.comment) *(.note*) }
+}""" % (MENU, MENU_DATA, MENU_FAR)
+
+
+def menu():
+    """The C caves of the menus: (words, addresses of their names). Needs clang and the GNU ARM binutils."""
+    def run(*a):
+        r = subprocess.run(a, capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(r.stderr)
+        return r.stdout
+    with tempfile.TemporaryDirectory() as t:
+        objs = [f"{t}/hooks.o"]
+        run("arm-none-eabi-as", "-mcpu=arm946e-s", os.path.join(CAVES, "menuhooks.s"), "-o", objs[0])
+        for f in MENU_FILES:
+            objs.append(f"{t}/{f}.o")
+            run("clang", "--target=armv5te-none-eabi", "-mcpu=arm946e-s", "-O2", "-ffreestanding", "-fomit-frame-pointer", "-fno-builtin",
+                "-fno-unroll-loops", "-fno-vectorize", "-fno-jump-tables", "-Wall", "-c", os.path.join(CAVES, f), "-o", objs[-1])
+        open(f"{t}/ld", "w").write(LINK)
+        run("arm-none-eabi-ld", "--no-warn-execstack", "-T", f"{t}/ld", "-o", f"{t}/a.elf", *objs)
+        run("arm-none-eabi-objcopy", "-O", "binary", "-j", ".text", f"{t}/a.elf", f"{t}/a.bin")
+        names = {q[2]: int(q[0], 16) for q in (l.split() for l in run("arm-none-eabi-nm", f"{t}/a.elf").splitlines()) if len(q) == 3 and q[2][0] != "$"}
+        b = open(f"{t}/a.bin", "rb").read()
+    if names["CODEEND"] > MENU_END or names["BUFEND"] > MENU or names["FAREND"] > MENU_DATA:
+        raise SystemExit(f"the menu caves do not fit: code to {names['CODEEND']:08X}, variables to {names['BUFEND']:08X}")
+    return [(MENU + i, int.from_bytes(b[i:i + 4], "little")) for i in range(0, len(b), 4)], names
 
 
 def fmt(ws, notes={}):
@@ -158,13 +195,24 @@ def sections_120(F):
     pk = thumb(0x02255636, 0x023DF418)
     table = {"BLX_PKTICK_LO": (pk & 0xFFFF) << 16 | 0x2102, "BLX_PKTICK_HI": 0xF653 << 16 | pk >> 16,
              "BLX_FXWAIT": fx, "BLX_MATAW_LO": (mat & 0xFFFF) << 16 | 0x69E8, "BLX_MATAW_HI": 0x280F << 16 | mat >> 16}
+    code, name = menu()
     f = 0x023DF800  # caves/field120.s
     t = 0x023DF400  # caves/throttle120.s
     return [
+        ("""## Menus, dialogue, title, battles: three pictures in between each two steps (cave sources: caves/menu.c, layers.c,
+## menuhooks.s). The code, then the calls to it.""",
+         fmt(code)
+         + blx(0x02017730, name["VBL"], "VBlank interrupt")
+         + halves(0x0209179E, name["SUMMARY"], "a Pokemon's summary: the swap")
+         + halves(0x02000DCE, name["wait1"], "main loop: OS_WaitIrq, first") + halves(0x02000DEE, name["wait2"], "main loop: OS_WaitIrq, second")
+         + halves(0x0201919E, name["SETOFFSET"], "Bg_SetOffset: write the register")
+         + entry(0x0201C2B8, name["RUNSCROLL"], 3, "Bg_RunScheduledUpdates")
+         + entry(0x0201469C, name["scene_particles"], 3, "ParticleSystem_DrawAll") + entry(0x02007768, name["scene_sprites"], 3, "PokemonSpriteManager_DrawSprites")
+         + entry(0x020241BC, name["SWAPREQ"], 3, "ask for the swap of the 3D side") + ["0201CA74 46C04778   # Thumb bx pc + nop, ARM ldr pc,[pc,#-4] (Easy3D: draw a model)", "0201CA78 E51FF004", f"0201CA7C {name['MODEL3D']:08X}"] + blx(0x02000DE0, name["scene_late_swap"], "main loop: the swap asked for")),
         ("""## 120 fps in the free overworld (cave sources: caves/gate120.s, load120.s): one step per VBlank at 120 Hz while the field
 ## map runs and no script, dialogue, warp or menu does. Asks WideMelon 120 for 120 Hz there and 60 Hz elsewhere,
 ## where the game keeps its own 30. Without that emulator's register nothing changes.""",
-         fmt(words(0x023DF260, "gate120.s", F)) + fmt(words(0x023DFC80, "load120.s", F)) + blx(0x02000DC4, 0x023DF260, "was ldr r0,[r4,#0x30] + cmp r0,#0")),
+         fmt(words(0x023DF260, "gate120.s", F)) + fmt(words(0x023DED00, "load120.s", F, syms={"GATE": name["gate"]})) + blx(0x02000DC4, 0x023DF260, "was ldr r0,[r4,#0x30] + cmp r0,#0")),
         ("""## Motion and waits of characters, jumps, uneven walks, camera height (cave source: caves/field120.s).""",
          fmt(words(f, "field120.s", F))
          + halves(0x020659D2, f, "walk: one step") + blx(0x020662D2, f + 4, "movement action Delay")
@@ -200,7 +248,7 @@ def sections_120(F):
          + fmt(words(0x023DFC00, "table120.s", F, syms=table))),
         ("""## Everything else in the free overworld at the original rate, once every F steps (cave source:
 ## caves/throttle120.s): other tasks, fades, sound fades, effects that only count.""",
-         fmt(words(t, "throttle120.s", F)) + blx(0x0201CDFC, t, "SysTaskManager_ExecuteTasks callback call")
+         fmt(words(t, "throttle120.s", F, syms={"BEGIN": name["begin"]})) + blx(0x0201CDFC, t, "SysTaskManager_ExecuteTasks callback call")
          + halves(0x0207154A, t + 4, "field effect update") + blx(0x02000D8C, t + 8, "main loop: bl ReadKeypadAndTouchpad")
          + halves(0x02000DFA, t + 0x14, "main loop: bl BrightnessController_Update")
          + halves(0x02000DFE, t + 0xC, "main loop: bl ExecScreenFade") + blx(0x02000E0C, t + 0x10, "main loop: bl SoundSystem_Tick")),

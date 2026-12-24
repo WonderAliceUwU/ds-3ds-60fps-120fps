@@ -196,8 +196,65 @@ FINE120 = HZ120 and os.environ.get("IE_FINE120", "0") == "1"
 INTERP120 = HZ120 and not FINE120 and os.environ.get("IE_INTERP120", "0") == "1"
 # M30 (INTERP120, matches): the match engine runs exactly as the original, one update of delta 2 per 1/30 s with the
 # original constants (no LIVE60 rescaling), and the passes in between only draw: see "M30" at D2T_M.
+WIDE = os.environ.get("IE_WIDE", "0") == "1"
+# Matches in 16:9 (WIDEM, `IE_WIDEMATCH=1`, both games): MATCHW tells the emulator that the pitch is on the bottom screen. It then
+# sends touches past the sides of the 320 px screen as x < 0 and x > 319; the game reads x without sign, and takes a negative last
+# point as "no point yet" (TOUCH_WORDS). With x in 0-319 these words change nothing.
+WIDEM = WIDE and os.environ.get("IE_WIDEMATCH", "0") == "1"
+TOUCH_WORDS = {
+    0x14B954: (0xE1DD00B0, 0xE1DD00F0),         # HID x -> DS x (code.bin, both games): ldrh -> ldrsh,
+    0x14B968: (0xEEB80A40, 0xEEB80AC0),         # vcvt from s32,
+    0x14B97C: (0xEEBC0AC0, 0xEEBD0AC0),         # vcvt to s32
+}
+TOUCH_WORDS1 = {
+    0xB85C10: (0xE1D510B0, 0xE1D510F0),         # CMainPlayScreenAction, touch held: ldrh -> ldrsh
+    0xB85C1C: (0xE1D510B0, 0xE1D510F0),
+    0xB85C88: (0xE1D510B0, 0xE1D510F0),
+    0xB7AB04: (0xE3500000, 0xE3700001),         # last point: "< 0" -> "== -1"
+    0xB7AB08: (0xB2840034, 0x02840034),
+    0xB7AB10: (0xB8800060, 0x08800060),
+    0xBAF02C: (0xE1D680B0, 0xE1D680F0),         # CMainPlayScreenFormation (players moved before a kick-off;
+                                                #   0xBAF118 keeps x for the release, only looked up among the buttons: as it was)
+}
+# The pitch's sprites (players, ball, names, cursors) are skipped outside x 0-255 (DS pixels) by one function (IE1 0xB58C3C, IE2
+# 0xAEF0B0), and the marks over a player and the arrows to players out of sight are kept inside 0-255: with WIDEM both go to the
+# sides of 16:9 (-42.7 to 298.7: skipped past -48 and 300, marks kept in -40 to 296).
+CULL_WORDS1 = {
+    0xB58C3C: (0xE0922000, 0xE2800030),
+    0xB58C40: (0x4A000006, 0xE0922000),
+    0xB58C44: (0xE3500C01, 0x52700F57),
+    0xB58C48: (0xAA000004, 0x4A000004),
+    0xAC0824: (0xE3510000, 0xE3710028),
+    0xAC0828: (0xB3A01000, 0xB3E01027),
+    0xAC082C: (0xE263CC01, 0xE263CF4A),
+    0xAC0834: (0xB2631C01, 0xB2631F4A),
+    0xAC1374: (0xE3500000, 0xE3700028),
+    0xAC1378: (0xB3A00000, 0xB3E00027),
+    0xAC1380: (0xE35000F0, 0xE3500F46),
+    0xAC1384: (0xC3A000F0, 0xC3A00F46),
+    0xAC14BC: (0xE3510000, 0xE3710028),
+    0xAC14C0: (0xB3A01000, 0xB3E01027),
+    0xAC14C4: (0xE2623C01, 0xE2623F4A),
+    0xAC14CC: (0xB2621C01, 0xB2621F4A),
+    0xAC15F8: (0xE3500000, 0xE3700028),
+    0xAC15FC: (0xB3A00000, 0xB3E00027),
+    0xAC1600: (0xE2623C01, 0xE2623F4A),
+    0xAC1608: (0xB2620C01, 0xB2620F4A),
+    0xAC1710: (0xE35C0000, 0xE37C0028),
+    0xAC1714: (0xB3A0C000, 0xB3E0C027),
+    0xAC1718: (0xE2617C01, 0xE2617F4A),
+    0xAC1720: (0xB261CC01, 0xB261CF4A),
+}
+TOUCH_WORDS1.update(CULL_WORDS1)
+# The world's sprites (characters, their shadows and marks) are not drawn with their feet outside x -16..271 (DS pixels), and 16:9
+# shows -42.7 to 298.7: they appeared at once, well inside the picture. With WIDE: -64..319 (IE1 0xABBCF0, IE2 0xAF1A34). Drawing only.
+WORLD_CULL1 = {
+    0xABBCF0: (0xE2800010, 0xE2800040),
+    0xABBCF4: (0xE3500E12, 0xE3500E18),
+}
 M30 = INTERP120 and os.environ.get("IE_M30", "1") == "1"
 D2 = DIV + 0x20                # D2, carry, system tick of the last main-loop pass, HALF, MASK, OFS (virtual - real)
+TOUCHED = D2 + 0x28            # INPUTI: the text window's touched mark, kept over the draw-only passes
 M30N, KF = D2 + 0x20, D2 + 0x24       # M30: passes the mode still holds; part of the way this picture adds
 
 
@@ -219,6 +276,8 @@ LINES_AT = 0x42FA20            # LSCR: scroll shown for the lines (2 words); LST
 #                                update count, x, y shown), then LTIP2's points (11 x, y)
 STEP_AT = 0x42F7B0             # STB: quarters of a step kept
 BAN_AT = 0x42F620              # BAN: VBlank of the last pass, then from +8 the true x, y of the 48 elements of the 2D layer manager
+MATCHON = 0x42F7AC             # MATCHW: the VBlank count while the pitch is on (as WORLD), 0 when it is not
+BAN_SHOWN = 0x42F7C0           # BAN: the x, y it left in each of them (to 0x42F940; bench buffers of gpulog.py and hook.py overlap it)
 SLIDE_AT = 0x42F9D0            # SLIDE: per moving stage model (2): 3 words shown last, 3 true ones
 INT_LIM = 0x4000               # larger moves in 1/60 s (warps, cuts) are not interpolated
 if INTERP120:
@@ -364,7 +423,7 @@ if INTERP120:
     HOOKS["INPUTI"] = (0xC17E68, 0xE3540000, "bl", f"""
         cmp r4, #0
         bxne lr
-        push {{r0}}
+        push {{r0, r1}}
         ldr ip, =0x{D2:X}
         ldr r0, [ip]                    @ D2 (this pass's delta)
         ldr ip, [ip, #0xC]              @ HALF
@@ -379,9 +438,24 @@ if INTERP120:
         strh r0, [ip]
         strh r0, [ip, #2]
         ldr ip, =0x{TXTTOUCH:X}
+        ldr r1, [ip]
         str r0, [ip]
+        ldr ip, =0x{TOUCHED:X}
+        cmp r1, #0
+        strne r1, [ip]
         movs ip, #1                     @ Z clear = skip the input
-    1:  pop {{r0}}
+        b 2f
+        @ The next read of the keys (0xAD0F58) looks at the touched mark of the update before (-> pressed bit 0x4000, all
+        @ that the "take out your stylus" text waits for): put it back
+    1:  ldr ip, =0x{TOUCHED:X}
+        ldr r1, [ip]
+        cmp r1, #0
+        movne r0, #0
+        strne r0, [ip]
+        ldrne ip, =0x{TXTTOUCH:X}
+        strne r1, [ip]
+        cmp ip, ip                      @ Z set = read the input
+    2:  pop {{r0, r1}}
         bx lr
         .ltorg""")
 
@@ -833,7 +907,7 @@ if INTERP120 and LIVE60:
         rsb r3, r3, #0
         add ip, sp, #8
         bl @@HMID@@
-        ldrh r2, [sp]
+        {"ldrsh" if WIDEM else "ldrh"} r2, [sp]
         rsb r2, r3, r2, lsl #12         @ stylus in the world as this picture shows it
         ldr r3, [r5, #4]
         lsl r3, r3, #12
@@ -1764,6 +1838,57 @@ ADV_VT1 = [
     0xC35DC8,                                   # Waza_denCharaSelect
     0xC32E7C, 0xC35310, 0xC35634, 0xC356DC, 0xC35770,   # Save (and the vtables that share its GetName)
 ]
+# Overworld in 16:9 (WIDE, `IE_WIDE=1`): tells the emulator (widescreen.txt, `field_flag`) that the overworld is on. While the
+# main screen is CMainAdventureScreenMap and the sub screen CSubAdventureScreen (the map) or the pause menu's (the
+# team panel, the world still under the orders), each pass of the adventure dispatcher leaves the VBlank count here;
+# with any other pair (menu screens, story 3D scenes) it leaves 0; while a screen is being replaced (a null pointer)
+# it leaves the word alone. When the phase ends (match) nobody writes it and it goes stale.
+WORLD = 0x42FA0C
+MENUON = 0x42FA08              # address of the game's count of open pause menu windows while the world is on, else 0 (`field_menu`):
+                               # the emulator reads the count itself when a picture is drawn, a copy made here would be a picture late
+MENUS1, MENUS2 = 0x8655B14, 0x85B2D7C       # that count, IE1 and IE2 (pushed by 0xB509E8 in IE1)
+VBL_COUNT = 0x2B3AFC           # code.bin: the VBlank count every VSync wait is built on (60 a second on a 120 Hz display too)
+
+
+def world_text(main_vt, sub_vt, pause_vt, menus, back):
+    """Cave WORLD, the last thing ADV does: r0 = manager; r2, r3, ip free; r1 kept for the moved `cmp r1, #0`."""
+    return f"""
+        ldr r2, [r0, #0x2C]
+        ldr r3, [r0, #0x30]
+        cmp r2, #0
+        cmpne r3, #0
+        beq world
+        ldr r2, [r2]
+        ldr r3, [r3]
+        ldr ip, =0x{main_vt:X}
+        cmp r2, ip
+        bne 1f
+        ldr ip, =0x{sub_vt:X}
+        cmp r3, ip
+        ldrne ip, =0x{pause_vt:X}
+        cmpne r3, ip
+    1:
+        mov r2, r3                      @ (the flags stay)
+        ldr ip, =0x{VBL_COUNT:X}
+        ldreq r3, [ip]
+        orreq r3, r3, #1                @ (never 0 while it is on)
+        movne r3, #0
+        ldr ip, =0x{WORLD:X}
+        str r3, [ip]
+        ldreq r3, =0x{menus:X}           @ (r3 is 0 otherwise)
+        ldreq ip, =0x{pause_vt:X}
+        cmpeq r2, ip                    @ the pause menu's panel is still there: the menu's last picture may be too
+        ldreq r3, =0x{WORLD:X}           @ (not 0 now)
+        ldr ip, =0x{MENUON:X}
+        str r3, [ip]
+    world:
+        cmp r1, #0                      @ ADV's moved instruction
+        b 0x{back:X}
+        .ltorg"""
+
+
+if MENU60 and WIDE:
+    HOOKS["WORLD"] = (None, None, None, world_text(0xC34044, 0xC33024, 0xC3503C, MENUS1, 0xB926C0))
 if MENU60:
     # At 120 every picture is shown in the menus too (MENU120): S passes bring delta 0, so what steps by the delta keeps its pace.
     ADVFINE = f"""
@@ -1787,7 +1912,7 @@ if MENU60:
         str r2, [ip]{ADVFINE}
     done:
         cmp r1, #0                      @ moved instruction
-        b 0xB926C0
+        b {"@@WORLD@@" if WIDE else "0xB926C0"}
     table:
         .word {", ".join(f"0x{v:X}" for v in ADV_VT1)}, 0
         .ltorg""")
@@ -2385,7 +2510,8 @@ if INTRO120:
         .ltorg""")
     # The 2D layer manager 0x8614AF0 (48 elements of 0x48 at +0x24: screen +0, group +1, visible +5) steps in whole tiles (10 px) or
     # more per update. Its elements are drawn from objects of 0x10B8 bytes, x, y (floats, px) at +0xFEC: every picture shows
-    # them on the way from the last update to this one (KF). BAN_AT keeps the true places, put back before each update.
+    # them on the way from the last update to this one (KF). BAN_AT keeps the true places, put back before each update
+    # unless the game has put the element somewhere else meanwhile (the commands of a duel change on a touch, outside the update).
     # BAN1: one axis. r0 = true place, r1 = place to start from (floats), r3 = limit -> r0 = place to show.
     HOOKS["BAN1"] = (None, None, None, f"""
         vmov s0, r1
@@ -2421,7 +2547,7 @@ if INTRO120:
         cmp r10, #0
         stmne r5, {{r0, r1}}
         cmp r4, #0x80000000             @ not there on the last update
-        popeq {{pc}}
+        beq 4f
         cmp r10, #0
         movne r3, r4                    @ update: from the last true place, or else from the one shown last
         moveq r3, r0
@@ -2439,36 +2565,52 @@ if INTRO120:
         mov r3, #64
         bl @@BAN1@@
         str r0, [r2, #0x10]
+    4:  ldr r0, [r2, #0xC]
+        ldr r1, [r2, #0x10]
+        add ip, r5, #0x{BAN_SHOWN - BAN_AT - 8:X}
+        stm ip, {{r0, r1}}              @ what is shown
         pop {{pc}}
         .ltorg""")
     # BAN: r0 = 0 before the screens' updates, 1 after them
     HOOKS["BANL"] = (None, None, None, f"""
-    1:  ldrb r0, [r6, #1]
-        ldrb r1, [r6, #5]
-        cmp r0, #0
-        cmpne r1, #0
-        cmpne r9, #0                    @ wipe
-        moveq r0, #0x80000000
-        streq r0, [r5]
-        beq 3f
-        ldrb r2, [r6]
+    1:  ldrb r2, [r6]
+        cmp r2, #1
+        bhi 4f
         add r2, r8, r2, lsl #4
         ldr r2, [r2, #0x400]
         cmp r2, #0
-        beq 3f
+        beq 4f
         add r2, r2, fp
         add r2, r2, #0xFE0
         ldr r0, [sp]                    @ 0 = before
         cmp r0, #0
         beq 2f
+        ldrb r0, [r6, #1]
+        ldrb r1, [r6, #5]
+        cmp r0, #0
+        cmpne r1, #0
+        beq 4f
         bl @@BANE@@
         b 3f
-    2:  cmp r10, #0
-        beq 3f
-        ldm r5, {{r0, r1}}
+    2:  ldm r5, {{r0, r1}}
         cmp r0, #0x80000000
-        strne r0, [r2, #0xC]
-        strne r1, [r2, #0x10]
+        beq 3f
+        ldr r3, [r5, #0x{BAN_SHOWN - BAN_AT - 8:X}]
+        ldr r4, [r5, #0x{BAN_SHOWN - BAN_AT - 4:X}]
+        ldr ip, [r2, #0xC]
+        cmp ip, r3
+        ldreq ip, [r2, #0x10]
+        cmpeq ip, r4
+        bne 4f                          @ the game placed it anew since it was shown (another button): that is its place
+        cmp r10, #0
+        cmpeq r9, #1
+        beq 3f
+        str r0, [r2, #0xC]
+        str r1, [r2, #0x10]
+        cmp r9, #0
+        bne 3f
+    4:  mov r0, #0x80000000             @ no place known (or BAN did not run for a while)
+        str r0, [r5]
     3:  add r5, r5, #8
         add r6, r6, #0x48
         add fp, fp, #0x1000
@@ -2567,14 +2709,35 @@ if INTRO120:
         str r3, [ip, #0x{FINE + 8 - FLAG:X}]
         bx lr
         .ltorg""")
+    MATCHW_CALL = "\n        bl @@MATCHW@@" if WIDEM else ""
     DLG = """
     3:  ldr r3, =0xC34AE8
         cmp r2, r3
         bleq @@INTD@@
         b 1b
 """ if INTRODLG else ""
+    # The pitch is on the bottom screen while the main one is CMainPlayScreenAction (play, duels, prompts) or Formation (the look at
+    # the teams, "Empezar"); with any other (3D scenes, line-ups, dialogs, results) it is not. Between two screens (null) the word waits.
+    if WIDEM:
+        HOOKS["MATCHW"] = (None, None, None, f"""
+        ldr r2, [r0, #0x2C]
+        cmp r2, #0
+        bxeq lr
+        ldr r2, [r2]
+        ldr r3, =0xC339B4
+        cmp r2, r3
+        ldrne r3, =0xC346BC
+        cmpne r2, r3
+        ldr ip, =0x{VBL_COUNT:X}
+        ldreq r3, [ip]
+        orreq r3, r3, #1                @ (never 0 while it is on)
+        movne r3, #0
+        ldr ip, =0x{MATCHON:X}
+        str r3, [ip]
+        bx lr
+        .ltorg""")
     HOOKS["INTRO"] = (0xAEFC30, 0xEBFF59CA, "bl", f"""
-        push {{r0, r1, r4, lr}}
+        push {{r0, r1, r4, lr}}{MATCHW_CALL}
         mov r4, #1                      @ update the screens
         ldr r2, [r0, #0x2C]             @ main screen
         cmp r2, #0
@@ -2627,15 +2790,21 @@ if STEPS120:
         movne r3, #4
         bx lr
         .ltorg""")
+    # r0 sheet: its step is the time of the pass, whatever the caller asks for (always 1.0). That does TDT's work too (the title): its
+    # room is needed here.
+    HOOKS.pop("TDT", None)
+    HOOKS["STD"] = (0xA89F40, 0xE51FF004, "b", """
+        push {r3, lr}
+        bl @@STQ@@
+        mov r3, r3, lsr #1              @ 1, 2, 4 quarters -> 0, 1, 2
+        mov r3, r3, lsl #23
+        add r3, r3, #0x3E800000         @ 0.25, 0.5, 1.0
+        vmov s0, r3
+        pop {r3, lr}
+        b 0x1B1818
+        .ltorg""")
     HOOKS["STA"] = (0xA8AA80, 0xE51FF004, "b", f"""
         push {{r4, r5, r6, r7, r8, r9, r10, lr}}
-        vpush {{d8}}
-        bl @@STQ@@
-        vmov s16, r3
-        vcvt.f32.s32 s16, s16
-        ldr r3, =0x3E800000             @ 1/4
-        vmov s0, r3
-        vmul.f32 s16, s16, s0
         add r5, r0, #0x100
         add r5, r5, #4
         mov r8, #2
@@ -2659,15 +2828,13 @@ if STEPS120:
         blx r1
         ldr r1, =0x10B4
         strb r0, [r1, r7]
-        vmov.f32 s0, s16
         mov r0, r7
-        bl 0x1B1818
+        bl @@STD@@
         b 2b
     3:  add r5, r5, #0x4300             @ (1 << 6) - 1 + (1 << 10), times 16
         add r5, r5, #0xF0
         subs r8, r8, #1
         bne 1b
-        vpop {{d8}}
         pop {{r4, r5, r6, r7, r8, r9, r10, pc}}
         .ltorg""")
     HOOKS["STB"] = (0xA8AA88, 0xE51FF004, "b", f"""
@@ -2682,6 +2849,38 @@ if STEPS120:
         pop {{r4, lr}}
         bxlt lr
         b 0x171790
+        .ltorg""")
+    # The same constant 1.0 where a screen steps its sheets itself: one element of the DS-like layer at a time (code.bin 0x16D774, from the
+    # layer's drawing 0xB4DD38: the town chosen on the map of towns, the button chosen in a match), and the screens' own lists (0x1B1818).
+    # Both are drawn on every pass, so what blinks went 4x at 120.
+    HOOKS["STF"] = (None, None, None, """
+        ldr ip, =0x10B8
+        mla r4, ip, r3, r1
+        ldr r1, [r4, #8]
+        cmp r1, #0
+        popeq {r4, pc}
+        ldr r1, [r0]
+        ldr r1, [r1]
+        blx r1
+        ldr r1, =0x10B4
+        strb r0, [r1, r4]
+        mov r0, r4
+        pop {r4, lr}
+        b @@STD@@
+        .ltorg""")
+    HOOKS["STE"] = (0xA8A3B8, 0xE51FF004, "b", """
+        cmp r2, #1
+        bxhi lr
+        push {r4, lr}
+        add r0, r0, r1, lsl #4
+        add r0, r0, #0x3FC
+        addeq r0, r0, #0x20             @ the second of the screen's two lists
+        ldr r1, [r0, #4]
+        cmp r1, #0
+        ldrne r2, [r0, #8]
+        cmpne r2, r3
+        popls {r4, pc}
+        b @@STF@@
         .ltorg""")
 
 
@@ -2698,7 +2897,7 @@ def layout():
     """-> (cave words {addr: word}, hooks {name: (addr, orig, new)}, compacted functions {(lo, hi)})"""
     caves, hooks, free, start = {}, {}, [[PAD, PAD_END]], {}
     used, taken = set(), set()
-    pinned = ([a for a, *_ in HOOKS.values() if a is not None] + [a for a, *_ in ENTRIES.values()] + list(WORDS) + list(LIVE_WORDS)
+    pinned = ([a for a, *_ in HOOKS.values() if a is not None] + [a for a, *_ in ENTRIES.values()] + list(WORDS) + list(LIVE_WORDS) + (list(TOUCH_WORDS1) if WIDEM else []) + (list(WORLD_CULL1) if WIDE else [])
               + [a + 4 * i for a, o, _ in REWRITES.values() for i in range(len(o))])
     for name, (addr, orig, how, src) in HOOKS.items():
         for k, v in start.items():
@@ -2729,6 +2928,13 @@ def layout():
             avail = {(b[0], b[1]): b for b in cro_blocks() if b[1] - b[0] >= 24 and b[0] not in taken
                      and not any(b[2] <= x < b[3] for x in pinned)}
             got = split(src, avail)
+            if not got:                         # last: also what is left at the end of the blocks taken
+                for b in cro_blocks():
+                    if b[0] in taken:
+                        lo = max(w for w in caves if b[0] <= w < b[1]) + 4
+                        if b[1] - lo >= 24:
+                            avail[(lo, b[1])] = b
+                got = split(src, avail)
             if got:
                 words, at, blks = got
                 for b in blks:
@@ -2751,6 +2957,287 @@ def layout():
         for i, o in enumerate(origs):
             hooks[f"{name}+{4 * i:X}"] = (addr + 4 * i, o, words[addr + 4 * i])
     return caves, hooks, used
+
+
+# WIDE, the map on the 4:3 screen: the emulator shows the middle 320 of the map picture's 400 px, so what the game
+# puts at its sides is moved in. Shared code.bin drawing code, so one patch serves IE1 and IE2; it acts only while
+# WORLD is fresh (the same stamp the emulator swaps the screens by). The numbers are relative to a 400 px picture
+# centred at 0 (sprites) or starting at 0 (text).
+# LABT: the text drawer's position store (s0 = x, s1 = y; r6 = the list, r8 = the manager). Every text of the map goes 40 px
+# right. The goal line (y 220) is squeezed to 92 % too: the longest one of IE2 is ~337 px and only 320 are seen
+# (all the goals of the two games' scripts were measured; the other lines lose half a pixel per letter).
+# LABS: the sprite drawer's call (r1 = r6 = sprite: +0x10/14 size, +0x20/24 centre, +0x28 scale x). Place sign (3
+# pieces 60x20 at y 109) and goal tag (88x40 at -103): 40 px right. The goal bar (y -107) is 288 px of an 8 px
+# piece and a 24 px right end: the piece's scale 36 -> 26, the end 40 px left. Put back after the call.
+# The map itself (sprites at depth -1 of the class whose vtable is in the CROs: the 256 x 192 map and its markers)
+# is drawn 1.25 times bigger, so it fills the 4:3 screen under the sign and the goal bar, as on the DS: rows x and y
+# of the current matrix times 1.25, y - 1.25 (the map's top edge, y 97, lands on 120), put back after the call. The blue backdrop (4 sprites 240 px high, drawn over
+# the map with a hole for it) is left out.
+# The pause menu's team panel (class in code.bin, obj + 8 bit 0x40 clear = top screen; sprites, the names in LABT, the
+# pictures in LABP) keeps its shapes and loses width where it is plain: each player's cell is drawn as its columns
+# 0-88 and 120-192 (192 -> 160 px), what is in it 14 px right (left cells) or 18 left (right ones), the pictures of
+# the left cells 32 right; the box below as columns 0-101, 133-267 and 299-382 with its texts moved the same way.
+MTX = 0x2DD12C                 # matrix stacks: +4 = the current matrix (row major)
+
+
+def _fresh(tick, stamp):
+    """flags LS while the overworld is on (clobbers tick and stamp)"""
+    return f"""
+        ldr {stamp}, =0x{WORLD:X}
+        ldr {tick}, =0x{VBL_COUNT:X}
+        ldr {stamp}, [{stamp}]
+        ldr {tick}, [{tick}]
+        sub {tick}, {tick}, {stamp}
+        add {tick}, {tick}, #1              @ the stamp has bit 0 set: it can be one ahead
+        cmp {tick}, #9"""
+
+
+LABT_SRC = f"""{_fresh("r2", "r3")}
+        bhi 9f
+        sub r2, r6, r8                  @ this screen's list - the text manager: the bottom ones start at 0x77B24
+        cmp r2, #0x77000
+        bhs 9f
+        vcvt.s32.f32 s2, s1
+        vmov r2, s2                     @ y; r0 = x
+        ldr r3, =0x42200000             @ 40.0: the map's
+        cmp r2, #220
+        beq 2f
+        cmp r2, #5
+        beq 8f
+        cmp r2, #200                    @ the team's name: stays
+        bhs 9f
+        cmp r2, #168
+        bhs 3f
+        cmp r0, #200                    @ a player's name
+        ldrlo r3, =0x41600000           @ 14.0
+        ldrhs r3, =0xC1900000           @ -18.0
+        b 8f
+    3:  sub r2, r0, #128                @ the line of the level and the number of players
+        cmp r2, #290 - 128
+        bls 9f
+        cmp r0, #128
+        ldrlt r3, =0x42000000           @ 32.0
+        ldrge r3, =0xC2000000           @ -32.0
+        b 8f
+    2:  ldr r2, =0x3F6B851F             @ 0.92
+        vmov s2, r2
+        vmul.f32 s0, s0, s2
+    8:  vmov s2, r3
+        vadd.f32 s0, s0, s2
+    9:  vstmia r1, {{s0, s1}}
+        bx lr
+        .ltorg"""
+LABS_SRC = f"""
+        push {{r3, r4, r5, lr}}
+        ldr r4, [r6, #0x20]             @ x, scale x: put back at the end
+        ldr r5, [r6, #0x28]{_fresh("r3", "ip")}
+        bhi 5f
+        ldr r3, [r7]
+        cmp r3, #0x400000
+        blo panel
+        ldr r3, [r6, #0x70]
+        cmp r3, #0
+        bne 6f
+        ldr r3, [r6, #0x24]
+        ldr lr, [r6, #0x10]
+        ldr ip, =0x42DA0000             @ 109.0
+        cmp r3, ip
+        ldreq ip, =0x42700000           @ 60.0: the sign
+        cmpeq lr, ip
+        beq 2f
+        ldr ip, =0xC2CE0000             @ -103.0
+        cmp r3, ip
+        ldreq ip, =0x42B00000           @ 88.0: the goal tag
+        cmpeq lr, ip
+        beq 2f
+        ldr ip, =0xC2D60000             @ -107.0
+        cmp r3, ip
+        bne 5f
+        cmp lr, #0x41000000             @ 8.0: the goal bar
+        ldreq ip, =0x41D00000           @ 26.0
+        streq ip, [r6, #0x28]
+        beq 5f
+        ldr ip, =0x41C00000             @ 24.0: its end
+        cmp lr, ip
+        bne 5f
+        ldr r3, =0xC2200000             @ -40.0
+        b 3f
+    2:  ldr r3, =0x42200000             @ 40.0
+    3:  vmov s0, r4
+        vmov s1, r3
+        vadd.f32 s0, s0, s1
+        vstr s0, [r6, #0x20]
+    5:  blx r2
+        str r4, [r6, #0x20]
+        str r5, [r6, #0x28]
+        pop {{r3, r4, r5, pc}}
+    6:  ldr r3, [r6, #0x14]
+        ldr ip, =0x43700000             @ 240.0: the backdrop, a frame over the map's sides: not drawn
+        cmp r3, ip
+        popeq {{r3, r4, r5, pc}}
+        ldr r4, =0x{MTX + 4:X}
+        ldr r4, [r4]
+        vldmia r4, {{s8-s15}}
+        vpush {{s8-s15}}
+        ldr r3, =0x3FA00000             @ 1.25
+        vmov s0, r3
+        vmul.f32 s8, s8, s0
+        vmul.f32 s9, s9, s0
+        vmul.f32 s10, s10, s0
+        vmul.f32 s11, s11, s0
+        vmul.f32 s12, s12, s0
+        vmul.f32 s13, s13, s0
+        vmul.f32 s14, s14, s0
+        vmul.f32 s15, s15, s0
+        vsub.f32 s15, s15, s0
+        vstmia r4, {{s8-s15}}
+        blx r2
+        vpop {{s8-s15}}
+        vstmia r4, {{s8-s15}}
+        pop {{r3, r4, r5, pc}}
+    panel:
+        ldr r3, [r7, #8]
+        tst r3, #0x40                   @ of the bottom screen
+        bne 5b
+        ldr r3, =0x{MTX + 4:X}
+        ldr r3, [r3]
+        vldr s0, [r3, #0xC]
+        vldr s1, [r6, #0x20]
+        add r3, r7, #0x1000
+        vldr s2, [r3, #0x28]
+        vadd.f32 s0, s0, s1
+        vadd.f32 s0, s0, s2
+        vcvt.s32.f32 s0, s0
+        vmov ip, s0                     @ about its centre on the screen (0 = the middle)
+        ldr r3, [r6, #0x14]
+        vmov s0, r3
+        vcvt.s32.f32 s0, s0
+        vmov r3, s0
+        cmp r3, #80
+        beq cell
+        cmp r3, #64
+        beq box
+        bhi 5b                          @ the backdrop
+        cmp ip, #40
+        ldrlt r3, =0x41600000           @ 14.0
+        ldrge r3, =0xC1900000           @ -18.0
+        b 3b
+    cell:
+        push {{r0, r1, r2, r8, r9, r10}}
+        cmp ip, #40
+        movlt r10, #32
+        movge r10, #0
+        mov r8, #0
+        mov r9, #88
+        bl piece
+        sub r10, r10, #32
+        mov r8, #120
+        mov r9, #192
+        b last
+    box:
+        push {{r0, r1, r2, r8, r9, r10}}
+        mov r10, #32
+        mov r8, #0
+        mov r9, #101
+        bl piece
+        mov r10, #0
+        mov r8, #133
+        ldr r9, =267
+        bl piece
+        mvn r10, #31
+        ldr r8, =299
+        ldr r9, =382
+    last:
+        bl piece
+        pop {{r0, r1, r2, r8, r9, r10}}
+        pop {{r3, r4, r5, pc}}
+    piece:                              @ columns r8..r9 of the sprite, r10 px to the right
+        ldr r0, [sp]
+        ldr r1, [sp, #4]
+        ldr r2, [sp, #8]
+        push {{r3, lr}}
+        vmov s0, r8
+        vmov s1, r9
+        vmov s2, r10
+        vcvt.f32.s32 s0, s0
+        vcvt.f32.s32 s1, s1
+        vcvt.f32.s32 s2, s2
+        ldr r3, =0x3F000000             @ 0.5
+        vmov s3, r3
+        vldr s4, [r6]
+        vldr s5, [r6, #8]
+        vldr s6, [r6, #0x10]
+        vldr s7, [r6, #0x18]
+        vldr s8, [r6, #0x20]
+        vpush {{s4-s8}}
+        vsub.f32 s8, s8, s7             @ left edge
+        vadd.f32 s5, s4, s1
+        vadd.f32 s4, s4, s0
+        vsub.f32 s6, s1, s0
+        vmul.f32 s7, s6, s3
+        vadd.f32 s8, s8, s0
+        vadd.f32 s8, s8, s7
+        vadd.f32 s8, s8, s2
+        vstr s4, [r6]
+        vstr s5, [r6, #8]
+        vstr s6, [r6, #0x10]
+        vstr s7, [r6, #0x18]
+        vstr s8, [r6, #0x20]
+        blx r2
+        vpop {{s4-s8}}
+        vstr s4, [r6]
+        vstr s5, [r6, #8]
+        vstr s6, [r6, #0x10]
+        vstr s7, [r6, #0x18]
+        vstr s8, [r6, #0x20]
+        pop {{r3, pc}}
+        .ltorg"""
+LABP_SRC = f"""
+        push {{r4, r5}}{_fresh("r4", "r5")}
+        bhi 1f
+        ldr ip, [sp, #8]                @ the picture's matrix, made on the caller's stack for this call
+        ldr r4, [ip]
+        ldr r5, =0x42800000             @ 64.0 wide
+        cmp r4, r5
+        bne 1f
+        ldr r4, [ip, #0xC]
+        ldr r5, =0x41880000             @ x 17 (IE2) to 19 (IE1)
+        sub r4, r4, r5
+        cmp r4, #0x100000
+        bhi 1f
+        ldr r5, =0x42440000             @ + 32
+        add r4, r5, r4, lsr #1
+        str r4, [ip, #0xC]
+    1:  pop {{r4, r5}}
+        push {{r4, r5, r6, r7, r8, lr}} @ the moved instruction
+        b 0x1A0734
+        .ltorg"""
+LABELS = {"LABT": (0x1A14BC, 0xEC810A02, "bl", LABT_SRC), "LABS": (0x21B7EC, 0xE12FFF32, "bl", LABS_SRC),
+          "LABP": (0x1A0730, 0xE92D41F0, "b", LABP_SRC)}
+
+
+def label_words(taken):
+    """{addr: (orig, new)} of LABELS; their caves go in code.bin functions packed in place, none of them in taken."""
+    from cdis import word
+    import compact
+    C0 = compact.load(0)
+    blocks = [b for b in C0.free_blocks() if b[1] - b[0] >= 28 and not any(b[2] <= a < b[3] for a in taken)]
+    out, used = {}, set()
+    for name, (addr, orig, how, src) in LABELS.items():
+        assert word(addr) == orig, f"{name}: {word(addr):08X}"
+        got = split(src, [(b[0], b[1]) for b in blocks])
+        assert got, f"no room for {name}"
+        words, at, blks = got
+        for b in [b for b in blocks if (b[0], b[1]) in blks]:
+            used.add((b[2], b[3]))
+            blocks.remove(b)
+        out.update(words)
+        out[addr] = branch(OPS[how], addr, at)
+    p = {}
+    for lo, hi in sorted(used):
+        p.update(C0.compact(lo, hi)[0])
+    p.update({a: (word(a), w) for a, w in out.items()})
+    return p
 
 
 def patches():
@@ -2781,6 +3268,12 @@ def patches():
         p[0xB4D5C8] = (WORDS[0xB4D5C8][0], hooks["STUCK120"][2])
         p[0xB4D5CC] = (WORDS[0xB4D5CC][0], 0xE320F000)       # nop: the cave does the compare
         p[0xAD8A28] = (0xC1A07005, 0xE320F000)                # nop: MOVE2 does the movgt
+    if WIDE:
+        p.update(label_words(p))
+        p.update(WORLD_CULL1)
+    if WIDEM:
+        p.update(TOUCH_WORDS)
+        p.update(TOUCH_WORDS1)
     return p
 
 

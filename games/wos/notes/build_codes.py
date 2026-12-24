@@ -15,7 +15,9 @@ that does not divide exactly and how it was rounded.
 """
 import math
 import os
+import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.abspath(__file__ + "/../../../..")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -36,7 +38,7 @@ CAVE_FILES = [
     (0x02370880, "hang120.s", (4,)),
     (0x023708A0, "enemymove.s", (2, 4)),
     (0x023706A0, "air.s", (2, 4)),
-    (0x023706AC, "limiter.s", (2, 4)),
+    (0x023706AC, "limiter.s", (2,)),
     (0x02370740, "backjump.s", (2, 4)),
     (0x02370760, "camera.s", (2, 4)),
     (0x023707B0, "enemy.s", (2, 4)),
@@ -92,8 +94,8 @@ HOVER = lambda v: lambda F: (round((v - 921) / F) + {2: 230, 4: 58}[F]) & 0xFFFF
 
 PATCHES = [
     # Limiter (caves/limiter.s)
-    (0x020067BC, 0xE3500002, ("hook", "bl 0x023706C0"), "limiter: cmp r0,#2 -> gate (1 VBlank in gameplay, 2 when G stalls)"),
-    (0x020067CC, 0xE3500002, ("hook", "bl 0x023706AC"), "limiter: second cmp r0,#2 -> gate threshold"),
+    (0x020067BC, 0xE3500002, ("hook", "bl 0x023706C0"), "limiter: cmp r0,#2 -> gate (1 VBlank in gameplay, 2 when G stalls)", {"only": 2}),
+    (0x020067CC, 0xE3500002, ("hook", "bl 0x023706AC"), "limiter: second cmp r0,#2 -> gate threshold", {"only": 2}),
     # Per-step time delta used by animations (64-bit value >> 12 becomes >> (12 + log2 F))
     (0x02013010, 0xE1A01623, ("asm", "lsr r1, r3, #{}", lambda F: 12 + SH(F)), "animation time delta / F (low word)"),
     (0x02013014, 0xE1811A02, ("asm", "orr r1, r1, r2, lsl #{}", lambda F: 20 - SH(F)), "animation time delta / F (high word)"),
@@ -515,6 +517,66 @@ PATCHES = [
     (0x0213CA94, 0x0333, "speed", "skid/brake related ramp step"),
 ]
 
+# ---------------------------------------------------------------- pictures on the way (F = 4 only)
+# Title, menus, pause, comics and the lower screen: caves/screen.c and its stubs caves/screenhooks.s, one block.
+# Place: the start-up functions (static initialisers, 0x02110354-0x021193B3), which run once at power-on. So the block
+# is written only after the last of them ran: it is the one that puts a 4 in 0x0213D87C (0 until then, 4 for good).
+# (The heap the SDK gives the ARM7, 0x023F91BC-0x023FF000, is free too, but code cannot run there.)
+SCREEN, SCREEN_DATA, SCREEN_END = 0x02112000, 0x02113800, 0x02119000
+SCREEN_GUARD = (0x5213D87C, 0x00000004, "only once the start-up functions have run")
+SCREEN_FILES = ["screenhooks.s", "screen.c"]
+SCREEN_SITES = [  # (address, original word, what goes there, what)
+    (0x020067BC, 0xE3500002, "bl {first_look}", "wait of the main loop: first look at the VBlank count"),
+    (0x020067CC, 0xE3500002, "bl {next_look}", "wait of the main loop: after each other VBlank"),
+    (0x0200501C, 0xE92D4008, "b {bright_set}", "brightness of a screen: set"),
+    (0x02005054, 0xE92D4008, "b {bright_get}", "brightness of a screen: read (the game's value, not the register's)"),
+    (0x020051DC, 0xE92D4070, "b {bright_step}", "fades: one step"),
+    (0x0200463C, 0xE92D000F, "b {glow}", "palettes that glow: next colours"),
+    (0x020D2CE4, 0xEB00053B, "bl {lower}", "lower screen in play: one step in 4 loops"),
+    (0x0201BFF0, 0x0201BFF4, "{plane_draw}", "comics: draw a plane"),
+    (0x0201C1D4, 0xEB037917, "bl {plane_view}", "comics: part of a pixel of the plane"),
+    (0x0201C330, 0xEBFFFC30, "bl {tile_find}", "comics: where a tile is, also just after it left"),
+    (0x0201AD94, 0xEBFFE696, "bl {tile_upload_site}", "comics: new tiles wait for their place"),
+]
+
+
+def screen():
+    """The C block and its sites: [(address, word, what)]. Needs a clang that knows ARM (Apple's does)."""
+    def run(*a):
+        r = subprocess.run(a, capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(r.stderr)
+        return r.stdout
+    gnu = "/opt/homebrew/bin/arm-none-eabi-"
+    with tempfile.TemporaryDirectory() as t:
+        objs = []
+        for f in SCREEN_FILES:
+            objs.append(f"{t}/{f}.o")
+            src = os.path.join(CAVES, f)
+            if f.endswith(".s"):
+                run(gnu + "as", "-mcpu=arm946e-s", src, "-o", objs[-1])
+            else:
+                run("clang", "--target=armv5te-none-eabi", "-mcpu=arm946e-s", "-Os", "-ffreestanding", "-fomit-frame-pointer",
+                    "-fno-builtin", "-fno-unroll-loops", "-fno-vectorize", "-fno-jump-tables", "-Wall", "-c", src, "-o", objs[-1])
+        with open(f"{t}/ld", "w") as f:
+            f.write("SECTIONS { . = %#x; .text : { *(.text .text.* .rodata .rodata.*) CODEEND = .; } . = %#x; "
+                    ".bss (NOLOAD) : { *(.bss) DATAEND = .; } /DISCARD/ : { *(.ARM*) *(.comment) *(.note*) } }" % (SCREEN, SCREEN_DATA))
+        run(gnu + "ld", "-T", f"{t}/ld", "-o", f"{t}/a.elf", *objs)
+        run(gnu + "objcopy", "-O", "binary", "-j", ".text", f"{t}/a.elf", f"{t}/a.bin")
+        names = {q[2]: int(q[0], 16) for q in (l.split() for l in run(gnu + "nm", f"{t}/a.elf").splitlines())
+                 if len(q) == 3 and q[2][0] != "$"}
+        b = open(f"{t}/a.bin", "rb").read()
+    if names["CODEEND"] > SCREEN_DATA or names["DATAEND"] > SCREEN_END:
+        raise SystemExit("screen.c does not fit")
+    out = [SCREEN_GUARD] + [(SCREEN + i, int.from_bytes(b[i:i + 4], "little"), "cave screen.c") for i in range(0, len(b), 4)]
+    for addr, _, new, what in SCREEN_SITES:
+        if new[0] == "{":
+            word = names[new[1:-1]]
+        else:
+            (_, word), = assemble(addr, new.format(**{k: hex(v) for k, v in names.items()}))
+        out.append((addr, word, f"{what} (caves/screen.c)"))
+    return out + [(0xD2000000, 0, "end of the condition")]
+
 
 def round_half_up(x):
     return math.floor(x + 0.5)
@@ -557,6 +619,8 @@ def build(F):
                     rounded.append(f"{addr:08X} {what}: -921/{F*F} = {-exact:g} -> {-round_half_up(exact)}")
         codes.append((addr, value, what))
     codes.sort(key=lambda c: c[0])
+    if F == 4:
+        codes += screen()
     assert len({a for a, _, _ in codes}) == len(codes), "two codes write the same address"
     return codes, rounded
 
