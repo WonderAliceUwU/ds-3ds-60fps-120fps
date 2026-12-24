@@ -68,12 +68,13 @@ RENDER:
     mov   r9, #1
     bl    WALK
     bl    SIDE
-    bl    SIGN
     bl    SAVE
+    str   r9, [r4, #HALF]         @ animations too (anim.s)
     ldr   r12, =0x02062284
     blx   r12
+    mov   r0, #0
+    str   r0, [r4, #HALF]
     bl    UNDO
-    bl    SIGNBACK
     mov   r9, #2
     bl    WALK
     ldr   r0, [r7]
@@ -210,58 +211,6 @@ SIDEBACK:
     ldr   r0, [r4, #SIDED]
     cmp   r0, #0
     bne   flip
-    bx    lr
-
-@ SIGN: the big signs (3, 2, 1, GO, GOAL) are a model with an animation of whole frames. The library can also work
-@ out the poses between two frames, when its flag says so. SIGNBACK: as it was.
-SIGN:
-    mov   r3, #0
-    str   r3, [r4, #SIGNED]
-    ldr   r0, =0x021759A0
-    ldr   r0, [r0]
-    ldr   r0, [r0, #0xC]
-    cmp   r0, #0
-    bxne  lr
-    ldr   r0, =0x0217B014
-    ldr   r0, [r0]
-    cmp   r0, #0
-    bxeq  lr
-    ldr   r0, [r0, #0x20]         @ list of models: the first one. There is none between two signs
-    cmp   r0, #0
-    bxeq  lr
-    ldrh  r1, [r0, #0x10]
-    cmp   r1, #0
-    bxeq  lr
-    ldr   r0, [r0]
-    cmp   r0, #0
-    bxeq  lr
-    ldr   r0, [r0, #0x10]         @ animation of the joints: frame (20.12), ratio, data
-    cmp   r0, #0
-    bxeq  lr
-    ldr   r1, [r0]
-    ldr   r2, [r4, #SIGNF]
-    str   r1, [r4, #SIGNF]
-    sub   r2, r1, r2
-    cmp   r2, #0x1000
-    bxne  lr
-    str   r0, [r4, #SIGNED]
-    sub   r1, r1, #0x800
-    str   r1, [r0]
-    ldr   r0, [r0, #8]
-    ldr   r1, [r0, #8]
-    str   r1, [r4, #SIGNFL]
-    orr   r1, r1, #1
-    str   r1, [r0, #8]
-    bx    lr
-SIGNBACK:
-    ldr   r0, [r4, #SIGNED]
-    cmp   r0, #0
-    bxeq  lr
-    ldr   r1, [r4, #SIGNF]
-    str   r1, [r0]
-    ldr   r0, [r0, #8]
-    ldr   r1, [r4, #SIGNFL]
-    str   r1, [r0, #8]
     bx    lr
 
 @ SCREENS: at the VBlank in the middle of a step, what the loop's VBlank work does to change the screens over.

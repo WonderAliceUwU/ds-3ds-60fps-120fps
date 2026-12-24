@@ -22,7 +22,7 @@ GUARD = (0x02001248, 0x4838_5822)
 RECMAX, OBJMAX = 192, 96
 HDR = ["MAGIC", "PASS", "HZ", "VB", "SV", "PENLAST", "PENVB", "NOLD", "NNEW", "CUR", "NOMIX", "HALFDONE", "CAMOK", "CAMSET",
        "LINEOK", "LINEX", "LINEY", "GLOWAT", "GLOWNEW", "NSKIP", ("LINESAVE", 5), ("PEN2", 8), ("PEN3", 8), "LATE", "HOLD", "VSTART", "PENON", "PENUP",
-       ("CAMOLD", 6), ("CAMSAVE", 12), "GAMEP", "KIND", "QORD", "FLATP", "BGSET", "BGVAL",
+       ("CAMOLD", 6), ("CAMSAVE", 12), "GAMEP", "KIND", "QORD", "TDELTA", "FLATP", "BGSET", "BGVAL",
        ("BGNEW", 8), ("BGOLD", 8), ("BGMOVE", 8), ("WAVEV", 16), ("FLATNONE_", 4), "HDREND"]
 SYM = {"DATA": DATA, "RECMAX": RECMAX, "CUT": 0x6000, "CAMCUT": 0x4000}
 _o = 0
@@ -40,7 +40,8 @@ SYM["OLDO"] = SYM["HALFO"] + 0x400
 SYM["FLATSIZE"] = SYM["OLDO"] + 0x400
 SYM["FLAT"] = SYM["SKIPS"] + SYM["SKIPMAX"] * 20
 SYM["PARTOLD"] = SYM["FLAT"] + 2 * SYM["FLATSIZE"]
-DATAEND = SYM["PARTOLD"] + 128 * 4
+SYM["RINGOLD"] = SYM["PARTOLD"] + 128 * 4
+DATAEND = SYM["RINGOLD"] + 5 * 8
 FILES = [("frame.s", "120 pictures a second in the field and in captures: the picture in between"),
          ("interp.s", "What is drawn half way between two steps"),
          ("flat.s", "The 2D half way: menus, windows and the upper screen")]
