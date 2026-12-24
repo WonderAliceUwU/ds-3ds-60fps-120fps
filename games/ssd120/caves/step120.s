@@ -4,7 +4,7 @@
 @ movement and of the animation. What the original counts in steps (time in a state, age of a button, AI, HUD, scripts)
 @ advances in one pass of 4. Speeds keep the original's units (per step), so no threshold of the game changes.
 @ Each character has its own clock (phase 0..3 in a slot): it starts again when its state changes.
-    .equ SLOTS, 0x02001400      @ 24 of 32 bytes: actor, phase, V0 x y (speed at the start of the step), V1 x y (new), stamp
+    .equ SLOTS, 0x01FFCC00      @ (free ITCM) 24 of 32 bytes: actor, phase, V0 x y (speed at the start of the step), V1 x y (new), stamp
     .equ NSLOT, 24
     .equ oLIVE, 0xB8            @ 1: this pass is a quarter of a step
     .equ oG,    0xBC            @ which quarter
@@ -42,9 +42,16 @@ mapstep:
     str   r1, [r12, #oLIVE]
     ldr   r1, [r12, #oG]
     cmp   r1, #0
-    ldreq pc, =0x020D0B59
     push  {r4, lr}
-    ldr   r4, [r0, #0xC]
+    bne   1f
+    mov   r4, r0                @ the whole of it, with the buttons of the step (START and SELECT are looked at in its end)
+    bl    viewon
+    mov   r0, r4
+    ldr   r1, =0x020D0B59
+    bl    call
+    pop   {r4, lr}
+    b     viewoff
+1:  ldr   r4, [r0, #0xC]
     add   r0, r4, #0x130        @ calls waiting
     ldr   r1, =0x020AC769
     bl    call
@@ -86,13 +93,18 @@ gate:
     ldr   r1, [r5, #oG]
     cmp   r1, #0
     popne {r4, r5, r6, r7, r8, pc}
-1:  bl    viewon
+1:  ldr   r8, [r5, #oVIEW]
+    bl    viewon
     mov   r0, r4
     ldr   r1, =0x01FFA5B5
     bl    call
-    bl    viewoff
+    cmp   r8, #0
+    bleq  viewoff
     pop   {r4, r5, r6, r7, r8, pc}
-2:  mov   r0, r7
+2:  ldr   r0, [r5, #oVIEW]      @ a character looks at the buttons of this very moment
+    push  {r0, r1}
+    bl    viewoff
+    mov   r0, r7
     mov   r1, #1
     bl    slot
     mov   r6, r0
@@ -136,6 +148,9 @@ gate:
     str   r0, [r5, #oCUT]
     str   r0, [r5, #oQ]
     str   r0, [r5, #oHOLD]
+    pop   {r0, r1}
+    cmp   r0, #0
+    blne  viewon
     pop   {r4, r5, r6, r7, r8, pc}
 
 @ slot of actor r0 (r1 = 1: make it if there is none, in place of the one unused for longest); returns it or 0

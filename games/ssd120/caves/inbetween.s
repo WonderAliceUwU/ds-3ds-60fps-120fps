@@ -14,6 +14,9 @@
     .equ oTWICE,0x1C            @ 1: this step has already drawn the scene once, 3: that drawing was left out, 2: the step before was so
     .equ oM43,  0x20            @ scratch 3x4 matrix
     .equ oJNT,  0x60            @ scratch NNS joint result (0x58 bytes)
+    .equ SPR,   0x01FFCFE0      @ free ITCM. Sprites drawn (0), moving (4), quarter of the last picture (8)
+    .equ DRAWN, 0x01FFD000      @ per sprite: object, its first word, x | y << 16, first entry | end << 8 | screen << 16
+    .equ MOVES, 0x01FFE000      @ per moving sprite: its entries in the game's copy, in the OAM, dx | dy << 16, how many
     .equ MAGIC, 0x53443132
     .equ REG,   0x04FFFA80      @ WideMelon 120: refresh asked for (x60 Hz); reads 2 if 120 Hz is available
     .equ COUNT, 0x02158078      @ the game's VBlank count since the last step
@@ -56,6 +59,7 @@ scene:
     ldreq r0, [r5, #oSTEP]
     addeq r0, r0, #1
     streq r0, [r5, #oSTEP]
+    bleq  moves
     ldr   r1, =REG
     mov   r0, #2
     str   r0, [r1]
@@ -120,6 +124,9 @@ next:
     orr   r0, r1, r0, lsl #1
     ldr   r1, =0x04000540       @ swap
     str   r0, [r1]
+    ldr   r0, [r5, #oK]
+    ldr   r1, =SPR
+    str   r0, [r1, #8]
     mov   r0, #0
     str   r0, [r5, #oK]
     bl    since                 @ (now, not before drawing: a late picture is not shown until the refresh after)
@@ -134,6 +141,9 @@ whole:
     mov   r0, r4
     ldr   r1, =0x02018169
     bl    call
+    ldr   r0, [r5, #oK]
+    ldr   r1, =SPR
+    str   r0, [r1, #8]
     mov   r0, #0
     str   r0, [r5, #oK]
     pop   {r4, r5, r6, r7, r8, pc}
@@ -155,7 +165,14 @@ vblank:
     ldr   r0, [r12, #oTICK]
     add   r0, r0, #1
     str   r0, [r12, #oTICK]
-    ldr   r0, [r12, #oMODE]
+    ldr   r1, =SPR
+    ldr   r0, [r1, #4]
+    cmp   r0, #0
+    beq   4f
+    push  {r12, lr}
+    bl    shift
+    pop   {r12, lr}
+4:  ldr   r0, [r12, #oMODE]
     cmp   r0, #0
     beq   3f
     ldr   r0, [r12, #oPHASE]
@@ -168,6 +185,146 @@ vblank:
     ldrne pc, =0x020C8C71
     bx    lr
 3:  ldr   pc, =0x01FF8840
+    .ltorg
+
+@ ---- sprites of both screens: the entries on screen go towards the place where their object already is.
+@ In the VBlank of a picture in between:
+shift:
+    ldr   r2, [r1, #8]
+    cmp   r2, #4
+    bxhs  lr
+    push  {r4, r5, r6, r7, r8, r9}
+    ldr   r1, =MOVES
+1:  ldmia r1!, {r3, r4, r5, r6}
+    mov   r7, r5, lsl #16
+    mov   r7, r7, asr #16
+    mul   r7, r2, r7
+    mov   r7, r7, asr #2        @ dx
+    mov   r8, r5, asr #16
+    mul   r8, r2, r8
+    mov   r8, r8, asr #2        @ dy
+2:  ldrh  r5, [r3]
+    add   r9, r5, r8
+    and   r9, r9, #0xFF
+    bic   r5, r5, #0xFF
+    orr   r5, r5, r9
+    strh  r5, [r4]
+    ldrh  r5, [r3, #2]
+    add   r9, r5, r7
+    eor   r9, r9, r5
+    mov   r9, r9, lsl #23
+    eor   r5, r5, r9, lsr #23
+    strh  r5, [r4, #2]
+    add   r3, r3, #8
+    add   r4, r4, #8
+    subs  r6, r6, #1
+    bne   2b
+    subs  r0, r0, #1
+    bne   1b
+    pop   {r4, r5, r6, r7, r8, r9}
+    bx    lr
+@ 02011DB6 (bl 0x02010C54): the game draws sprite number r5, r0 = object: note it down
+sprdraw:
+    push  {r4, r6, r7, lr}
+    ldr   r6, =SPR
+    mov   r1, #0
+    str   r1, [r6, #4]
+    cmp   r5, #0
+    streq r1, [r6]
+    mov   r4, r0
+    ldr   r7, [r4, #0x50]
+    ldr   r2, =0x02158E29       @ entries used
+    mov   r3, #0x900
+    orr   r3, r3, #8
+    mla   r7, r3, r7, r2
+    ldrb  r3, [r7]
+    push  {r3}
+    ldr   r1, =0x02010C55
+    bl    call
+    pop   {r3}
+    ldrb  r2, [r7]
+    subs  r7, r2, r3
+    ldrne r1, [r6]
+    cmpne r1, #256
+    beq   1f
+    add   r7, r1, #1
+    str   r7, [r6]
+    ldr   r7, =DRAWN
+    add   r7, r7, r1, lsl #4
+    orr   r3, r3, r2, lsl #8
+    ldr   r2, [r4, #0x50]
+    orr   r3, r3, r2, lsl #16
+    str   r3, [r7, #12]
+    ldr   r3, [r4]
+    str   r4, [r7]
+    str   r3, [r7, #4]
+    mov   r0, r4
+    bl    place
+    str   r1, [r7, #8]
+1:  pop   {r4, r6, r7, lr}
+    bx    lr
+place:                          @ r0 = object -> r1 = x | y << 16, pixels
+    ldr   r1, [r0, #0x48]
+    ldr   r3, [r0, #0x4C]
+    mov   r1, r1, lsl #4
+    mov   r1, r1, lsr #16
+    mov   r3, r3, asr #12
+    orr   r1, r1, r3, lsl #16
+    bx    lr
+@ after the logic of a step: which ones have moved
+moves:
+    push  {r4, r5, r6, r7, r8, r9, lr}
+    ldr   r4, =SPR
+    mov   r0, #0
+    str   r0, [r4, #4]
+    ldr   r5, [r4]
+    ldr   r6, =DRAWN
+    ldr   r7, =MOVES
+    mov   r8, #0
+1:  subs  r5, r5, #1
+    blt   2f
+    ldmia r6!, {r0, r2, r9, r12}
+    ldr   r1, [r0]
+    cmp   r1, r2                @ still there?
+    ldreq r1, [r0, #0x50]
+    cmpeq r1, r12, lsr #16
+    bne   1b
+    bl    place
+    cmp   r1, r9
+    beq   1b
+    mov   r2, r1, lsl #16
+    sub   r2, r2, r9, lsl #16
+    mov   r2, r2, asr #16       @ dx
+    mov   r3, r1, asr #16
+    sub   r3, r3, r9, asr #16   @ dy
+    add   r1, r2, #72           @ more than 72 pixels: another place, not a movement
+    cmp   r1, #144
+    addls r1, r3, #72
+    cmpls r1, #144
+    bhi   1b
+    mov   r2, r2, lsl #16
+    mov   r2, r2, lsr #16
+    orr   r2, r2, r3, lsl #16
+    and   r3, r12, #0xFF        @ first entry
+    mov   r9, r12, lsr #8
+    and   r9, r9, #0xFF
+    sub   r9, r9, r3            @ how many
+    mov   r12, r12, lsr #16
+    mov   r0, #0x07000000
+    add   r0, r0, r12, lsl #10
+    add   r1, r0, r3, lsl #3
+    mov   r0, #0x900
+    orr   r0, r0, #8
+    mul   r12, r0, r12
+    ldr   r0, =0x02158524
+    add   r0, r0, r12
+    add   r0, r0, r3, lsl #3
+    mov   r3, r9
+    stmia r7!, {r0, r1, r2, r3}
+    add   r8, r8, #1
+    b     1b
+2:  str   r8, [r4, #4]
+    pop   {r4, r5, r6, r7, r8, r9, pc}
     .ltorg
 
 @ ---- camera: hook at 0x0201AF76 (bl 0x0202DEE0), after the view matrix is written

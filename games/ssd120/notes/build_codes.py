@@ -11,7 +11,7 @@ import tempfile
 G = os.path.abspath(__file__ + "/../..")
 BIN = os.environ.get("ARM_NONE_EABI", "/opt/homebrew/bin/arm-none-eabi-")
 BASE = 0x02000000
-LIMIT = 0x1400  # the characters' slots start here
+LIMIT = 0x1700  # the state of the caves starts here
 
 
 def assemble():
@@ -52,6 +52,7 @@ PATCHES = [
     hook(0x020384E4, "layert", "fraction of a pixel of its position"),
     hook(0x02038508, "layerz", "its zoom"),
     hook(0x02038732, "layerend", "its position back"),
+    hook(0x02011DB6, "sprdraw", "sprites of both screens: which entries belong to which"),
     (0x02136D1C, lambda s: [s["mapstep"] & 0xFFFF, s["mapstep"] >> 16], "update of the map in its vtable -> quarters of a step"),
     hook(0x0201428A, "blend", "blend between two animations"),
     hook(0x020A6898, "apply", "movement of a character"),
