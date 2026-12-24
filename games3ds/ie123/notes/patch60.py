@@ -1868,6 +1868,7 @@ def world_text(main_vt, sub_vt, pause_vt, menus, back):
         ldrne ip, =0x{pause_vt:X}
         cmpne r3, ip
     1:
+        mov r2, r3                      @ (the flags stay)
         ldr ip, =0x{VBL_COUNT:X}
         ldreq r3, [ip]
         orreq r3, r3, #1                @ (never 0 while it is on)
@@ -1875,6 +1876,9 @@ def world_text(main_vt, sub_vt, pause_vt, menus, back):
         ldr ip, =0x{WORLD:X}
         str r3, [ip]
         ldreq r3, =0x{menus:X}           @ (r3 is 0 otherwise)
+        ldreq ip, =0x{pause_vt:X}
+        cmpeq r2, ip                    @ the pause menu's panel is still there: the menu's last picture may be too
+        ldreq r3, =0x{WORLD:X}           @ (not 0 now)
         ldr ip, =0x{MENUON:X}
         str r3, [ip]
     world:

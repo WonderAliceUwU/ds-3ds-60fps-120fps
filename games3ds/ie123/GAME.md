@@ -6,7 +6,7 @@ versions) and IE3 (three versions), picked from a hexagon menu on the bottom scr
 
 Emulator: Azahar on the Retroid Pocket Duo, **New 3DS mode**. ROM: `roms/Inazuma Eleven 1-2-3.3ds`
 (temporary copy, 2.2 GB). `code.bin` (extracted with `games3ds/tools/ctr.py code`) loads at
-0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, MARM/INT_MAX/MSTEP 0x42F600-0x42F60B, BAN_AT 0x42F620-0x42F7A7, MATCHON 0x42F7AC (matches in 16:9 only), STEP_AT 0x42F7B0, BAN_SHOWN 0x42F7C0-0x42F93F, HGATE (once SAVE) 0x42FA10, INTERP120 INT 0x42FC00-0x42FF67, DIV/FINE/D2 0x42FF80-0x42FFBF, TOUCHED 0x42FFC8).
+0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, MARM/INT_MAX/MSTEP 0x42F600-0x42F60B, BAN_AT 0x42F620-0x42F7A7, MATCHON 0x42F7AC (matches in 16:9 only), MENUON 0x42FA08 and WORLD 0x42FA0C (16:9 only), STEP_AT 0x42F7B0, BAN_SHOWN 0x42F7C0-0x42F93F, HGATE (once SAVE) 0x42FA10, INTERP120 INT 0x42FC00-0x42FF67, DIV/FINE/D2 0x42FF80-0x42FFBF, TOUCHED 0x42FFC8).
 Ghidra export in `out/ie123/ghidra/` (`-processor ARM:LE:32:v6 -loader-baseAddr 0x00100000`, ~5 min,
 only 4379 functions found and `refs.tsv` empty: disassemble with capstone when needed).
 
@@ -52,13 +52,10 @@ User data on the Retroid:
   emulator of branch `wide-field` with `match_flag`. On the Retroid with 16880c705. Two faults the player saw there are fixed in the
   emulator only, `f40d8b0f7` (mod files unchanged, not on the Retroid yet): the panel fills the 4:3 display and the duel's values keep
   their shape. See "Matches in 16:9: panel and duel values".
-- **Overworld in 16:9, two faults the player saw on the Retroid, OPEN (2026-12-24, nothing changed yet)**, both games, both 16:9 mods
-  (`mod120w`, `mod120wm`); the plain `mod120` must stay byte for byte:
-  1. Characters near the left and right ends appear late, as if they jumped to their place. The feasibility study said nothing is culled
-     by the sides (same draw count with a wider aspect): that walk was too short a proof. Next: a street with several characters,
-     walking and running, find what decides it (drawing, creation, movement paused off screen), widen it for what is seen only.
-  2. The bag, the X menu and the like stay at their 4:3 place. Next: list the flat pieces over the world and the edge of each, anchor
-     them to the 16:9 edges with their touches, slides from outside the wide picture; a 4:3 display stays as the original.
+- **Overworld in 16:9, two faults the player saw on the Retroid, fixed (2026-12-24), not on the Retroid yet**: characters near the ends
+  appeared late, and the bag and the X menu stayed at their 4:3 place. Both 16:9 mods changed (two CROs and `widescreen.txt`) and the
+  emulator too (`wide-field` c29a32469): **install both together**. The plain `mod120` is byte for byte the same. See "Overworld in 16:9:
+  characters at the ends, bag and pause menu".
 - **Mods on the Retroid are now switches** (game > Mods, External mods): `external/ie123-120fps` and `external/ie123-120fps-16x9`
   (on), one at a time; both off = the original game. The translation is the base folder. **Do not use `build_mod.py --push`** with
   this layout: it writes code.ips and CROs in the base folder, under the switches.
@@ -1178,6 +1175,34 @@ panel are whole on the 4:3 one. Everything else (3D scenes, goals, line-ups, dia
 - **Goal kicks** (restart kind 6, IE1 0xA9B21C, IE2 0x9FE500) only take a tap outside the area and forward; anything else beeps.
 - **Bench**: `out/wide/bot.py` (not in git) plays matches by itself and logs the screens, the flag and how each picture is composed.
 
+## Overworld in 16:9: characters at the ends, bag and pause menu (2026-12-24, emulator `c29a32469`)
+**Characters.** The routine that draws a billboard (characters, their shadows and marks) skips it when its screen x, in DS pixels, is
+outside -16..271; the 16:9 picture shows -42.7..298.7. IE1 0xABBCF0 / 0xABBCF4 (in 0xABBB9C), IE2 0xAF1A34 / 0xAF1A38: now -64..319
+(`WORLD_CULL1`, `ie2_match.py`). Drawing only: over walks of 1000-1100 VBlanks, some of it with B held, the pictures differ from the
+original only in the outer 43 columns of 400, and at the end the heap differs only in the two code words and, in IE1, in six words of that
+routine's own scratch (0x8655A7C-0x8655AB0, used by nothing else). The same routine draws the players of an IE1 match, so
+those near the ends are no longer missing there either. The limits above and below need no change (tried: nothing more is seen).
+Doors and objects in 3D are never culled by the sides.
+
+**Bag and pause menu.** Flat pieces over the world, in 320x240 pixels: the bag (IE1 280..312 x 0..34, IE2 288..320 x 10..43) and, with the
+menu open, the orders (0..148 x 10..160) and the points (146..314 x 196..234). Dialogs, notices and fades stay centred. No piece slides
+in from the side: the menu appears in place. New lines of `widescreen.txt`: `field_right`, `menu_left`, `menu_right` = areas
+(`x0 y0 x1 y1`), `field_menu` = MENUON. A flat piece inside an area is moved to that side of the wide picture, same size and margin
+(`field_edge_policy.h`); a touch where it is seen is told to the game where the game has it, and one at its old place falls beside it.
+- **MENUON 0x42FA08** holds an *address*, 0 while the world is off: that of the game's count of open menu windows (IE1 0x8655B14, IE2
+  0x85B2D7C), which the emulator reads when a picture is drawn. A copy of the count, or the pause panel's vtable alone, comes 2-3 pictures
+  late when the menu opens. While the pause panel is up it points to WORLD (never 0), as IE2 still draws one picture of the menu
+  after the count is 0.
+
+**Checked on the bench**: opening and closing with no picture at the old place, both games; every entry of the menu, its close mark and the
+bag, touched in the middle and at the edges, do what they did at the old place, and the old place does nothing of theirs (with the menu
+open it counts as outside, which closes it, as in the original); 4:3 display: 18-20 pictures of the menu cycle identical, both
+games; live play and a duel give the same pictures as before (but for the players at the ends in IE1); touches to x -52..371 in matches; IE2
+stylus prompt with one tap. Work: the same pictures are repeated with and without the change, and the bench's time per VBlank is the
+same within its noise (IE1 41.4 / 41.3 ms, IE2 30.1 / 29.1 ms). **Not tested**: the device, Vulkan, real speed.
+- **Bench** (not in git): `ov.py` puts a new build's CRO words over an older state (a state carries the code it was made with), `btn.py`
+  (taps), `flat.py` (pictures of a script), `walkcmp.py` / `walkdif.py` (walks), `cost.py` (time per VBlank).
+
 ## Matches in 16:9: panel and duel values (2026-12-24, emulator `f40d8b0f7`, no change in the mod)
 Seen by the player on the Retroid, both games: the panel on the 4:3 display kept the 5:3 of the 3DS top screen, with bands; the values
 at the top of a duel were stretched on the 16:9 display.
@@ -1215,7 +1240,7 @@ commit the emulator's side, only while a match is on; check the overworld does n
 **Not measured**: Retroid, speed, a whole match, the match menu, whether seeing more pitch changes how it plays.
 
 ## Overworld in 16:9: feasibility (2026-12-23, bench only, branch `ie123-widefield`; nothing built into the mod)
-**Verdict: worth doing.** The world is real 3D through one clean projection, the game never culls by the sides, and the scenery
+**Verdict: worth doing.** The world is real 3D through one clean projection, the scenery is never culled by the sides, and it
 goes on past the 4:3 edges. Prototype: azahar-rf-framegen branch `wide-field` (`field = bottom` in `widescreen.txt`).
 
 **How the field is drawn** (`gpulog.py`, now with viewport, blend and depth of each draw)
@@ -1226,8 +1251,8 @@ goes on past the 4:3 edges. Prototype: azahar-rf-framegen branch `wide-field` (`
 - Aspect source: NW4C `setPerspective(camera, fovy, aspect, near, far)` **0x1FE4A4** (code.bin, both games), one caller per game:
   LR 0xC13128 (IE1), 0xBED738 (IE2), aspect in fx32. Seen: 1.3333 in the field, its story dialogs and the pause menu, 1.6665 in
   matches and before them. The projection itself is written by 0x1F6C24 (updater; aspect at [obj+0x1C]+0xC) on every pass.
-- **Sides**: nothing is culled. Same draws and vertices with the aspect x1, x1.333 and x2.5 (IE1 419/6433, IE2 536/6701 at the end
-  of a 90 VBlank walk): the whole map and its characters are sent every time, so nothing can appear late at the sides.
+- **Sides**: the scenery is not culled. Same draws and vertices with the aspect x1, x1.333 and x2.5 (IE1 419/6433, IE2 536/6701 at the end
+  of a 90 VBlank walk). **True of the 3D scenery only**: characters are skipped past the 4:3 sides (nobody was there in that walk).
 
 **Two ways to widen, same scene**: `widefield.py game` (aspect x 4/3 in the game) and `widefield.py core` (the emulator recognises
 the matrix). The emulator's is the better one: it also keeps the bag and dialogs in shape and centred, leaves full-screen fades
@@ -1993,8 +2018,8 @@ writes them right after load_state (before the JIT compiles them).
   watchpoint; `fpsobj.py` cSysFPS dump.
 
 ## Lessons
-- A wider view needs its own look for culls in every engine: the overworld never culls by the sides, the match does, at 4:3, and it
-  shows only as players that are not there. Compare a list of positions in memory with the picture, or drag a player across the edge.
+- A wider view needs its own look for culls in every engine and for every kind of thing drawn: the overworld's scenery is never culled by
+  the sides, its characters and the match's players are, at 4:3, and it shows only as players that are not there. Compare a list of positions in memory with the picture, or drag a player across the edge.
 - The software renderer's threads fight each other over small triangles: a bench core that rasterises on the calling thread
   (`process_scanline()` instead of `sw_workers.QueueWork`, sw_rasterizer.cpp, never committed) is many times faster in 3D scenes, and
   several runs fit side by side. DRAWS (`ie.nodraw`) are constants in compiled code: they need the state out and in again.
