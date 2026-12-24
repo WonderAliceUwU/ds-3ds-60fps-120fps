@@ -5,7 +5,7 @@ from bench120 import machine
 import argparse
 seed,secs=int(sys.argv[1]),float(sys.argv[2])
 for st in sys.argv[3:]:
-    m=M('bfny120',2,4,st,True)
+    m=M('bfny120',2,4,st,os.environ.get('CODES','games/bfny120/codes.txt'))
     P=[];pics=[]
     for k,t in chance(seed,int(secs*60)):
         for _ in range(2):

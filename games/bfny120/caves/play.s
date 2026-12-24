@@ -315,12 +315,26 @@ half_camera:
     add   r0, r0, r2, lsr #15
     str   r0, [r6, r1]
     b     1b
-2:  mov   r0, r5
+2:  ldr   r7, =CAM_VARS             @ the other one in the picture, in a boss fight: halfway of its last move
+    ldr   r7, [r7, #0x64]
+    ldr   r1, [r4, #CAM_LAG - DATA]
+    cmp   r7, r1
+    movne r7, #0
+    cmp   r7, #0
+    beq   4f
+    ldr   r6, [r7, #0x4C]
+    ldr   r1, [r4, #CAM_LAG + 4 - DATA]
+    sub   r1, r6, r1, asr #1
+    str   r1, [r7, #0x4C]
+4:  mov   r0, r5
     ldr   r12, =UPDATE_CAMERA
     blx   r12
+    cmp   r7, #0
+    strne r6, [r7, #0x4C]
     pop   {r5, r6, r7, lr}
     bx    lr
-3:  .hword 0x2C, 0x34, 0x6C, 0x70, 0x74, 0x7C, 0x80, 0x84, 0xA0, 0x114, 0x13C, 0
+3:  .hword 0x2C, 0x34, 0x6C, 0x70, 0x74, 0x7C, 0x80, 0x84, 0xA0, 0xB0, 0x114, 0x13C, 0
+    .align 2
 
 @ Site 0x02052AE0 (`bl` UPDATE_ALL): the level updates its objects, so this step is play. r5 = level
 play_objects:
@@ -347,6 +361,7 @@ place_gone:
     str   r1, [r12, #SNAP_OK - DATA]
     str   r1, [r12, #ACTORS_N - DATA]
     str   r1, [r12, #KIDS_N - DATA]
+    str   r1, [r12, #CAM_LAG - DATA]
     ldr   pc, =PLACE_GONE + 4
 
 @ Site 0x01FFB454 (`blx r1`): one object of a group in the STEP. Notes what moves, for the next half step.
@@ -372,7 +387,20 @@ obj_step:
 2:  str   r6, [r4, #SPLIT - DATA]
     mov   r0, r5
     blx   r1
-    mov   r0, #0
+    ldr   r0, =CAM_VARS
+    ldr   r0, [r0, #0x64]
+    cmp   r0, r5
+    bne   3f
+    add   r1, r4, #LAG - DATA
+    ldmia r1, {r0, r2, r3}
+    cmp   r0, #0
+    moveq r2, #0
+    moveq r3, #0
+    add   r1, r4, #CAM_LAG - DATA
+    stmia r1, {r5}
+    str   r2, [r1, #4]
+    str   r3, [r1, #8]
+3:  mov   r0, #0
     str   r0, [r4, #SPLIT - DATA]
     str   r0, [r4, #CUR - DATA]
     str   r0, [r4, #LAG - DATA]

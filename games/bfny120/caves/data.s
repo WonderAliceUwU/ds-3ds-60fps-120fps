@@ -123,7 +123,8 @@
 .equ P_MISS,   DATA + 0xE4      @ grows with every picture left out, shrinks with the others
 .equ P_QUIET,  DATA + 0xE8      @ steps in a row, the late way, with time enough
 .equ P_COST,   DATA + 0xEC      @ scanlines that the sending takes, the worst of late
-.equ NODES_A,  DATA + 0xF0      @ 192 x (instance | matrix buffer | pose buffer << 1)
+.equ CAM_LAG,  DATA + 0xF0      @ what the camera frames with the player: the object, how far its own decision moved it, x, y
+.equ NODES_A,  DATA + 0x100     @ 192 x (instance | matrix buffer | pose buffer << 1)
 .equ NODES_B,  NODES_A + 0x300
 .equ NODES_MAX, 192
 .equ SHAD_A,   NODES_B + 0x300  @ 12 x (node, 4x3 matrix)
