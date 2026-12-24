@@ -91,6 +91,8 @@ Source-level names come from the pret decompilation (github.com/pret/pokeplatinu
 - External projects compared below: ssrecomp is renderer interpolation; the cybervisi0n PC port is real
   60 fps logic with ~10 rescales, and its list of rescales was the starting map for this game.
 
+- **Menus, battles, title at 120** (2026-12-24): only in the 120 codes, C caves `caves/menu.c`, `layers.c`, `scene3d.c`; the
+  engine facts found for them (sprite lists, layers, particles, curtain) are in `games/plat120/GAME.md`.
 - **One source, two rates** (2026-12-21): `notes/build_codes.py F` builds this patch (F = 2) and the 120 fps one
   for WideMelon 120 (F = 4, `games/plat120/`). Found while comparing them with the original in real time
   (`games/plat120/notes/host_scenes.py`), **not fixed here**, F = 4 already has the fix for each:

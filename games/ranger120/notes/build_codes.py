@@ -17,24 +17,33 @@ ROOT = os.path.abspath(__file__ + "/../../../..")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from asm import assemble  # noqa: E402
 
-STUB, BASE, DATA, END = 0x020E457C, 0x023F9200, 0x023FA000, 0x023FEF00
+STUB, BASE, DATA, END = 0x020E457C, 0x023F9200, 0x023FB000, 0x023FEF00
 GUARD = (0x02001248, 0x4838_5822)
-RECMAX = 256
-HDR = ["MAGIC", "PASS", "HZ", "VB", "SV", "PENLAST", "PENVB", "NOLD", "NNEW", "CUR", "FLIP", "NOMIX", "HALFDONE", "CAMOK", "CAMSET",
+RECMAX, OBJMAX = 192, 96
+HDR = ["MAGIC", "PASS", "HZ", "VB", "SV", "PENLAST", "PENVB", "NOLD", "NNEW", "CUR", "NOMIX", "HALFDONE", "CAMOK", "CAMSET",
        "LINEOK", "LINEX", "LINEY", "GLOWAT", "GLOWNEW", "NSKIP", ("LINESAVE", 5), ("PEN2", 8), ("PEN3", 8), "LATE", "HOLD", "VSTART", "PENON", "PENUP",
-       ("CAMOLD", 6), ("CAMSAVE", 12), "HDREND"]
+       ("CAMOLD", 6), ("CAMSAVE", 12), "GAMEP", "KIND", "QORD", "FLATP", "BGSET", "BGVAL",
+       ("BGNEW", 8), ("BGOLD", 8), ("BGMOVE", 8), ("WAVEV", 16), ("FLATNONE_", 4), "HDREND"]
 SYM = {"DATA": DATA, "RECMAX": RECMAX, "CUT": 0x6000, "CAMCUT": 0x4000}
 _o = 0
 for h in HDR:
     n, k = h if isinstance(h, tuple) else (h, 1)
     SYM[n] = _o
     _o += 4 * k
-SYM["LISTA"] = DATA + 0x140
-SYM["LISTB"] = SYM["LISTA"] + RECMAX * 36
-SYM["SKIPS"] = SYM["LISTB"] + RECMAX * 36
+SYM["LIST"] = DATA + 0x240
+SYM["SKIPS"] = SYM["LIST"] + RECMAX * 36
 SYM["SKIPMAX"] = 32
+SYM["FLATNONE"] = DATA + SYM["FLATNONE_"]
+SYM["OBJMAX"] = OBJMAX
+SYM["HALFO"] = 16 + OBJMAX * 16
+SYM["OLDO"] = SYM["HALFO"] + 0x400
+SYM["FLATSIZE"] = SYM["OLDO"] + 0x400
+SYM["FLAT"] = SYM["SKIPS"] + SYM["SKIPMAX"] * 20
+SYM["PARTOLD"] = SYM["FLAT"] + 2 * SYM["FLATSIZE"]
+DATAEND = SYM["PARTOLD"] + 128 * 4
 FILES = [("frame.s", "120 pictures a second in the field and in captures: the picture in between"),
-         ("interp.s", "What is drawn half way between two steps")]
+         ("interp.s", "What is drawn half way between two steps"),
+         ("flat.s", "The 2D half way: menus, windows and the upper screen")]
 STUBSRC = """
     mov   r3, #0
     b     1f
@@ -51,7 +60,7 @@ SITES = [(0x02001238, ".thumb; blx {STUB0}"), (0x02001240, ".thumb; adds r0, r4,
 
 def build():
     texts = [re.sub("@.*", "", open(os.path.join(ROOT, "games/ranger120/caves", n)).read()) for n, _ in FILES]
-    SYM["MAGICV"] = zlib.crc32(repr((texts, HDR, RECMAX)).encode()) | 1     # another version: its data is not used
+    SYM["MAGICV"] = zlib.crc32(repr((texts, HDR, RECMAX, OBJMAX, DATA)).encode()) | 1     # another version: its data is not used
     src = "".join(f".equ {k}, {v:#x}\n" for k, v in SYM.items())
     names = []
     for (n, _), text in zip(FILES, texts):
@@ -62,8 +71,8 @@ def build():
     words = assemble(BASE, src)
     c = dict(zip(names, (v for _, v in words[-len(names):])))
     c.update(STUB0=STUB, STUB1=STUB + 8)
-    end = SYM["SKIPS"] + SYM["SKIPMAX"] * 20
-    if c["CODEEND"] > DATA or end > END or SYM["HDREND"] > 0x140:
+    end = DATAEND
+    if c["CODEEND"] > DATA or end > END or SYM["HDREND"] > 0x240:
         raise SystemExit(f"does not fit: code to {c['CODEEND']:08X}, data to {end:08X}")
     marks = [c[f"MARK_{n[:-2]}"] for n, _ in FILES] + [c["CODEEND"]]
     out = ["# Action Replay codes for this game: \"ADDRESS VALUE\" in hex, one per line.",
@@ -94,4 +103,4 @@ if __name__ == "__main__":
     else:
         open(path, "w").write(txt)
         print(f"{sum(l[:1] not in '#' and bool(l) for l in txt.splitlines())} lines; code to {labels['CODEEND']:08X}, "
-              f"data to {SYM['SKIPS'] + SYM['SKIPMAX'] * 20:08X}")
+              f"data to {DATAEND:08X}")

@@ -5,10 +5,13 @@
   "folder": "120 FPS",
   "status": "wip",
   "status_text": "Work in progress: measured on a computer with WideMelon 120's core, not checked on a device yet",
-  "summary": "Runs the game at 120 fps in WideMelon 120 (the game already adapts to any frame rate). No effect in other emulators.",
-  "completion": 40,
+  "summary": "Real 120 fps in WideMelon 120: field, battles, POW moves, chases and transitions, at the original speed and difficulty. Also fixes a hang of the game in videos with a fast processor. The 120 fps have no effect in other emulators.",
+  "completion": 85,
   "known_issues": [
-    "Only the start of the game (Green Hill field) has been measured, on a computer. Battles and the rest are not checked yet."
+    "Menu and dialog backgrounds move at 9-25 pictures a second, as in the original: they slide one pixel at a time.",
+    "Videos keep their own speed (15-31 pictures a second).",
+    "Only the first zone has been measured, on a computer.",
+    "One crowded corner of the first zone runs at about 70 fps."
   ],
   "guard": [
     "020D96FC",

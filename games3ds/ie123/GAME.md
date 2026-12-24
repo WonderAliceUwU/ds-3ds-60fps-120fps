@@ -6,7 +6,7 @@ versions) and IE3 (three versions), picked from a hexagon menu on the bottom scr
 
 Emulator: Azahar on the Retroid Pocket Duo, **New 3DS mode**. ROM: `roms/Inazuma Eleven 1-2-3.3ds`
 (temporary copy, 2.2 GB). `code.bin` (extracted with `games3ds/tools/ctr.py code`) loads at
-0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, MARM/INT_MAX/MSTEP 0x42F600-0x42F60B, HGATE (once SAVE) 0x42FA10, INTERP120 INT 0x42FC00-0x42FF67, DIV/FINE/D2 0x42FF80-0x42FFBF).
+0x00100000: text 0x100000 (0x158FB0), rodata 0x259000, data 0x299000, bss 0x2B39A8-0x42F59C (the rest of that last page, 0x42F5A0-0x430000, is mapped and unused: flags and bench buffers go there; used: FLAG block 0x42F5A0+, MARM/INT_MAX/MSTEP 0x42F600-0x42F60B, BAN_AT 0x42F620-0x42F7A7, MATCHON 0x42F7AC (matches in 16:9 only), MENUON 0x42FA08 and WORLD 0x42FA0C (16:9 only), STEP_AT 0x42F7B0, BAN_SHOWN 0x42F7C0-0x42F93F, HGATE (once SAVE) 0x42FA10, INTERP120 INT 0x42FC00-0x42FF67, DIV/FINE/D2 0x42FF80-0x42FFBF, TOUCHED 0x42FFC8).
 Ghidra export in `out/ie123/ghidra/` (`-processor ARM:LE:32:v6 -loader-baseAddr 0x00100000`, ~5 min,
 only 4379 functions found and `refs.tsv` empty: disassemble with capstone when needed).
 
@@ -43,10 +43,29 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
+- **Two bugs of the 120 mod in matches, fixed (2026-12-23), not on the Retroid yet**: the touch prompt before a match did nothing and the
+  special moves menu of a duel was scattered. Not the 16:9: the plain 120 mod has both. See "120 Hz, seventh round" and "eighth round".
+- **Overworld in 16:9 on the top display, map on the bottom one in 4:3 (2026-12-23): full version, installed on the Retroid**
+  (`IE_HZ120=1 IE_INTERP120=1 IE_WIDE=1`, mod `mod120w`; needs Azahar branch `wide-field`, 27fae50e0). Seen there: IE1 clubhouse
+  area, a dialog and the pause menu, 120 FPS on the counter. Player check pending. See "Overworld in 16:9: full version".
+- **Matches in 16:9 (2026-12-24): a third switch**, `external/ie123-120fps-16x9-partidos` (`IE_WIDE=1 IE_WIDEMATCH=1`), needs the
+  emulator of branch `wide-field` with `match_flag`. On the Retroid with 16880c705. Two faults the player saw there are fixed in the
+  emulator only, `f40d8b0f7` (mod files unchanged, not on the Retroid yet): the panel fills the 4:3 display and the duel's values keep
+  their shape. See "Matches in 16:9: panel and duel values".
+- **Overworld in 16:9, two faults the player saw on the Retroid, fixed (2026-12-24), not on the Retroid yet**: characters near the ends
+  appeared late, and the bag and the X menu stayed at their 4:3 place. Both 16:9 mods changed (two CROs and `widescreen.txt`) and the
+  emulator too (`wide-field` c29a32469): **install both together**. The plain `mod120` is byte for byte the same. See "Overworld in 16:9:
+  characters at the ends, bag and pause menu".
+- **Blinking marks 4 times too fast at 120, and still pictures stretched in 16:9, fixed (2026-12-24), not on the Retroid yet**: all three
+  120 mods changed, the plain one too, and the emulator (`wide-field` 86b71c3d8). See "Sheets that a screen steps itself" and "Still
+  pictures in 16:9".
+- **Mods on the Retroid are now switches** (game > Mods, External mods): `external/ie123-120fps` and `external/ie123-120fps-16x9`
+  (on), one at a time; both off = the original game. The translation is the base folder. **Do not use `build_mod.py --push`** with
+  this layout: it writes code.ips and CROs in the base folder, under the switches.
 - **120 Hz, opt-in build (2026-12-22/23)** (`IE_HZ120=1 IE_INTERP120=1`, mod `mod120`). The player played the fifth-round build: matches
   much better; left were a line that throbs in the first pass, the way into a duel at 30, menus at 60, drops around fades. **Fixed in the
   sixth round (2026-12-23)** except the drops, which are the game's own loading; see "120 Hz, sixth round". On the Retroid
-  since 2026-12-23 (checksums match), not played yet. The default 60 fps build has the same words as before.
+  since 2026-12-23 (checksums match). **The touch before a story match did not answer: fixed in the seventh round, that build is not on the Retroid yet.** The default 60 fps build has the same words as before.
 - **Where it stands (2026-12-16)**: IE1 and IE2 at a real 60 fps at the original speed (field, story scenes,
   matches, duels, special moves, menus, title screens, game selector), with the Spanish v3.2 translation layered
   as a mod; pre-match/pre-duel dialogs still at 30; IE3 not started. Session log below, newest last.
@@ -1109,6 +1128,245 @@ User data on the Retroid:
   - Not covered (other renderers, TEXTW does not touch them): letter-spaced names in the pause/status menus ("Ma rk",
     "1 3 1 8 8 P") and the DUELO banner's player tags; the translation's -1 mode gaps. A session of its own.
 
+## Overworld in 16:9: full version (2026-12-23, `IE_WIDE=1`)
+**Mod.** WORLD 0x42FA0C = `VBL_COUNT|1` while the world is on, 0 when it is off, stale in matches (VBL_COUNT 0x2B3AFC). Written at the
+adventure dispatcher's return (IE1 0xB926C0, IE2 0xB36250): main vt IE1 0xC34044 / IE2 0xC17188 with sub vt map 0xC33024 / 0xC15EBC
+or pause panel 0xC3503C / 0xC185E0. Menus after the pause menu use other screens, so they stay as they were.
+`widescreen.txt`: `field = bottom`, `field_flag = <WORLD> <VBL_COUNT>`, `field_map = 4:3`.
+**4:3 drawing of the map and the panel**, in code.bin (shared by IE1 and IE2), only while WORLD is fresh (`patch60.LABELS`):
+- LABT 0x1A14BC: x of the texts (sign, goal, player names and numbers). The goal is squeezed to 0.92.
+- LABS 0x21B7EC: sprites. The map is drawn x1.25 (current matrix, MTX 0x2DD12C) so it fills 4:3, the backdrop is left out; the
+  panel's cells and box are drawn in pieces so their frames stay whole.
+- LABP 0x1A0730: portraits.
+**Emulator** (`wide-field`): `field_screen_policy.h` decides from the stamp of the buffer that is shown, so the swap has no in-between
+frame; touches go to where the world is shown; `widescreen.txt` is also read from an enabled external mod.
+
+**Measured.** Bench: IE1 and IE2 field, IE1 clubhouse, IE2 caravan dialog, pause menu and back in both; an encounter into its duel in
+both, IE1 match and formation screen keep the normal layout; bag icon by touch in both; longest goals of the scripts (306 / 336 px)
+fit; without IE_WIDE the build is byte-identical to the sixth round. Azahar policy tests: 228 assertions pass.
+Retroid: IE1 from a cold boot, saves unchanged. **Not measured**: IE2 on the Retroid, a door crossing, other maps, matches there.
+
+**Matches in 16:9**: see the next section.
+
+## Matches in 16:9: full version (2026-12-24, `IE_WIDE=1 IE_WIDEMATCH=1`, mod `mod120wm`)
+Live play, duels and the look at the teams before a kick-off are on the 16:9 display, more pitch at both sides; scoreboard and duel
+panel are whole on the 4:3 one. Everything else (3D scenes, goals, line-ups, dialogs, results, menus, penalties) is as it was.
+- **Flag**: MATCHON 0x42F7AC, a VBlank stamp like WORLD. `MATCHW`, called from INTRO on every pass of the play manager (r0; main screen
+  at +0x2C), stamps it while the main screen's vtable is CMainPlayScreenAction (IE1 0xC339B4, IE2 0xC169B4) or Formation (0xC346BC,
+  0xC179E4), writes 0 with any other, leaves it while the pointer is null. Another phase does not run it, so the stamp goes stale.
+- **widescreen.txt**: `match_flag = 0042F7AC 002B3AFC` besides the three lines of the world. The emulator (branch `wide-field`) tags each
+  buffer as none / world / match: a match's top picture is never cropped, and touches go on past the sides (x -53 to 372 on 16:9). The
+  world still clamps them to 0-319. Without the line the emulator does what it did, so the two older mods are not affected.
+- **Touch** (`TOUCH_WORDS`, `TOUCH_WORDS1`, `ie2_match.WORDS`): x read with sign in the Action screen of both games (IE2 0xB26E94, 0xB26ED8,
+  0xB26EE4) and in Formation when players are moved (IE1 0xBAF02C, IE2 0xB6016C); "no last point" is == -1 (IE2 0xAA5294-A0).
+- **Sprites at the sides** (`CULL_WORDS1`, and the same in `ie2_match.WORDS`): the match skips players, ball, names and cursors outside
+  x 0-255 (DS pixels) in one function, IE1 0xB58C3C / IE2 0xAEF0B0: players were missing in the new strips and vanished when moved
+  there. It now skips past -48 and 300 (16:9 shows -42.7 to 298.7). Marks over a player and arrows to players out of sight were kept in
+  0-255: now in -40 to 296. Drawing only.
+- **Do not make 0xBAF118 (IE1) / 0xB60178 (IE2) signed**: `ldrsh r0,[r6]; str; ldrh r0,[r6,#2]; str` ran on the bench with y = x, so
+  Empezar did not answer. With `ldrh` it is right. That x is only looked up among the buttons, where a negative one finds nothing anyway.
+  Why the recompiler does that is not known; same registers in a row is what the failing place has and the others do not.
+- **Checked on the bench** (final files, software renderer, New/Old 3DS as the states were): cold boot to the IE2 stylus prompt, one tap
+  starts the match. IE1 live play, 120 VBlanks without touches: the heap 0x08500000-0x08700000 is that of the mod without it but for 4
+  fixed words, 60 new pictures in 60 runs (a run is 2 VBlanks). Touches held at x -40, -30, -1, 10, 160, 330 and 358 reach both games
+  as such; a goal kick was taken with a tap at (-30, 30). Special move, IE1: fades to black, full screen, black, wide pitch.
+- **Whole matches on the bench**: IE2 from the cold boot (goal, half time, second half, end, back to the overworld in 16:9) and an IE1
+  friendly from a state (the same, 1-1). The side sprites were added when both were at the second half: the words went over the states,
+  and the cold boot was repeated with the final files up to the start of the match. Every change of display was in black. Side sprites:
+  200 VBlanks of IE1 without touches differ from the mod without them only in code and one sprite's animation counters.
+- **Not tested**: the device, Vulkan, real speed, penalties, IE1 from a cold boot (no early save).
+- **Goal kicks** (restart kind 6, IE1 0xA9B21C, IE2 0x9FE500) only take a tap outside the area and forward; anything else beeps.
+- **Bench**: `out/wide/bot.py` (not in git) plays matches by itself and logs the screens, the flag and how each picture is composed.
+
+## Overworld in 16:9: characters at the ends, bag and pause menu (2026-12-24, emulator `c29a32469`)
+**Characters.** The routine that draws a billboard (characters, their shadows and marks) skips it when its screen x, in DS pixels, is
+outside -16..271; the 16:9 picture shows -42.7..298.7. IE1 0xABBCF0 / 0xABBCF4 (in 0xABBB9C), IE2 0xAF1A34 / 0xAF1A38: now -64..319
+(`WORLD_CULL1`, `ie2_match.py`). Drawing only: in both games, walking and running (B held) for 900-1100 VBlanks each, the pictures differ from the
+original only in the outer 43 columns of 400, and at the end the heap differs only in the two code words and, in one IE1 walk, in six words of that
+routine's own scratch (0x8655A7C-0x8655AB0, used by nothing else). The same routine draws the players of an IE1 match, so
+those near the ends are no longer missing there either. The limits above and below need no change (tried: nothing more is seen).
+Doors and objects in 3D are never culled by the sides.
+
+**Bag and pause menu.** Flat pieces over the world, in 320x240 pixels: the bag (IE1 280..312 x 0..34, IE2 288..320 x 10..43) and, with the
+menu open, the orders (0..148 x 10..160) and the points (146..314 x 196..234). Dialogs, notices and fades stay centred. No piece slides
+in from the side: the menu appears in place. New lines of `widescreen.txt`: `field_right`, `menu_left`, `menu_right` = areas
+(`x0 y0 x1 y1`), `field_menu` = MENUON. A flat piece inside an area is moved to that side of the wide picture, same size and margin
+(`field_edge_policy.h`); a touch where it is seen is told to the game where the game has it, and one at its old place falls beside it.
+- **MENUON 0x42FA08** holds an *address*, 0 while the world is off: that of the game's count of open menu windows (IE1 0x8655B14, IE2
+  0x85B2D7C), which the emulator reads when a picture is drawn. A copy of the count, or the pause panel's vtable alone, comes 2-3 pictures
+  late when the menu opens. While the pause panel is up it points to WORLD (never 0), as IE2 still draws one picture of the menu
+  after the count is 0.
+
+**Checked on the bench**: opening and closing with no picture at the old place, both games; every entry of the menu, its close mark and the
+bag, touched in the middle and at the edges, do what they did at the old place, and the old place does nothing of theirs (with the menu
+open it counts as outside, which closes it, as in the original); 4:3 display: 18-20 pictures of the menu cycle identical, both
+games; live play and a duel give the same pictures as before (but for the players at the ends in IE1); touches to x -52..371 in matches; IE2
+stylus prompt with one tap. Work: the same pictures are repeated with and without the change, and the bench's time per VBlank is the
+same within its noise (before and after: IE1 41.6 and 41.3 ms, IE2 30.0 and 29.2 ms, three runs each). **Not tested**: the device, Vulkan, real speed.
+- **Bench** (not in git): `ov.py` puts a new build's CRO words over an older state (a state carries the code it was made with), `btn.py`
+  (taps), `flat.py` (pictures of a script), `walkcmp.py` / `walkdif.py` (walks), `cost.py` (time per VBlank).
+
+## Still pictures in 16:9 (2026-12-24, emulator `86b71c3d8`, no change in the mod)
+Seen by the player on the Retroid: the referee's picture, chapter titles, notices and story photos stretched, and the ground of an IE2 pitch
+deformed. One cause: a flat draw as wide as the bottom screen was taken for a fade and stretched, whatever it showed.
+- **Rule** (`wide_screen_policy.h`): only plain colour (no texture, or one up to 16x16) is stretched. A textured draw reaching just to
+  the sides keeps its shape: a whole picture gets black sides (they follow its fade), a strip has its end columns repeated outwards, so the
+  referee's stripes go on to the edges. One that reaches further than the sides (the grass) is part of the world.
+- **All script pictures go through one function**: IE1 0xAD0A28, IE2 0xA3A014 (r1 slot, r2 name): notices, photos, titles `pdn_t01`-`pdn_t10`,
+  foul and offside `gmdn_f00`-`gmdn_f03`, results `gmdn_v00`-`gmdn_v02`, start of a match `mbdn_u02`. On the bench any of them can be
+  shown near the start of the game by changing the name (`pic_hook.py`, `qb.sh`, not in git).
+- **Checked on the bench**: title, foul and offside in both games (forced), an opening notice (IE1), a story photo (IE2), a real foul in an IE1 match
+  with its label and fades, the player's state with the ground; 2500 VBlanks of a match of each game; 4:3 display: 0 of 150 (IE1) and 0 of 120 (IE2)
+  pictures differ from c29a32469; same time per VBlank (IE1 150 ms both, IE2 184 ms both). **Not tested**: the device, a Vulkan picture,
+  every picture of the story, a real foul in IE2.
+- **Revision inside an APK**: `scm_rev.cpp` is written when CMake configures, not on each build, so 16880c705 carries bd9cdd3 and c29a32469 carries
+  a94bc54 (the code is right, the text is old). Delete `src/android/app/.cxx` before a release build and compare
+  `strings lib/arm64-v8a/*.so` with the commit.
+
+## Sheets that a screen steps itself (2026-12-24, all 120 builds: `mod120` changes too)
+Seen by the player: the mark on the map of towns blinks too fast. An animated sheet goes on by the dt given to code.bin 0x1B1818, a constant
+1.0; some screens step theirs while they draw, so on every pass: 0.5 a VBlank in the original, 2 at 120 (4x). STA/STB (sixth round) only
+had the two lists of the main loop. Left were:
+- code.bin 0x16D774, one element of the DS-like layer, called by its drawing IE1 0xB4DD38 (stub 0xA8A3B8) / IE2 0xAE4ED0 (stub 0x9ED478);
+- 0x1B1818 itself (stubs IE1 0xA89F40, IE2 0x9ED390) from CSubAdventureScreen (the icons on the field map), the X menu, the quit menu, the
+  title, the name entry and the credits.
+**Fix**: STE/STF and STD (`IE_STEPS120=0` = off): a quarter per pass at 120, half at 60. STA uses STD now, and TDT is gone (STD does its work).
+**Measured** (dt asked per VBlank, by caller, `rt.sh`): field, X menu and map of towns in IE1, field and quit menu in IE2: original and new are the same number for
+every caller (for example 6.0 / 24.0 before / 6.0). Counters in memory at another rate than the original's (`ramf.py`): only the VBlank count, buffer
+swaps and a ring of draw requests (manager [0x2A1548] +0x3F8), in the field, map, X menu and its first two entries, and a match, both games.
+Cold boots to the field: IE1 and IE2 with `mod120wm`, IE2 with `mod120`. **Not tested**: the credits and the name entry, IE2's map of
+towns with places to choose, the Retroid.
+- **Map of towns** = screen 0x5E, CMainMenuScreenGlobalMap (vtable IE1 0xC345A8, IE2 0xC17858). To open it anywhere: manager
+  CAdventureScreenManager (pointer table IE1 0x8645598, IE2 0x85A2840; index +0xC, next main id at +0x16 + 6 * index); IE1's places at 0x861C84C.
+- **Cave room**: the last resort of `layout()` now is what is left at the end of the blocks taken.
+
+## Matches in 16:9: panel and duel values (2026-12-24, emulator `f40d8b0f7`, no change in the mod)
+Seen by the player on the Retroid, both games: the panel on the 4:3 display kept the 5:3 of the 3DS top screen, with bands; the values
+at the top of a duel were stretched on the 16:9 display.
+- **Panel**: a match's top picture was fitted whole in its place. Now it is laid out for the shape of the place
+  (`match_layout_policy.h`, only while the scene is a match): the picture fills the place, every flat piece is scaled back so that it
+  keeps its shape (0.8 in height for 4:3) about the middle, quad by quad; the scoreboard of a duel and what lies on it stay at the top
+  edge; backdrops and fades that cover everything are stretched. A place wider than 5:3 narrows the pieces instead.
+- **Duel values**: numbers, labels, element chart and the red and blue band are ONE quad as wide as the screen (IE1 texture 512x64,
+  IE2 256x32), so it was taken for a full-screen fade and left stretched. It is now narrowed like the other flat pieces, and its end
+  columns are repeated to the sides to go on with the band. It was the only such piece among all bottom-screen draws of four runs of
+  900-1900 VBlanks (live play, way in and out of duels, duels); 3D scenes (special moves) had none in 250-500 VBlanks per game.
+- **Checked on the bench** (software renderer, display shapes 16:9 over 4:3): live play and duels (1-1, 1-3, 2-3) in both games; touches
+  held at x -52 to 371 and y 3 to 236 reach the HID shared memory within a pixel in both games, and one on the lower display reaches
+  nothing; the IE2 stylus prompt from a cold boot starts the match with one tap; a match of each game goes
+  on to its end, the results and the overworld in 16:9. Old and new emulator give the same pictures outside matches (IE1
+  overworld, 160 different pictures; IE2 results and a dialog) and in an IE1 match with `mod120w` and `mod120`.
+- **Not tested**: Vulkan (the APK runs and loads a duel in the Android emulator without a crash, but no picture of the game is
+  seen there), the device, real speed. At 1x the narrowed panel loses some one-pixel lines (the top line of the IE2 clock); not seen at higher
+  resolutions.
+- **Bench** (not in git): `out/wide/duo.py` (pictures in the device's shapes), `edge.py` (touches), `same.py` (old against new).
+
+## Matches in 16:9: feasibility (2026-12-23, bench only, `IE_WIDEMATCH=1`, IE1 touches only; not in any installed build)
+**Verdict: feasible.** With `field = bottom` alone (no `field_flag`, so always on) the pitch is widened as the world is.
+- **Picture**: IE1 `match1`, `zeus_ko`, `zeus_play`, `duel1`; IE2 `ie2_ko`, `ie2_duel`: more pitch at both sides, with the players that
+  are there; hand icon, Empezar / Menu and duel buttons keep their shape and place. Scoreboard and duel panel are whole on the 4:3 display.
+- **Touch**: in the middle 320 px it lands where the finger is. At the new sides the emulator clamped it to the edge. Sending x < 0 and
+  x > 319 instead (`emu_window.cpp` without the clamp, `hid.cpp` through s16) is right at the right side at once; the left one needs
+  x read with sign: `patch60.TOUCH_WORDS` (HID to DS x 0x14B954/68/7C; IE1 match 0xB85C10, 0xB85C1C, 0xB85C88; "no last point"
+  0xB7AB04-10, from < 0 to == -1) and our own LTIP. Lines drawn to x = 5, 12 and 392 of 400 end under the finger.
+- By touch on the wide display: Empezar starts, duel buttons answer (IE1 and IE2), lines are drawn.
+- **Special moves and goals** are on the original top screen: with the swap always on they go to the 4:3 display. They need the swap off.
+**Left for the real thing**: a flag for live play and duels, off in special moves, goals and menus (both ends seen in black in the IE2
+sample, so the change should not show); the same touch words in IE2 (its match code differs, no byte match for two of the three places);
+commit the emulator's side, only while a match is on; check the overworld does not get x out of 0-319.
+**Not measured**: Retroid, speed, a whole match, the match menu, whether seeing more pitch changes how it plays.
+
+## Overworld in 16:9: feasibility (2026-12-23, bench only, branch `ie123-widefield`; nothing built into the mod)
+**Verdict: worth doing.** The world is real 3D through one clean projection, the scenery is never culled by the sides, and it
+goes on past the 4:3 edges. Prototype: azahar-rf-framegen branch `wide-field` (`field = bottom` in `widescreen.txt`).
+
+**How the field is drawn** (`gpulog.py`, now with viewport, blend and depth of each draw)
+- Both screens go to one 240x512 buffer (VRAM 0x180C4E00), viewport corner y = 112; top 240x400, then bottom 240x320.
+- Field: 409 draws in IE1 `walk.st`, 534 in IE2 `ie2field.st`, all with the projection in c86-c89, turned:
+  (0, 7.116, 0, 0) (-5.337, 0, 0, 0) (0, 0, 1.002, 1.002) (0, 0, -1, 0) = 16 degrees high, 4:3, near 1, far 513. View in c90-c92.
+- Flat (orthographic, w = 1), after it: the bag (2 draws), dialogs and choices, pause menu, fades.
+- Aspect source: NW4C `setPerspective(camera, fovy, aspect, near, far)` **0x1FE4A4** (code.bin, both games), one caller per game:
+  LR 0xC13128 (IE1), 0xBED738 (IE2), aspect in fx32. Seen: 1.3333 in the field, its story dialogs and the pause menu, 1.6665 in
+  matches and before them. The projection itself is written by 0x1F6C24 (updater; aspect at [obj+0x1C]+0xC) on every pass.
+- **Sides**: the scenery is not culled. Same draws and vertices with the aspect x1, x1.333 and x2.5 (IE1 419/6433, IE2 536/6701 at the end
+  of a 90 VBlank walk). **True of the 3D scenery only**: characters are skipped past the 4:3 sides (nobody was there in that walk).
+
+**Two ways to widen, same scene**: `widefield.py game` (aspect x 4/3 in the game) and `widefield.py core` (the emulator recognises
+the matrix). The emulator's is the better one: it also keeps the bag and dialogs in shape and centred, leaves full-screen fades
+full, and touches no game code (the padding and pool are the 120 mod's).
+
+**Measured**
+- Heap 0x08000000-0x08A00000 identical with and without (IE1 RIGHT, IE2 DOWN, an IE2 choice, IE1 street, IE1 entering the
+  clubhouse). One original run of the clubhouse differed from three other original runs: host load timing; the wide run equals those three.
+- With mod120: IE2 field 120 VBlanks and a new picture on each of the 60 runs looked at (every other VBlank); IE1 only at 60
+  VBlanks a second (60/60 new pictures). IE1 at 120 with it: not measured.
+- Empty areas (clear colour 0x7B7B7B): walks through IE1's clubhouse area and street and IE2's Raimon entrance, one sample every
+  6-8 VBlanks: 3 of 71 playing samples in IE1 with over 1 % of the new side bands empty (worst 11 %, a street corner whose end the
+  original shows too), 0 of 37 in IE2. Interiors have black around them, as the original has below: in the clubhouse, a strip at the right.
+- Not measured: other maps (a few of dozens), the Retroid, the Vulkan renderer (the bench is the software one), GPU cost.
+
+**Full version**
+1. Emulator: factor 3/4 for the bottom screen while a flag is on; show that screen on the 16:9 display and the other on the 4:3 one;
+   the swap must happen with the frame that has the new content (transfers of both screens), not when the flag changes.
+2. Mod: the flag, from the adventure dispatcher (hook ADV: IE1 0xB926BC, IE2 0xB3624C), on when main = CMainAdventureScreenMap and
+   sub = **CSubAdventureScreen**; the pause menu has CSubAdventureScreenCmdMenu. Manager IE1 0x15646F20 (vt 0xC33FEC), IE2 0x156557C0
+   (vt 0xC17130), [+0x2C] main, [+0x30] sub. The manager keeps those pointers during matches: set the flag only when it is dispatched
+   and let it run out, as FLAG does.
+3. Story dialogs in the world use the same screens and projection: they would be wide too. Keeping them as they are needs another
+   signal (not looked for); swapping for every dialog would be worse.
+4. Touch: display x -> 160 + (u - 0.5) * 426.7 in guest pixels, clamped to 0-319. Right in the middle 3/4 (bag and dialogs
+   included); on the new sides a touch lands on the edge. Read from the numbers, not tried.
+5. Map: the top screen's 256-wide map fits a centred 4:3 crop, but the place name (from x = 2) and the goal bar lose their first
+   40 pixels. Show it whole with thin bars, or move those two in the mod.
+Swapping render targets in the game instead: worse. Both screens share the buffer, the 3DS targets are 400 and 320 wide, and all of
+it would be game code in two CROs next to the 120 mod.
+
+## 120 Hz, eighth round (2026-12-23, special moves menu of a duel scattered, IE1 and IE2)
+
+Reported in IE1 with "120 fps + 16:9" on; the plain 120 build does the same (0 pixels of difference), the original is right.
+**Cause**: BAN (`IE_INTRO120`, sixth round) shows the 48 elements of the 2D layer manager half way and puts the true places back before each
+update. The touch on the lightning swaps the elements outside that update, and BAN then wrote the old elements' places over the new ones.
+**Fix**: BAN remembers what it left in each element (BAN_SHOWN) and restores only those still holding it; any other place is the game's.
+
+Checked on the bench at 120 VBlanks/s before the merge with the seventh round (with an equal touch fix of its own, dropped for TOUCHED): IE1 club house ->
+friendly -> stylus picture by touch -> kick-off -> duel -> menu open, back, open, move used; encounter -> Escapar -> overworld; IE2 menu open and back.
+Final files of the merge: `mod120w` cold boot, the player's IE2 save, talk, stylus picture, one 100 ms touch, the match starts; lightning button in an IE1
+duel right, also after going back; `mod120` cold boot to the IE2 field.
+Not checked: IE2 encounter from the overworld and back, a match played to the end, the Retroid.
+
+**Lessons**: a saved place may only be put back if nobody moved it since. A bench run without the mod's `refresh` file runs at 60 VBlanks/s, with no
+draw-only passes: check HALF (0x42FFAC) first. `ie2_match`'s cache now has every `IE_*` switch in its key: an IE2 bisect could silently
+get the previous build.
+
+## 120 Hz, seventh round (2026-12-23, "take out your stylus" took no touch)
+
+**Fault** (player, on the Retroid, IE2; IE1 has it too): the full-screen "take out your stylus" picture before a story match never answered with
+the 120 mod on, so the match could not start. **Cause: INPUTI.** The text window keeps a mark of the last touch (IE1 0x861C738, IE2
+0x8579D84). An ordinary dialog reads it on the same pass; this picture waits for bit 0x4000 of the pressed keys, which the key reader
+(IE1 0xAD0F4C, IE2 0xA3A554) sets on the *next* update if the mark is still there. INPUTI wiped the mark on the draw-only pass in between (the
+third round's fix for presses that counted twice), so the bit never came. **Fix**: the draw-only pass still wipes the mark but keeps it
+in TOUCHED (0x42FFC8), and it is put back right before the next read.
+
+Measured with `notes/tap120.py` at that picture (IE2, bench, answer in 1/60 s after the touch; every start inside an update tried gives the same):
+| touch | original | 60 build | 120, sixth round | 120 now |
+|---|---|---|---|---|
+| 33 ms | none | - | none | 23-24.5 |
+| 67 ms | 31-32 | 31-32 | none | 25-26.5 |
+| 200 ms | 39-40 | 39-40 | none | 33-34.5 |
+| 500 ms | 57-58 | - | none | 51-52.5 |
+
+IE1: no state at that picture; checked that the bit follows a touch in a dialog (original yes, sixth round never, now yes).
+The sixth round's files as installed, cold boot at a 120 Hz refresh, the player's IE2 save: stuck at the picture, touches of 83, 200 and 667 ms
+ignored, the same as on the Retroid (77 touches there, 41-669 ms, both screens unchanged). The game keeps running: it only waits for the bit.
+Built mod, cold boot at a 120 Hz refresh: IE2 from the player's save, talking, the picture, one 100 ms touch, the match starts; IE1 reaches the
+field and walks. Touch in dialogs still counts once (`press.py --touch`: boxes at IE1 6.5, 86.5 and IE2 7, 87; original 10, 90 and 11, 91).
+Logic (`exact30.py`): IE1 play 151 updates and duel 26, all equal; IE2 44 equal, then the known double update on the way out of a duel, which
+the sixth round's build has at the same place. 60 build: same words. `code.ips` is the sixth round's.
+Not checked: the picture itself in IE1, IE3, the 16:9 build (it has the same fault until it is rebuilt from this), the Retroid.
+In the table "-" = not measured, "none" = no answer within 1 s.
+
+Why the bench missed it: its prompts (VS, "Empezar", icon, dialogs) read touches elsewhere, and dialogs were tested with A or by the mark.
+
 ## 120 Hz, sixth round (2026-12-23, after playing the fifth: way into a duel, menus, throbbing line)
 The player: matches much better; the frame rate falls to 60 in the fade around collisions and special moves; a line already drawn throbs in the first
 pass when players collide; the first dialogs and the duel animation at 30; menus at 60.
@@ -1748,6 +2006,8 @@ writes them right after load_state (before the JIT compiles them).
 (shot "Disparo con rebotes" ~40 frames in) come from `notes/autoplay.py duel1.st 6000`.
 
 ## Tools (notes/)
+- 16:9 overworld: `widefield.py core|game <state> <tag> <0|1 or K> "<script>" <frames>` pictures of the bottom screen widened by the
+  emulator or by the game, and the heap's md5.
 - `drive.py <state|boot> <out|-> "<KEYS*n,mash:K:n,touch:X:Y*n>" [shot_every]` (env OLD3DS=1 for
   the Old 3DS states). Touch coordinates are bottom-screen pixels (320x240).
 - `encounter.py` random-walk until the screen changes; `autoplay.py` lets a match run tapping the
@@ -1795,6 +2055,20 @@ writes them right after load_state (before the JIT compiles them).
   watchpoint; `fpsobj.py` cSysFPS dump.
 
 ## Lessons
+- To know if a blink or a loop is right at 120, count what it is *given* per VBlank by caller, original against mod: one hook on the common step
+  function lists every faulty caller at once, also the ones nobody has seen yet. A period read from pictures misled (4x looked like 2x).
+- "As wide as the screen" does not tell a fade from a picture: look at what it draws (its texture) before stretching it.
+- A wider view needs its own look for culls in every engine and for every kind of thing drawn: the overworld's scenery is never culled by
+  the sides, its characters and the match's players are, at 4:3, and it shows only as players that are
+  not there. Compare a list of positions in memory with the picture, or drag a player across the edge.
+- The software renderer's threads fight each other over small triangles: a bench core that rasterises on the calling thread
+  (`process_scanline()` instead of `sw_workers.QueueWork`, sw_rasterizer.cpp, never committed) is many times faster in 3D scenes, and
+  several runs fit side by side. DRAWS (`ie.nodraw`) are constants in compiled code: they need the state out and in again.
+- A state or picture that lacks something in the software renderer may be an emulator bug, not the bench: the portraits and the pause
+  fade were blank because a shader never writes a W it uses (0 on the CPU, 1 in the generated shaders). Fixed in Azahar 27fae50e0.
+- Always check a real cold boot on the device: the bright sides of the pause fade could not be seen on the bench.
+- Input that is wiped on draw-only passes may be read one update later: look at every reader of the word, not only at the one that fails.
+- A prompt that fails for the player: ask for its exact text and a save next to it first; hours of tests on other prompts proved nothing.
 - A bench cave must not share a guest page with data it writes every call (e.g. a ring buffer in the bss tail): the
   JIT sees the store as self-modifying code, recompiles, and the run crawls (minutes per VBlank). Put the cave in dead
   code.bin (patch60 POOL) and the buffer in the bss tail. Likewise compute patch words before the core starts.
@@ -1957,7 +2231,7 @@ writes them right after load_state (before the JIT compiles them).
 - Do not skip updates of a dialog screen (EventDummy): the match jumped over the presentation after it. Ask for the refresh only.
 - A state only loads in the console mode it was made in (`OLD3DS=1` or 0); the wrong one dies without a message.
 - Keep bench tools and states in `out/`, not in the temporary folder: a restart of the computer empties it.
-- `gpulog.BUF` is at 0x42F7C0 now: 0x42F620-0x42F7BF belongs to the banner and step caves.
+- `gpulog.BUF` is at 0x42F7C0: since the eighth round 0x42F7C0-0x42F93F is the mod's (BAN_SHOWN), so do not log with it over a banner or a duel.
 - States do not hold code.bin: a state of the built mod needs a bench save folder with the mod installed (`IE_SAVEDIR=modtest/save_n1|n2`), or
   the shared code is the original's and everything runs at half the rate. `modboot.py` can also lose the page table when it loads its own state
   at the end ("all unmapped"): load that state in a new process and check there.

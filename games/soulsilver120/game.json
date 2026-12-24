@@ -5,13 +5,14 @@
   "gameid": "IPGE 2D5118CA",
   "folder": "120 FPS",
   "status": "wip",
-  "status_text": "Work in progress: overworld only, measured on a Retroid Pocket Duo in its high performance mode",
-  "completion": 40,
-  "summary": "Walks the overworld at 120 fps in WideMelon 120 instead of 30, at the original speed. Battles, menus and events keep the original 30.",
+  "status_text": "Work in progress: overworld measured on a Retroid Pocket Duo in its high performance mode, the rest on a computer",
+  "completion": 80,
+  "summary": "Runs Pokemon SoulSilver at 120 fps in WideMelon 120 instead of 30, at the original speed: overworld, battles, menus, dialogue, opening and title.",
   "known_issues": [
     "Only for WideMelon 120: use the 60 FPS code elsewhere, and never both at once.",
     "Leave the emulator's DS processor speed on automatic (or x4). At x2 outdoor steps do not fit and the game goes back to 30 most of the time.",
-    "Not checked: jumps and ledges, the bicycle, surfing, emotes, saving and long sessions."
+    "The 3D map and characters stay at 30 behind dialogue and during events. So do evolution, hatching, trades and the effect before a battle. Letters and cursors change as in the original.",
+    "Not checked: jumps and ledges, the bicycle, surfing, emotes, saving, double battles."
   ],
   "guard": [
     "020041C8",

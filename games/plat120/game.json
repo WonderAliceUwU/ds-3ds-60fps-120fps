@@ -6,13 +6,13 @@
   "folder": "120 FPS",
   "widescreen_3d": true,
   "status": "wip",
-  "status_text": "Work in progress: overworld only, measured on a computer, not tested on a device yet",
-  "completion": 75,
-  "summary": "Walks the overworld at 120 fps in WideMelon 120 instead of 30, at the original speed. Battles, menus, dialogue and events keep the original 30. Built from the same sources as the 60 fps code. Only for WideMelon 120: elsewhere the game just stays at 30.",
+  "status_text": "Work in progress: measured on a computer, not tested on a device yet",
+  "completion": 90,
+  "summary": "Runs Pokemon Platinum at 120 fps in WideMelon 120 instead of 30, at the original speed: overworld, battles, menus, dialogue, opening and title. Built from the same sources as the 60 fps code. Only for WideMelon 120: elsewhere the game just stays at 30.",
   "known_issues": [
     "Only for WideMelon 120 with its 120 Hz display option. Elsewhere the game stays at its original 30: use the 60 FPS code there. Do not enable both codes at once.",
     "Leave the emulator's DS processor speed on automatic (or x4). At x2 the largest cities do not fit in 120 fps: they fall back to the original 30, at the right speed.",
-    "Only the overworld runs at 120. Battles, menus, dialogue and events run at the original 30.",
+    "The 3D map and characters stay at 30 behind dialogue and menus and during events. So do evolution, hatching, trades and the flash before a battle. Letters and cursors change as in the original.",
     "Measured on a computer only, not on a device."
   ],
   "guard": [

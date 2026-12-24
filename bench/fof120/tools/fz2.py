@@ -1,0 +1,1 @@
+import re; s=open('fuzz.py').read(); s=s.replace("low.append((s-s0)/(m.t-t0))","low.append(((s-s0) if s>=s0 and s-s0<1000 else float('nan'))/(m.t-t0))").replace("a=np.array(low);","a=np.array(low); i=[2*j+2 for j,v in enumerate(a) if v==v and v<17]; print('slow at',i[:20]); a=a[a==a];"); open('fuzz.py','w').write(s)

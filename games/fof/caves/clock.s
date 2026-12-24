@@ -7,11 +7,11 @@
 @   tick, and only that one gives the collision events (EV5). A tick comes always and only after LAST: if
 @   a pass is longer or shorter than the one before, the difference goes to the next one (CARRY).
 @ - The main loop does not wait for a VBlank when a pass took longer than its period - 3000 us, so two
-@   passes could fall in the same VBlank. In gameplay TKM waits for the next one (0x020B3F70).
+@   passes could fall in the same VBlank. In gameplay and menus TKM waits for the next one (0x020B3F70).
 @ - A pass longer than a tick counts as one tick: the game slows down, like the original.
-@ - Front-end menus (FRONT recent) keep the original 50000 us tasks: every pass is a whole tick.
-@ - F = 4: steps are 1/120 s. While the display refreshes at 60 Hz (menus, videos, other emulators) a
-@   VBlank counts as two, so the same codes give 60 fps there. REFRESH gets 2 while actors run and 1
+@ - Front-end menus count as gameplay: RUNG stamps GAME for them.
+@ - F = 4: steps are 1/120 s. While the display refreshes at 60 Hz (videos, loading, other emulators) a
+@   VBlank counts as two, so the same codes give 60 fps there. REFRESH gets 2 while actors or menus run and 1
 @   elsewhere, only where it does not read 0, and the main loop's period follows (8333 or 16667 us).
 @   Wireless stays at 60 Hz: the parent console sends one exchange per VBlank, and at 120 the other one
 @   ran up to twice as fast as the parent and lost it.
@@ -32,10 +32,6 @@ TKM: push  {r4-r8, lr}
     ldr   r6, [r5]                @ v
     ldr   r7, [r4, #GAME]
     sub   r7, r6, r7              @ VBlanks since the actors last ran
-    ldr   r0, [r4, #FRONT]
-    sub   r0, r6, r0
-    cmp   r0, #8
-    blo   front
     ldr   r1, [r4, #PREVV]
     cmp   r1, r6
     bne   1f
@@ -107,23 +103,7 @@ TKM: push  {r4-r8, lr}
     mov   r3, r12
     ldr   r7, [r4, #GAME]
     sub   r7, r6, r7
-    b     2f
-front:
-    str   r6, [r4, #PREVV]
-    mov   r0, #P
-    str   r0, [r4, #DT]
-    str   r0, [r4, #ACC]
     mov   r0, #0
-    str   r0, [r4, #R]
-    str   r0, [r4, #RP]
-    str   r0, [r4, #ACCB]
-    str   r0, [r4, #CARRY]
-    mov   r3, #1
-    str   r3, [r4, #LAST]
-    str   r3, [r4, #N]
-    str   r3, [r4, #TICK]
-    mvn   r7, #0                  @ not gameplay
-2:  mov   r0, #0
     str   r0, [r4, #CUR]
     cmp   r3, #0
     ldrne r1, [r4, #STAMP]
@@ -157,7 +137,7 @@ front:
 
 @ PA, PB: the scheduler reads a task's period, for the timer slot and for the early-run test.
 @ Sites 0x020936F4 (bl), was `ldr r1,[r2,#0x18]`, and 0x020937D4 (bl), was `ldr r0,[r5,#0x18]`.
-@ MAP: r1 = period, r12 free. 50000 becomes the main loop's period (every pass), except in the front-end.
+@ MAP: r1 = period, r12 free. 50000 becomes the main loop's period (every pass).
 PA: ldr   r1, [r2, #0x18]
     push  {r0, lr}
     bl    MAP
@@ -171,34 +151,36 @@ PB: ldr   r0, [r5, #0x18]
 MAP: ldr  r12, =50000
     cmp   r1, r12
     bxne  lr
-    ldr   r12, =DATA
-    ldr   r12, [r12, #FRONT]
-    ldr   r0, =VBLANKS
-    ldr   r0, [r0]
-    sub   r0, r0, r12
-    cmp   r0, #8
-    ldrhs r1, =FRAMEUS
-    ldrhs r1, [r1]
+    ldr   r1, =FRAMEUS
+    ldr   r1, [r1]
     bx    lr
 
 @ RUNG: the scheduler's run-task 0x0209354C calls the task's update (r0 = task, r1 = update). Site
 @ 0x02093570 (ARM bl), was `blx r1`. Between ticks, of the 50000 us tasks only these run: actors,
 @ animation, collisions, late update + camera, and the two 3D render tasks. All others keep the original
 @ 20 Hz: input, HUD, 2D sprites, character swap, and every countdown that is "one per run".
-@ Tasks with another period are not touched. The front-end menu manager (0x0210495C) stamps FRONT.
+@ Two of the others show their last step half-way instead (caves/screen.s): the 2D task (fades) and the one
+@ that builds the sprite lists. Tasks with another period are not touched. The front-end menu manager
+@ (0x0210495C) and the task of the mini-games (0x0210927C) stamp GAME, like the actors do.
 RUNG: ldr r2, [r0]
     ldr   r3, =0x0210495C
+    ldr   r12, =0x0210927C
     cmp   r2, r3
-    bne   1f
-    ldr   r3, =VBLANKS
-    ldr   r3, [r3]
+    cmpne r2, r12
+    ldreq r3, =VBLANKS
+    ldreq r3, [r3]
+    ldreq r12, =DATA
+    streq r3, [r12, #GAME]
+    ldr   r3, =0x021083AC
+    cmp   r2, r3
+    beq   FADE
     ldr   r12, =DATA
-    str   r3, [r12, #FRONT]
-    bx    r1
-1:  ldr   r12, =DATA
     ldr   r12, [r12, #TICK]
     cmp   r12, #0
     bxne  r1
+    ldr   r3, =0x0210935C
+    cmp   r2, r3
+    beq   OBJS
     ldr   r3, [r0, #0x18]
     ldr   r12, =50000
     cmp   r3, r12

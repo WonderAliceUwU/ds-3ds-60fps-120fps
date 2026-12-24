@@ -13,7 +13,9 @@ White 2 uses the same source (`games/white2120/`).
 - 2026-12-22, later: Fly's feathers ran too fast (60 and 120): fixed (`games/black/GAME.md`, end). Fly now takes the
   same time as the original with ARM9 x2 at 60, 120 and 120 with ARM9 x2; the scenes measured again are equal.
 
-- Battles at 120: optional add-on in `games/black120battle/` (2026-12-22). These codes did not change.
+- Battles at 120: optional add-on in `games/black120battle/` (2026-12-22).
+- 2026-12-24: menus at 120, optional add-on in `games/black120menus/`. **These codes changed**: field.s now at 0x023DE900 and anim.s at
+  0x023DE700, with slots for that folder. Use the three folders from the same build.
 
 ## How it works
 - The 60 fps code never scaled the game: the field's logic stays at 30 steps a second and the pictures in
@@ -35,7 +37,7 @@ White 2 uses the same source (`games/white2120/`).
   the same as the 60 fps code.
 - Soft reset (L+R+START+SELECT) removes the cave, so `refresh` goes back to 60 Hz when it sees those keys.
 - An extra draw that does not fit before the next VBlank is skipped (one picture repeats, no slowdown).
-- Memory: field.s at 0x023DEA00 (0x023DEC00 at F = 2), variables 0x023DFC70-0x023DFC83 added.
+- Memory: field.s at 0x023DE900 (0x023DEC00 at F = 2), variables 0x023DFC70-0x023DFC83 added.
 
 ## Measured (WideMelon 120's core)
 `HOST=<host binary> .venv/bin/python games/black120/notes/host_scenes.py black`. Same keys at the same times.
