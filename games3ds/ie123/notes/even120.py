@@ -24,7 +24,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, HERE)
 DIR = os.path.join(ROOT, "out", "ie123", "hz120")
 G = {"1": dict(cam=0x86098A0, nodes=0x86099E0, delta=0x8609B80, mgr=0x862210C, idx=0xC1C, ball=0xEF4, mcam=0x8609BA8),
-     "2": dict(cam=0x8566168, nodes=0x85662A8, delta=0x8566468, mgr=0x857FAF8, idx=0xC70, ball=0xF48, mcam=0x85664BC)}
+     "2": dict(cam=0x8566168, nodes=0x85662A8, delta=0x8566468, mgr=0x857FAF8, idx=0xC70, ball=0xF48, mcam=0x85664BC),
+     "3": dict(cam=0x87EB120, nodes=0x87EB260, delta=0x87EB378, mgr=0x87EB0FC, idx=0, ball=0, mcam=0x87EB3DC)}
 MAXN = 128
 VIEW = {"1": (0x8609980, 0x86099C0, 0x8609920, 0x1A0, 0x268), "2": (0x8566248, 0x8566288, 0x85661E8, 0x1A8, 0x274)}
 
@@ -59,12 +60,15 @@ def words(game):
     if os.environ.get("IE_WORDS" + game):       # another build's words (a file of this cache), for before/after
         return {int(a): v for a, v in json.load(open(os.environ["IE_WORDS" + game])).items()}
     h = hashlib.md5(game.encode())
-    for f in ("patch60.py", "ie2_match.py", "ie2_field.py", "compact.py", "hook.py"):
+    for f in ("patch60.py", "ie2_match.py", "ie2_field.py", "compact.py", "hook.py") + (("ie3.py",) if game == "3" else ()):
         h.update(open(os.path.join(HERE, f), "rb").read())
     h.update(repr(sorted((k, v) for k, v in os.environ.items() if k.startswith("IE") and k != "IE_SAVEDIR")).encode())
     c = os.path.join(DIR, f"words_{h.hexdigest()}.json")
     if not os.path.exists(c):
-        if game == "2":
+        if game == "3":
+            import ie3
+            p = ie3.bench_patches()
+        elif game == "2":
             import ie2_match
             p = ie2_match.bench_patches()
         else:
@@ -72,7 +76,7 @@ def words(game):
             p = patch60.patches()
         json.dump({str(a): v[1] for a, v in p.items()}, open(c + ".tmp", "w"))
         os.replace(c + ".tmp", c)
-    return {CALC[game][0]: CALC[game][1], **{int(a): v for a, v in json.load(open(c)).items()}}
+    return {**({CALC[game][0]: CALC[game][1]} if game in CALC else {}), **{int(a): v for a, v in json.load(open(c)).items()}}
 
 
 def child(st, n60, script, m, game, tag):

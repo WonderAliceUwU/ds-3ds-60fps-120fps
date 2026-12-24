@@ -11,7 +11,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "..", "out", "ie123")
 BASE = {1: 0xA89000, 2: 0x9EC000, 3: 0x939000}
-FILE = {1: "ina_main1.mem", 2: "ina_main2.cro", 3: "ina_main3.mem"}
+FILE = {1: "ina_main1.mem", 2: "ina_main2.mem", 3: "ina_main3.mem"}
 NOP = 0xE320F000
 
 

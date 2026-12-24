@@ -885,21 +885,14 @@ def bench_patches():
     return _cached("bench", f)
 
 
-def _patches():
-    only = set(filter(None, os.environ.get("IE2_ONLY", "").split(",")))   # bisect: only these hooks/words groups
-    C = _compact()
-    hooks = hooks_all()
-    if only:
-        hooks = {k: v for k, v in hooks.items() if k in only}
-        globals()["ENTRIES"] = {k: v for k, v in ENTRIES.items() if v[3] in hooks}
-    pinned = ([a for a, *_ in hooks.values() if a is not None] + [a for a, *_ in ENTRIES.values()] + list(WORDS)
-              + [a + 4 * i for a, o, _ in REWRITES.values() for i in range(len(o))])
+def place(C, blocks, hooks, entries, pinned, game="IE2"):
+    """Caves of `hooks` into the free blocks of CRO `C` (a compact.py instance). -> ({addr: (orig, new)}, {cave: address})"""
     taken, used, start, p = set(), set(), {}, {}
     for name, (addr, orig, how, src) in hooks.items():
         for k, v in start.items():              # caves reached from other caves (@@name@@, placed earlier)
             src = src.replace(f"@@{k}@@", f"0x{v:X}")
-        size = len(assemble(cro_blocks()[-1][0], src))          # a cave's size does not depend on its address
-        for blk in cro_blocks():
+        size = len(assemble(blocks[-1][0], src))          # a cave's size does not depend on its address
+        for blk in blocks:
             if blk[0] in taken or (blk[2], blk[3]) in used or any(blk[2] <= x < blk[3] for x in pinned):
                 continue
             if 4 * size > blk[1] - blk[0]:
@@ -911,14 +904,14 @@ def _patches():
                 break
         else:
             avail = {}                          # over several blocks, one per packed function (120 build only)
-            for b in cro_blocks():
+            for b in blocks:
                 if b[1] - b[0] >= 32 and b[0] not in taken and (b[2], b[3]) not in used \
                         and not any(b[2] <= x < b[3] for x in pinned):
                     avail = {k: v for k, v in avail.items() if v[2] != b[2]}
                     avail[b[0], b[1]] = b
             got = split(src, avail) if P.INTERP120 else None
             if not got:
-                raise SystemExit(f"no room for IE2 cave {name}")
+                raise SystemExit(f"no room for {game} cave {name}")
             words, at, blks = got
             for b in blks:
                 taken.add(b[0])
@@ -929,7 +922,7 @@ def _patches():
             p[a] = (None, w)
         if addr is not None:                    # addr None: reached only from other caves
             p[addr] = (orig, branch(P.OPS[how], addr, blk[0]))
-    for name, (addr, orig, how, cave, off) in ENTRIES.items():
+    for name, (addr, orig, how, cave, off) in entries.items():
         p[addr] = (orig, branch(P.OPS[how], addr, start[cave] + off))
     comp = {}
     for lo, hi in used:
@@ -940,6 +933,19 @@ def _patches():
             p[a] = (comp_o, v[1])
     for a, v in comp.items():
         p.setdefault(a, v)
+    return p, start
+
+
+def _patches():
+    only = set(filter(None, os.environ.get("IE2_ONLY", "").split(",")))   # bisect: only these hooks/words groups
+    C = _compact()
+    hooks = hooks_all()
+    if only:
+        hooks = {k: v for k, v in hooks.items() if k in only}
+        globals()["ENTRIES"] = {k: v for k, v in ENTRIES.items() if v[3] in hooks}
+    pinned = ([a for a, *_ in hooks.values() if a is not None] + [a for a, *_ in ENTRIES.values()] + list(WORDS)
+              + [a + 4 * i for a, o, _ in REWRITES.values() for i in range(len(o))])
+    p, start = place(C, cro_blocks(), hooks, ENTRIES, pinned)
     if not only or "WORDS" in only:
         p.update(WORDS)
     if P.M30:                   # as 0xB5C790 in IE1
