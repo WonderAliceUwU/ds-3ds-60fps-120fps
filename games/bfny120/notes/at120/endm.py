@@ -1,9 +1,9 @@
 """endm.py state secs [A] : hunts the nearest enemy with its health at 1, the player's always full; prints what happens; pictures every so often"""
 from cmpa import *
-import dz,wm,random
+import wm,random
 if __name__=='__main__': st,secs=sys.argv[1],float(sys.argv[2])
 A=len(sys.argv)>3 and sys.argv[3]
-codes='games/bfny120/codes.txt' if A else None
+codes='out/bfny120/new.txt' if A else None
 HIT={0x0205D6BC,0x02047C70,0x02056D74}
 def hpaddr(m,x):
     """where an enemy keeps its health: 0x1A0, or in a table of the bosses (020056D8)"""

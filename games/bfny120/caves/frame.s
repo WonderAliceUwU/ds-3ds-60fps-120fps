@@ -34,8 +34,14 @@ frame:
     beq   play_frame
     ldr   r0, [r4, #MODE - DATA]
     cmp   r0, #3
-    moveq r0, #1
-    streq r0, [r4, #MODE - DATA]
+    bne   3f
+    mov   r0, #1
+    str   r0, [r4, #MODE - DATA]
+    ldr   r1, =SPEED_REG
+    ldr   r2, [r1]
+    cmp   r2, #2
+    strne r0, [r1]              @ no 120 Hz any more: back to 60, or every VBlank would be a step
+3:
     cmp   r0, #2
     bne   1f
     @ A step is due every 2 VBlanks. Behind by more than a step (a load, or too much to do): count again from here, the

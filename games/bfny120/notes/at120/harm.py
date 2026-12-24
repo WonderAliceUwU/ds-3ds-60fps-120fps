@@ -5,7 +5,7 @@ from cmpa import *
 import json,re
 def go(F,st,pl):
     if F=='early': F,pl=None,pl[1:]+pl[-1:]
-    m=M('bfny120',2 if F else 1,4,st,F); q=[]
+    m=M('bfny120',2 if F else 1,2 if F else 1,st,F); q=[]
     for k,t in pl: m.f(k,None,n=2 if F else 1); q.append((m.r(0x02161324),m.r(0x02161330)))
     d=np.diff(np.array(q,int),axis=0); d[abs(d)>1000]=0
     return [int(x) for c in (0,1) for x in (-d[:,c][d[:,c]<0].sum(),(d[:,c]<0).sum())]
