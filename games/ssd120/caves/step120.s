@@ -1,0 +1,577 @@
+@ Spider-Man: Shattered Dimensions (USA): the game itself takes 120 steps a second in play.
+@ An original step is split in 4 passes of the main loop (oG = 0..3), one refresh each. In every pass each character has
+@ its whole update: input, speed, animation, movement, collisions, hits and changes of state, with a quarter of the
+@ movement and of the animation. What the original counts in steps (time in a state, age of a button, AI, HUD, scripts)
+@ advances in one pass of 4. Speeds keep the original's units (per step), so no threshold of the game changes.
+@ Each character has its own clock (phase 0..3 in a slot): it starts again when its state changes.
+    .equ SLOTS, 0x02001400      @ 24 of 32 bytes: actor, phase, V0 x y (speed at the start of the step), V1 x y (new), stamp
+    .equ NSLOT, 24
+    .equ oLIVE, 0xB8            @ 1: this pass is a quarter of a step
+    .equ oG,    0xBC            @ which quarter
+    .equ oQ,    0xC0            @ slot of the character being updated, or 0
+    .equ oHOLD, 0xC4            @ 1: not the last quarter of its step: counters wait
+    .equ oTICK, 0xC8            @ refreshes since the start
+    .equ oLAST, 0xCC            @ refresh in which the last pass ended
+    .equ oINST, 0xD0            @ 1: hooks in ITCM placed
+    .equ oACC,  0xD4            @ buttons pressed, released since the last whole step (2 halfwords)
+    .equ oHPREV,0xD8            @ buttons held in the last whole step
+    .equ oVIEW, 0xDC            @ 1: the 30 Hz view of the input is on
+    .equ oTPREV,0xE0            @ touch in the last whole step (8 bytes)
+    .equ oSAVE, 0xE8            @ the real values meanwhile (4 + 4 + 8 bytes)
+    .equ oHERO, 0xF8            @ 1: the character being updated is Spider-Man
+    .equ PAD,   0x0215E004      @ +2 held, +4 before, +6 pressed, +8 released
+    .equ TOUCH, 0x0215E044      @ 8 bytes now, 8 bytes before
+    .equ VTHERO,0x021310DC
+
+@ quarter p of v: the four add up to v exactly. Uses r4
+    .macro quart v, p
+    mul   r4, \v, \p
+    add   \v, r4, \v
+    mov   \v, \v, asr #2
+    sub   \v, \v, r4, asr #2
+    .endm
+
+@ ---- vtable of Map: its update
+mapstep:
+    ldr   r12, =ST
+    ldr   r1, [r12, #oINST]
+    ldr   r2, [r12, #oMODE]
+    ands  r1, r1, r2
+    ldreq pc, =0x020D0B59
+    str   r1, [r12, #oLIVE]
+    ldr   r1, [r12, #oG]
+    cmp   r1, #0
+    ldreq pc, =0x020D0B59
+    push  {r4, lr}
+    ldr   r4, [r0, #0xC]
+    add   r0, r4, #0x130        @ calls waiting
+    ldr   r1, =0x020AC769
+    bl    call
+    ldr   r0, =0x02162D10       @ actors
+    ldr   r0, [r0]
+    ldr   r1, =0x01FFA749
+    bl    call
+    ldr   r0, =0x02162E7C       @ and a second list
+    ldr   r0, [r0]
+    ldr   r1, =0x01FFA749
+    bl    call
+    ldr   r0, =0x02162E38       @ camera
+    ldr   r0, [r0]
+    ldr   r1, =0x020C6031
+    bl    call
+    add   r0, r4, #0x144
+    ldr   r1, =0x020AC769
+    bl    call
+    pop   {r4, pc}
+
+@ ---- one process of a list (01FFA766, was bl 01FFA5B4)
+gate:
+    ldr   r12, =ST
+    ldr   r1, [r12, #oLIVE]
+    cmp   r1, #0
+    ldreq pc, =0x01FFA5B5
+    push  {r4, r5, r6, r7, r8, lr}
+    mov   r4, r0
+    mov   r5, r12
+    ldr   r7, [r4, #4]
+    cmp   r7, #0
+    beq   1f
+    sub   r7, r7, #4
+    ldr   r8, [r7]
+    ldr   r1, [r8, #8]
+    ldr   r2, =0x020A92A1
+    cmp   r1, r2
+    beq   2f
+    ldr   r1, [r5, #oG]
+    cmp   r1, #0
+    popne {r4, r5, r6, r7, r8, pc}
+1:  bl    viewon
+    mov   r0, r4
+    ldr   r1, =0x01FFA5B5
+    bl    call
+    bl    viewoff
+    pop   {r4, r5, r6, r7, r8, pc}
+2:  mov   r0, r7
+    mov   r1, #1
+    bl    slot
+    mov   r6, r0
+    ldr   r0, [r6, #4]
+    cmp   r0, #0
+    beq   3f
+    ldr   r1, [r7, #0x18]       @ somebody gave it another speed: a new step starts
+    ldr   r2, [r6, #16]
+    cmp   r1, r2
+    ldreq r1, [r7, #0x1C]
+    ldreq r2, [r6, #20]
+    cmpeq r1, r2
+    movne r0, #0
+    strne r0, [r6, #4]
+3:  cmp   r0, #3
+    movne r0, #1
+    moveq r0, #0
+    str   r0, [r5, #oHOLD]
+    str   r6, [r5, #oQ]
+    ldr   r1, =VTHERO
+    cmp   r8, r1
+    moveq r0, #1
+    movne r0, #0
+    str   r0, [r5, #oHERO]
+    mov   r0, r4
+    ldr   r1, =0x01FFA5B5
+    bl    call
+    ldr   r0, [r6, #4]
+    add   r0, r0, #1
+    and   r0, r0, #3
+    str   r0, [r6, #4]
+    mov   r0, #0
+    str   r0, [r5, #oQ]
+    str   r0, [r5, #oHOLD]
+    pop   {r4, r5, r6, r7, r8, pc}
+
+@ slot of actor r0 (r1 = 1: make it if there is none, in place of the one unused for longest); returns it or 0
+slot:
+    push  {r4, r5, r6, r7, lr}
+    ldr   r2, =SLOTS
+    mov   r3, #NSLOT
+    ldr   r12, =ST
+    ldr   r12, [r12, #oTICK]
+    mov   r5, r2                @ oldest and its age
+    mov   r6, #0
+1:  ldr   r4, [r2]
+    cmp   r4, r0
+    beq   3f
+    ldr   r7, [r2, #24]
+    sub   r7, r12, r7
+    cmp   r7, r6
+    movhi r6, r7
+    movhi r5, r2
+    add   r2, r2, #32
+    subs  r3, r3, #1
+    bne   1b
+    cmp   r1, #0
+    moveq r0, #0
+    beq   4f
+    mov   r2, r5
+    str   r0, [r2]
+    mov   r4, #0
+    str   r4, [r2, #4]
+3:  mov   r0, r2
+    cmp   r1, #0
+    strne r12, [r2, #24]
+4:  pop   {r4, r5, r6, r7, pc}
+
+@ ---- 30 Hz view of the input, for what still runs once a step: presses of the 4 passes, and what was held a step ago
+viewon:
+    ldr   r12, =ST
+    ldr   r0, [r12, #oVIEW]
+    cmp   r0, #0
+    bxne  lr
+    ldr   r0, [r12, #oLIVE]
+    cmp   r0, #0
+    bxeq  lr
+    str   r0, [r12, #oVIEW]
+    ldr   r3, =PAD
+    ldrh  r0, [r3, #4]
+    strh  r0, [r12, #oSAVE]
+    ldrh  r0, [r12, #oHPREV]
+    strh  r0, [r3, #4]
+    ldrh  r0, [r3, #6]
+    ldrh  r1, [r3, #8]
+    strh  r0, [r12, #oSAVE + 2]
+    strh  r1, [r12, #oSAVE + 4]
+    ldrh  r0, [r12, #oACC]
+    ldrh  r1, [r12, #oACC + 2]
+    strh  r0, [r3, #6]
+    strh  r1, [r3, #8]
+    ldr   r3, =TOUCH
+    ldr   r0, [r3, #8]
+    ldr   r1, [r3, #12]
+    str   r0, [r12, #oSAVE + 8]
+    str   r1, [r12, #oSAVE + 12]
+    ldr   r0, [r12, #oTPREV]
+    ldr   r1, [r12, #oTPREV + 4]
+    str   r0, [r3, #8]
+    str   r1, [r3, #12]
+    bx    lr
+viewoff:
+    ldr   r12, =ST
+    ldr   r0, [r12, #oVIEW]
+    cmp   r0, #0
+    bxeq  lr
+    mov   r0, #0
+    str   r0, [r12, #oVIEW]
+    ldr   r3, =PAD
+    ldrh  r0, [r12, #oSAVE]
+    strh  r0, [r3, #4]
+    ldrh  r0, [r12, #oSAVE + 2]
+    ldrh  r1, [r12, #oSAVE + 4]
+    strh  r0, [r3, #6]
+    strh  r1, [r3, #8]
+    ldr   r3, =TOUCH
+    ldr   r0, [r12, #oSAVE + 8]
+    ldr   r1, [r12, #oSAVE + 12]
+    str   r0, [r3, #8]
+    str   r1, [r3, #12]
+    bx    lr
+    .ltorg
+
+@ ======== inside the update of a character (hooks in ITCM; r5 = its data, [r5] = actor)
+@ ---- 01FFA834, was blx 020A9034: the AI thinks once a step, the player's buttons are read every time
+ctrl:
+    ldr   r12, =ST
+    ldr   r1, [r12, #oQ]
+    cmp   r1, #0
+    beq   1f
+    ldr   r2, [r12, #oHERO]
+    ldr   r1, [r1, #4]
+    cmp   r2, #0
+    bne   1f
+    cmp   r1, #0
+    bxne  lr
+1:  ldr   pc, =0x020A9035
+
+@ ---- 01FFAA44, was blx r2: new speed from the one at the start of the step
+vel:
+    ldr   r12, =ST
+    ldr   r3, [r12, #oQ]
+    cmp   r3, #0
+    bxeq  r2
+    push  {r4, r6, r7, lr}
+    mov   r4, r0
+    mov   r6, r3
+    ldr   r7, [r5]
+    ldr   r12, [r6, #4]
+    cmp   r12, #0
+    ldreq r0, [r7, #0x18]
+    ldreq r3, [r7, #0x1C]
+    streq r0, [r6, #8]
+    streq r3, [r6, #12]
+    ldrne r0, [r6, #8]
+    ldrne r3, [r6, #12]
+    strne r0, [r7, #0x18]
+    strne r3, [r7, #0x1C]
+    mov   r0, r4
+    blx   r2
+    ldr   r0, [r4]
+    ldr   r1, [r4, #4]
+    str   r0, [r6, #16]
+    str   r1, [r6, #20]
+    pop   {r4, r6, r7, pc}
+
+@ ---- 01FFAACC, was blx 02014264 (r0 = animation, r1 = 1): a quarter of its speed ([r0+0x690])
+anim:
+    ldr   r12, =ST
+    ldr   r2, [r12, #oQ]
+    cmp   r2, #0
+    ldreq pc, =0x02014265
+    push  {r4, r5, r6, lr}
+    ldr   r3, [r2, #4]
+    mov   r5, r0
+    ldr   r6, [r5, #0x690]
+    mov   r2, r6
+    quart r2, r3
+    str   r2, [r5, #0x690]
+    ldr   r2, =0x02014265
+    blx   r2
+    str   r6, [r5, #0x690]
+    pop   {r4, r5, r6, pc}
+
+@ ---- 0201428A: time of the blend between two animations, a quarter too
+blend:
+    add   r0, r0, r3
+    ldr   r2, =ST
+    ldr   r2, [r2, #oQ]
+    cmp   r2, #0
+    moveq r2, #0x1000
+    movne r2, #0x400
+    bx    lr
+
+@ ---- 01FFAD44, was ldr r3,[r0,#0x1c]; ldr r2,[r0,#0x18]: the part of the speed to move now
+disp:
+    ldr   r3, [r0, #0x1C]
+    ldr   r2, [r0, #0x18]
+    ldr   r12, =ST
+    ldr   r12, [r12, #oQ]
+    cmp   r12, #0
+    bxeq  lr
+    push  {r4}
+    ldr   r12, [r12, #4]
+    quart r2, r12
+    quart r3, r12
+    pop   {r4}
+    bx    lr
+
+@ ---- 020A6898, was bl 020A68A0 (r1 = speed): the same quarter, when the movement is applied
+apply:
+    ldr   r12, =ST
+    ldr   r12, [r12, #oQ]
+    cmp   r12, #0
+    ldreq pc, =0x020A68A1
+    push  {r4, r5, r6, lr}
+    sub   sp, sp, #8
+    ldr   r12, [r12, #4]
+    ldr   r3, [r1]
+    ldr   r5, [r1, #4]
+    quart r3, r12
+    quart r5, r12
+    str   r3, [sp]
+    str   r5, [sp, #4]
+    mov   r1, sp
+    ldr   r3, =0x020A68A1
+    blx   r3
+    add   sp, sp, #8
+    pop   {r4, r5, r6, pc}
+
+@ ---- 020A6886: bodies thrown keep as speed what they really moved: 4 times the quarter
+thrown:
+    ldr   r2, =ST
+    ldr   r2, [r2, #oQ]
+    cmp   r2, #0
+    beq   1f
+    push  {r6, r7}
+    ldr   r3, [r5, r4]
+    ldr   r6, [r2, #16]
+    rsb   r7, r6, r0, lsl #2
+    add   r7, r7, #16
+    cmp   r7, #32
+    movhi r6, r0, lsl #2
+    strhi r6, [r2, #8]
+    str   r6, [r2, #16]
+    str   r6, [r1, #0x18]
+    ldr   r6, [r2, #20]
+    rsb   r7, r6, r3, lsl #2
+    add   r7, r7, #16
+    cmp   r7, #32
+    movhi r6, r3, lsl #2
+    strhi r6, [r2, #12]
+    str   r6, [r2, #20]
+    mov   r0, r6
+    pop   {r6, r7}
+    mov   r2, r1
+    bx    lr
+1:  mov   r2, r1
+    str   r0, [r1, #0x18]
+    ldr   r0, [r5, r4]
+    bx    lr
+
+@ ---- 020A5278, was bl 020AB9B0: states. The others only at the end of their step; the hero every time
+tick:
+    ldr   r12, =ST
+    ldr   r1, [r12, #oHOLD]
+    ldr   r2, [r12, #oHERO]
+    cmp   r1, #0
+    cmpne r2, #1
+    bxne  lr
+    ldr   pc, =0x020AB9B1
+@ 020AB9BA: ticks of its parts
+parts:
+    ldr   r0, [r5, r0]
+    ldr   r12, =ST
+    ldr   r12, [r12, #oHOLD]
+    orrs  r0, r0, r12
+    bx    lr
+@ 0209929E: age of a button in the queue
+age:
+    ldr   r1, =ST
+    ldr   r1, [r1, #oHOLD]
+    cmp   r1, #0
+    addeq r0, r0, #1
+    strb  r0, [r4, #0x16]
+    bx    lr
+@ 0209937C: time a button has been held
+held:
+    ldr   r4, =ST
+    ldr   r4, [r4, #oHOLD]
+    rsb   r4, r4, #1
+    add   r4, r4, r3
+    add   r3, r5, r2
+    bx    lr
+@ 020993D0, 020993EA: time in a direction (+, -)
+dirup:
+    ldr   r1, =ST
+    ldr   r1, [r1, #oHOLD]
+    rsb   r1, r1, #1
+    add   r1, r0, r1
+    cmp   r1, #1
+    bx    lr
+dirdown:
+    ldr   r1, =ST
+    ldr   r1, [r1, #oHOLD]
+    rsb   r1, r1, #1
+    sub   r1, r0, r1
+    mov   r0, r6
+    bx    lr
+@ 020ABA08: total time of the states
+total:
+    ldr   r1, =ST
+    ldr   r1, [r1, #oHOLD]
+    cmp   r1, #0
+    addeq r0, r0, #1
+    str   r0, [r5, r4]
+    bx    lr
+@ 020ABA34: time in this state
+intime:
+    ldr   r1, =ST
+    ldr   r1, [r1, #oHOLD]
+    rsb   r1, r1, #1
+    add   r1, r0, r1
+    add   r0, r4, #4
+    bx    lr
+@ 020ABA54: what the state does with that time; r0 = result
+bytime:
+    ldr   r12, =ST
+    ldr   r12, [r12, #oHOLD]
+    cmp   r12, #0
+    movne r12, #0
+    strne r12, [r0]
+    movne r0, r4
+    bxne  lr
+    push  {r4, lr}
+    blx   r3
+    mov   r0, r4
+    pop   {r4, pc}
+@ ---- 020ABFBE: a change of state (r5 = FSM): the character's step starts again
+trans:
+    push  {r4, lr}
+    ldr   r0, [r5, #0xF0]
+    mov   r1, #0
+    bl    slot
+    cmp   r0, #0
+    beq   1f
+    ldr   r12, =ST
+    ldr   r1, [r12, #oQ]
+    cmp   r1, r0
+    moveq r1, #3
+    movne r1, #0
+    str   r1, [r0, #4]
+1:  pop   {r4, lr}
+    add   r0, r4, #0x34
+    bx    lr
+    .ltorg
+
+@ ======== main loop
+@ ---- 0200999C, was bl 02038844: sound, 2D and transfers once a step
+present:
+    ldr   r12, =ST
+    ldr   r0, [r12, #oLIVE]
+    ldr   r1, [r12, #oG]
+    cmp   r0, #0
+    ldreq pc, =0x02038845
+    cmp   r1, #3
+    ldreq pc, =0x02038845
+    ldr   pc, =0x020099C5
+@ ---- 020099C6: the limiter; one refresh for a quarter
+limit:
+    ldr   r12, =ST
+    ldr   r0, [r12, #oLIVE]
+    cmp   r0, #0
+    ldreq r0, [r4]
+    beq   2f
+1:  ldr   r1, [r12, #oTICK]
+    ldr   r2, [r12, #oLAST]
+    cmp   r1, r2
+    movne r0, #2
+    bne   2f
+    mov   r0, #0
+    mcr   p15, 0, r0, c7, c0, 4
+    b     1b
+2:  cmp   r0, #2
+    bx    lr
+@ ---- 02009A3E: end of the pass: the game's step counter
+count:
+    push  {r4, r5}
+    ldr   r12, =ST
+    ldr   r3, =PAD
+    ldr   r4, [r12, #oTICK]
+    str   r4, [r12, #oLAST]
+    ldr   r1, [r12, #oLIVE]
+    ldr   r2, [r12, #oG]
+    cmp   r1, #0
+    cmpne r2, #0
+    bne   1f
+    mov   r4, #0                @ what runs once a step has already seen those
+    str   r4, [r12, #oACC]
+    ldrh  r4, [r3, #4]
+    str   r4, [r12, #oHPREV]
+    ldr   r5, =TOUCH
+    ldr   r4, [r5, #8]
+    str   r4, [r12, #oTPREV]
+    ldr   r4, [r5, #12]
+    str   r4, [r12, #oTPREV + 4]
+1:  ldrh  r4, [r3, #6]
+    ldrh  r5, [r12, #oACC]
+    orr   r4, r4, r5
+    strh  r4, [r12, #oACC]
+    ldrh  r4, [r3, #8]
+    ldrh  r5, [r12, #oACC + 2]
+    orr   r4, r4, r5
+    strh  r4, [r12, #oACC + 2]
+    cmp   r1, #0
+    addne r2, r2, #1
+    andne r2, r2, #3
+    strne r2, [r12, #oG]
+    mov   r4, #0
+    str   r4, [r12, #oLIVE]
+    cmp   r1, #0
+    moveq r2, #0
+    ldr   r1, [r0, #4]
+    cmp   r2, #0
+    addeq r1, r1, #1
+    pop   {r4, r5}
+    bx    lr
+@ ---- 020EFA20, was bl 0200890C: menus and lower screen, once a step
+menus:
+    ldr   r12, =ST
+    ldr   r1, [r12, #oLIVE]
+    ldr   r2, [r12, #oG]
+    cmp   r1, #0
+    cmpne r2, #0
+    bxne  lr
+    push  {r4, lr}
+    mov   r4, r0
+    bl    viewon
+    mov   r0, r4
+    ldr   r1, =0x0200890D
+    bl    call
+    pop   {r4, lr}
+    b     viewoff
+@ ---- 020CF32E, was bl 020F9DE4: voices
+voices:
+    ldr   r12, =ST
+    ldr   r1, [r12, #oLIVE]
+    ldr   r2, [r12, #oG]
+    cmp   r1, #0
+    cmpne r2, #0
+    bxne  lr
+    ldr   pc, =0x020F9DE5
+
+@ ---- hooks in ITCM, that a code cannot reach
+install:
+    ldr   r12, =ST
+    ldr   r0, =0x01FFAA44
+    ldr   r1, [r0]
+    ldr   r2, =0xE12FFF32
+    cmp   r1, r2
+    bxne  lr
+    adr   r0, itab
+1:  ldmia r0!, {r1, r2}
+    cmp   r1, #0
+    movne r3, r2, lsr #16
+    strhne r2, [r1]
+    strhne r3, [r1, #2]
+    bne   1b
+    mov   r0, #1
+    str   r0, [r12, #oINST]
+    bx    lr
+    .macro armbl at, to
+    .word \at, 0xEB000000 + (((\to - _start + 0x02000000 - \at - 8) >> 2) & 0xFFFFFF)
+    .endm
+itab:
+    .word 0x01FFA766, 0xE800F000 + ((((gate - _start + 0x02000000 - 0x01FFA768) >> 12) & 0x7FF)) + (((((gate - _start + 0x02000000 - 0x01FFA768) >> 1) & 0x7FE)) << 16)
+    armbl 0x01FFA834, ctrl
+    armbl 0x01FFAA44, vel
+    armbl 0x01FFAACC, anim
+    armbl 0x01FFAD44, disp
+    .word 0x01FFAD48, 0xE1A00000
+    .word 0, 0
+    .ltorg

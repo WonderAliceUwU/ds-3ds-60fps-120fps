@@ -42,9 +42,14 @@ scene:
     cmp   r2, r6
     blo   0b
     str   r1, [r5, #oMAGIC]
-1:  ldr   r0, [r5, #oSTEP]
-    add   r0, r0, #1
-    str   r0, [r5, #oSTEP]
+    bl    install
+1:  ldr   r0, [r5, #oLIVE]
+    cmp   r0, #0
+    ldrne r1, [r5, #oG]
+    cmpne r1, #0
+    ldreq r0, [r5, #oSTEP]
+    addeq r0, r0, #1
+    streq r0, [r5, #oSTEP]
     ldr   r1, =REG
     mov   r0, #2
     str   r0, [r1]
@@ -65,6 +70,12 @@ scene:
     cmp   r0, r2
     adreq r0, vblank
     streq r0, [r1]
+    ldr   r0, [r5, #oLIVE]      @ the game itself is taking quarters of a step: one drawing
+    cmp   r0, #0
+    ldrne r0, [r5, #oG]
+    addne r0, r0, #1
+    strne r0, [r5, #oK]
+    bne   whole
     ldr   r0, [r5, #oTWICE]
     mov   r1, #0
     str   r1, [r5, #oTWICE]
@@ -133,6 +144,9 @@ since:
 @ (0x020C8C70 does nothing unless the queue is ready): the first in-between picture already needs them.
 vblank:
     ldr   r12, =ST
+    ldr   r0, [r12, #oTICK]
+    add   r0, r0, #1
+    str   r0, [r12, #oTICK]
     ldr   r0, [r12, #oMODE]
     cmp   r0, #0
     beq   3f
@@ -281,12 +295,38 @@ find:
     bne   find
     movs  r9, r8
     beq   asis                  @ full
+    mov   r4, #0
+    strh  r4, [r9, #6]
     ldr   r4, [r12, #oK]
     cmp   r4, #4
     beq   keep
     b     asis
 found:
+    ldr   r4, [r12, #oLIVE]
+    cmp   r4, #0
+    beq   16f
+    mov   r7, r1                @ does it change inside the step? Then it moves by itself: show it where it is
+    mov   lr, #12
+    mov   r10, #0
+15: ldr   r6, [r7], #4
+    add   r10, r6, r10, ror #5
+    subs  lr, lr, #1
+    bne   15b
+    eor   r10, r10, r10, lsr #16
+    mov   r10, r10, lsl #16
+    mov   r10, r10, lsr #16
     ldr   r4, [r12, #oK]
+    cmp   r4, #1
+    strheq r10, [r9, #0x1A]
+    ldrhne r6, [r9, #0x1A]
+    cmpne r6, r10
+    strhne r5, [r9, #6]
+    cmp   r4, #4
+    beq   keep
+    ldrh  r6, [r9, #6]
+    cmp   r6, #0
+    bne   asis
+16: ldr   r4, [r12, #oK]
     cmp   r4, #4
     beq   keep
     ldrh  r10, [r9, #4]

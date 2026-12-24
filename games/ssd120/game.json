@@ -4,7 +4,10 @@
   "rom": "roms/Spiderman Shattered Dimensions.nds",
   "gameid": "B3PE BA2AAFFD",
   "folder": "120 FPS",
-  "guard": ["02018168", "4C07B538"],
+  "guard": [
+    "02018168",
+    "4C07B538"
+  ],
   "status": "wip",
   "status_text": "Work in progress: measured on a computer, not tried on a device yet",
   "completion": 70,
@@ -17,5 +20,12 @@
     "Set the ARM9 clock to x2 or more.",
     "Checked up to the end of the first level (Mysterio) and the start of the way to the Noir portal. The Noir, 2099 and Ultimate levels, other bosses and the challenges have not been checked."
   ],
-  "blocks": true
+  "blocks": true,
+  "bench": {
+    "step": "02008EC0",
+    "native": 30,
+    "skip": [
+      "02000000-02004000"
+    ]
+  }
 }
