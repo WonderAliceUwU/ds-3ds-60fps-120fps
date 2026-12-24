@@ -11,7 +11,8 @@
 @   the tick is spread: the tick leaves them 1/P of the way and each pass takes them on, so they are at
 @   the exact original position before the next tick's logic. Steps over 4 units (teleports) are not, nor
 @   actors that something else moved meanwhile.
-@ - The rest do nothing.
+@ - The rest do nothing. The caller clears the actor's byte +0x20 (moved: sync the model) after each update;
+@   here it is kept for the update of the next tick, or a panel placed while loading stayed out of view.
     .equ LIMIT, 0x4000
 ACT: push {r4-r8, lr}
     ldr   r4, =DATA
@@ -112,7 +113,7 @@ between:
     cmp   r2, r3
     bne   6f
     bl    MFIND
-    beq   7f
+    beq   9f
     bl    MOWN
     movne r2, #0
     strne r2, [r6]
@@ -122,7 +123,7 @@ between:
     ldr   r3, [r4, #NACT]
     add   r12, r4, #ACTORS
 8:  cmp   r2, r3
-    bhs   7f
+    bhs   9f
     ldr   r1, [r12, r2, lsl #2]
     add   r2, r2, #1
     cmp   r1, r5
@@ -132,6 +133,15 @@ between:
     ldr   r12, =0x02014D75
     blx   r12
 7:  pop   {r4-r8, pc}
+9:  ldrb  r0, [r5, #0x20]         @ moved: return past the store that clears it
+    cmp   r0, #0
+    popeq {r4-r8, pc}
+    pop   {r4-r8, lr}
+    ldr   r12, =0x020C1688
+    cmp   lr, r12
+    add   lr, lr, #0x0C
+    addne lr, lr, #0x04
+    bx    lr
 
 @ MFIND: r6 = the MOVES entry of actor r5 (ne), or 0 (eq).
 MFIND: add r6, r4, #MOVES

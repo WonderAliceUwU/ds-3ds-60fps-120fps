@@ -142,6 +142,16 @@ Different pictures a second, ARM9 x2:
 
 (Standing still, only what is animated changes, and that is made 60 times a second.)
 
+## Known fault, not fixed (found 2026-12-24 with `tools/bench120.py`)
+World map, World 5: for one refresh the camera is drawn far away, with the map's edge in black. The original never shows it. ARM9 automatic
+or x4 (not at x2). State: the first file's map (`map`), then:
+
+    .venv/bin/python tools/bench120.py nsmb120 random map 3 --secs 14          flash at 12.81 s, image in out/nsmb120/
+
+Likely a picture half way between two cameras of a jump of the map, which should be left out. Not looked into.
+
+`logic` also shows a short list at 0x0208B6A8-0x0208B6E8 after touches: samples of the stylus, taken twice as often at 120 Hz.
+
 ## Not checked
 - Any real device, and how it feels.
 - Mario vs. Luigi and download play.

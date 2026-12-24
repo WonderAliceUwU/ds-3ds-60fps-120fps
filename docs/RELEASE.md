@@ -7,8 +7,8 @@ per game, the file the table links to.
 ## What a release contains
 
 **DS (melonDS, Action Replay):** nothing to package. `codes.txt` + `game.json` are the source;
-`tools/codes.py export` writes `cheats/<Game> (<Region>).md` (codes in parts of 18 lines + how to
-use them) and the melonDS `.xml`. Never edit those by hand.
+`tools/codes.py export` writes `cheats/<Game> (<Region>).md` (60 fps codes in parts of 18 lines,
+120 fps ones in one cheat, + how to use them) and the melonDS `.xml`. Never edit those by hand.
 
 **3DS (Azahar mod):** `games3ds/<g>/release/`, always with this layout:
 

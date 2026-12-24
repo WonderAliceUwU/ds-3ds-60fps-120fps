@@ -32,7 +32,7 @@ def build(game):
     addr = read(os.path.join(ROOT, "games", game, "caves", "addr.s"))
     field = ".equ F, 4\n" + addr + read(os.path.join(BLACK, "field.s"))
     loopend, entry = [v for _, v in assemble(FIELD[4], field + "\n.word loopend, entry_draw\n")[-2:]]
-    src = addr + f".equ LOOPEND, {loopend}\n.equ ENTRY_DRAW, {entry}\n" + read(os.path.join(BLACK, "battle.s"))
+    src = addr + f".equ LOOPEND, {loopend}\n.equ ENTRY_DRAW, {entry}\n" + read(os.path.join(BLACK, "battle.s")) + read(os.path.join(BLACK, "jnt.s"))
     cave = assemble(CAVE, src)
     assert cave[-1][0] < VARS, "battle cave overlaps its variables"
     hook = assemble(CAVE, src + "\n.word b_entry_draw\n")[-1][1]

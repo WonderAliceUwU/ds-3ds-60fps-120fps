@@ -18,5 +18,6 @@
     "Screens wider than 16:9 keep the original width."
   ],
   "blocks": true,
+  "single": true,
   "after": "sonicrush120"
 }

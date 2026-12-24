@@ -6,7 +6,7 @@ The acts in 16:9: the game draws 43 more pixels of level at each side, 342 x 192
 - **Status:** Work in progress: played on a Retroid Pocket Duo together with the 120 fps codes; measured act by act on a computer
 - **Completion:** 85%
 - **Game ID:** `ASCE 5DAD0049`
-- **Codes:** 188 lines in 11 parts
+- **Codes:** 188 lines in one cheat
 - **melonDS import file:** [Sonic Rush (USA) for WideMelon 120, widescreen.xml](Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.xml)
 
 **Known issues:**
@@ -25,9 +25,7 @@ The acts in 16:9: the game draws 43 more pixels of level at each side, 342 x 192
 
 ## How to use
 
-Add every part below as an Action Replay cheat and enable **all 11**. Parts hold at most 18 lines because melonDS on Android cuts longer cheats off. On melonDS you can instead import the `.xml` file (Cheats, Import).
-
-### Part 1 of 11
+Add the code below as an Action Replay cheat and enable it. In WideMelon 120 it is easier to import the `.xml` file (Cheats, Import).
 
 ```
 52000B24 E92D4FF0
@@ -41,11 +39,6 @@ E5900000 E59F11CC
 E1500001 13A02000
 E3120C03 13A01030
 D2000000 00000000
-```
-
-### Part 2 of 11
-
-```
 52000B24 E92D4FF0
 E23DF050 00000040
 1A000002 E3120B01
@@ -57,11 +50,6 @@ E59C1000 E59CC064
 E3110003 131C0003
 03A00000 E5840004
 D2000000 00000000
-```
-
-### Part 3 of 11
-
-```
 52000B24 E92D4FF0
 E23DF090 00000040
 E3500000 03A02000
@@ -73,11 +61,6 @@ E1811800 E3520000
 E59F0150 E5D00000
 E3500032 03811736
 D2000000 00000000
-```
-
-### Part 4 of 11
-
-```
 52000B24 E92D4FF0
 E23DF0D0 00000040
 E3500037 0381172E
@@ -89,11 +72,6 @@ E1D701F8 E59F2100
 E5922000 E0400002
 E12FFF1E E1D711FE
 D2000000 00000000
-```
-
-### Part 5 of 11
-
-```
 52000B24 E92D4FF0
 E23DF110 00000040
 E59F20EC E5922000
@@ -105,11 +83,6 @@ E59D3030 E3510000
 B0400081 E0511003
 A2811001 A0400081
 D2000000 00000000
-```
-
-### Part 6 of 11
-
-```
 52000B24 E92D4FF0
 E23DF150 00000040
 E1D000B4 E12FFF1E
@@ -121,11 +94,6 @@ E0422003 E1C020B4
 E8BD8008 E59D3074
 E59FA08C E043300A
 D2000000 00000000
-```
-
-### Part 7 of 11
-
-```
 52000B24 E92D4FF0
 E23DF190 00000040
 E3530C12 2A000004
@@ -137,11 +105,6 @@ E59F0044 E590000C
 E59F104C E59110C8
 E3110C02 1A000002
 D2000000 00000000
-```
-
-### Part 8 of 11
-
-```
 52000B24 E92D4FF0
 E23DF1D0 00000040
 E59F1048 E1D110B0
@@ -159,11 +122,6 @@ E92D4010 0236AAD8
 022C449E 02335E00
 04000304 00000000
 D2000000 00000000
-```
-
-### Part 9 of 11
-
-```
 52000B24 E92D4FF0
 02000BE4 EB0F7909
 02032CDC EB0EB11D
@@ -179,11 +137,6 @@ D2000000 00000000
 0206B044 E370002B
 0206B04C E3550F4B
 D2000000 00000000
-```
-
-### Part 10 of 11
-
-```
 522C5C80 E92D4010
 0233B6D4 EB028E81
 0233B8C0 EB028E0C
@@ -200,11 +153,6 @@ D2000000 00000000
 523B1284 412FFF1E
 023B1284 E1A00000
 D2000000 00000000
-```
-
-### Part 11 of 11
-
-```
 523B12BC E3540000
 023B12BC E3740040
 D2000000 00000000

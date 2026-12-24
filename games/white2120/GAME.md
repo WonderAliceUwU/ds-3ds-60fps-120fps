@@ -10,7 +10,9 @@ VBlanks and the behaviour without the 120 Hz register: `games/black120/GAME.md`.
   later scenes, long session.
 - 2026-12-22, third round with an advanced save: undersea tunnel, drawbridge, Fly, late scenes. **Fly's feathers ran too
   fast (60 and 120): fixed** (`games/white2/GAME.md`).
-- Battles at 120: optional add-on in `games/white2120battle/` (2026-12-22). These codes did not change.
+- Battles at 120: optional add-on in `games/white2120battle/` (2026-12-22).
+- 2026-12-24: menus at 120, optional add-on in `games/white2120menus/`. **These codes changed** (field.s at 0x023DE900, slots for that
+  folder). Use the three folders from the same build.
 - `codes.py export` not run yet (shared files), as in black120.
 - Only new address against the 60 fps code: buffer swap 0x02049AE4 (Thumb, from the main loop 0x02005176).
 

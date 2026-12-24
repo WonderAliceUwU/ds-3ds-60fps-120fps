@@ -19,19 +19,78 @@ the step factor F = 4. Never edit `codes.txt` by hand. The 60 fps code (`games/w
   the revive minigame at 120. Measured in WideMelon 120's core. Pending the player's check.
 - 2026-12-22: on a Retroid Pocket Duo in its normal performance mode, standing still, the counter reads 120 with
   WideMelon 120's 2D on another core (113 without). Busier scenes are not measured there.
+- 2026-12-24: title, menus, pause, comics, fades and the lower screen in play at 120 (1646 codes; see "Menus and
+  texts"). Measured in WideMelon 120's core on the Mac, software and OpenGL. Not on the Retroid yet. **Needs the
+  one-cheat delivery** (`tools/codes.py` of branch `one-cheat`): the new block sits inside one condition longer than 18
+  lines, so the older `codes.py check`, `xml` and `export` stop with "a conditional block is longer than one part".
+  `cheats/` and README are not regenerated yet for that reason.
 
 ## How it works
 - Same patch as the 60 fps one with F = 4 instead of 2: speeds / 4, accelerations / 16, step
   limits x 4 (or `4(N+1)-1` where the 60 fps code had `2N+1`), countdowns counted one step in 4
   (G % 4 == 0), camera accel / 16 dithered with G % 16, smooth-move n x 4, animation time delta
   `>> 14`.
-- Limiter gate (`caves/limiter.s`): 1 VBlank while G advances, 2 once G stalls (menus, comic,
-  pause), as at 60. The revive minigame stalls G too but asks for 1 (`caves/minigame.s`). At F = 4 the
-  gate also writes WideMelon 120's register 0x04FFFA80: 2 (120 Hz) with 1 VBlank, 1 (60 Hz) with 2
-  VBlanks, so gameplay runs 120 steps a second and the rest keeps the original 30. The register is
-  ARM9-only: the cave writes it, not an AR code.
+- Main loop wait (`caves/screen.c`, `frame`; the 60 fps code uses `caves/limiter.s`): 1 VBlank while G
+  advances, 4 once G stalls for 3 loops (menus, comic, pause), always at 120 Hz (WideMelon 120's register
+  0x04FFFA80 = 2). So gameplay runs 120 steps a second, the rest keeps the original 30 and shows 4 pictures a step.
+  The revive minigame stalls G too but writes PREVG to keep 1 (`caves/minigame.s`). The register is ARM9-only: the
+  cave writes it, not an AR code. If it does not read 2 (display at 60 Hz) a menu step takes 2 VBlanks.
 - **Only in WideMelon 120.** In another emulator the register does nothing: gameplay would run 60
   steps a second with 120 fps physics, i.e. at half speed. Use the 60 FPS code there.
+
+### Menus and texts (`caves/screen.c`, stubs in `caves/screenhooks.s`)
+The logic of these screens stays at 30 steps a second. Each step is shown in 4 pictures: 1/4, 2/4 and 3/4 of the
+way from the last step, then the step itself. So they come up to 3/120 s after the logic; the original waits too.
+
+| What moves | Original | At 120 |
+|---|---|---|
+| Fades (master brightness, both screens) | 2 of 16 a step | every level, 1 of 16 each 1/60 s: the DS has no finer one |
+| Glowing web and title palettes | new colours each step | mixed in quarters |
+| Sliding panels (powers detail, 16 px a step) | 30 a second | 4 px a picture |
+| Comics: 3 planes of tiles drawn by the 3D engine, 1-3 px a step | 30 a second | drawn again for every picture, quarter pixels |
+| Lower screen in play (map, texts, glow, its fades) | 30 steps a second | was 4 times too fast; now 30 steps and the quarters |
+
+Nothing in between to draw, left as they are: the web background (half a pixel a step), cursors and highlights (they
+jump), texts (appear at once), the volume knobs (they follow the stylus sample of each step), the picture frozen behind
+the pause. The last step into full black or white is set at once, because the game may start loading behind it.
+
+- **Place:** 0x02112000-0x021193B3, part of the static initialisers, which run once at power-on. The block is under
+  `5213D87C 00000004`: the last initialiser puts that 4 there. The data starts at 0x02113800. The heap the SDK gives the
+  ARM7 (0x023F91BC-0x023FF000) is also unused but the MPU does not let code run there (prefetch abort).
+- **Comics:** a tile column that comes in reuses the memory of the one that leaves. The upload is held back (`Held`)
+  until the plane has crossed to the new column, and `tile_find` still finds the old one until then.
+- **Colours:** bit 15 of a colour is not shown, but it is copied from the new step so real pictures are equal bit by bit.
+- **Brightness:** the game reads the level back from the register; `bright_get` gives it its own value instead.
+
+| Address | What |
+|---|---|
+| `020067BC`, `020067CC` | wait of the main loop: first look, and after each other VBlank |
+| `0201C1D4`, `0201C330`, `0201AD94`, word `0201BFF0` | comics: position, tile lookup, tile upload, draw a plane |
+| `0200501C`, `02005054`, `020051DC` | brightness: set, read, one fade step |
+| `0200463C` | glowing palettes (class `02004658`) |
+| `020D2CE4` -> `020D41D8` | root of the lower screen in play |
+| `0213FE24`, `0213FE28` | VBlanks of this loop; those of the last one (kept at 2) |
+| `0213FFB8` + i x 0x38 | the 8 layers: +8 x, +0xC y (20.12) |
+
+Checks (Mac, 2026-12-24; one fixed list):
+- Every value of brightness, palettes, layers and sprites of the original is also there at 120, in order: title,
+  profile menu, pause, options, volume, powers, map and objectives. Exceptions: the 14 right before a full fade, and a
+  few colours around a scene change.
+- Comics: every picture of the original is there bit by bit. The planes move in equal quarters that begin in the same
+  picture, so they do not shake against each other; no holes at the borders.
+- Lower screen in play over 5 s: drift 76 -> 75, map fade 16/60 s -> 16/60 s (4/60 s before this version).
+- Play against the codes before this version: equal pictures and positions in 4 of 5 runs. In the fifth (`nav`) the
+  hero is one step ahead for 0.6 s while the lower screen changes text (one less dropped step), then equal again.
+- Random keys, stylus and save states, 33,300 frames (at 60 a second) in 15 runs, also with the display at 60 Hz,
+  ARM9 x1 and x2, and states saved with the older codes: no abort, nothing frozen. Nothing else writes in the block.
+- OpenGL: no errors; the original's pictures are there in title, comic, pause and powers.
+- As the single packed cheat (1075 lines): the same, also from power-on. The 60 fps codes are byte-identical.
+
+Different from the original: black screens while a comic scene loads are about 0.27 s shorter.
+Not measured: life bar and combo counter while fighting (no enemy in the clean states; the codes do not touch them),
+menus after a level, saving.
+
+**Also in the 60 fps codes, not fixed:** the lower screen in play goes 2 times too fast there (same cause).
 
 ### Patches added with this version
 | Site | What | Why |
@@ -109,7 +168,7 @@ original's range of movement.
   2.00 s, shoot web 2.13/2.17, zip 2.27/2.30, wall 2.30/2.33).
 - Swing: 60 and 120 both swing higher than the original (later swings ~15 % more height); T+0x90 at
   0, 3 or 8 changes nothing measurable. Same behaviour as the 60 fps code the player has played.
-- From power-on with the 120 codes: title, profile menu and comic 0-4 % of frames at 120 Hz (G
+- (Before the menus were done, 2026-12-21.) From power-on with the 120 codes: title, profile menu and comic 0-4 % of frames at 120 Hz (G
   stalls), the 3D intro and the tutorial 119 steps a second at 100 % 120 Hz, reaching "Press + to
   move" at the same time as the original (~74 s).
 - ARM9 x2 at 120 Hz in the zip scene: 116.8 steps a second (x4: 118).
@@ -129,7 +188,7 @@ counts every other step, so the hang can end up to half an original step late.
 - Anything on the Retroid (performance at 120 Hz, feel).
 - Real time in the host: the wall run, enemies and combat, the crate, the yoyo, the symbiote levels
   (no route to them from a fresh profile yet); those are covered per step in DeSmuME only.
-- Other enemy types, bosses, menus and pause in gameplay, long sessions, saving.
+- Other enemy types, bosses, long sessions, saving.
 - The cave area 0x02370400-0x02370C97 is inside the MAIN arena (0x0214F420-0x023E0000) but zero
   in every bench state, like the 60 fps caves; not watched over a long session.
 
@@ -137,3 +196,9 @@ counts every other step, so the hang can end up to half an original step late.
 - Open issues of the 60 fps code apply (short-press wall jump lower, intro shadows fast: now ~4x).
 - Jumps from the ground ~5 % higher; enemies jump ~2 original steps early; a thrown crate leaves the
   hands ~1/40 s early.
+
+## Lessons
+- A test that asks "is every 120 picture like one of the original" punishes the in-between ones. Ask the
+  opposite: is every picture of the original there, in order and on time.
+- Start-up code is a good place for a big cave if the codes wait for it to have run.
+- Things that count main loops and not G (lower screen, fades) are missed when only the hero is measured.

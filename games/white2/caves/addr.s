@@ -49,3 +49,33 @@
 .equ JNT_CALC,       0x020687DD
 .equ OAM_SHADOW,     0x02141BC8   @ copy of the OAM (main screen), sent in the VBlank after each turn
 .equ OAM_SHADOW_B,   0x540        @ the sub screen's, from there
+@ menu.s
+.equ BGW,            0x0214194C   @ pointer to the library's work for the 8 layers (0x2C bytes each, from +8)
+.equ BGSET_SITE,     0x02044D44   @ its place setter (0x02044D28, Thumb here, ARM in Black): before its jump table
+.equ BGSET_ORIG,     0x2C076989
+.equ BGSET_CASES,    0x02044D49
+.equ BGSET_THUMB,    1
+.equ SWAP_SITE,      0x02005176   @ main loop: its call to SWAP (Thumb bl, not word aligned)
+.equ SWAP_ORIG0,     0xF044FA79
+.equ SWAP_ORIG1,     0xF000FCB5
+.equ VBL_SITE,       0x02005236   @ VBlank interrupt: its call to VBL_FN (Thumb bl, not word aligned)
+.equ VBL_ORIG0,      0xF000B508
+.equ VBL_ORIG1,      0x4B05FA31
+.equ VBL_FN,         0x0200569D
+.equ TASKS_SITE,     0x020051A4   @ main loop: its call to TASKS, the VBlank work (Thumb bl)
+.equ TASKS_ORIG,     0xF858F000
+.equ TASKS,          0x02005259
+.equ TITLE_FN,       0x0219D74C   @ title: draws its 3D scene
+.equ TITLE_ORIG0,    0xB083B5F0
+.equ TITLE_ORIG1,    0x99009000
+.equ T_TRACKCAM,     0x020162A5   @ camera from its track
+.equ T_FIRST,        0x0204A5D5   @ models: number of the first, one of them, draw, animation goes on
+.equ T_OBJ,          0x0204A5ED
+.equ T_DRAWOBJ,      0x02049B89
+.equ T_ANIM,         0x02049A91
+.equ T_STATUS,       0x021A1650   @ place of its models
+.equ T_TWO,          2            @ the model with two animations
+.equ T_SEP,          1            @ 1 = the camera track moves outside of TITLE_FN
+.equ AFF_SITE,       0x02074A78   @ G2x_SetBGAffine: its first write to the registers
+.equ AFF_ORIG,       0xE5805000
+.equ BGUPD,          0x02045BC1   @ library: writes the layers whose bit is set in [BGW] + 4

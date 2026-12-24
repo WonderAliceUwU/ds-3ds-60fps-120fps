@@ -28,3 +28,12 @@ Final answer (short, no log dumps):
 - Table: test | value | original | patch | worst difference | OK/FAIL
 - 1-3 lines of factual interpretation (what differs, at which frame/step, by how much, real fps).
 - Paths of any test files you created.
+
+## 120 fps codes (folder "120 FPS", WideMelon 120)
+DeSmuME cannot run them: use `tools/bench120.py` (its docstring has every command) and `docs/METHOD-120.md`, sections 3 to 5.
+- If `out/wm120/` is missing, run `tools/wm120/build.sh --gl` once.
+- Test **every** state in `out/<g>/st/` that you were asked about, and say which places of the game's list have none.
+  Make missing ones with `state` (level loader, `--poke`), and look at each new state's picture before using it.
+- Never report "120" from `rate` alone: `same`, `shake`, `logic` and `random` with 3 seeds go with it.
+- For each LOOK, open the image it names and say what is seen; for `logic`, run it again with `--self 2`.
+- Report: table place | rate | same | shake | logic | random | gl, then "Not checked". Numbers, not adjectives.

@@ -16,5 +16,11 @@
     "Set the emulator's ARM9 clock to x2 or more: at x1 the world map stays at 60 and some busy levels fall to it at times.",
     "Compared with the original for some seconds in every level, including the bosses' rooms and each power-up; the game has not been played from start to end."
   ],
-  "blocks": true
+  "blocks": true,
+  "bench": {
+    "step": "02004EC8",
+    "native": 60,
+    "skip": ["02087600-02088900", "02000B84-02001000", "020019C0-02003000", "0208FB00-02098000", "021C8488-022894A0", "021B6C40-021B6C44", "023D8000-02400000"],
+    "fix": ["0204DBE8:E3A00000"]
+  }
 }

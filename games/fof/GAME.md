@@ -4,6 +4,9 @@ Internal ROM name `SPIDERMANFOF`, game ID `YSFP 5C5398FC` (Europe). Developer Ar
 (A2M), mostly Thumb C++ code. Codes in `codes.txt`, caves in `caves/`, tests in `tests/`.
 
 ## Current status
+- 2026-12-24: menus, mini-games, loading and fades are drawn between steps too (1257 codes): `caves/screen.s`, explained
+  in `games/fof120/GAME.md`. With it a fault of both rates: ACT let the actors' "moved" byte (+0x20) be
+  cleared between ticks, so an actor placed while loading could stay unsynced (a panel out of view).
 - **2026-12-22: the 60 fps codes were rebuilt** (883 codes; before, 349). Commit 18c05d7 moved the
   delivered patch to sources with one rate factor F (`caves/*.s`, `.venv/bin/python
   games/fof/notes/build_codes.py F`; F = 2 -> here, F = 4 -> `games/fof120/`) and proved that F = 2 gave
@@ -116,11 +119,16 @@ Walk: hs 1229 per step (0.3).
 | 0x021A1D18 | player actor (state 1), vtable 0x020F9AB4; pos +0x2C/+0x30/+0x34 (fx32, y up) | write hooks |
 | 0x021A1EC0 | player +0xF8 attached mover (vt 0x020FAE1C), its delta is added in 0x02013C78 | |
 
+| 0x0210495C / 0x0210927C | vtables of the front-end menu manager and of the mini-games' task | task list |
+| 0x02101928 | vtable of the menu path camera (update 0x02055B2C; path walker 0x020C492C; eye +0x50, target +0x5C, state +0x114) | camera writes |
+| 0x0206AFA0 | 2D task: touch, layouts and fades. Screens at task +0x25D4 / +0x25D8: fade level +0x12C4, speed +0x12C0, brightness byte +0x1C | writes to 0x0400006C |
+| 0x0208F190 | sprite list -> OAM copy (+0x1050), from task 0x0210935C. Managers [0x0210E174], nodes made by 0x0208FD1C (shapes) and 0x0208FB54 (letters) | OAM copy 0x020907EC |
+
 ## Code caves (free memory in use)
 | Address | Purpose | Patched site |
 |---|---|---|
-| 0x020E2400-0x020E33FF | code, `caves/clock.s`, `actors.s`, `physics.s`, `anim.s`, `camera.s` (ends at 0x020E3000 at F = 2, 0x020E3064 at F = 4; `build_codes.py F --labels` prints every label, and it stops if the code does not fit) | `sites()` in `notes/build_codes.py`; each cave's comment names its sites and what they were |
-| 0x020E3400-0x020E39FF | data, never written by a code: names in `caves/data.s` | |
+| 0x020E2400-0x020E37FF | code, `caves/clock.s`, `actors.s`, `physics.s`, `anim.s`, `camera.s`, `screen.s` (ends near 0x020E35C0; `build_codes.py F --labels` prints every label, and it stops if the code does not fit) | `sites()` in `notes/build_codes.py`; each cave's comment names its sites and what they were |
+| 0x020E3800-0x020E53FF | data, never written by a code: names in `caves/data.s` | |
 Why there: 0x020E2194-0x020E836B is the code of the C++ static initializers (`.init`, table 0x020F02E8, called
 once by 0x020A2AF0 before main). It is part of the program, outside the heap, and nothing reads or writes it
 again: unchanged in 104 states of all scenes. Before use:
@@ -181,7 +189,8 @@ Abandoned: 0x0237EC00-0x0237FFFF (heap in Survival), 0x023DFC00 (heap tail).
    time with no input (notes/states.py) and write-hooking the counter that ends the state.
 14. dt/3 by truncation loses 1/4096 per tick: logic that compares anim frames on ticks then sees the
    previous frame and restarts anims. Split each step exactly (cumulative shares, EX).
-15. Menus are usually not dt-aware: detect the front-end (a task only it has) and run it as original.
+15. Menus are usually not dt-aware. First version: detect the front-end (a task only it has) and run it as original.
+   Better (now): gate its logic on the ticks like the rest and spread only what is drawn.
    build_codes.py now refuses cave words outside the emitted ranges (a short rng() hid literal pools twice).
 16. Look for forgotten counters by machine: `notes/rates.py` compares the pace of every word of RAM in the
    original and the patch at the same emulated times. `notes/taskdiff.py` does it per task.
@@ -189,6 +198,9 @@ Abandoned: 0x0237EC00-0x0237FFFF (heap in Survival), 0x023DFC00 (heap tail).
    the middle of a tick is read together with moves that had not happened yet. Tell it just before the tick.
 18. Know which tests see it: DeSmuME samples inside a pass, so a height that dips 0.15 units before the
    ground pushes back looked like an error (`walk` does not watch the height any more).
+19. Sprites between steps: match nodes by shape in the same place of the list first, then the nearest. A bar made of
+   equal pieces was matched with its neighbours and slid sideways; counting new pictures did not show it, comparing
+   each sprite's share with the 3D clock did. Two digits that swap are not a move: check that the old place is empty.
 - "Zero in every dump" does not make memory free: load every scene and every character first, or use memory
   the game cannot hand out (start-up code). Scenes can be loaded directly: `games/fof120/GAME.md`.
 - Test delivered codes from power-on, in their packed form, after any change of conditions.
