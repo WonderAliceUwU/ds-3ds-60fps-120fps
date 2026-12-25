@@ -143,15 +143,20 @@ void cam(s32* c)
 {
     u32 now = G, n = now & (F - 1);
     s32 i, stalled = now == cam_last.step;      // steps are not counted: each call is an original step
-    if (cam_last.who != c) n = 0;
+    s32 cut = cam_last.who != c;                // a new camera (another room): its values are not set yet (0x7FFFFFFF)
+    for (i = 0; i < 8; i++) cut |= c[cam_out[i]] == 0x7FFFFFFF;
+    if (cut) n = 0;
     for (i = 0; i < 8; i++) {
         s32 v = c[cam_out[i]];
-        if (cam_last.who != c || v != cam_last.put[i]) cam_last.from[i] = cam_last.to[i] = v;  // someone else moved it
+        if (cut || v != cam_last.put[i]) cam_last.from[i] = cam_last.to[i] = v;  // someone else moved it
         c[cam_out[i]] = cam_last.to[i];
     }
     if (n == 0 || stalled) {
         ((void (*)(s32*))0x0207C6C8)(c);
-        for (i = 0; i < 8; i++) cam_last.from[i] = cam_last.to[i], cam_last.to[i] = c[cam_out[i]];
+        for (i = 0; i < 8; i++) {
+            cam_last.from[i] = cam_last.to[i], cam_last.to[i] = c[cam_out[i]];
+            if (cut) cam_last.from[i] = cam_last.to[i];
+        }
     }
     if (stalled) n = F - 1;
     for (i = 0; i < 8; i++) {

@@ -113,7 +113,6 @@ PATCHES = [
     (0x02093548, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, enemy: before an attack, brain+0xA8, 12 steps: one step in F"),
     (0x020B3428, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, hero: hit pause of the other one, +0x20: one step in F"),
     (0x020B3450, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, hero: hit pause of the other one, +0x20: one step in F"),
-    (0x020B4344, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x91, stands still 3 to 7 steps after some moves: one step in F"),
     (0x020B4354, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x8C: one step in F"),
     (0x020B4364, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x8D: one step in F"),
     (0x020B4374, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x8E: one step in F"),
@@ -579,6 +578,7 @@ MOTION_SITES = [
     (0x020BDAA0, 0xE2801001, "bl {idle_up}", "hero: idle time +0x92"),
     (0x020BDB38, 0xE2801001, "bl {idle_up}", "hero: idle time +0x92"),
     (0x0205A3EC, 0xC2411001, "blgt {count_r1}", "object in the world: wait +0x1A4"),
+    (0x020B4344, 0xC2400001, "blgt {still}", "hero: wait +0x91, stands still 3 to 7 steps after some moves"),
     (0x02130690, 0x0207C6C8, "{cam}", "camera: its four springs, once per original step (vtable)"),
 ]
 SCREEN_GUARD = (0x5213D87C, 0x00000004, "only once the start-up functions have run")

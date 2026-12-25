@@ -112,3 +112,18 @@ count_r1:
     add   r12, r12, #(F - 1)
     add   r1, r1, r12, lsr #SH
     bx    lr
+
+@ Site 0x020B4344 (subgt r0, r0, #1: the hero stands still while +0x91 > 0). The original counts at the start of a
+@ step, so a wait of n set inside a step holds the n - 1 steps after it: the last 1 goes at the next small step.
+@ (With that 1 held until G % F == 0 the hero crawled down a wall after a web zip, and fell out of small rooms.)
+    .global still
+still:
+    ldr   r12, 1b
+    ldr   r12, [r12]
+    cmp   r0, #1
+    moveq r0, #0
+    beq   3f
+    tst   r12, #(F - 1)
+    subeq r0, r0, #1
+3:  cmn   r0, #1                @ greater: the store after this one is conditional
+    bx    lr
