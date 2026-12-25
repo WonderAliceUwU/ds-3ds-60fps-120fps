@@ -1413,7 +1413,13 @@ fouls; a special move in Spark; the encounter dice in IE1 (same code as IE2, no 
 - **Still pictures**: all go through 0x9742AC (manager, slot, name), as 0xA3A014 in IE2. The opening of The Ogre uses it six times. Real ones and forced ones (title
   `pdn_t01`, photo `c3t0101`, referee `gmdn_f02`, result `gmdn_v00`): none stretched; the referee's strip reaches both edges, a photo keeps its shape.
 
-**Not checked**: the Retroid; a goal of ours in IE3; the lists of the submenus one by one; the other maps; Spark and Bomber from a new game (they were still in the opening film).
+**Matches of IE3, half done (2026-12-25; stopped for the portrait bug)**
+- Seen right at 120 and in 16:9: a goal of ours (the rivals' keeper, player 4 of 0x88241D4 + 0x20*i, moved away), celebration, win and results, same steps as the
+  original; a rival's special move and goal 11 a side, a blocked shot with its move; free play and duels 11 a side (match id 5) against the original; end of the
+  first half with its band. The T and ST icons answer nothing before the pass in both. Half time: write [0x87EB0FC]+0x598, 0x88092E0 and 0x88092E4 (30 = a second).
+- Left: what follows the talk of half time; a real foul, a penalty; fades of fouls and half time (IE2 too); a move in Spark and one in Bomber.
+
+**Not checked**: the Retroid; the lists of the submenus one by one; the other maps; Spark and Bomber from a new game (they were still in the opening film).
 **Lessons**: the state of a selector carries the mod's CRO it booted with: make it again for each build. A translated vtable must be compared by its
 methods. In the bench the 16:9 picture has 225 lines, so a touch at game y needs y * 0.9375.
 
