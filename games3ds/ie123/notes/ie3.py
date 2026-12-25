@@ -196,6 +196,9 @@ def _build_hooks():
             src = P.world_text(*VT_WORLD3, MENUS3, 0)
             tail = "cmp r1, #0                      @ ADV's moved instruction\n        b 0x0\n"
             assert src.count(tail) == 1
+            menu = f"ldreq r3, =0x{P.WORLD:X}"      # under the team panel: another word that is never 0, by which LABT knows IE3
+            assert src.count(menu) == 1
+            src = src.replace(menu, f"ldreq r3, =0x{VBL:X}")
             HOOKS["WORLD_3"] = (None, None, None, src.replace(tail, "movs r5, r1\n        bx lr\n"))
         out = "b @@WORLD_3@@" if P.WIDE else "movs r5, r1\n        bx lr"
         HOOKS["ADV3"] = (0xA287A4, 0xE1B05001, "bl", f"""

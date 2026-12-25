@@ -44,7 +44,10 @@ User data on the Retroid:
 
 ## Current status
 - **Where the 16:9 stands (2026-12-25)**: IE1 and IE2 done (overworld and matches), waiting for the player's look at the last fixes. IE3: overworld
-  on the bench (world flag, characters at the ends, map, bag and menu work; left portraits of the pause panel cut); matches not started. Not in
+  on the bench (world flag, characters at the ends, map, bag and menu work; and the pause panel); fades and stills being looked at, matches not started.
+  The panel needed a change in the shared LABT/LABP (code.ips of the two WIDE builds; it also ends the overlapped "players" label of IE2): IE1/IE2
+  CROs and the build without 16:9 are the same bytes. On the bench never put new words over a state loaded with an older mod folder (`MODD`): the
+  shared caves move and the game crashes; build the mod first. Not in
   any package. **Next step** = "Plan: Inazuma Eleven 3 in 16:9". `ie123-120` is merged up to 610cabf.
   Files as built today (md5), 16:9 mods and APK:
 
