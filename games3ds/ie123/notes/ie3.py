@@ -189,6 +189,12 @@ if P.WIDEM:             # matches in 16:9: the words of ie2_match (see TOUCH_WOR
         0xAE211C: (0xE3500000, 0xE3700001),
         0xAE2120: (0xB2840020, 0x02840020),
         0xAE2128: (0xB88000A0, 0x088000A0),
+        # The banner of a street match waits at tile 32 (x 256, just outside 4:3) and shows in the corner for 7 pictures of the fade: tile 64
+        0xAE30F0: (0xE3A0E020, 0xE3A0E040),
+        0xAE3188: (0xE3A0C020, 0xE3A0C040),
+        0xAE320C: (0xE3A0B020, 0xE3A0B040),
+        0xAE34C4: (0xE3A0B020, 0xE3A0B040),
+        0xAE3630: (0xE3A0C020, 0xE3A0C040),
         0xAA8F1C: (0xE0922000, 0xE2800030),         # sprites past the sides of 4:3
         0xAA8F20: (0x4A000006, 0xE0922000),
         0xAA8F24: (0xE3500C01, 0x52700F57),
