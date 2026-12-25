@@ -43,6 +43,58 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
+### Start here (hand-over, 2026-12-25)
+**Done, on the bench only**: the three games at 120 with the original's logic (field, scenes, menus, matches, duels, special moves), and at 60 except IE3's matches (30,
+accepted). The last round compared IE3 with the original: passes, our shots, the goalkeeper, the stylus picture before a match of 11, encounters and their rate, shops, equipment, lists.
+**Half done**: nothing in the code. **Not on the Retroid**: every fix from the seventh round (2026-12-23) on. The player has not approved installing these builds.
+**Next step**
+1. Ask the player, then install the plain 120 build on the Retroid under the switch `external/ie123-120fps` (never `build_mod.py --push`).
+2. The 16:9 builds (`IE_WIDE=1`, `IE_WIDE=1 IE_WIDEMATCH=1`) were not rebuilt with the fixes of 2026-12-25 (encounter dice, held button in IE3) nor tested with IE3: rebuild, check
+   IE1 and IE2 again and install them together with their emulator (branch `wide-field`).
+3. Open question for the player: whether the default 60 build's IE1 and IE2 matches should use the original logic too, as the 120 build does.
+4. What nobody has checked: the list at the end of "Matches of IE3, second round".
+
+**Build the mods** (from the repo root; result in `out/ie123/<IE_MOD_OUT>/00040000000BB800`)
+```bash
+IE_HZ120=1 IE_INTERP120=1 IE_MOD_OUT=mod120 .venv/bin/python games3ds/ie123/notes/build_mod.py
+IE_MOD_OUT=mod .venv/bin/python games3ds/ie123/notes/build_mod.py
+```
+They need `roms/Inazuma Eleven 1-2-3.3ds` (decrypted), `out/ie123/code.bin` (`games3ds/tools/ctr.py code <rom> out/ie123/code.bin`) and, for the player's Spanish text,
+`out/ie123/translation/romfs` (`translation.py`; without it the Japanese files are the base and the result differs). md5 of today's files, to check a rebuild:
+| File | 120 | 60 |
+|---|---|---|
+| `code.ips` | 7acffe7b57961e3a80b21954594517e8 | 63b79d6b6fae753952a446cf6d12a15e |
+| `ina_main1.cro` | cbda58347f98f67b4c69e33f59a61e98 | bcceed61f87b32d7dbbbe7fe91205092 |
+| `ina_main2.cro` | f5953b3385b318b73ce4672573c200aa | 5ed2cc566fb2d8db89e95d1b6afff664 |
+| `ina_main3ogre.cro` | 6edfba5a5277114383c47e5bcda5b7e5 | 81f106c3a8915dd95d75ccb1e659e1a6 |
+
+**Rebuild the bench.** `out/` is not in git: everything below has to be made again on another computer.
+1. `.venv` and the two cores in `out/azahar/`: `docs/3DS.md`; matches need the rf core ("120 Hz bench", patch described there, ~25 min to build).
+2. A save folder `out/ie123/save_ie2_1212` (an Azahar user folder with the player's IE1 and IE2 saves; saves are never in git). IE3 starts a new game and needs none of its own.
+3. The environment, from `games3ds/ie123/notes`:
+```bash
+export IE_HZ120=1 IE_INTERP120=1 EMU3DS_CORE=rf BENCH_CPU=100 PYTHONUNBUFFERED=1 P=../../../.venv/bin/python S=$PWD/../../../out/ie123/bench6
+mkdir -p $S ../../../out/ie123/hz120
+```
+   `EMU3DS_VBLANK_MULT=1` = the original (`--orig` in run3.py), `2` = the 120 build; 60 build = `env -u IE_HZ120 -u IE_INTERP120`. The patch is written into memory when a state is loaded, so
+   one state serves all builds. `IE_SAVEDIR=<folder under out/ie123>`: one copy per process running at the same time.
+4. The states, all of the game without the mod (words "original" in what boot3.py prints):
+```bash
+export EMU3DS_VBLANK_MULT=1
+$P boot3.py ogre --orig --field --save $S/f3_ogre.st                  # also spark, bomb: a new game up to the first field, some minutes
+$P team3.py $S/f3_ogre.st $S/t4.st 2,3,10,15 60                       # four starters
+$P startmatch3.py $S/t4.st 0x66 $S/t4m.st "-*900"                     # 4 against 4, before the kick-off
+$P team3.py $S/f3_ogre.st $S/t11.st 2,3,4,5,6,7,8,9,10,11,12,13,14,15 60    # 15 players
+$P startmatch3.py $S/t11.st 6 $S/m11.st "-*1500"                      # stylus picture of a match of 11
+$P run3.py $S/m11.st 1500 "-*20,touch:160:120*8,-*1472" --orig --save $S/m11b.st
+$P run3.py $S/m11b.st 900 "-*20,touch:160:120*8,-*300,touch:160:120*8,-*564" --orig --save $S/m11c.st                            # formation
+$P run3.py $S/m11c.st 1400 "-*20,touch:290:228*8,-*400,touch:290:228*8,-*400,touch:160:225*8,-*556" --orig --save $S/m11d.st    # before the kick-off
+$P screen3.py $S/t11.st 66 2 $S/shop.st                               # shop number 2; 5d -1 = equipment
+```
+5. Compare: `tour.py` (menus), `run3.py` with `--watch` and `--at` (matches), `encount3.py` (encounters), `regress.py` (old words against new), `boot3.py` and `modboot.py` (cold boot of a
+   built mod). Kick-off of the 4 against 4: `-*20,touch:160:225*8,-*172,touch:160:225*8`, then a pass: `-*107,touch:71:26*6`. A 3D scene at 120 takes minutes on the bench: run it in the background.
+
+### By topic
 - **Inazuma Eleven 3 (2026-12-24): field, story scenes, dialogs and the pause menu at 60 and at 120; matches, duels and special moves at 120
   with the original logic. Bench only, not on the Retroid.** One file (`ina_main3ogre.cro`) serves its three versions. **Limit accepted
   for now: in the 60 build matches stay at the original 30.** See "Inazuma Eleven 3" and "Matches of IE3".
