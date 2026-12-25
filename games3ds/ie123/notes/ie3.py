@@ -145,6 +145,7 @@ WORDS = {
 }
 if P.INTERP120:
     WORDS[0x969FEC] = (0x9A00000B, 0x9A000012)      # hops in a scene end at once with 0 steps, as 0xAC9A7C in patch60
+    WORDS[0xA29B94] = (0xE3500000, 0xE3700001)      # encounter dice: the timer (even) fires at -2; steps of 1 fired it at -1, every 61 instead of 62
 if P.MENU60:
     WORDS.update({  # auto-repeat in real time: counter += delta, fires above 32 (was +1 per update, above 16), then from 27
         0xBC76A4: (0xE3A0700E, 0xE3A0701B),     # mov r7, #27
