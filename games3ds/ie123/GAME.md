@@ -99,7 +99,8 @@ mkdir -p $S ../../../out/ie123/hz120
 4. The states, all of the game without the mod (words "original" in what boot3.py prints):
 ```bash
 export EMU3DS_VBLANK_MULT=1
-$P boot3.py ogre --orig --field --save $S/f3_ogre.st                  # also spark, bomb: a new game up to the first field, some minutes
+$P boot3.py ogre --orig --field --save $S/f3_ogre.st                  # also spark, bomb: a new game up to the first field, 5-7 minutes
+export IE_SAVEDIR=modtest/b3_ogre_orig                                # save folder that boot3.py made
 $P team3.py $S/f3_ogre.st $S/t4.st 2,3,10,15 60                       # four starters
 $P startmatch3.py $S/t4.st 0x66 $S/t4m.st "-*900"                     # 4 against 4, before the kick-off
 $P team3.py $S/f3_ogre.st $S/t11.st 2,3,4,5,6,7,8,9,10,11,12,13,14,15 60    # 15 players
@@ -109,6 +110,8 @@ $P run3.py $S/m11b.st 900 "-*20,touch:160:120*8,-*300,touch:160:120*8,-*564" --o
 $P run3.py $S/m11c.st 1400 "-*20,touch:290:228*8,-*400,touch:290:228*8,-*400,touch:160:225*8,-*556" --orig --save $S/m11d.st    # before the kick-off
 $P screen3.py $S/t11.st 66 2 $S/shop.st                               # shop number 2; 5d -1 = equipment
 ```
+   Run from zero on 2026-12-25 up to `t4m.st` and the equipment screen: 20474 words "original" (6 more are the same in both), match opened. The other lines are
+   the ones that made today's states, not run again. A sheet of the boot is left in `out/ie123/modtest/b3_<version>.png`: look there first if a script lands elsewhere.
 5. Compare: `tour.py` (menus), `run3.py` with `--watch` and `--at` (matches), `encount3.py` (encounters), `regress.py` (old words against new), `boot3.py` and `modboot.py` (cold boot of a
    built mod). Kick-off of the 4 against 4: `-*20,touch:160:225*8,-*172,touch:160:225*8`, then a pass: `-*107,touch:71:26*6`. A 3D scene at 120 takes minutes on the bench: run it in the background.
 

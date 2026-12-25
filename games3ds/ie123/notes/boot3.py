@@ -36,6 +36,8 @@ if "--from" in sys.argv:
     emu.load_state(sys.argv[sys.argv.index("--from") + 1])
 t = "touch:%d:%d*8" % XY
 BOOT = "mash:A:1800,-*600"      # up to the selector; A pressed later starts the last game played
+if ORIG:
+    BOOT = "mash:A:1800,-*2900"     # without the mod the opening film can play whole: the selector came at 4300
 ENTER = f"{t},-*60,{t},-*500,A*4,-*200,A*4,-*400,A*4,-*200"
 script = BOOT if "--boot" in sys.argv else ENTER if "--from" in sys.argv else BOOT + "," + ENTER
 if "--field" in sys.argv:
