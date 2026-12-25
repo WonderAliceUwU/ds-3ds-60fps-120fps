@@ -215,6 +215,9 @@ is the same check without touches.
 | scene object (id 3) +0x150 | the big coins' turn on the lower screen, three words; it starts from the flags at [0x020BEC08] |
 | 0x0204DBE8 | the music's beat, which makes enemies hop |
 
+## Widescreen
+A folder of its own, [`../nsmb120wide`](../nsmb120wide/GAME.md), from `caves/wide.s` with `notes/build_wide.py`.
+
 ## Lessons
 1. The game's divisions are not safe from interrupts: if one comes while it waits for the divider and another thread
    divides too, a wrong number is read, for one step. It happens in the original as well. `host_checks.py` counts

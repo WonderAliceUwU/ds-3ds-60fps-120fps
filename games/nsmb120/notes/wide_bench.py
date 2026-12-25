@@ -26,6 +26,9 @@ class M(b.M):
             self.wide()
 
 
+# what is drawn, and where from: the wide picture has its own camera (W_LAYERS in caves/wide.s)
+b.wm.Game.__init__ = (lambda f: lambda g, *a: (f(g, *a), g.bench["skip"].extend(DRAWN))[0])(b.wm.Game.__init__)
+DRAWN = ["02085AB4-02085AB8", "02085B40-02085C04", "021B6954-021B6978"]   # the last: the 3D camera, in 1-1
 play = b.chance
 b.M = M
 b.chance = lambda seed, n: [(k, None) for k, _ in play(seed, n)]

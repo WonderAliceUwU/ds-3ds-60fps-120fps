@@ -1,0 +1,20 @@
+{
+  "name": "New Super Mario Bros. (USA)",
+  "public_name": "New Super Mario Bros. (USA) for WideMelon 120, widescreen",
+  "rom": "roms/New Super Mario Bros.nds",
+  "gameid": "A2DE 77DAD131",
+  "folder": "Widescreen levels",
+  "status": "wip",
+  "status_text": "Feasibility: only 1-1 was looked at, on a computer",
+  "completion": 25,
+  "summary": "Levels in 16:9: the game draws 43 more pixels of level at each side of the upper screen, 342 x 192 instead of 256 x 192. Nothing is stretched or zoomed, and the game plays the same. Works with the 120 FPS codes or alone at 60.",
+  "known_issues": [
+    "Needs WideMelon 120 with OpenGL and its widescreen setting on. In other emulators the game plays as the original.",
+    "Only the first level was checked.",
+    "The counters stay where they are in 4:3.",
+    "Title, map, minigames and the lower screen keep the original width."
+  ],
+  "blocks": true,
+  "single": true,
+  "after": "nsmb120"
+}

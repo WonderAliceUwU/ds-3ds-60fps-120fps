@@ -19,7 +19,9 @@ OUT = os.path.join(ROOT, "games/nsmb120wide/codes.txt")
 # 0x023E0000 (region 2 of its memory protection): GATE makes that region 64 KB.
 BASE, END, WDATA = 0x023FA000, 0x023FBF00, 0x023FBF00
 GATE = 0x02002DF0   # 16 bytes that the 120 codes leave free, and 16 more at 0x02002FF0
-SITES = [(0x02004F1C, "bl {GATE}", 0xEB003EC3), (0x0209AD94, "bl {W_OUT}", 0xEBFDC040)]
+OVERLAYS = 0x02098000
+SITES = [(0x02004F1C, "bl {GATE}", 0xEB003EC3), (0x0209AD94, "bl {W_OUT}", 0xEBFDC040),
+         (0x020BAC98, "bl {W_LAYERS}", 0xEBFFC974), (0x020CE448, "bl {W_SPRX}", 0xE7922100), (0x020CE344, "b {W_3DX}", 0xE7923104)]
 # The six functions that put sprites on a screen leave out those past its sides: x under -width (twice it, if turned or
 # scaled), or from 256 on. Now 44 pixels further: (address of the first compare, x, width, spare register, twice)
 CLIPS = [(0x0200BCE8, "r3", "r9", "r2", 1), (0x0200C0C8, "lr", "ip", "r6", 0), (0x0200C410, "r7", "r8", "r8", 0),
@@ -43,8 +45,13 @@ def build():
     out += ["", "## The way in: opens the memory where the code is"]
     gate = assemble(GATE, "ldr r12, [pc, #0x1F8]\nmcr p15, 0, r12, c6, c2, 0\nldr pc, [pc, #0x1F4]\nnop")
     out += [f"{k:08X} {v:08X}" for k, v in gate[:3]] + [f"{GATE + 0x200:08X} 023E001F", f"{GATE + 0x204:08X} {c['W_STEP']:08X}"]
+    word = lambda a, t: assemble(a, t.format(**{k: hex(v) for k, v in c.items()}))[0][1]
     out += ["", "## Calls to the code above"]
-    out += [f"{a:08X} {assemble(a, t.format(**{k: hex(v) for k, v in c.items()}))[0][1]:08X}" for a, t, _ in SITES]
+    out += [f"{a:08X} {word(a, t):08X}" for a, t, _ in SITES if a < OVERLAYS]
+    out += ["", "## The same in the program of the levels, only while it is what is loaded there: the map and the menus use that memory"]
+    for a, t, old in SITES:
+        if a >= OVERLAYS:
+            out += [f"{a | 0x50000000:08X} {old:08X}", f"{a:08X} {word(a, t):08X}", "D2000000 00000000"]
     return "\n".join(out) + "\n", c
 
 

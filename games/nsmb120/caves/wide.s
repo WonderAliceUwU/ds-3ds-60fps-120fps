@@ -5,7 +5,8 @@
 @ screens with room for them << 8 (1 top, 2 bottom) | 0x400, or 0 if it can't draw them; what is written: the pixels | the
 @ screens << 24).
 @
-@ WDATA: +0 how many pixels more are being drawn at each side, or 0.
+@ WDATA: +0 how many pixels more are being drawn at each side, or 0. +4 how far the drawn camera is from the game's (20.12),
+@ +8 the same in whole pixels, for sprites and figures. +12 the game's camera a step before, +16 1 if +4 and +12 are good.
 
 @ W_STEP: site 0x02004F1C, was `bl 0x02014A30`: once a step, after reading the buttons. The code is in memory that the
 @ game keeps closed (GATE opens it), so it is entered through GATE.
@@ -20,7 +21,10 @@ W_STEP:
     ldrh  r0, [r0]
     cmp   r0, #3                  @ a level
     movne r2, #0
-    ldr   r0, =0x0208547C         @ the screen of the level: 0 the upper one
+    ldr   r0, =0x04000304         @ the level is on the upper screen
+    ldrh  r0, [r0]
+    tst   r0, #0x8000
+    moveq r2, #0
     tst   r2, #0x100
     moveq r2, #0
     and   r2, r2, #0xFF
@@ -39,4 +43,123 @@ W_OUT:
     ldr   r3, [r1, #8]
     add   r3, r3, r12, lsl #12
     str   r3, [r1, #8]
+    ldr   r12, =WDATA
+    ldr   r12, [r12, #8]
+    ldr   r3, [r1]
+    sub   r3, r3, r12
+    str   r3, [r1]
     ldr   pc, =0x0200AE9C
+
+@ W_LAYERS: site 0x020BAC98, was `bl 0x020AD270` (r0 the map object, r1 player): it notes where the layers go, once a step,
+@ and the sprites' and the 3D camera take theirs later in the same step.
+@ The game's camera stops with the end of the level at the edge of a screen of 256: the sides would show what there is
+@ beyond, which is nothing or another place. So what is drawn has a camera of its own, that of the game held so that the
+@ sides stop there too: up to 43 pixels away from it at the ends, the same one anywhere else. The game never sees it.
+@ In a place narrower than the wide screen the picture is 4:3. If the ends change, the drawn camera goes there little by
+@ little: 2 pixels a step more than the game's.
+W_LAYERS:
+    push  {r4-r11, lr}
+    mov   r4, r0
+    mov   r5, r1
+    ldr   r12, =0x020AD270
+    blx   r12
+    ldr   r6, =WDATA
+    ldr   r7, =0x020CAF20
+    ldr   r7, [r7, r5, lsl #4]    @ r7 the camera of the level
+    ldr   r8, [r6]
+    movs  r8, r8, lsl #12
+    beq   5f
+    mov   r9, #0                  @ r9 where the drawn one should be, from it
+    ldr   r0, =0x0208B168
+    ldr   r0, [r0]
+    ldrh  r0, [r0, #2]
+    tst   r0, #0x20               @ a level that goes round has no ends
+    bne   1f
+    ldr   r0, =0x020CAE60
+    add   r0, r0, r5, lsl #3
+    ldmia r0, {r1, r2}            @ the ends
+    add   r1, r1, r8
+    sub   r2, r2, r8
+    sub   r2, r2, #0x100000
+    cmp   r1, r2
+    bgt   4f
+    cmp   r7, r1
+    sublt r9, r1, r7
+    cmp   r7, r2
+    subgt r9, r2, r7
+1:  ldr   r0, [r6, #16]
+    cmp   r0, #0
+    beq   2f
+    ldr   r0, [r6, #12]
+    subs  r0, r7, r0
+    rsblt r0, r0, #0
+    cmp   r0, #0x40000            @ it did not walk there
+    bgt   2f
+    add   r0, r0, #0x2000
+    ldr   r1, [r6, #4]
+    sub   r2, r9, r1
+    cmp   r2, r0
+    addgt r9, r1, r0
+    rsb   r3, r0, #0
+    cmp   r2, r3
+    sublt r9, r1, r0
+2:  mov   r0, r7, asr #12
+    add   r1, r7, r9
+    mov   r1, r1, asr #12
+    sub   r1, r1, r0
+    mov   r1, r1, lsl #12
+    mov   r0, #1
+    str   r9, [r6, #4]
+    str   r1, [r6, #8]
+    str   r7, [r6, #12]
+    str   r0, [r6, #16]
+    ldr   r10, =0x02085BF4
+    ldr   r0, [r10, #8]           @ the level
+    add   r0, r0, r9
+    str   r0, [r10, #8]
+    add   r4, r4, #0x400          @ the two behind, each at its own pace
+    add   r0, r5, r5, lsl #1
+    add   r4, r4, r0, lsl #2
+    ldrh  r0, [r4, #0x7E]
+    bl    3f
+    ldr   r1, [r10, #4]
+    add   r1, r1, r0
+    str   r1, [r10, #4]
+    ldrh  r0, [r4, #0xAE]
+    bl    3f
+    ldr   r1, [r10, #12]
+    add   r1, r1, r0
+    str   r1, [r10, #12]
+    pop   {r4-r11, pc}
+3:  ldr   r1, =0x020C7B48         @ how much of the camera's way a layer goes
+    and   r0, r0, #15
+    ldr   r1, [r1, r0, lsl #2]
+    smull r2, r3, r1, r9
+    mov   r0, r2, lsr #12
+    orr   r0, r0, r3, lsl #20
+    bx    lr
+4:  ldr   r1, =0x04FFFA84         @ too narrow
+    mov   r0, #0
+    str   r0, [r6]
+    str   r0, [r1]
+5:  mov   r0, #0
+    str   r0, [r6, #4]
+    str   r0, [r6, #8]
+    str   r0, [r6, #16]
+    pop   {r4-r11, pc}
+
+@ W_SPRX: site 0x020CE448, was `ldr r2, [r2, r0, lsl #2]`: the camera of the sprites.
+W_SPRX:
+    ldr   r2, [r2, r0, lsl #2]
+    ldr   r12, =WDATA
+    ldr   r12, [r12, #8]
+    add   r2, r2, r12
+    bx    lr
+
+@ W_3DX: site 0x020CE344, was `ldr r3, [r2, r4, lsl #2]`: the one of the 3D figures.
+W_3DX:
+    ldr   r3, [r2, r4, lsl #2]
+    ldr   lr, =WDATA
+    ldr   lr, [lr, #8]
+    add   r3, r3, lr
+    ldr   pc, =0x020CE348
