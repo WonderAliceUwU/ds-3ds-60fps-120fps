@@ -605,6 +605,22 @@ vblank_calls:
     movne r0, #0
     bx    lr
 
+@ Site 0x0200122C: `b`, was `ldrh r1, [r0, #0x18]`: the background of the title, a wave that goes up a line a step.
+@ In the second refresh of a step each line goes halfway to the next one. r2 is the caller's.
+wave_half:
+    ldrh  r1, [r0, #0x18]
+    ldr   r3, =DATA
+    ldr   r12, [r3, #MODE - DATA]
+    cmp   r12, #2
+    blt   1f
+    ldr   r12, [r3, #VB_ODD - DATA]
+    cmp   r12, #0
+    ldrheq r3, [r0, #0x1A]
+    subeq r3, r3, r1
+    moveq r3, r3, lsl #24
+    addeq r1, r1, r3, asr #25
+1:  ldr   pc, =0x02001230
+
 @ Site 0x02051628: `b` instead of `bx lr`, the end of the SDK's restore of the divider when a thread comes back.
 @ The music thread may cut the main one between "the division is done" and reading it. The restore starts the division
 @ again and does not wait: on a DS the way back takes longer, with the ARM9 at x3 or x4 it does not, and the game reads

@@ -37,6 +37,7 @@ SITES = [   # (address, cave, original instruction, note)
     (0x02034C20, "count_level", "str r1, [r0]", "level clock"),
     (0x02034C28, "contacts", "bl 0x01FFAEF8", "contacts between objects"),
     (0x02038004, "count_steps", "str r1, [r0]", "steps done"),
+    (0x0200122C, "wave_half", "ldrh r1, [r0, #0x18]", "title: background that waves"),
     (0x020021C8, "count_end", "strgt r0, [r1]", "object: timer"),
     (0x02002204, "count_01", "str r0, [r1]", "object: timer"),
     (0x0205E574, "count_end", "strlt r0, [r1]", "sound: volume that goes up or down"),
