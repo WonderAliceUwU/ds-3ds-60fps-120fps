@@ -22,7 +22,7 @@ GATE = 0x02002DF0   # 16 bytes that the 120 codes leave free, and 16 more at 0x0
 OVERLAYS = 0x02098000
 SITES = [(0x02004F1C, "bl {GATE}", 0xEB003EC3), (0x0209AD94, "bl {W_OUT}", 0xEBFDC040),
          (0x020BAC98, "bl {W_LAYERS}", 0xEBFFC974), (0x020CE448, "bl {W_SPRX}", 0xE7922100), (0x020CE344, "b {W_3DX}", 0xE7923104),
-         (0x020A37EC, "bl {W_COINS}", 0xE58D0014), (0x020A3824, "bl {W_TIME}", 0xE58D2014), (0x020FC1FC, "bl {W_SIGN}", 0xE1A01641)]
+         (0x020A37EC, "bl {W_COINS}", 0xE58D0014), (0x020A3824, "bl {W_TIME}", 0xE58D2014), (0x020FC1FC, "bl {W_SIGN}", 0xE1A01641), (0x020082AC, "bl {W_CURTAIN}", 0xE58D202C)]
 # The six functions that put sprites on a screen leave out those past its sides: x under -width (twice it, if turned or
 # scaled), or from 256 on. Now 44 pixels further: (address of the first compare, x, width, spare register, twice)
 CLIPS = [(0x0200BCE8, "r3", "r9", "r2", 1), (0x0200C0C8, "lr", "ip", "r6", 0), (0x0200C410, "r7", "r8", "r8", 0),

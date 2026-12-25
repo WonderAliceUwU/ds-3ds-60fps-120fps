@@ -261,3 +261,14 @@ W_SIGN:
     add   r1, r1, r12, asr #8
     add   r1, r1, #128
     bx    lr
+
+@ W_CURTAIN: site 0x020082AC (was `str r2, [sp, #44]`): width (20.12) of the curtains that go down and up when the level
+@ changes screens in a pipe. They are 288 px wide in the original; 360 cover the wide picture. r2 (1.0) is still needed.
+W_CURTAIN:
+    ldr   r12, =WDATA
+    ldr   r12, [r12]
+    cmp   r12, #0
+    addne r12, r2, r2, lsr #2
+    moveq r12, r2
+    str   r12, [sp, #44]
+    bx    lr
