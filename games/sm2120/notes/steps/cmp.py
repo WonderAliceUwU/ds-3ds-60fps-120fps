@@ -18,7 +18,7 @@ DRAW="01FFC5FC 01FFC6A4 01FFD64C 01FFD008 01FFD984 01FFCF44 02020D84 0203A66C 02
 if __name__=="__main__":
     import importlib.util
     os.chdir(os.environ["DIS"]); av=sys.argv; sys.argv=["x"]
-    sp=importlib.util.spec_from_file_location("g",HERE+"/grp.py");g=importlib.util.module_from_spec(sp);sp.loader.exec_module(g); sys.argv=av
+    sp=importlib.util.spec_from_file_location("g",HERE+"/groups.py");g=importlib.util.module_from_spec(sp);sp.loader.exec_module(g); sys.argv=av
     os.chdir(ROOT)
     fc={}
     def fn(pc):
