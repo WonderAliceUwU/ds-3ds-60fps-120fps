@@ -2,7 +2,8 @@
 
     GLHOST=<glhost with SOFT> python glsame.py state...      SCRIPT="RIGHT*60 ..." for other buttons, KEEP=1 keeps the worst pictures
 
-GLHOST: tools/wm120/gl/host.cpp with two changes of a copy: SOFT=1 leaves the software renderer in and takes its picture, and
+GLHOST: a copy of tools/wm120/gl with glhost_soft.diff applied to its host.cpp, built as build.sh --gl does (default out/glsoft/b/glhost).
+The diff: SOFT=1 leaves the software renderer in and takes its picture, and
 --clipout writes steps*4 + phase of this game (0215D6F4, 023E4078) as its second number.
 For the original at 60 Hz and the codes at 120 Hz: share of the pixels, and of squares of 8 x 8, further than 12 of 255 from the
 software renderer's: median, 95 %, worst. A layer or a model missing, doubled, late or out of order in the codes' pictures only would show as a

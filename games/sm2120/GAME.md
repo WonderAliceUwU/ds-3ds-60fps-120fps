@@ -6,8 +6,34 @@ Same engine as Ultimate Spider-Man (Vicarious Visions "Alchemy"): read `games/us
 
 ## Current status
 **In play the game takes 120 steps a second (way A); menus, dialogue, pause, story and touch minigames keep 60 steps and get a real
-picture halfway (way B).** Codes: 1773 lines, one cheat, caves 023EC000-023ED958 (1622 words). Not tried on the Retroid. The version with B
+picture halfway (way B).** Codes: 1808 lines, one cheat, caves 023EC000-023ED9DC (1655 words). **Ready to be tried on the Retroid, not tried yet.** The version with B
 everywhere is commit `29dd803`. "How it works" and "Measured" below were written for it: they still hold for mode 2; this section wins for play.
+
+### Second pass, 2026-12-25
+Fixed: **a change of shot in a dialogue showed one picture (8 ms) from a place halfway between the two cameras.** The camera of a scene is an
+animation of two bones, each judged alone with the limit of the cars (0x4000 a step), and a cut may move them only 0x18F4. Now the bones of
+that camera have their own limits (0x800 and 0x200; it moves up to 0x250 and turns up to 0x43) and a cut in any of them leaves the whole
+picture as the new step (`scene_cut` in blend.s). Chapter 7: 2 of its 3 cuts had it, now none; `cuts.py`.
+
+| Check (all: ARM9 automatic or x4, original at x2 or x4) | Result |
+|---|---|
+| OpenGL against the software renderer in the same picture, 21 places (`glsame.py`) | The 12-18 % is not a fault. The two renderers sample a texture at other points, and **the original has the same distance**: in play 8-37 % of the pixels in both, never more than 0.7 apart between original and codes. In squares of 8 x 8, worst picture 4-25 % in both. Lower screen 0.00. The rest of the old figure is that the two runs are not at the same half step |
+| OpenGL, things shown or missing in one picture, 24 places (`glflash.py`) | no more than the original in 22 places; ch03 and ch11 have lights that blink in both. No GL error |
+| OpenGL at x4 size, looked at: street, ch03, ch05p, ch11, ch13 | nothing missing, doubled or out of order |
+| 28 of 28 touch minigames, 9 s each, the switch dragged about (`minirun.py`) | no stop. RAM equal in every step while they last (72-516 steps), but the music queue (02163308...) in 1 or 2 steps of 516 in 11 of them. 18 were solved at the same step as the original, 2 more after the compared steps in both, 8 in neither. Word 02161808 of the first pass: state of the sound channels, written by the ARM7 |
+| Switch dragged at 1.5 px a step, 3 boards (`minidrag.py`) | 104-112 new pictures of 152: a move of one pixel has nothing in between |
+| Saving (`saving.py`) | 512 bytes, 3 slots, written when a part of a chapter ends. Five parts ended by request: 448 bytes written each time, identical after the first; after five, only the times and the checksum differ (5 bytes). Each opens the other's save: percentage, grade, chapter 4 in play. Erasing leaves the same bytes |
+| Enemies, hands off, 900 steps, 12 places (`enemies.py`) | 7 bodies that move: path 446291 and 445916 units, same top speeds, 61 and 63 decisions, longest waits equal |
+| Fights that do not end: health held at 700, 8 places x 8 seeds x 40 s (`brawl.py`) | hits taken 498 and 470, health 39805 and 37730, enemies gone 192 and 192 |
+| 10 minutes of random buttons from ch01 | no stop, longest still picture 0.5 s, 106-113 new pictures a second |
+| `final.sh` over the final codes | as the table below. The "seconds stuck at 60" of `random` are story pages with a still drawing |
+
+### Not checked
+- The device: real speed, how it feels, battery.
+- Chapters played from start to end, the last parts of bosses, the end of the game. The later parts of chapters 2 to 13 were not opened one by one.
+- Damage the hero does, as a number: the enemies' health was not found in memory after three tries. The enemies gone in `brawl.py` are the only figure.
+- Widescreen 3D with these codes, and emulator states saved with the codes on.
+- Difficulty at ARM9 x1, where the busiest fights stay at about 60 pictures.
 
 ### Way A in play (caves/steps.s, frame.s, data.s)
 - MODE (023E4004): 3 = play at 120, 2 = way B, 1 = original. Mode 3 needs two level steps in a row, game mode [0215B438] = 14 and REST = 0.
@@ -35,8 +61,7 @@ everywhere is commit `29dd803`. "How it works" and "Measured" below were written
 | Shake, 15 places | 3D half under 0.06 px. Sprites: 0-6 odd groups a place, 28-54 in the three boss fights (particles) |
 | Random, 40 s, 3 seeds in ch01, ch07p, mg02, title | no hang. Runs part after a pause menu, because buttons are seen at another moment |
 | Random, 10 minutes from ch01 | no hang, longest still picture 0.5 s, 106-113 new pictures a second with pauses and loads |
-| OpenGL, ch01 ch07p title ch05 mg01 mg02 mg17 | no GL error. Title 0.00 % and ch05 0.43 % away from the original's; in play 12-18 %, not looked into |
-| 28 touch minigames, `logic` (before the last fixes) | same 484 steps, one word differs (02161808, not looked into) |
+| OpenGL | see the second pass |
 | Power-on to the first level | same pace, the level 1 s sooner; the video at its 15 pictures a second |
 | Codes turned on in mid-play | 120 of 120 in the second second |
 | Pause opened and closed fast, street and ch11 | ends in play. Every press answers (24 of 24), the original misses some (16) |
@@ -58,7 +83,7 @@ everywhere is commit `29dd803`. "How it works" and "Measured" below were written
 ### Tools
 `HOST` = `widemelon-120/tools/host` built with `games/usm120/notes/host_steps.diff` applied to a copy of its `host.cpp`
 (that diff has a few of Ultimate Spider-Man's addresses, in lines these scripts do not use). The states are made from power-on
-by script, with the original game, in `out/sm2120/`: nothing to keep.
+by `notes/steps/states.py`, with the original game, in `out/sm2120/st/` (a minute): nothing to keep.
 
 ## Memory map
 | Address | What it is |
@@ -82,6 +107,9 @@ by script, with the original game, in `out/sm2120/`: nothing to keep.
 | 020159D0, 0200CA98, 0200CB80, 0200CC64 | draw sprite, text, string, letter |
 | 02160678 | non-zero while a video plays |
 | 0200125C, 0200C4AC, 0204E7AC | VBlank callbacks: wave effect, a counter, video clock |
+| 021F1EDC | the object of the game modes: +0x2C request, +0x30 its argument, answered by 02013F24. 0x29 ends a part of a chapter and saves, 0x2B-0x46 touch minigames 1-28 |
+| 0215B3D4, 0215B3D8 | chapter and part, from 0 |
+| 020198BC | save |
 | 02067714 | module parameters of the SDK |
 
 ## Code caves (free memory in use)
@@ -93,7 +121,7 @@ All in the ARM7 heap, 023D6290-023FF000, where nothing was seen to be written.
 | 023E1000 | a place to send things nobody reads |
 | 023E2000 | only `same_state.py`'s stop |
 | 023E4000 | data (`data.s`) |
-| 023EC000-023ED958 | code (limit 023F0000) |
+| 023EC000-023ED9DC | code (limit 023F0000) |
 
 Patched sites: 0200095C frame, 0204BD78 send_wait, 0204AFA4 start_reset, 0204BD48 start_send, 0204AF90 step_swap,
 02038C24 sync, 02038DD0 vblank_calls, 020159D0 / 0200CA98 / 0200CB80 / 0200CC64 sprites and text, 02051628 div_ready.
@@ -101,7 +129,6 @@ The ones of way A and the counters: `SITES` in `notes/build_codes.py`, each with
 
 ## To do
 - [ ] Try on the Retroid (ARM9 x2 recommended).
-- [ ] A chapter from start to end, and saving.
 
 ## Lessons for this game
 1. The game calls a list of functions at every VBlank, one of them the clock of the videos. At 120 Hz they ran twice as fast: they
@@ -111,3 +138,6 @@ The ones of way A and the counters: `SITES` in `notes/build_codes.py`, each with
 3. Compare against the original at ARM9 x2: at x1 it is late in fights by itself, and that looks like a fault of the codes.
 4. A car is one character whose bones move 0x19C0 a step. With the limit for models it was taken as a jump and moved at 60.
 5. Look at the end of a random run that "stops": it was the level loading after a death.
+6. Page changes: for one step a dim piece of the new page can show before the fade starts. The original does it too (9 of 156 changes in random
+   play, 17 of 164 with the codes, where it lasts half as long).
+7. A script called `grp.py` hides Python's own module and stops every script of its folder: it is `groups.py` now.

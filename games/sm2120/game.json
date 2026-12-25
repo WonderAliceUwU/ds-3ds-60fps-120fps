@@ -8,11 +8,11 @@
   "status": "wip",
   "original_60": true,
   "status_text": "Work in progress: measured on a computer, not tried on a device yet",
-  "completion": 90,
+  "completion": 95,
   "summary": "Runs at 120 fps in WideMelon 120. In play the game itself takes 120 steps a second: Spider-Man, the camera, the scenery and the buttons, at the original's speed and difficulty. In menus, dialogues and the touch minigames the game keeps its 60 steps, and draws an extra picture between two of them. In other emulators the game stays at its original 60.",
   "known_issues": [
     "Not tried on a device yet.",
-    "Every chapter and touch minigame has been opened, but none has been played from start to end, and saving has not been checked.",
+    "Every chapter and touch minigame has been opened and compared, and saving works, but no chapter has been played from start to end.",
     "Set the emulator's ARM9 clock to x2 or more. At x1 the busiest fights stay at about 60.",
     "Leave the emulator's refresh rate on automatic: forced to 120 Hz, the videos run too fast.",
     "Enemies move at 120 but decide 60 times a second, as in the original.",
