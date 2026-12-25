@@ -43,6 +43,8 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
+- **Street matches in 16:9 (2026-12-25): lightning, "DUELO" band and IE2's panel fill their displays; the scene after a conceded goal was
+  measured and is not faster than the original.** Bench only; needs emulator `44a07be71`. See "Effects and panel of a street match in 16:9".
 - **Inazuma Eleven 3 (2026-12-24): field, story scenes, dialogs and the pause menu at 60 and at 120; matches, duels and special moves at 120
   with the original logic. Bench only, not on the Retroid.** One file (`ina_main3ogre.cro`) serves its three versions. **Limit accepted
   for now: in the 60 build matches stay at the original 30.** See "Inazuma Eleven 3" and "Matches of IE3".
@@ -1324,6 +1326,33 @@ same within its noise (before and after: IE1 41.6 and 41.3 ms, IE2 30.0 and 29.2
 - **Bench** (not in git): `ov.py` puts a new build's CRO words over an older state (a state carries the code it was made with), `btn.py`
   (taps), `flat.py` (pictures of a script), `walkcmp.py` / `walkdif.py` (walks), `cost.py` (time per VBlank).
 
+## Effects and panel of a street match in 16:9 (2026-12-25, emulator `44a07be71`)
+Seen by the player on the Retroid in the match met while walking; both reproduced on the bench (IE1 and IE2). No change in the mod's words.
+- **The lightning that covers the world left the scene in sight at both sides.** It is six flat pieces of one 8x16 texture, none as wide as
+  the screen: each kept its 4:3 shape. `field_effect_policy.h`: a plain flat piece as high as the screen that reaches past a side (1.03 or
+  more) marks its texture; every flat draw with it is stretched until 3 pictures go by without one. The bolt swings back to 1.02 in the
+  middle: a texture already marked renews itself without that limit (else one picture in 4:3 came out).
+- **"DUELO" band**: two 512x64 pieces side by side, put back at the start when the second one's end reaches the 4:3 edge: a gap at one side
+  of the wide picture. `NoteBand` adds another copy there.
+- **IE2's panel had black bars above and below**: its backdrop is four quarters of a 16x16 texture, each one shrunk on its own. A plain quarter
+  of the screen in a corner is backdrop (`match_layout_policy.h`, `IsBackdropTile`). `MATCHON` was right all along.
+- **Length of what follows a conceded goal: not changed, it is as the original.** Same state (3D scene of the goalkeeper) with the words of
+  each build, VBlanks at 60 Hz from there to the end of the match:
+
+  | | original | 60 | 120 | 120 + 16:9 |
+  |---|---|---|---|---|
+  | IE2, first run | 907 | 905 | 892 | 892 |
+  | IE1 | 661 | 659 | 650 | 651 |
+
+  Picture against picture the 3D scene runs at the original's speed (offset constant, 2 to 5 VBlanks); IE2's defeat banner is full for 200
+  VBlanks in all four. The 1.6 % less at 120 is in the waits between scenes.
+- Same pictures and time as the emulator before in 150 VBlanks of a 3D scene of each game, in 4:3 and in 16:9.
+- Merge of `ie123-120` at 0a44d4e: IE2's caves needed leftover blocks of packed functions (`place()`), IE3 has no 16:9 yet.
+- Bench (not in git): `out/wide/sm.py` opens a street match by program from the overworld (IE2: state byte of the map screen = 0xB; IE1: its
+  encounter timer to -1 and walk) and plays, loses or repeats it with another build's words; `RNGV` fixes the random numbers (how IE1's
+  goalkeeper was made to miss).
+- **Not checked**: the Retroid, the player's own two states, a street match that goes on after a conceded goal, IE3.
+
 ## Still pictures in 16:9 (2026-12-24, emulator `86b71c3d8`, no change in the mod)
 Seen by the player on the Retroid: the referee's picture, chapter titles, notices and story photos stretched, and the ground of an IE2 pitch
 deformed. One cause: a flat draw as wide as the bottom screen was taken for a fade and stretched, whatever it showed.
@@ -2183,6 +2212,7 @@ writes them right after load_state (before the JIT compiles them).
 - When a scene drifts, list start and end of each script command in both builds: the command at fault shows at once.
 - To know if a blink or a loop is right at 120, count what it is *given* per VBlank by caller, original against mod: one hook on the common step
   function lists every faulty caller at once, also the ones nobody has seen yet. A period read from pictures misled (4x looked like 2x).
+- An effect may be several pieces that only together cover the screen: look at where they reach, not at each one's width.
 - "As wide as the screen" does not tell a fade from a picture: look at what it draws (its texture) before stretching it.
 - A wider view needs its own look for culls in every engine and for every kind of thing drawn: the overworld's scenery is never culled by
   the sides, its characters and the match's players are, at 4:3, and it shows only as players that are
