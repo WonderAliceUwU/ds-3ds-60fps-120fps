@@ -50,7 +50,7 @@ everywhere is commit `29dd803`. "How it works" and "Measured" below were written
 | Hero's blink after a hit | 1 step in 4 hidden | on or off, same rhythm |
 | Fades between pages | 60 levels a second | one brightness level a step |
 | What enemies and objects decide, contacts | 60 | a step's decision; at 120 they would hit twice as often. Their movement and poses are at 120 |
-| Turn of loose pieces (debris) | 60 | in the part that runs once a pair, not split |
+| Turn of loose pieces (debris) | 60 | runs once a pair. It has something in between: not looked for yet, the first thing to do if this goes on |
 | Menus, dialogue, touch minigames: the game's steps | 60 | way B: pictures at 120, decisions at 60 |
 | Cursor of the dialogues | 5 | as the original |
 | Videos | 15 | their recorded rate |
