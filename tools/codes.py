@@ -159,23 +159,27 @@ def check(gdir: str) -> List[Code]:
     for name, cs in [("main", codes)] + extras:
         if cs and depth_after(cs)[-1]:
             errors.append(f"{name}: a condition is not closed with D0000000/D2000000 at the end")
-    prev = None
+    prev, conds, under = None, {}, {}       # conds: "5<addr> <value>" in force here; under: those of the last write to an address
     for a, v in [c for _, cs in groups for c in cs]:
         t, addr = a >> 28, a & 0x0FFFFFFF
         # "5<addr> <what an earlier code wrote>" right before: a hook put on purpose over that code's own
         chained = t == 0 and prev == (0x50000000 | addr, seen.get(a))
         prev = (a, v)
         if a >> 24 in (0xD0, 0xD2):
+            conds = {}
             continue
+        if t == 5:
+            conds = {**conds, addr: v}
         if t > 0xA:
             errors.append(f"{a:08X}: type {t:X} (special), review by hand")
         if (t == 0 or 3 <= t <= 6) and addr % 4 or (t == 1 or t >= 7) and addr % 2:
             errors.append(f"{a:08X}: address not aligned for its size")
         if not 0x02000000 <= addr < 0x02400000:
             errors.append(f"{a:08X}: outside main RAM (0x02000000-0x023FFFFF)")
-        if t <= 2 and a in seen and seen[a] != v and not chained:
+        apart = any(x in conds and conds[x] != w for x, w in under.get(a, {}).items())    # never both at once
+        if t <= 2 and a in seen and seen[a] != v and not chained and not apart:
             errors.append(f"{a:08X}: duplicated with different values ({seen[a]:08X} and {v:08X})")
-        seen[a] = v
+        seen[a], under[a] = v, conds
     guard, blocks, single = g.get("guard"), g.get("blocks", False), is_single(g)
     print(f"{len(codes)} codes, " + ("one cheat." if single else
                                      f"{len(chunked(codes, guard, blocks))} parts of up to {PAIRS_PER_CHEAT}.")

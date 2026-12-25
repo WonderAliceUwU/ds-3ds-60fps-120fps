@@ -68,13 +68,6 @@ static const u8 NP[0x73] = {
 
 static s32 round12(s64 x) { return (s32)((x + 0x800) >> 12); }
 
-u32 root(u32 x)                                              // square root of a number under 2^26
-{
-    u32 r = 0;
-    for (u32 b = 0x1000; b; b >>= 1) if ((r + b) * (r + b) <= x) r += b;
-    return r;
-}
-
 static void cross(const s32* a, const s32* b, s32* o)
 {
     o[0] = round12((s64)a[1] * b[2] - (s64)a[2] * b[1]);

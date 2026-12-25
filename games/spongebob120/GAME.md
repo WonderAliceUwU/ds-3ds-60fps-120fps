@@ -4,21 +4,48 @@ Game ID `AS9X 92455D59`. Target: WideMelon 120 (register 0x04FFFA80 asks for 120
 `notes/build_codes.py` from `caves/`: never edit it by hand. The 60 fps version (`games/spongebob60`) is the same code, `--60`.
 
 ## Current status
-- 2026-12-25: second version, `codes.txt`, measured on the Mac only. **The first version runs at 120 on the Retroid** (seen by the
-  player); the faults the player found there are mended here: see "Second version".
+- 2026-12-26: **third version: the game itself takes 120 steps a second**, one picture each, nothing made up in between. Measured on
+  the Mac only; not tried on the Retroid yet. The second version (30 steps, 3 pictures in between) is commit 7268abe and ran at 120 there.
 - **The codes must be on when the game starts** (the heap is made once): turned on later, the game stays at 60 Hz until it is
-  closed and opened. States saved with other codes break: they hold return addresses inside the caves. Enter from the game's save.
-- Native: 30 steps and 30 pictures a second in play, menus and story (loads run free, about 58). Now 30 steps and 120 pictures.
-- Covers 3D (models, camera, billboards), sprites, scrolling and turning layers, palette fades and brightness, both screens.
-- ARM9 on automatic (x4 at 120 Hz). At x2 a few pictures in between are left out, at x1 many; the logic stays right.
+  closed and opened. States saved with other codes break. Enter from the game's save.
+- Native: 30 steps and 30 pictures a second. Now 120 and 120, in play, menus, texts and story.
+- ARM9 on automatic (x4 at 120 Hz). With less the heavy areas run in slow motion: at x2 Kelp Forest 74 to 93 steps, others 113 or more;
+  at x1 seven areas between 30 and 87.
 - Without the register, or with the emulator at 60 Hz, the game is the original.
-- To do: try the second version on the Retroid; the touch-screen games, Muscle Beach and Sulphur Fields (the door trick stops there).
-- Known: when the Jumbo Shrimp boss changes from one pose to a very different one, it shrinks for two pictures (1/60 s).
-- To try, asked by the player: 120 steps for the easy part of the logic (moving, jumping, camera).
+- To do: try it on the Retroid; the touch-screen games, Muscle Beach and Sulphur Fields (the door trick stops there).
+- `games/spongebob60` keeps the other design (`frame.c`, `stream.c`, `hooks.s`; `build_codes.py --60`) and is older than those files.
 
-## Method
-Part of the logic counts steps and part uses the time since the last step, so a faster step is not faithful (limiter at 1 was
-tried). The logic stays at 30 steps and the pictures in between are made from the last two steps:
+## Method: 120 steps
+Earlier notes said that a faster step could not be faithful. It can: nearly everything uses the time since the last step; what does not
+is a short list. The limiter at one VBlank of 1/120, the clock told that a VBlank is 1/120 s, and these (`caves/steps.s`, `steps.c`):
+
+| Hook | What went wrong at 120 | Now |
+|---|---|---|
+| `VB` 027E16A8, `present` 020B57B8 | the limiter counts VBlanks | one step per refresh, `D.tick` |
+| clock 020A2B18, 020A2B8C, 020A2B74, 020A2BAC | time per VBlank | halved, only while D.hz = 2 (conditional codes) |
+| `world` 02083C6C | physics (Verlet) made in steps of 1/30: pushes and speed limits depend on it | dt 0x222; worlds made at the other rate are converted (`retime`) |
+| `FORCE` 01FFB2A0 | force * dt * dt rounded down twice | once, to the nearest |
+| `HOPX`, `HOPY` 0208577C, 02085654 | a jump moves the body one step at once: 13 to 17 % lower | the other three quarters added |
+| `turn` 020864AC | turning to a slope and back is one table entry off: walking right went left on a slope | exact |
+| `WALK` 0204829C, 0204A678 | indoors 1/60 s for each step: 4 times too fast | half the time of the step |
+| `TRAIL`, `UNTRAIL`, `LESS`, `MORE` | counters by steps: ribbons, landing, eyes of Kelp Forest, a boss, an enemy | one step of four (`D.beat`) |
+| `LETTERS` 020790C0 | a letter waits 45 ms: two steps of 1/30, six of 1/120, so 67 against 50 ms | its time comes at 30 a second |
+| `SUMS` 020C4AE4 | see lesson 10 | waits for the divider |
+
+`view.c` (sky and sides of the wide picture), `sprites.c` (bars at the ends) and the darkening square are those of the second version.
+
+## Tests of the third version (2026-12-26, on the Mac)
+- Original against codes, same buttons: full jump 2.35 against 2.32, short 1.26 against 1.29, walk 1.35 against 1.36, indoors the same;
+  second punch: a window of 4/60 s in both. One jump off a ledge, pressed at one moment, falls short; the original's also does at another.
+- 28 areas: all counters by steps listed and compared; animations, enemies and camera the same to 1 or 2 pictures; random calls the same.
+- 28 areas, 8 s of random play, all automatic: 118 to 120 steps a second, worst second 114.
+- Power-on to play in 6 settings of refresh and ARM9, at 120 in the 5 that allow it. Menus, story, talk, pause, tabs, map, a door.
+- Button to picture: 75 to 25 ms. Wide pictures of 6 areas: sky and bars to the ends. OpenGL: no errors, 120 pictures.
+- Random play, 7 runs of 15 s: no freezes, never at 60. Pictures out of place: only the game's own white blink of an attack and a camera
+  nudge of one pixel at a turn or a jump, that the original has too, of two pixels.
+
+## Second version, and the 60 fps one: pictures in between
+The logic stays at 30 steps and the pictures in between are made from the last two steps:
 
 | refresh | 0 | 1 | 2 | 3 | 4 = 0 |
 |---|---|---|---|---|---|
@@ -61,7 +88,11 @@ those two sites from the table PATCHES.
 | 0x020C8D04, 0x020C2A6C | writers of the affine and of the other layer registers |
 | 0x020A4020 | sides of the view for a camera (r0): normals seen from the camera at +0x120, turned at +0x180, 16 bytes each; site of WIDEN 0x020A4078 |
 | 0x01FFF01C | is a sphere outside the view? called for things at 0x020A6920 and for the scenery at 0x020B1BBC |
-| 0x020A2AF8 | clock of the game |
+| 0x020A2AF8, [0x02170F18] | clock of the game: +0x14 steps, +0x18 VBlank count, +0x1C millionths, +0x20 time of the step (0x1000 = 1 s) |
+| physics world | +0x0C bodies (next at +0x9C), +0x2C dt, +0x30 1/dt; body +0x10 particles of 32 bytes (x, y, last x, last y), +0x14 count, +0x54 force, +0x94 speed limit |
+| player | +0x13C body, +0x130 distance on the path, +0x208 state |
+| [sound manager] + 0x20 | steps left of the music's fade (0x02099648), -1 none; loads wait for it (0x0200142C) |
+| 0x020C4A90, 0x020C4AFC | give a thread its divider and square root, keep them |
 | 0x020F70C4 | table of levels: name, factory, overlay |
 | [0x023AF960] + 0xC, + 0x10 | doors of this area, 0x18 bytes: from, trigger, level id, spawn hash (h * 33 + c), quest, silent |
 
@@ -112,3 +143,10 @@ The same random play on the original at 60 Hz and the patch at 120, step by step
    turned with SpongeBob's body in the pictures in between.
 9. To test an area, change the door from far away: the place it leads to is fixed when the player comes near it. Look at the
    pictures before believing 30 areas were opened: once they were all the same room.
+10. **The divider and the ARM9 at x4.** The SDK gives a thread its divider back by writing it again, which starts the division again (34
+    cycles of the bus). If the thread was between "it has ended" and reading, it reads too soon at x4: here -1, and for one picture
+    SpongeBob and the camera were at the start of the path. Any game with threads may do this with a fast ARM9; `SUMS` mends it.
+    Perhaps also the character seen for one picture beside the television. Found by looking for pictures A, B, A (`twitch.py`).
+11. A counter that no test reaches is not a step's until its thread is known: 0209964C is the fade of the music, in the sound's thread.
+    Slowed as if by steps, it stopped for ever and the load after "New game" hung, only with everything on automatic. Try power-on in
+    all the settings after every change, the last one too.

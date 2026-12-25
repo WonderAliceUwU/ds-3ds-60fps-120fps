@@ -20,7 +20,8 @@ typedef struct {
     u32 hz;                  // 2: the display is at 120 Hz and the game hears of every second VBlank   (hooks.s: +0)
     volatile u32 tick;       // VBlanks at 120 Hz; the game's own ones are the even ones               (+4)
     u32 rec;                 // the 3D is written down                                                   (+8)
-    u32 start;               // tick at which this step began
+    union { u32 start, beat; };   // tick at which this step began; steps.c: this step counts for timers in 1/30 s (+12)
+    u32 last;
     u32 cur;                 // which of the two buffers is being filled
     u32 valid;               // the other buffer, the sprites and the layers hold the last step
     u32 pend, pendn;         // words written down that wait for their model
@@ -52,6 +53,7 @@ void send_between(s32 f);
 void send_real(void);
 void wait_dma(void);
 u32  root(u32 x);
+u32  sky(void);
 void sprites_between(s32 f);
 void layers_between(s32 f);
 void sprites_keep(void);

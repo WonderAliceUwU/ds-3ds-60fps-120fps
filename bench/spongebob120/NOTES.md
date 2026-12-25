@@ -98,3 +98,8 @@ The same random play on the original at 60 Hz and the patch at 120, step by step
 6. Compare with the original at the same ARM9 speed before calling a difference a fault.
 7. The order of the particle groups changes from step to step with the same number of words. Mixing by place gave, now and
    then, one bubble as big as the screen in one picture. Only a second random run showed it: use several seeds.
+
+## Scripts of the third version (`tools/steps/`, run from the root)
+`st.py move|cost <state>` jumps and speeds, steps a second at x4, x2, x1 · `cnt.py` counters by steps · `twitch.py <state> <seed>` pictures A, B, A ·
+`divrace.py <state> <seed> <codes> <arm9>` wrong divisions · `txt.py <state>` pace of the letters · `fin28.py <states>` random play with all
+automatic · `pw3.py <refresh> <arm9> <codes>` power-on to the first room.
