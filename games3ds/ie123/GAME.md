@@ -1455,7 +1455,11 @@ state from one build to another (`ov3.to`) missed a page of code.bin: judge a ch
   In 16:9 against the original: fall, fade, referee's band to both edges, the word, fade, look at the teams with its two buttons, the choice of where to
   dive, kick, save in 3D, back to the pitch with its dialog. Same order and same places; every fade covers the whole width.
 - **Half time of IE3**: talk, fade, statistics, fade, band of substitutions, look at the teams; same as the original (both wait for a touch at the band).
-- Left: fades of fouls and half time in IE2.
+- **Foul and half time of IE2** (first 11 a side match of the player's field): same trick, generators 0x85696D8 and 0x85696F0, v 0.01 in any duel; half time by
+  writing the clock 0x8593A88 / 0x8593A8C (30 = 1 s; the half ends some 31 minutes in). Foul fade looked at every 4 steps: whole width, band to both edges,
+  the word crosses from edge to edge. "Descanso" is a closed box that does not reach the edges of the original's 4:3 picture either. Talk with faces at both
+  sides, statistics, second-half look at the teams: right. The stray letters in the names of the formation screen are in the original too.
+- Not checked: a penalty of ours, a penalty in IE2, a shoot-out, a move of ours in Spark, offside in a real match, the end of a match of 11.
 
 **Not checked**: the Retroid; the lists of the submenus one by one; the other maps; Spark and Bomber from a new game (they were still in the opening film).
 **Lessons**: the state of a selector carries the mod's CRO it booted with: make it again for each build. A translated vtable must be compared by its
