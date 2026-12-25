@@ -147,6 +147,14 @@ SUBS = GATE + ODD + """
     bx    lr
 """
 
+TAP = f"""
+    ldr   ip, ={VARS + 12:#x}
+    mov   r1, #3
+    strb  r1, [ip]
+    mov   r1, #0x17
+    bx    lr
+"""
+
 F, B, S = "DllField", "DllBattle", "DllSequence"
 HOOKS = {
     # --- engine (code.bin) ---
@@ -204,6 +212,20 @@ HOOKS = {
     "WAIT3": (F, 0xDEB18, 0xE2400001, "bl", every2("subeq r0, r0, #1")),
     "WAIT4": (F, 0xDF6DC, 0xE2400001, "bl", every2("subeq r0, r0, #1")),
     "TURN": (F, 0x79078, 0xE5C4601D, "bl", dbl("strb ip, [r4, #0x1d]", "r6", 255)),
+    # Turning on the spot: the action chain takes 3 updates before the walk can start (tap = turn only). When
+    # boosted the player's control (0xAF018, called at 0x20070) sleeps 3 more updates after a turn action (0x17).
+    "TAP1": (F, 0x70970, 0xE3A01017, "bl", TAP),
+    "TAPW": (F, 0x20070, 0xEB023BE8, "bl", GATE + f"""
+    bne   1f
+    ldr   ip, ={VARS + 12:#x}
+    push  {{r0}}
+    ldrb  r0, [ip]
+    subs  r0, r0, #1
+    strbpl r0, [ip]
+    pop   {{r0}}
+    bxpl  lr
+1:  b     0xaf018
+"""),
     "JUMP": (F, 0x79ABC, 0xE5C59003, "bl", dbl("strb ip, [r5, #3]", "r9", 127)),
 }
 SHARE = {"PSTEP2": "PSTEP", "INPUT2": "INPUT1", "TEXT2": "TEXT1", "BLINK2": "BLINK1", "WAIT2": "WAIT1", "WAIT3": "WAIT1", "WAIT4": "WAIT1"}
