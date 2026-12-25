@@ -91,7 +91,7 @@ def run(a):
 def main():
     states, seeds, steps = sys.argv[1].split(","), [int(s) for s in sys.argv[2].split(",")], int(sys.argv[3])
     jobs = [(s, q, steps, p) for s in states for q in seeds for p in (0, 1)]
-    with mp.get_context("spawn").Pool(2) as pool:
+    with mp.get_context("spawn").Pool(int(os.environ.get("JOBS", 2))) as pool:
         out = pool.map(run, jobs, chunksize=1)
     for st in states:
         tot = [[defaultdict(list), defaultdict(list), defaultdict(list), 0, 0] for _ in (0, 1)]
