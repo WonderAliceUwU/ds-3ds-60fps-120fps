@@ -43,8 +43,9 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
-- **Where the 16:9 stands (2026-12-25)**: IE1 and IE2 done (overworld and matches), waiting for the player's look at the last fixes. IE3: not
-  started; **next step** = "Plan: Inazuma Eleven 3 in 16:9". `ie123-120` is merged up to 610cabf.
+- **Where the 16:9 stands (2026-12-25)**: IE1 and IE2 done (overworld and matches), waiting for the player's look at the last fixes. IE3: overworld
+  on the bench (world flag, characters at the ends, map, bag and menu work; left portraits of the pause panel cut); matches not started. Not in
+  any package. **Next step** = "Plan: Inazuma Eleven 3 in 16:9". `ie123-120` is merged up to 610cabf.
   Files as built today (md5), 16:9 mods and APK:
 
   | File | md5 |
@@ -1377,10 +1378,10 @@ Commit after each step.
 **Sites** (IE2 -> IE3 by `align3.py`; read the instruction in both before writing a word: only the translation was done)
 | What | IE2 | IE3 |
 |---|---|---|
-| Adventure dispatcher's return, where WORLD is stamped (hook `ADV`) | 0xB36250 | none: dispatcher 0xA287A0, r1 kept in **r5**; look for its return |
+| Adventure dispatcher's return, where WORLD is stamped (hook `ADV`) | 0xB36250 | done: end of cave ADV3 (0xA287A4), `WORLD_3` |
 | vt map screen, main / sub | 0xC17188 / 0xC15EBC | 0xBF8420 / 0xBF6CC0 |
-| vt pause panel (sub) | 0xC185E0 | none: read it in RAM with the menu open |
-| Count of open menu windows (MENUON points to it) | 0x85B2D7C | 0x8823FF4, to be checked with the menu open |
+| vt pause panel (sub) | 0xC185E0 | 0xBF9F54, done |
+| Count of open menu windows (MENUON points to it) | 0x85B2D7C | 0x8823FF4, right: 1 with the menu open |
 | Characters' cull at the sides, two words | 0xAF1A34 / 38 | 0xAABA00 / 04 |
 | vt match Action / Formation (`MATCHW`) | 0xC169B4 / 0xC179E4 | 0xBF7A18 / 0xBF726C |
 | Match sprites' cull | 0xAEF0B0 | 0xAA8F1C |

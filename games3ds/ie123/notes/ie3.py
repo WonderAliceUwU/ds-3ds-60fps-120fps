@@ -168,6 +168,16 @@ ADV_VT3 = [
 ]
 
 
+# 16:9 (IE_WIDE): vtables of the map screen, of the map and of the pause menu's team panel; count of open menu windows
+VT_WORLD3 = (0xBF8420, 0xBF6CC0, 0xBF9F54)
+MENUS3 = 0x8823FF4
+if P.WIDE:              # the world's sprites at the sides of 16:9 (WORLD_CULL1 in patch60)
+    WORDS.update({
+        0xAABA00: (0xE2800010, 0xE2800040),
+        0xAABA04: (0xE3500E12, 0xE3500E18),
+    })
+
+
 # Menu counters at the original pace, see PULSE2 in ie2_match
 PULSE3 = {0x9CF244: (0, 2), 0xAC7D50: (0, 0), 0xB130C0: (1, 3), 0xB367A4: (0, 1), 0xB99D74: (2, 2)}
 DELAY3 = {0x9ADE58: (2, 15), 0x9B01D8: (0, 30), 0x9B0C28: (0, 30), 0x9B1DD4: (0, 30), 0x9CF89C: (2, 7), 0xAC8290: (2, 15),
@@ -182,6 +192,12 @@ def _build_hooks():
         t = [v - 0xBF0000 for v in ADV_VT3] + [0, 0]
         HOOKS["ADVT3"] = (None, None, None, "\n        .word " + ", ".join(
             f"0x{t[i] | t[i + 1] << 16:X}" for i in range(0, len(t) - 1, 2)))
+        if P.WIDE:                      # the overworld in 16:9: tells the emulator when it is on (see WORLD in patch60); before ADV3, which goes there
+            src = P.world_text(*VT_WORLD3, MENUS3, 0)
+            tail = "cmp r1, #0                      @ ADV's moved instruction\n        b 0x0\n"
+            assert src.count(tail) == 1
+            HOOKS["WORLD_3"] = (None, None, None, src.replace(tail, "movs r5, r1\n        bx lr\n"))
+        out = "b @@WORLD_3@@" if P.WIDE else "movs r5, r1\n        bx lr"
         HOOKS["ADV3"] = (0xA287A4, 0xE1B05001, "bl", f"""
         ldr ip, =0x{VBL:X}              @ stamp ADVVB (VM30 runs at 30 only in the adventure phase)
         ldr r2, [ip]
@@ -203,8 +219,7 @@ def _build_hooks():
         mov r2, #2
         str r2, [ip]{P.ADVFINE}
     done:
-        movs r5, r1
-        bx lr
+        {out}
         .ltorg""")
     if P.FADE60:
         HOOKS["FADE3"] = (0xAA2D94, 0xE59F117C, "b", f"""
