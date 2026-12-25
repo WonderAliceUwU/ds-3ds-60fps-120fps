@@ -1,6 +1,7 @@
 """Nobody touches a button: does every character walk the same path with the codes as in the original, step by step?
 
     python games/ssd120/notes/still.py L80,L72 600
+    python games/ssd120/notes/still.py L80,L72 600 7        the original against itself with 7 random numbers less: how much is luck?
 
 Per character: distance walked, the largest gap between the two paths at the same step, and when it first passes 4 units."""
 import multiprocessing as mp
@@ -11,9 +12,12 @@ from wm import M, events, exec_on, hooks_off
 
 
 def run(a):
-    state, steps, patch = a
+    state, steps, patch, skip = a
     m = M("ssd120", refresh=2 if patch else 1, arm9=4, state=ROOT + f"/out/ssd120/st/{state}.mln",
           codes=ROOT + "/games/ssd120/codes.txt" if patch else None)
+    if skip:  # Mersenne twister: numbers left, the next one
+        m.w(0x0215E084, m.r(0x0215E084) - skip)
+        m.w(0x0215E088, m.r(0x0215E088) + 4 * skip)
     hooks_off()
     exec_on(CHARACTER)
     first, last, seen, way, names = m.r(COUNTER), -1, {}, {}, {}
@@ -36,7 +40,8 @@ def run(a):
 
 if __name__ == "__main__":
     steps = int(sys.argv[2])
-    jobs = [(s, steps, p) for s in sys.argv[1].split(",") for p in (0, 1)]
+    luck = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+    jobs = [(s, steps, p and not luck, p * luck) for s in sys.argv[1].split(",") for p in (0, 1)]
     with mp.get_context("spawn").Pool(2) as pool:
         out = pool.map(run, jobs, chunksize=1)
     for (s, names, a), (_, _, b) in zip(out[::2], out[1::2]):
