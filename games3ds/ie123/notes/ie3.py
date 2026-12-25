@@ -147,10 +147,11 @@ if P.INTERP120:
     WORDS[0x969FEC] = (0x9A00000B, 0x9A000012)      # hops in a scene end at once with 0 steps, as 0xAC9A7C in patch60
     WORDS[0xA29B94] = (0xE3500000, 0xE3700001)      # encounter dice: the timer (even) fires at -2; steps of 1 fired it at -1, every 61 instead of 62
 if P.MENU60:
-    WORDS.update({  # auto-repeat in real time: counter += delta, fires above 32 (was +1 per update, above 16), then from 27
-        0xBC76A4: (0xE3A0700E, 0xE3A0701B),     # mov r7, #27
-        0xBC76A8: (0xE0606800, 0xE515600E),     # ldr r6, [r5, #-0xE] (delta 0x87EB378; r5 = 0x87EB386)
-        0xBC76C4: (0xE35B0010, 0xE35B0020),     # cmp fp, #0x20
+    WORDS.update({  # auto-repeat in real time, as patch60's: counter += delta, fires above 33 (was +1 per
+        # update, above 16), then from 26 + delta: first repeat after 34 refreshes, then every 8
+        0xBC76A4: (0xE3A0700E, 0xE515600E),     # ldr r6, [r5, #-0xE] (delta 0x87EB378; r5 = 0x87EB386)
+        0xBC76A8: (0xE0606800, 0xE286701A),     # add r7, r6, #26
+        0xBC76C4: (0xE35B0010, 0xE35B0021),     # cmp fp, #0x21
         0xBC76D4: (0x928BB001, 0x908BB006),     # addls fp, fp, r6
         0xBC76FC: (0xE0060080, 0xE1A00080),     # lsl r0, r0, #1
     })
