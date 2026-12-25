@@ -306,9 +306,9 @@
 0213420C 00001333   # T+0x18 wall run start vy clamp, min
 02134210 00000C00   # T+0x1C speed
 02134214 00000C00   # T+0x20 wall run ends (crawl) when vy is below
-0213421C 00001600   # T+0x28 wall-jump apex window, low edge
+0213421C 000016F5   # T+0x28 jump cut window, low edge (see T+0x34)
 02134220 00000800   # T+0x2C slippery-surface ramp multiplier (x0.5, dimensionless): unchanged
-02134228 00001800   # T+0x34 wall-jump apex window, high edge
+02134228 000017DA   # T+0x34 jump cut window, high edge
 02134230 00001800   # T+0x3C max air speed: unchanged, scaled at its readers
 02134240 000000CD   # T+0x4C air-control ramp step (CA divides by F again)
 02134244 00001000   # T+0x50 speed
@@ -531,18 +531,22 @@
 02370804 E1A000C0   # cave crate.s
 02370808 E5860174   # cave crate.s
 0237080C E5960178   # cave crate.s
-02370810 E1A000C0   # cave crate.s
-02370814 E5860178   # cave crate.s
-02370818 E5960108   # cave crate.s
-0237081C E12FFF1E   # cave crate.s
+02370810 EA00000D   # cave crate.s
 02370820 E5950008   # cave crate.s
-02370824 E3100001   # cave crate.s
-02370828 13A00064   # cave crate.s
-0237082C 01A000C0   # cave crate.s
-02370830 E12FFF1E   # cave crate.s
+02370824 E350000A   # cave crate.s
+02370828 A2400001   # cave crate.s
+0237082C E3100001   # cave crate.s
+02370830 13A00064   # cave crate.s
+02370834 01A000C0   # cave crate.s
+02370838 E12FFF1E   # cave crate.s
 02370840 E5950008   # cave crate.s
 02370844 E1A000C0   # cave crate.s
 02370848 E12FFF1E   # cave crate.s
+0237084C E1A000C0   # cave crate.s
+02370850 E2400073   # cave crate.s
+02370854 E5860178   # cave crate.s
+02370858 E5960108   # cave crate.s
+0237085C E12FFF1E   # cave crate.s
 02370860 E1DD16D8   # cave lerp.s
 02370864 E1A01081   # cave lerp.s
 02370868 E12FFF1E   # cave lerp.s
@@ -772,209 +776,404 @@
 02116014 E58C3000   # cave motion.c
 02116018 E49D3004   # cave motion.c
 0211601C E59FF000   # cave motion.c
-02116020 02116600   # cave motion.c
+02116020 02116A98   # cave motion.c
 02116024 02077CF0   # cave motion.c
-02116028 E1A040C2   # cave motion.c
-0211602C E59FC004   # cave motion.c
-02116030 E58C4000   # cave motion.c
-02116034 E12FFF1E   # cave motion.c
+02116028 E5990264   # cave motion.c
+0211602C E59FC008   # cave motion.c
+02116030 E59CC000   # cave motion.c
+02116034 E040000C   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-02116038 02116604   # cave motion.c
-0211603C E92D500F   # cave motion.c
-02116040 E58D3008   # cave motion.c
-02116044 E28D1004   # cave motion.c
-02116048 EB00005D   # cave motion.c
-0211604C E8BD500F   # cave motion.c
-02116050 E1A03002   # cave motion.c
-02116054 E5801018   # cave motion.c
-02116058 E12FFF1E   # cave motion.c
-0211605C E92D47F0   # cave motion.c
-02116060 E1A04001   # cave motion.c
-02116064 E59F1144   # cave motion.c
-02116068 E59FC144   # cave motion.c
-0211606C E1A05000   # cave motion.c
+02116038 E12FFF1E   # cave motion.c
+0211603C 02116A9C   # cave motion.c
+02116040 E1A040C2   # cave motion.c
+02116044 E59FC004   # cave motion.c
+02116048 E58C4000   # cave motion.c
+0211604C E12FFF1E   # cave motion.c
+02116050 02116A80   # cave motion.c
+02116054 E92D500F   # cave motion.c
+02116058 E58D3008   # cave motion.c
+0211605C E28D1004   # cave motion.c
+02116060 EB000089   # cave motion.c
+02116064 E8BD500F   # cave motion.c
+02116068 E1A03002   # cave motion.c
+0211606C E5801018   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-02116070 E3A00E1F   # cave motion.c
-02116074 E3A0A000   # cave motion.c
-02116078 E00000A5   # cave motion.c
-0211607C E514301C   # cave motion.c
-02116080 E0816000   # cave motion.c
-02116084 E514006C   # cave motion.c
-02116088 E59C8000   # cave motion.c
-0211608C E5941004   # cave motion.c
-02116090 E3730001   # cave motion.c
-02116094 CA00000A   # cave motion.c
-02116098 E1500001   # cave motion.c
-0211609C E3A09000   # cave motion.c
-021160A0 E3A07000   # cave motion.c
-021160A4 1A00001D   # cave motion.c
+02116070 E12FFF1E   # cave motion.c
+02116074 E59D2034   # cave motion.c
+02116078 EA0000C9   # cave motion.c
+0211607C E584000C   # cave motion.c
+02116080 E5C40009   # cave motion.c
+02116084 E1C400BA   # cave motion.c
+02116088 E12FFF1E   # cave motion.c
+0211608C E92D4FF0   # cave motion.c
+02116090 E24DD00C   # cave motion.c
+02116094 E1A04001   # cave motion.c
+02116098 E59F11D4   # cave motion.c
+0211609C E59FC1D4   # cave motion.c
+021160A0 E1A09000   # cave motion.c
+021160A4 E3A0001F   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-021160A8 E2631000   # cave motion.c
-021160AC E1A090A1   # cave motion.c
-021160B0 E5961000   # cave motion.c
-021160B4 E1510005   # cave motion.c
-021160B8 0A000003   # cave motion.c
-021160BC E1A01000   # cave motion.c
-021160C0 EA000016   # cave motion.c
-021160C4 E3A09000   # cave motion.c
-021160C8 EA000013   # cave motion.c
-021160CC E5967004   # cave motion.c
-021160D0 E2481001   # cave motion.c
-021160D4 E1570001   # cave motion.c
-021160D8 1A00000E   # cave motion.c
-021160DC E5967008   # cave motion.c
+021160A8 E00002A9   # cave motion.c
+021160AC E514301C   # cave motion.c
+021160B0 E5946000   # cave motion.c
+021160B4 E0800100   # cave motion.c
+021160B8 E0818100   # cave motion.c
+021160BC E514006C   # cave motion.c
+021160C0 E59C5000   # cave motion.c
+021160C4 E3530000   # cave motion.c
+021160C8 E58D5008   # cave motion.c
+021160CC 4A000002   # cave motion.c
+021160D0 E5987000   # cave motion.c
+021160D4 E3A0B000   # cave motion.c
+021160D8 EA000008   # cave motion.c
+021160DC E5941004   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-021160E0 E0401003   # cave motion.c
-021160E4 E1570001   # cave motion.c
-021160E8 1A00000A   # cave motion.c
-021160EC E37300E6   # cave motion.c
-021160F0 1A000003   # cave motion.c
-021160F4 E59C1000   # cave motion.c
-021160F8 E3110003   # cave motion.c
-021160FC 02400001   # cave motion.c
-02116100 E5840004   # cave motion.c
-02116104 E1A01000   # cave motion.c
-02116108 E596000C   # cave motion.c
-0211610C E0807009   # cave motion.c
-02116110 E3A09000   # cave motion.c
-02116114 EA000001   # cave motion.c
+021160E0 E5987000   # cave motion.c
+021160E4 E3A0B000   # cave motion.c
+021160E8 E1500001   # cave motion.c
+021160EC 1A000003   # cave motion.c
+021160F0 E2631000   # cave motion.c
+021160F4 E1570009   # cave motion.c
+021160F8 E1A0B0A1   # cave motion.c
+021160FC 0A000049   # cave motion.c
+02116100 E1570009   # cave motion.c
+02116104 E3A0A000   # cave motion.c
+02116108 E3A07000   # cave motion.c
+0211610C 1A00000E   # cave motion.c
+02116110 E59D3008   # cave motion.c
+02116114 E5981004   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-02116118 E1A01000   # cave motion.c
-0211611C E3A07000   # cave motion.c
-02116120 E59F3090   # cave motion.c
-02116124 E0410007   # cave motion.c
-02116128 E1A01004   # cave motion.c
-0211612C E5840004   # cave motion.c
-02116130 E1A00005   # cave motion.c
-02116134 E12FFF33   # cave motion.c
-02116138 E5941004   # cave motion.c
-0211613C E5952268   # cave motion.c
-02116140 E59F0074   # cave motion.c
-02116144 E5865000   # cave motion.c
-02116148 E586900C   # cave motion.c
-0211614C E1520001   # cave motion.c
+02116118 E3A07000   # cave motion.c
+0211611C E2430001   # cave motion.c
+02116120 E1510000   # cave motion.c
+02116124 1A000008   # cave motion.c
+02116128 E59F014C   # cave motion.c
+0211612C E5900008   # cave motion.c
+02116130 E1500003   # cave motion.c
+02116134 0A000004   # cave motion.c
+02116138 E5980010   # cave motion.c
+0211613C E0460000   # cave motion.c
+02116140 E28010D0   # cave motion.c
+02116144 E3510E1A   # cave motion.c
+02116148 91A070C0   # cave motion.c
+0211614C E0870006   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-02116150 01A0A007   # cave motion.c
-02116154 E580A000   # cave motion.c
-02116158 E1A00008   # cave motion.c
-0211615C 12400002   # cave motion.c
-02116160 E5860004   # cave motion.c
-02116164 E59F0054   # cave motion.c
-02116168 E5903008   # cave motion.c
-0211616C E1530008   # cave motion.c
-02116170 1A000009   # cave motion.c
-02116174 E1520001   # cave motion.c
-02116178 1A000005   # cave motion.c
-0211617C E5942000   # cave motion.c
-02116180 E5953264   # cave motion.c
-02116184 E3A01000   # cave motion.c
+02116150 E59F3128   # cave motion.c
+02116154 E1A01004   # cave motion.c
+02116158 E58D6004   # cave motion.c
+0211615C E5840000   # cave motion.c
+02116160 E5940004   # cave motion.c
+02116164 E040000A   # cave motion.c
+02116168 E5840004   # cave motion.c
+0211616C E1A00009   # cave motion.c
+02116170 E12FFF33   # cave motion.c
+02116174 E5940004   # cave motion.c
+02116178 E5991268   # cave motion.c
+0211617C E59F5100   # cave motion.c
+02116180 E3A06000   # cave motion.c
+02116184 E5992264   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-02116188 E1530002   # cave motion.c
-0211618C 11A01005   # cave motion.c
-02116190 EA000000   # cave motion.c
-02116194 E1A01005   # cave motion.c
-02116198 E580100C   # cave motion.c
-0211619C E5940004   # cave motion.c
-021161A0 E0800007   # cave motion.c
-021161A4 E5840004   # cave motion.c
-021161A8 E5860008   # cave motion.c
-021161AC E8BD87F0   # cave motion.c
-021161B0 02116400   # cave motion.c
-021161B4 0237069C   # cave motion.c
-021161B8 02070A5C   # cave motion.c
-021161BC 02116600   # cave motion.c
+02116188 E3A03000   # cave motion.c
+0211618C E5889000   # cave motion.c
+02116190 E1510000   # cave motion.c
+02116194 01A0600A   # cave motion.c
+02116198 11A0B003   # cave motion.c
+0211619C E5856000   # cave motion.c
+021161A0 E59D5008   # cave motion.c
+021161A4 E5946000   # cave motion.c
+021161A8 E588B00C   # cave motion.c
+021161AC E5885004   # cave motion.c
+021161B0 E1520006   # cave motion.c
+021161B4 E59F20CC   # cave motion.c
+021161B8 01A03007   # cave motion.c
+021161BC E5823000   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-021161C0 02116604   # cave motion.c
-021161C4 E92D4FF0   # cave motion.c
-021161C8 E24DD004   # cave motion.c
-021161CC E5900040   # cave motion.c
-021161D0 E59F80FC   # cave motion.c
-021161D4 E1A0B001   # cave motion.c
-021161D8 E3A06000   # cave motion.c
-021161DC E5909074   # cave motion.c
-021161E0 E590A078   # cave motion.c
-021161E4 E5905094   # cave motion.c
-021161E8 E59F00E0   # cave motion.c
-021161EC E5900000   # cave motion.c
-021161F0 E5981008   # cave motion.c
-021161F4 E598200C   # cave motion.c
+021161C0 E59F20B4   # cave motion.c
+021161C4 E5923008   # cave motion.c
+021161C8 E1530005   # cave motion.c
+021161CC 1A000009   # cave motion.c
+021161D0 E1510000   # cave motion.c
+021161D4 1A000005   # cave motion.c
+021161D8 E5947000   # cave motion.c
+021161DC E5996264   # cave motion.c
+021161E0 E3A03000   # cave motion.c
+021161E4 E1560007   # cave motion.c
+021161E8 11A03009   # cave motion.c
+021161EC EA000000   # cave motion.c
+021161F0 E1A03009   # cave motion.c
+021161F4 E582300C   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-021161F8 E588600C   # cave motion.c
-021161FC E58D0000   # cave motion.c
-02116200 E2400001   # cave motion.c
-02116204 E1510000   # cave motion.c
-02116208 15885004   # cave motion.c
-0211620C 159B0004   # cave motion.c
-02116210 12400073   # cave motion.c
-02116214 158B0004   # cave motion.c
-02116218 E5980010   # cave motion.c
-0211621C E5981014   # cave motion.c
-02116220 E0590000   # cave motion.c
-02116224 42600000   # cave motion.c
-02116228 E05A1001   # cave motion.c
-0211622C 42611000   # cave motion.c
+021161F8 E5942004   # cave motion.c
+021161FC E59D3004   # cave motion.c
+02116200 E1510000   # cave motion.c
+02116204 E082200A   # cave motion.c
+02116208 E5843000   # cave motion.c
+0211620C E5842004   # cave motion.c
+02116210 E5883010   # cave motion.c
+02116214 E3E02102   # cave motion.c
+02116218 05942004   # cave motion.c
+0211621C E5882008   # cave motion.c
+02116220 E28DD00C   # cave motion.c
+02116224 E8BD8FF0   # cave motion.c
+02116228 E5987004   # cave motion.c
+0211622C E2451001   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-02116230 E0810000   # cave motion.c
-02116234 E5981000   # cave motion.c
-02116238 E3500C01   # cave motion.c
-0211623C 85885004   # cave motion.c
-02116240 81A00005   # cave motion.c
-02116244 95980004   # cave motion.c
-02116248 E3520000   # cave motion.c
-0211624C E3A02000   # cave motion.c
-02116250 00412000   # cave motion.c
-02116254 E04601C5   # cave motion.c
-02116258 E1A01005   # cave motion.c
-0211625C E15201C5   # cave motion.c
-02116260 A1A021C5   # cave motion.c
-02116264 E1520000   # cave motion.c
+02116230 E3A0A000   # cave motion.c
+02116234 E1570001   # cave motion.c
+02116238 1AFFFFB4   # cave motion.c
+0211623C E5987008   # cave motion.c
+02116240 E0401003   # cave motion.c
+02116244 E1570001   # cave motion.c
+02116248 1AFFFFB0   # cave motion.c
+0211624C E37300E6   # cave motion.c
+02116250 1A000003   # cave motion.c
+02116254 E59C1000   # cave motion.c
+02116258 E3110003   # cave motion.c
+0211625C 02400001   # cave motion.c
+02116260 E5840004   # cave motion.c
+02116264 E598000C   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-02116268 D1A02000   # cave motion.c
-0211626C E1A00502   # cave motion.c
-02116270 E59F2060   # cave motion.c
-02116274 E12FFF32   # cave motion.c
-02116278 E59B2004   # cave motion.c
-0211627C E59B1000   # cave motion.c
-02116280 E3A03602   # cave motion.c
-02116284 E3A04000   # cave motion.c
-02116288 E3A07602   # cave motion.c
-0211628C E0E63092   # cave motion.c
-02116290 E0E47091   # cave motion.c
-02116294 E1A00B23   # cave motion.c
-02116298 E1A07B27   # cave motion.c
-0211629C E1800506   # cave motion.c
+02116268 E080A00B   # cave motion.c
+0211626C E3A0B000   # cave motion.c
+02116270 EAFFFFA6   # cave motion.c
+02116274 02116800   # cave motion.c
+02116278 0237069C   # cave motion.c
+0211627C 02116A80   # cave motion.c
+02116280 02070A5C   # cave motion.c
+02116284 02116A98   # cave motion.c
+02116288 02116A9C   # cave motion.c
+0211628C E92D4FF0   # cave motion.c
+02116290 E24DD004   # cave motion.c
+02116294 E5900040   # cave motion.c
+02116298 E59F80FC   # cave motion.c
+0211629C E1A0B001   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-021162A0 E1877504   # cave motion.c
-021162A4 E0420000   # cave motion.c
-021162A8 E0411007   # cave motion.c
-021162AC E58B0004   # cave motion.c
-021162B0 E59D0000   # cave motion.c
-021162B4 E58B1000   # cave motion.c
-021162B8 E5885004   # cave motion.c
-021162BC E5889010   # cave motion.c
-021162C0 E588A014   # cave motion.c
-021162C4 E5880008   # cave motion.c
-021162C8 E28DD004   # cave motion.c
-021162CC E8BD8FF0   # cave motion.c
-021162D0 0237069C   # cave motion.c
-021162D4 02116604   # cave motion.c
+021162A0 E3A06000   # cave motion.c
+021162A4 E5909074   # cave motion.c
+021162A8 E590A078   # cave motion.c
+021162AC E5905094   # cave motion.c
+021162B0 E59F00E0   # cave motion.c
+021162B4 E5900000   # cave motion.c
+021162B8 E5981008   # cave motion.c
+021162BC E598200C   # cave motion.c
+021162C0 E588600C   # cave motion.c
+021162C4 E58D0000   # cave motion.c
+021162C8 E2400001   # cave motion.c
+021162CC E1510000   # cave motion.c
+021162D0 15885004   # cave motion.c
+021162D4 159B0004   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
-021162D8 020FA840   # cave motion.c
-020708E4 EB0295DC   # gravity: way fallen inside a step (caves/motion.c)
+021162D8 12400073   # cave motion.c
+021162DC 158B0004   # cave motion.c
+021162E0 E5980010   # cave motion.c
+021162E4 E5981014   # cave motion.c
+021162E8 E0590000   # cave motion.c
+021162EC 42600000   # cave motion.c
+021162F0 E05A1001   # cave motion.c
+021162F4 42611000   # cave motion.c
+021162F8 E0810000   # cave motion.c
+021162FC E5981000   # cave motion.c
+02116300 E3500C01   # cave motion.c
+02116304 85885004   # cave motion.c
+02116308 81A00005   # cave motion.c
+0211630C 95980004   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+02116310 E3520000   # cave motion.c
+02116314 E3A02000   # cave motion.c
+02116318 00412000   # cave motion.c
+0211631C E04601C5   # cave motion.c
+02116320 E1A01005   # cave motion.c
+02116324 E15201C5   # cave motion.c
+02116328 A1A021C5   # cave motion.c
+0211632C E1520000   # cave motion.c
+02116330 D1A02000   # cave motion.c
+02116334 E1A00502   # cave motion.c
+02116338 E59F2060   # cave motion.c
+0211633C E12FFF32   # cave motion.c
+02116340 E59B2004   # cave motion.c
+02116344 E59B1000   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+02116348 E3A03602   # cave motion.c
+0211634C E3A04000   # cave motion.c
+02116350 E3A07602   # cave motion.c
+02116354 E0E63092   # cave motion.c
+02116358 E0E47091   # cave motion.c
+0211635C E1A00B23   # cave motion.c
+02116360 E1A07B27   # cave motion.c
+02116364 E1800506   # cave motion.c
+02116368 E1877504   # cave motion.c
+0211636C E0420000   # cave motion.c
+02116370 E0411007   # cave motion.c
+02116374 E58B0004   # cave motion.c
+02116378 E59D0000   # cave motion.c
+0211637C E58B1000   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+02116380 E5885004   # cave motion.c
+02116384 E5889010   # cave motion.c
+02116388 E588A014   # cave motion.c
+0211638C E5880008   # cave motion.c
+02116390 E28DD004   # cave motion.c
+02116394 E8BD8FF0   # cave motion.c
+02116398 0237069C   # cave motion.c
+0211639C 02116A80   # cave motion.c
+021163A0 020FA840   # cave motion.c
+021163A4 E92D4070   # cave motion.c
+021163A8 E24DD008   # cave motion.c
+021163AC E1A05002   # cave motion.c
+021163B0 E59F2088   # cave motion.c
+021163B4 E1A04000   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+021163B8 E12FFF32   # cave motion.c
+021163BC E3550000   # cave motion.c
+021163C0 0A00001C   # cave motion.c
+021163C4 E5941008   # cave motion.c
+021163C8 E3A050FF   # cave motion.c
+021163CC E3855C03   # cave motion.c
+021163D0 E3110C01   # cave motion.c
+021163D4 1A000006   # cave motion.c
+021163D8 E594000C   # cave motion.c
+021163DC E59F2060   # cave motion.c
+021163E0 E20110FF   # cave motion.c
+021163E4 E0002002   # cave motion.c
+021163E8 E1811002   # cave motion.c
+021163EC E3811C01   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+021163F0 EA00000B   # cave motion.c
+021163F4 E5940000   # cave motion.c
+021163F8 E594600C   # cave motion.c
+021163FC E1A01004   # cave motion.c
+02116400 E5902008   # cave motion.c
+02116404 E28D0004   # cave motion.c
+02116408 E12FFF32   # cave motion.c
+0211640C E59D1004   # cave motion.c
+02116410 E0060005   # cave motion.c
+02116414 E1800501   # cave motion.c
+02116418 E5941008   # cave motion.c
+0211641C E584000C   # cave motion.c
+02116420 E3C11C03   # cave motion.c
+02116424 E5841008   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+02116428 E0001005   # cave motion.c
+0211642C E3510FFA   # cave motion.c
+02116430 82400064   # cave motion.c
+02116434 8584000C   # cave motion.c
+02116438 E28DD008   # cave motion.c
+0211643C E8BD8070   # cave motion.c
+02116440 02013304   # cave motion.c
+02116444 FFFFFC00   # cave motion.c
+02116448 E92D4010   # cave motion.c
+0211644C E24DD008   # cave motion.c
+02116450 E59F2048   # cave motion.c
+02116454 E1A04000   # cave motion.c
+02116458 E12FFF32   # cave motion.c
+0211645C E5940000   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+02116460 E1A01004   # cave motion.c
+02116464 E5902008   # cave motion.c
+02116468 E28D0004   # cave motion.c
+0211646C E12FFF32   # cave motion.c
+02116470 E59D0004   # cave motion.c
+02116474 E5D41008   # cave motion.c
+02116478 E3A020FF   # cave motion.c
+0211647C E3822C03   # cave motion.c
+02116480 E1811500   # cave motion.c
+02116484 E5841008   # cave motion.c
+02116488 E594100C   # cave motion.c
+0211648C E0011002   # cave motion.c
+02116490 E1810500   # cave motion.c
+02116494 E584000C   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+02116498 E28DD008   # cave motion.c
+0211649C E8BD8010   # cave motion.c
+021164A0 02013304   # cave motion.c
+021164A4 E92D4830   # cave motion.c
+021164A8 E24DD008   # cave motion.c
+021164AC E1A04000   # cave motion.c
+021164B0 E5910000   # cave motion.c
+021164B4 E1A05001   # cave motion.c
+021164B8 E5902008   # cave motion.c
+021164BC E28D0004   # cave motion.c
+021164C0 E12FFF32   # cave motion.c
+021164C4 E59D0004   # cave motion.c
+021164C8 E1B01B20   # cave motion.c
+021164CC 05950008   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+021164D0 01A00520   # cave motion.c
+021164D4 E5840000   # cave motion.c
+021164D8 E28DD008   # cave motion.c
+021164DC E8BD8830   # cave motion.c
+021164E0 E92D4070   # cave motion.c
+021164E4 E24DD008   # cave motion.c
+021164E8 E59010FC   # cave motion.c
+021164EC E3A020FF   # cave motion.c
+021164F0 E3822C03   # cave motion.c
+021164F4 E0611201   # cave motion.c
+021164F8 E0800181   # cave motion.c
+021164FC E5901018   # cave motion.c
+02116500 E0114002   # cave motion.c
+02116504 0A000014   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+02116508 E280500C   # cave motion.c
+0211650C E5950004   # cave motion.c
+02116510 E3500000   # cave motion.c
+02116514 0A000011   # cave motion.c
+02116518 E5950000   # cave motion.c
+0211651C E1A01005   # cave motion.c
+02116520 E5902008   # cave motion.c
+02116524 E28D0004   # cave motion.c
+02116528 E12FFF32   # cave motion.c
+0211652C E59D1004   # cave motion.c
+02116530 E5952008   # cave motion.c
+02116534 E5950000   # cave motion.c
+02116538 E0416522   # cave motion.c
+0211653C E590100C   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+02116540 E1A00005   # cave motion.c
+02116544 E3560000   # cave motion.c
+02116548 42666000   # cave motion.c
+0211654C E12FFF31   # cave motion.c
+02116550 E1560580   # cave motion.c
+02116554 C2444001   # cave motion.c
+02116558 EA000000   # cave motion.c
+0211655C E3A04000   # cave motion.c
+02116560 E1A00004   # cave motion.c
+02116564 E28DD008   # cave motion.c
+02116568 E8BD8070   # cave motion.c
+020708E4 EB0295E8   # gravity: way fallen inside a step (caves/motion.c)
 02070928 EB0295B4   # gravity: speed left after the move (caves/motion.c)
-020C11AC EB01539D   # web swing: distance to the anchor (caves/motion.c)
-020C1284 EB01536C   # web swing: speed on the rope (caves/motion.c)
+02070960 EB0295B0   # run-up: way moved sideways (caves/motion.c)
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+020C11AC EB0153A3   # web swing: distance to the anchor (caves/motion.c)
+020C1284 EB015372   # web swing: speed on the rope (caves/motion.c)
+020132E8 EB040B61   # animations: one small step (caves/motion.c)
+02013F94 EB04092B   # animations: put at a frame (caves/motion.c)
+020131A4 EB040BB4   # animations: a new one starts (caves/motion.c)
+0201404C EB040914   # animations: where is it? (caves/motion.c)
+020135F4 EB040BAA   # animations: has it ended? (caves/motion.c)
+02014094 EA040911   # animations: how many rounds? (caves/motion.c)
 D2000000 00000000   # end of the condition

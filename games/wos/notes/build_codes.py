@@ -378,9 +378,12 @@ PATCHES = [
     (T + 0x18, 0x2666, "speed", "T+0x18 wall run start vy clamp, min"),
     (T + 0x1C, 0x1800, "speed", "T+0x1C speed"),
     (T + 0x20, 0x1800, "speed", "T+0x20 wall run ends (crawl) when vy is below"),
-    (T + 0x28, 0x2C00, "speed", "T+0x28 wall-jump apex window, low edge"),
+    (T + 0x28, 0x2C00, ("value", lambda F: 11982 // F - {2: 114, 4: 28}[F]), "T+0x28 jump cut window, low edge (see T+0x34)"),
     (T + 0x2C, 0x0800, "same", "T+0x2C slippery-surface ramp multiplier (x0.5, dimensionless): unchanged"),
-    (T + 0x34, 0x3000, "speed", "T+0x34 wall-jump apex window, high edge"),
+    # The original falls into this window (0x2C00-0x3000) in one step only: 3 steps after a jump of T+0x8C, at 14745 - 3 x 921 =
+    # 11982. Is the button still held? If not, vy = T+0x74. F steps would ask F times, the first one a step too early: a
+    # window one small step wide round the same speed asks once and at the same moment.
+    (T + 0x34, 0x3000, ("value", lambda F: 11982 // F + {2: 115, 4: 29}[F]), "T+0x34 jump cut window, high edge"),
     (T + 0x3C, 0x1800, "same", "T+0x3C max air speed: unchanged, scaled at its readers"),
     (T + 0x4C, 0x0199, "speed", "T+0x4C air-control ramp step (CA divides by F again)"),
     (T + 0x50, 0x2000, "speed", "T+0x50 speed"),
@@ -524,12 +527,19 @@ PATCHES = [
 # (The heap the SDK gives the ARM7, 0x023F91BC-0x023FF000, is free too, but code cannot run there.)
 SCREEN, SCREEN_DATA, SCREEN_END = 0x02112000, 0x02113800, 0x02116000
 # Falling and the web swing at every F: caves/motion.c, in the same place (see there)
-MOTION, MOTION_DATA, MOTION_END = 0x02116000, 0x02116400, 0x02116800
+MOTION, MOTION_DATA, MOTION_END = 0x02116000, 0x02116800, 0x02116C00
 MOTION_SITES = [
     (0x020708E4, 0xEB00005C, "bl {fall}", "gravity: way fallen inside a step"),
     (0x02070928, 0xEB001CF0, "bl {fall_speed}", "gravity: speed left after the move"),
+    (0x02070960, 0xE5990264, "bl {side_way}", "run-up: way moved sideways"),
     (0x020C11AC, 0xE1A040C2, "bl {rope_dist}", "web swing: distance to the anchor"),
     (0x020C1284, 0xE5801018, "bl {rope_fix}", "web swing: speed on the rope"),
+    (0x020132E8, 0xEB000005, "bl {anim_step}", "animations: one small step"),
+    (0x02013F94, 0xEBFFFCDA, "bl {anim_set}", "animations: put at a frame"),
+    (0x020131A4, 0xE584000C, "bl {anim_clear}", "animations: a new one starts"),
+    (0x0201404C, 0xE12FFF32, "bl {anim_pos}", "animations: where is it?"),
+    (0x020135F4, 0xE12FFF32, "bl {anim_pos}", "animations: has it ended?"),
+    (0x02014094, 0xE59020FC, "b {anim_rounds}", "animations: how many rounds?"),
 ]
 SCREEN_GUARD = (0x5213D87C, 0x00000004, "only once the start-up functions have run")
 SCREEN_FILES = ["screenhooks.s", "screen.c"]
