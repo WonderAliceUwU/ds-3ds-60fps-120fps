@@ -7,6 +7,14 @@ typedef long long s64;
 #define R8(a)  (*(volatile u8*)(a))
 #define VCOUNT R16(0x04000006)
 #define ONE 4096
+#define F_CAMERA3D   0x020203ED   // the active camera
+#define F_FIELDDRAW  0x021D15F5   // overlay 5: draws the map (camera, ground, effects, characters) and asks for the swap
+#define FIELDLISTS   0x021C0774   // its four lists of flat drawings
+#define FIELDFX      0x40         // in the field system: its effects
+#define FIELDRUNS    0x68         // ... the map is there
+#define FXSIZE       0xE8         // an effect: bytes, words of position and data from +0x24, its drawing
+#define FXWORDS      43
+#define FXDRAW       0xD8
 #define GSYSTEM 0x021BF67C                                   // +0x1C VBlank tasks, +0x30 frameCounter
 
 typedef struct {                                             // the game's Background (BgConfig: +4 scroll mask, +8 eight of these)
@@ -30,12 +38,30 @@ typedef struct {
     u32 moved[2];            // sprites that moved in the last step, a bit... (see sprites.c)
     s32 lastbg[8][2];        // movement of each layer in the last step
 } Data;
+typedef struct {
+    u32 step;                // steps of the game
+    u32 siteok, sitestep;    // the last swap came from a scene drawn here, and when
+    u32 drawn;               // quarter of the step last drawn
+    u32 active;              // this step is drawn here
+    u32 swap;                // arguments of the game's swap
+    u32 closed;              // the game's own draw of this step is over
+    u32 delayed;             // the game's swap waits for its moment
+    u32 parts, spr;          // what the step drew
+    u32 nmove, full;
+    u32 fresh;               // this step's place among the two kept was taken
+    u32 kind;                // of the scene, 0: not one of these
+    u32 models, lastmodels;  // how many it drew; the last step that did
+    u32 count[4];            // for the tests: drawn here, busy, late, as always
+} State;
+typedef struct { u32 on, f, fs, nodes, effects, hidden; } Field;   // on: 1 the map is being drawn by the game, 2 again
+extern State T; extern Field F;
 extern Data D;
 extern u16 OLDOAM[2][512], MIDOAM[2][512];
 extern Bg OLDBG[8];
 extern BgConfig TMPBG;
 
 static inline s32 lerp(s32 a, s32 b, s32 f) { return a + (((b - a) * f + ONE / 2) >> 12); }
+static inline s32 far_apart(s32 d, s32 lim) { return d > lim || d < -lim; }
 void sprites_keep(void);
 void sprites_between(s32 f);
 void sprites_put(void);
@@ -55,3 +81,6 @@ void fade_put(u32 k);
 void fade_end(void);
 void curtain_keep(void);
 void curtain_put(u32 f);
+int scene_ours(void);
+int field_again(s32 f);
+void field_model(u32 obj, const s32* pos, const s32* turn, const s32* size);

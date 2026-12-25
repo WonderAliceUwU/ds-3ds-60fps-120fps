@@ -28,7 +28,7 @@ for _n, _r, _a in [
         ("keys", None, [P, U, C.c_int, C.c_int]), ("fb", P, [P, C.c_int]), ("ram", P, [P]), ("dtcm", P, [P]), ("itcm", P, [P]), ("vram", P, [P, C.c_int]),
         ("oam", P, [P]), ("pal", P, [P]), ("r32", U, [P, U]), ("r16", U, [P, U]), ("w32", None, [P, U, U]),
         ("regs", P, [P]), ("lag", U, [P]), ("snd", C.c_long, [P, C.POINTER(P)]), ("sndclr", None, [P]),
-        ("keyat", None, [C.c_int, U]), ("regs2d", None, [P, P]), ("view", None, [P, C.c_int]), ("polys", C.c_int, [P, P, C.c_int]),
+        ("keyat", None, [C.c_int, U]), ("regs2d", None, [P, P]), ("view", None, [P, C.c_int]), ("wide", None, [P, C.c_int, C.c_int]), ("side", P, [P, C.c_int, C.c_int]), ("wide2d", U, [P]), ("polys", C.c_int, [P, P, C.c_int]),
         ("save", C.c_long, [P, C.c_char_p]), ("load", C.c_int, [P, C.c_char_p]), ("codes", None, [P, P, C.c_int]),
         ("exec", None, [U, C.c_int]), ("exec_off", None, []), ("mem", None, [U, U, C.c_int]), ("mem_off", None, []),
         ("events", C.c_long, [C.POINTER(P)]), ("evclr", None, []), ("cb", None, [P])]:
@@ -124,6 +124,15 @@ class M:
 
     def screens(self):
         return np.stack([array(L.wm_fb(self.p, i), 256 * 192 * 4, "<u4").reshape(192, 256).copy() for i in (0, 1)])
+
+    def wide(self, width=342, screens=1):
+        """Room for wider screens (1 top, 2 bottom, 3 both), for a game that asks with 0x04FFFA84. 3D in the sides: only in glhost."""
+        L.wm_wide(self.p, width, screens)
+
+    def side(self, screen=0):
+        """The left and right strips of a wide screen (2D only)."""
+        n = L.wm_wide2d(self.p) & 0xFF
+        return [array(L.wm_side(self.p, screen, i), 256 * 192 * 4, "<u4").reshape(192, 256)[:, :n].copy() for i in (0, 1)]
 
     def r(self, a):
         return L.wm_r32(self.p, a)

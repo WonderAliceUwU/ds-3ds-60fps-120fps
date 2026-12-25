@@ -95,23 +95,14 @@ BEGIN:
     blx   r12
     pop   {r3, lr}
     bx    lr
-@ In the free overworld at 120 these ran 4 times too fast: the banner with the name of the place, fades that go on after
-@ a door, sound fades. There they run in one step of 4. T.step is counted by scene_begin, FLAG by the gate.
-@ SysTaskManager_ExecuteTasks, site 0x0201F8A8 (was ldr r1,[r0,#0x10] + blx r2, back at 0x0201F8AC): r2 = the task.
+@ In the free overworld at 120 these ran 4 times too fast: tasks (the banner with the name of the place, light), fades that go
+@ on after a door, sound fades. There they run in one step of 4. T.step is counted by scene_begin, FLAG by the gate.
+@ SysTaskManager_ExecuteTasks, site 0x0201F8A8 (was ldr r1,[r0,#0x10] + blx r2, back at 0x0201F8AC): r2 = the task's function, r5 the manager.
 TASK:
-    ldr   r1, [r0, #0x10]
-    ldr   r3, =0x021EF8F9       @ overlay 1: banner
-    cmp   r2, r3
-    bxne  r2
-    ldr   r3, =0x023DF0F0
-    ldrb  r3, [r3]
-    cmp   r3, #0
-    bxeq  r2
-    ldr   r3, =T
-    ldr   r3, [r3]
-    tst   r3, #3
-    bxeq  r2
-    bx    lr
+    ldr   r1, [r0, #0x10]       @ its data
+    mov   r3, r5                @ its manager
+    ldr   r12, =world_task      @ world.c
+    bx    r12
 BRIGHTNESS:                     @ main loop 0x02000E2A, was bl 0x0200B594
     ldr   r12, =0x0200B595
     b     1f

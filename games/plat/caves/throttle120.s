@@ -4,7 +4,7 @@
 @ Built at 0x023DF400 by notes/build_codes.py. FLAG 0x023DF0F0, STEP 0x023DF0F3 (gate120.s).
 @ Fixed entry table: the patched sites jump here.
     b     task                  @ 400
-    b     effect                @ 404
+    ldr   pc, litEffect         @ 404: effect in menuhooks.s
     b     input                 @ 408
     b     fade                  @ 40C
     b     sound                 @ 410
@@ -50,6 +50,12 @@ task:
     bxeq  r12
     cmp   r2, #0
     bne   1b
+    ldr   r3, litOddList        @ sprite list of an odd place (overlay 9): draws, as 0x021D6285. Other overlays have
+    cmp   r3, r12               @ other things at that address, so its code is looked at too
+    ldreq r2, [r12, #-1]
+    ldreq r3, litOddCode
+    cmpeq r2, r3
+    bxeq  r12
     ldr   r3, litFlag
     ldrb  r3, [r3, #3]
     tst   r3, #F-1
@@ -132,19 +138,6 @@ input:
     strh  r3, [r1, #0x10]
     ldmfd sp!, {r4, pc}
 
-@ Field effect manager 0x0207153C: the update of one effect, site 0x0207154A (was ldr r2,[r4] + blx r2). Effects
-@ follow their character every step and their animations are scaled by FLAG, those that only count (THR) run
-@ at the original rate. Drawing is another callback and always runs.
-effect:
-    ldr   r12, [r4]
-    adr   r3, thr
-1:  ldr   r2, [r3], #4
-    cmp   r2, r12
-    beq   once
-    cmp   r2, #0
-    bne   1b
-    bx    r12
-
 @ Main loop: ExecScreenFade (site 0x02000DFE), SoundSystem_Tick (0x02000E0C), BrightnessController_Update
 @ (0x02000DFA, so the codes' guard word is another one than in the 60 fps codes).
 fade:
@@ -181,6 +174,9 @@ litBegin:  .word BEGIN
 litFade:   .word 0x0200F27D
 litSound:  .word 0x02003BD9
 litBright: .word 0x0200ABF1
+litOddList: .word 0x0224B125
+litOddCode: .word 0x68084B01
+litEffect: .word EFFECTRUN
 @ Tasks of the free overworld that must run every step (Thumb + 1). ov5 is loaded whenever FLAG = 1.
 white:
     .word 0x020627E9            @ map objects (movement)
@@ -190,10 +186,4 @@ white:
     .word 0x021EE031, 0x021EE1E9, 0x021EE2C5, 0x021EE2D1    @ characters' textures and frames
     .word 0x021E964D, 0x021EF05D    @ map loading while walking
     .word 0x02254655            @ Poketch sprites (see pktick)
-    .word 0
-thr:
-    .word 0x021F1FE5            @ waits 16 steps, then fades out 2 levels a step
-    .word 0x021F235D            @ 5-frame animation with a wait step between frames
-    .word 0x021F5515            @ stays for a number of steps
-    .word 0x021F5E59, 0x021F5CD5, 0x021F5F25    @ "!" and the other emotes: bounce and wait
     .word 0

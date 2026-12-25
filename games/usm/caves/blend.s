@@ -141,8 +141,11 @@ pose_array:
 
 @ r9 = camera: two blocks of 0xE0 at +4, index +0x1C4, +0x30 view (4x3), +0x60 and +0xA0 projections (4x4). It is in two
 @ lists, the second time it is already halfway. Returns with Z set.
+@ A turn is rounded down to 1/4096, and this times a place 100,000 units from the middle of the map is a pixel: the whole
+@ picture shook where the camera hardly turned. What the rounding of each element takes at the camera's own place (+0x24)
+@ is given back in the move.
 camera:
-    push  {r5-r8, lr}
+    push  {r5-r11, lr}
     ldr   r6, [r9, #0x1C4]
     orr   r7, r9, r6
     ldr   r0, [r4, #NODES_N - DATA]
@@ -164,15 +167,50 @@ camera:
     mla   r8, r2, r0, r1        @ this one's
     add   r0, r8, #0x30
     add   r1, r5, #0x30
+    add   r2, r8, #0x24
+    mov   r9, #0
+    mov   r10, #0
+    mov   r11, #0
+3:  ldr   r3, [r2], #4
+    ldr   r6, [r0], #4
+    ldr   r7, [r1], #4
+    eor   r6, r6, r7
+    tst   r6, #1
+    addne r9, r9, r3
+    ldr   r6, [r0], #4
+    ldr   r7, [r1], #4
+    eor   r6, r6, r7
+    tst   r6, #1
+    addne r10, r10, r3
+    ldr   r6, [r0], #4
+    ldr   r7, [r1], #4
+    eor   r6, r6, r7
+    tst   r6, #1
+    addne r11, r11, r3
+    add   r3, r8, #0x30
+    cmp   r2, r3
+    blo   3b
+    ldr   r6, [r4, #SAVE_P - DATA]
+    mov   r0, r3
+    add   r1, r5, #0x30
     bl    mix_matrix
     cmp   r0, #0
     beq   9f                    @ a cut: keep the projection too
+    ldr   r0, [r4, #SAVE_P - DATA]
+    cmp   r0, r6
+    beq   9f                    @ no room to save it: nothing was mixed
+    add   r0, r8, #0x54
+    ldmia r0, {r1-r3}
+    add   r1, r1, r9, asr #13
+    add   r2, r2, r10, asr #13
+    add   r3, r3, r11, asr #13
+    stmia r0, {r1-r3}
     add   r0, r8, #0x60
     add   r1, r5, #0x60
     mov   r2, #32
     bl    mix
 9:  cmp   r0, r0
-    pop   {r5-r8, lr}
+    pop   {r5-r11, lr}
     bx    lr
 
 @ r9 = shadow: one 4x3 matrix at +8, so the last step's is kept here

@@ -33,6 +33,9 @@ if CRO_N == 0:
 elif CRO_N == 2:
     # ina_main2 (dumped from states/ie2_ko.st); data segment 0x8566068+0x3664 dumped to ina_main2_data.mem
     BASE, TLO, THI, _NAME = 0x9EC000, 0x9EC180, 0xBFD618, "ina_main2"
+elif CRO_N == 3:
+    # ina_main3ogre (dumped from an IE3 field state, pages of the header tables from the file); data 0x87EB000 to ina_main3_data.mem
+    BASE, TLO, THI, _NAME = 0x939000, 0x939180, 0xBD4F48, "ina_main3"
 else:
     BASE, TLO, THI, _NAME = 0xA89000, 0xA89180, 0xC20E9C, "ina_main1"
 NOP = 0xE320F000
@@ -40,7 +43,7 @@ if CRO_N == 0:
     _M = _F = open(os.path.join(OUT, "code.bin"), "rb").read()
 else:
     _M = open(os.path.join(OUT, _NAME + ".mem"), "rb").read()
-    _F = open(os.path.join(OUT, _NAME + ".cro"), "rb").read()
+    _F = open(os.path.join(OUT, _NAME + ("ogre" if CRO_N == 3 else "") + ".cro"), "rb").read()
 
 
 def load(n):
@@ -89,7 +92,7 @@ def ext_refs():
             _ext = (t, ptrs)
             return _ext
         D.branches(_M, BASE, TLO, THI, t)
-        data = D.D if CRO_N == 1 else D.rd("ina_main2_data.mem")
+        data = D.D if CRO_N == 1 else D.rd(f"ina_main{CRO_N}_data.mem")
         assert data, "data segment dump missing"
         ptrs = {x & ~1 for b in (D.C, _M, data) for x in D.words(b) if TLO <= x < THI}
         _ext = (t, ptrs)
@@ -268,7 +271,7 @@ def compact(lo, hi):
 
 
 def funcs():
-    if CRO_N in (0, 2):   # no Ghidra export for ina_main2: regions start at each `push {..., lr}` (any split works:
+    if CRO_N in (0, 2, 3):   # no Ghidra export for ina_main2: regions start at each `push {..., lr}` (any split works:
         # packed runs end in a terminator, and branches from outside a region into it are anchors)
         return [BASE + 4 * i for i in range((TLO - BASE) // 4, (THI - BASE) // 4) if (W[i] & 0x0FFF4000) == 0x092D4000]
     f = [int(l.split()[0], 16) for l in open(os.path.join(OUT, "ghidra_m1", "functions.tsv")).read().splitlines()[1:]]
@@ -280,8 +283,25 @@ def funcs():
 TRANSLATED = {1: (0xB039E8, 0xBA3F34, 0xBA5808), 2: (0xB07800, 0xB4F608, 0xBCAD28)}.get(CRO_N, ())
 
 
+def _translated3():
+    """ina_main3: the functions that hold a word the translation layer changes, and those its new branches lead to."""
+    t = os.path.join(OUT, "translation", "romfs", "cro", "ina_main3ogre.cro")
+    if not os.path.exists(t):
+        return ()
+    V = struct.unpack_from(f"<{(THI - BASE) // 4}I", open(t, "rb").read(), 0)
+    ch = [BASE + 4 * i for i in range((TLO - BASE) // 4, len(V)) if V[i] != WF[i]]
+    fs, out = funcs(), set()
+    for a in ch:
+        x = V[(a - BASE) // 4]
+        for q in [a] + ([btarget(a, x)] if (x >> 25) & 7 == 5 else []):
+            if TLO <= q < THI:
+                out.add(fs[max(0, bisect.bisect_right(fs, q) - 1)])
+    return out
+
+
 def free_blocks():
-    return [b for b in _free_blocks() if b[2] not in TRANSLATED]
+    skip = _translated3() if CRO_N == 3 else TRANSLATED
+    return [b for b in _free_blocks() if b[2] not in skip]
 
 
 def _free_blocks():

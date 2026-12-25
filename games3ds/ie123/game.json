@@ -3,27 +3,51 @@
   "gameid": "00040000000BB800",
   "status": "wip",
   "completion": 65,
-  "summary": "IE1 and IE2 overworld, story scenes, matches, duels, special-move cutscenes, menus, title screens and the game selector at a real 60 fps at the original speed; pre-match dialogs and IE3 still at 30.",
+  "summary": "IE1 and IE2 overworld, story scenes, matches, duels, special-move cutscenes, menus, title screens and the game selector at a real 60 fps at the original speed; pre-match dialogs still at 30. IE3 at 120 fps on the bench, its matches at 30 in the 60 fps build.",
   "cheats": "games3ds/ie123/release/README.md",
   "cheats_label": "Azahar mod (patches)",
   "rows": [
     {
       "name": "Inazuma Eleven 1 (Inazuma Eleven 1-2-3)",
-      "status": "wip",
-      "completion": 90,
-      "status_note": "Field, story scenes, matches, duels, special moves, menus and title screen at 60; pre-match dialogs still 30"
+      "status": "done",
+      "completion": 100,
+      "status_note": "Field, story scenes, matches, duels, special moves, menus and title screen. In the 60 fps build the dialogs before a match stay at 30, as in the original",
+      "fps120": {
+        "completion": 100,
+        "note": "no package to install yet"
+      },
+      "widescreen": {
+        "completion": 90,
+        "note": "World and matches; no package to install yet"
+      }
     },
     {
       "name": "Inazuma Eleven 2 (Inazuma Eleven 1-2-3)",
-      "status": "wip",
-      "completion": 85,
-      "status_note": "Field, story scenes, matches, duels, special moves, menus, title screen and the pre-match stadium flyover at 60; pre-match dialogs still 30"
+      "status": "done",
+      "completion": 100,
+      "status_note": "Played from start to end on a Retroid Pocket Duo with the 120 fps and 16:9 build. Field, story scenes, matches, duels, special moves, menus and title screen. In the 60 fps build the dialogs before a match stay at 30, as in the original",
+      "fps120": {
+        "completion": 100,
+        "note": "no package to install yet"
+      },
+      "widescreen": {
+        "completion": 95,
+        "note": "World and matches; no package to install yet"
+      }
     },
     {
       "name": "Inazuma Eleven 3 (Inazuma Eleven 1-2-3)",
       "status": "wip",
-      "completion": 0,
-      "status_note": "Not started: runs at the original 30"
+      "completion": 55,
+      "status_note": "Field, scenes, dialogs and pause menu at 60 and 120; matches, duels and special moves at 120 only (30 in the 60 fps build). Measured on a computer only; the 60 fps build is not in the package yet",
+      "fps120": {
+        "completion": 80,
+        "note": "no package to install yet"
+      },
+      "widescreen": {
+        "completion": 75,
+        "note": "World and matches; no package to install yet"
+      }
     }
   ]
 }

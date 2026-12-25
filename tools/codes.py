@@ -496,7 +496,10 @@ def export() -> None:
                     else "not public yet")   # e.g. a mod made of patched game files
             # optional "status_note" (markdown): shown in the Status cell, e.g. a better community patch
             status = STATUS_SHORT[g["status"]] + (f"<br>{g['status_note']}" if g.get("status_note") else "")
-            n3ds.append(f"| {title} | {status} | {completion(g)}{link} | `{g['gameid']}` |")
+            # optional "fps120" and "widescreen" ({"completion", "note"}): one cell each
+            def cell(c):
+                return completion(c) + c["note"] if c else "—"
+            n3ds.append(f"| {title} | {status} | {completion(g)}{link} | {cell(g.get('fps120'))} | {cell(g.get('widescreen'))} | `{g['gameid']}` |")
         else:
             q = quote(base)
             row = ds.setdefault(g["gameid"], {"title": title.removesuffix(" for WideMelon 120")})
@@ -513,7 +516,7 @@ def export() -> None:
                 row["title"] = title
     table = [TABLE_START, "### DS", "", "| Game | 60 fps (any melonDS) | 120 fps (WideMelon 120) | Widescreen (WideMelon 120) | Game ID |", "|---|---|---|---|---|"]
     table += [f"| {r['title']} | {r.get('60 FPS', '—')} | {r.get('120 FPS', '—')} | {r.get('wide', '—')} | `{gid}` |" for gid, r in ds.items()]
-    table += ["", "### 3DS", "", "| Game | Status | 60 fps (Azahar) | Game ID |", "|---|---|---|---|", *n3ds, TABLE_END]
+    table += ["", "### 3DS", "", "| Game | Status | 60 fps (Azahar) | 120 fps (Azahar RF 120) | Widescreen 16:9 (Azahar RF 120) | Game ID |", "|---|---|---|---|---|---|", *n3ds, TABLE_END]
     readme = open(README, encoding="utf-8").read()
     if TABLE_START not in readme:
         raise SystemExit(f"README.md has no {TABLE_START!r} marker")

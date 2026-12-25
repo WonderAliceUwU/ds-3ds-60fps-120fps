@@ -6,6 +6,8 @@ Reads notes/patch60.py and writes:
   out/ie123/mod/00040000000BB800/romfs/cro/ina_main1.cro IE1 hooks (CRO file offset = address - 0xA89000)
   out/ie123/mod/00040000000BB800/romfs/cro/ina_main2.cro IE2 field + match hooks (ie2_field.py, ie2_match.py,
                                                           offset = address - 0x9EC000)
+  out/ie123/mod/00040000000BB800/romfs/cro/ina_main3ogre.cro IE3 field and menus (ie3.py, offset = address - 0x939000;
+                                                          one file for its three versions; IE_IE3=0 leaves it out)
 
 Copy the 00040000000BB800 folder to `Azahar/load/mods/` (`--install <Azahar user dir>` does it
 locally; `--push` copies it to the Retroid over adb). No cheat is needed: the gate in code.bin keeps
@@ -37,6 +39,8 @@ CODE_BASE = 0x00100000
 CROS = {"ina_main1.cro": P.M1}   # file -> (mapped lo, hi)
 import ie2_field as IE2  # noqa: E402  (IE2 field, ina_main2.cro maps at 0x9EC000, overlapping IE1)
 CRO2 = {"ina_main2.cro": IE2.M2}   # its words come only from IE2.cro_patches()
+import ie3 as IE3  # noqa: E402
+CRO3 = {"ina_main3ogre.cro": IE3.M3} if IE3.ON else {}   # its words come only from IE3.patches()
 RETROID_MODS = "/sdcard/Azahar/load/mods"
 ADB = shutil.which("adb") or os.path.expanduser("~/Library/Android/sdk/platform-tools/adb")
 
@@ -88,7 +92,7 @@ def build():
     import ctr
     files, f = romfs_files(ROM)
     cros = {}
-    for name in {**CROS, **CRO2}:
+    for name in {**CROS, **CRO2, **CRO3}:
         tr = os.path.join(TRANSLATION, "cro", name)
         if os.path.exists(tr):
             cros[name] = bytearray(open(tr, "rb").read())
@@ -116,6 +120,9 @@ def build():
     for a, (orig, new) in sorted(cro2.items()):
         put(cros["ina_main2.cro"], a - IE2.M2[0], orig, new, f"{a:08X}")
         report.append(f"ina_main2.cro {a:08X} {orig:08X} -> {new:08X}")
+    for a, (orig, new) in sorted(IE3.patches().items()):
+        put(cros["ina_main3ogre.cro"], a - IE3.M3[0], orig, new, f"{a:08X}")
+        report.append(f"ina_main3ogre.cro {a:08X} {orig:08X} -> {new:08X}")
     mod = os.path.join(OUT, TID)
     shutil.rmtree(mod, ignore_errors=True)
     os.makedirs(os.path.join(mod, "exefs"))
@@ -135,9 +142,9 @@ def build():
         # Azahar fork, branch `wide-field`: the overworld in 16:9 on the wide display. Any other build ignores these lines.
         open(os.path.join(mod, "widescreen.txt"), "w").write(
             f"field = bottom\nfield_flag = {P.WORLD:08X} {P.VBL_COUNT:08X}\nfield_map = 4:3\n"
-            # The bag (IE1 280..312, IE2 288..320) and, with the pause menu open, its orders and the points go to the sides
+            # The bag (IE1 280..312, IE2 288..320) and, with the pause menu open, its orders (submenus up to x 180 in IE3) and the points go to the sides
             f"field_menu = {P.MENUON:08X}\nfield_right = 272 0 320 48\n"
-            "menu_left = 0 0 150 180\nmenu_right = 140 185 320 240\n"
+            "menu_left = 0 0 190 180\nmenu_right = 140 185 320 240\nmenu_left_low = 0 0 145 240\n"
             + (f"match_flag = {P.MATCHON:08X} {P.VBL_COUNT:08X}\n" if P.WIDEM else ""))
     return report
 
