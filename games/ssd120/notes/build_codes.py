@@ -67,6 +67,7 @@ PATCHES = [
     (0x02136D1C, lambda s: [s["mapstep"] & 0xFFFF, s["mapstep"] >> 16], "update of the map in its vtable -> quarters of a step"),
     hook(0x0201428A, "blend", "blend between two animations"),
     hook(0x020A6898, "apply", "movement of a character"),
+    hook(0x020AD784, "other", "speed of the body that pushes"),
     hook(0x020A7200, "turn", "turn of a character"),
     *(hook(a, "ramp", "ramps of the camera") for a in (0x020C64DE, 0x020C64E8, 0x020C64F2)),
     hook(0x020C6434, "shake", "shaking of the camera, once a step"),

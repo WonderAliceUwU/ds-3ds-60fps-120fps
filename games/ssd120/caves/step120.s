@@ -80,7 +80,11 @@ mapstep:
     ldr   r12, =ST
     ldr   r1, [r12, #oINST]
     ldr   r2, [r12, #oMODE]
+    ldr   r3, =0x02133904       @ how much two bodies push each other apart in a step, at most
     ands  r1, r1, r2
+    ldreq r2, =0x547
+    ldrne r2, =0x152
+    str   r2, [r3]
     ldreq pc, =0x020D0B59
     str   r1, [r12, #oLIVE]
     ldr   r1, [r12, #oG]
@@ -502,6 +506,15 @@ apply:
     stmia r4, {r0, r1}
     add   sp, sp, #8
     pop   {r4, r5, r6, pc}
+
+@ ---- 020AD784, was add r0, sp, #0xAC; ldr r0, [r0]: speed of the other body, which pushes too: its quarter
+other:
+    ldr   r12, =ST
+    ldr   r0, [sp, #0xAC]
+    ldr   r12, [r12, #oQ]
+    cmp   r12, #0
+    movne r0, r0, asr #2
+    bx    lr
 
 @ ---- 020A7200, was blx r2; ldrsh r0, [r4, r6]: a quarter of the turn
 turn:

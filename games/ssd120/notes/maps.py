@@ -9,7 +9,7 @@ import multiprocessing as mp
 import os
 import sys
 
-from play_stats import CHARACTER, COUNTER, ROOT, name
+from play_stats import CHARACTER, COUNTER, ROOT, name, play
 from wm import M, events, exec_on, hooks_off
 
 SITE, GOTO, STUB = 0x020CF32E, 0x020CF434, 0x01FFFF00
@@ -77,15 +77,21 @@ def one(a):
         if codes:
             m.codes(CODES)
         c, t = m.r(COUNTER), m.t
-        while m.t < t + 7:
+        while m.t < t + (3 if codes else 7):
             m.f(0)
+        n, old, k, t2 = 0, None, play(4, 240), m.t
+        while codes and m.t < t2 + 5:  # random play: pictures a second
+            m.f(k[int((m.t - t2) * 30)])
+            new = m.screens()[0].tobytes()
+            n, old = n + (new != old), new
         c = (m.r(COUNTER) - c) / (m.t - t)
         here, them = who(m)
+        pics = n / 5
         n = f"{'C' if codes else 'L'}{where:02d}_{spawn}"
         m.shot(OUT + n + ".png")
         if not codes:
             m.save(OUT + n + ".mln")
-        return where, spawn, here, f"{c:.1f}", them
+        return where, spawn, here, f"{c:.1f} steps/s", f"{pics:.0f} pictures/s", them
     except Exception as e:
         return where, spawn, repr(e)
 
