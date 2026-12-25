@@ -43,21 +43,25 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
-- **Where the 16:9 stands (2026-12-25)**: IE1 and IE2 done (overworld and matches), waiting for the player's look at the last fixes. IE3: not
-  started; **next step** = "Plan: Inazuma Eleven 3 in 16:9". `ie123-120` is merged up to 610cabf.
-  Files as built today (md5), 16:9 mods and APK:
+- **Where the 16:9 stands (2026-12-25)**: done on the bench in the three games, overworld and matches, IE3 included (see "Inazuma Eleven 3 in
+  16:9"). Nothing half done. Nobody has seen IE3's on the Retroid. **Next step**: the player installs emulator and mods together and looks;
+  then what "Not checked" of that section lists. `ie123-120` is merged up to 1b92d39. IE1/IE2 CROs did not change with IE3's work; the code.ips
+  of the two WIDE builds did (pause panel), and so did `ina_main3ogre.cro` of the plain 120 build (one address, see that section).
+  Files as built today (md5), emulator `wide-field` 81734a133:
 
   | File | md5 |
   |---|---|
-  | `azahar-rf120-dc83ee771-avisos16x9.apk` | 2f2fbc16a3cb33a790e6e512454fb597 |
-  | `ie123-120fps-16x9-partidos/exefs/code.ips` | 06cd07c6822bdccc5bdab2b6fba6dcc6 |
+  | `azahar-rf120-81734a133-ie3-16x9.apk` | f25369b7ce015cefbd7758ff2b7178ab |
+  | `ie123-120fps-16x9-partidos/exefs/code.ips` | 33e5a6cb41989fea6743dfd0ead912b1 |
+  | `ie123-120fps-16x9-partidos/widescreen.txt` | 4a5d50d17cee9d2e7769ce35af0e1e1f |
   | `ie123-120fps-16x9-partidos/romfs/cro/ina_main1.cro` | 74b5b630d03717bc374ca5c40b310264 |
   | `ie123-120fps-16x9-partidos/romfs/cro/ina_main2.cro` | 84db508a8f1d468554cc2726fd6cba84 |
-  | `ie123-120fps-16x9-partidos/romfs/cro/ina_main3ogre.cro` | 0f1f430dae3d9afabc7783a13542ddd6 |
-  | `ie123-120fps-16x9/exefs/code.ips` | 4f0099679d7e1f6b4421549d9c286a8a |
+  | `ie123-120fps-16x9-partidos/romfs/cro/ina_main3ogre.cro` | a223e54de47da37170089e1a9b36ca6f |
+  | `ie123-120fps-16x9/exefs/code.ips` | cb98886ef10acd0612afa26938368042 |
+  | `ie123-120fps-16x9/widescreen.txt` | 6f80436766a80f163a21237f39f0b800 |
   | `ie123-120fps-16x9/romfs/cro/ina_main1.cro` | 162ee266ee5dcaf13bb8cc0e86dac842 |
   | `ie123-120fps-16x9/romfs/cro/ina_main2.cro` | 09528a2cde69498d28d925a638363097 |
-  | `ie123-120fps-16x9/romfs/cro/ina_main3ogre.cro` | 6edfba5a5277114383c47e5bcda5b7e5 |
+  | `ie123-120fps-16x9/romfs/cro/ina_main3ogre.cro` | f43537c197aafa32a68241f4327dfd0e |
 
 - **Street matches in 16:9 (2026-12-25): lightning, "DUELO" band and IE2's panel fill their displays; the scene after a conceded goal was
   measured and is not faster than the original.** Bench only; needs emulator `dc83ee771`. See "Effects and panel of a street match in 16:9".
@@ -67,7 +71,7 @@ accepted). The last round compared IE3 with the original: passes, our shots, the
 **Half done**: nothing in the code. **Not on the Retroid**: every fix from the seventh round (2026-12-23) on. The player has not approved installing these builds.
 **Next step**
 1. Ask the player, then install the plain 120 build on the Retroid under the switch `external/ie123-120fps` (never `build_mod.py --push`).
-2. The 16:9 builds have been rebuilt with everything above (emulator `wide-field` dc83ee771) and boot in the three games; IE3 has no 16:9 yet. Install
+2. The 16:9 builds have been rebuilt with everything above (emulator `wide-field` 81734a133) and boot in the three games, IE3 in 16:9 too. Install
    them together with their emulator, when the player says so.
 3. Open question for the player: whether the default 60 build's IE1 and IE2 matches should use the original logic too, as the 120 build does.
 4. What nobody has checked: the list at the end of "Matches of IE3, second round".
@@ -84,7 +88,7 @@ They need `roms/Inazuma Eleven 1-2-3.3ds` (decrypted), `out/ie123/code.bin` (`ga
 | `code.ips` | 7acffe7b57961e3a80b21954594517e8 | 63b79d6b6fae753952a446cf6d12a15e |
 | `ina_main1.cro` | cbda58347f98f67b4c69e33f59a61e98 | bcceed61f87b32d7dbbbe7fe91205092 |
 | `ina_main2.cro` | f5953b3385b318b73ce4672573c200aa | 5ed2cc566fb2d8db89e95d1b6afff664 |
-| `ina_main3ogre.cro` | 6edfba5a5277114383c47e5bcda5b7e5 | 81f106c3a8915dd95d75ccb1e659e1a6 |
+| `ina_main3ogre.cro` | 39772c6546606604d5acb27df3196980 (6edfba5a... before the class of `INTRO_2` was put right) | 81f106c3a8915dd95d75ccb1e659e1a6 |
 
 **Rebuild the bench.** `out/` is not in git: everything below has to be made again on another computer.
 1. `.venv` and the two cores in `out/azahar/`: `docs/3DS.md`; matches need the rf core ("120 Hz bench", patch described there, ~25 min to build).
@@ -1366,7 +1370,38 @@ fouls; a special move in Spark; the encounter dice in IE1 (same code as IE2, no 
 - Not checked: a hop on screen in IE1 or IE2; whether IE1's lists have the same fault (its code has no such counter; the 30-update wait at
   0xBC69E8 was not looked at).
 
-## Plan: Inazuma Eleven 3 in 16:9 (2026-12-25, NOT STARTED)
+## Inazuma Eleven 3 in 16:9 (2026-12-25, `IE_WIDE=1 IE_WIDEMATCH=1`)
+**What was needed** (`ie3.py`)
+- `WORLD_3`, last thing ADV3 does: `patch60.world_text` with main 0xBF8420, sub 0xBF6CC0 (map) or 0xBF9F54 (pause panel), count of windows 0x8823FF4.
+  Under the pause panel MENUON points to VBL_COUNT and not to WORLD: by that LABT knows it is IE3 (its number of players starts at x 335, not 322).
+- Culls of the world's characters 0xAABA00/04. `MATCHW_2` with 0xBF7A18 (play) and **0xBF8D70** (look at the teams). Touches 0xA06CA0, 0xA06CE8, 0xA06D00,
+  0xAE6DD4; "no last point" 0x9F39A4-B0 and 0xAE211C-28; sprites 0xAA8F1C-28; marks and arrows 0x95D398, 0x95E524, 0x95E8D4, 0x95EA04, 0x95EB8C.
+- Shared: LABP takes portraits at x 20, LABT keeps the word "players" whole (IE2's was overlapped too). `widescreen.txt`: `menu_left` up to x 190 and
+  `menu_left_low = 0 0 145 240`, a new area of the emulator (81734a133): IE3's submenus are wider and reach beside the points, and one draw
+  holds the text of several rows. An older emulator ignores the line and leaves those rows where they were.
+- **`align3.py` was wrong for a class**: IE2 0xC179E4 is IE3 0xBF8D70 (18 equal methods), not 0xBF726C. `INTRO_2` of the plain 120 build used it as well; it is
+  now in `MANUAL`. Pace of the way into a street match, original / before / after: the band settles in about 30 steps in all.
+
+**Measured on the bench** (New 3DS mode, emulator core of 81734a133)
+| What | Result |
+|---|---|
+| Cold boot, new game of The Ogre up to the first field | 21289 of 21289 words of the mod in RAM; scenes, dialogs and fades in 16:9 |
+| The Ogre: walk, map, sign, goal, bag, pause menu and its four submenus, players' list, shop and back | right |
+| Street match: bolt, banner, look at the teams, play, 3 duels, two 3D scenes, a shot to block | right; panel whole in 4:3 |
+| Match of 11: look at the teams, kick-off, dialog over the pitch | right |
+| Touch at x -30 / 345 / 160 (3DS px) | kept as -33 / 284 / 128 (DS px) |
+| Spark and Bomber: field, pause menu, street match up to a duel; leaving a match and back to the field | right |
+| IE1 match, IE2 match, IE2 field: delivered build and emulator against the new ones, 150 pictures each | 0 different |
+| IE1 and IE2 pause panel; cold boot of IE2 with a save | right |
+| APK in a local Android emulator | installs, opens the game, 0 crashes in a minute |
+
+**Known**: when a street match opens, the banner waits at the upper right corner, just outside 4:3: 16:9 shows a piece of it for about 0.13 s in the fade.
+**Not checked**: the Retroid; IE3 after a goal and the end of a match; special moves in 16:9; the lists of the submenus one by one; other maps than the first
+field of each version; a door; still pictures of the story (none came up); Spark and Bomber from a new game (they were still in the opening film).
+**Lessons**: the state of a selector carries the mod's CRO it booted with: make it again for each build. A translated vtable must be compared by its
+methods. In the bench the 16:9 picture has 225 lines, so a touch at game y needs y * 0.9375.
+
+## Plan: Inazuma Eleven 3 in 16:9 (2026-12-25, DONE, kept for its table of addresses)
 For somebody who starts from zero. Nothing of this is in any build: `ie3.py` strips `bl @@MATCHW_2@@`, and with IE3 running the flags stay stale, so
 the emulator leaves its layout alone. The emulator should need no change: it only follows flags and the lines of `widescreen.txt`.
 
@@ -1377,12 +1412,12 @@ Commit after each step.
 **Sites** (IE2 -> IE3 by `align3.py`; read the instruction in both before writing a word: only the translation was done)
 | What | IE2 | IE3 |
 |---|---|---|
-| Adventure dispatcher's return, where WORLD is stamped (hook `ADV`) | 0xB36250 | none: dispatcher 0xA287A0, r1 kept in **r5**; look for its return |
+| Adventure dispatcher's return, where WORLD is stamped (hook `ADV`) | 0xB36250 | done: end of cave ADV3 (0xA287A4), `WORLD_3` |
 | vt map screen, main / sub | 0xC17188 / 0xC15EBC | 0xBF8420 / 0xBF6CC0 |
-| vt pause panel (sub) | 0xC185E0 | none: read it in RAM with the menu open |
-| Count of open menu windows (MENUON points to it) | 0x85B2D7C | 0x8823FF4, to be checked with the menu open |
+| vt pause panel (sub) | 0xC185E0 | 0xBF9F54, done |
+| Count of open menu windows (MENUON points to it) | 0x85B2D7C | 0x8823FF4, right: 1 with the menu open |
 | Characters' cull at the sides, two words | 0xAF1A34 / 38 | 0xAABA00 / 04 |
-| vt match Action / Formation (`MATCHW`) | 0xC169B4 / 0xC179E4 | 0xBF7A18 / 0xBF726C |
+| vt match Action / Formation (`MATCHW`) | 0xC169B4 / 0xC179E4 | 0xBF7A18 / 0xBF8D70 |
 | Match sprites' cull | 0xAEF0B0 | 0xAA8F1C |
 | Touch held, x with sign | 0xB26E94, 0xB26ED8, 0xB26EE4 | none, 0xA06CE8, 0xA06CF4 |
 | "No last point" | 0xAA5294-A0 | none: three words `cmp #0; strlt; stmlt`, find by pattern |

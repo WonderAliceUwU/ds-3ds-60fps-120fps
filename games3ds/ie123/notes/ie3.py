@@ -45,6 +45,7 @@ MANUAL = {
     0xA29D00: 0x95E610, 0xAA5B64: 0x9F42A8, 0xAA6280: 0x9F4AD8, 0xAC8FE0: 0xA78510, 0xAC9004: 0xA78538,
     0xB25FFC: 0xA05C2C, 0xB05F10: 0xA428A4, 0xC17E88: 0xBF93F4,
     0x8571E14: 0x87F7790, 0x85664BC: 0x87EB3DC, 0x85664C0: 0x87EB3E0,
+    0xC179E4: 0xBF8D70,                             # vt CMainPlayScreen of the look at the teams (align3 gives 0xBF726C, another class)
     0x857FAF8: 0x87EB0FC,                           # the match manager: here a POINTER to it (see MATCH_SUBS)
 }
 
@@ -168,6 +169,53 @@ ADV_VT3 = [
 ]
 
 
+# 16:9 (IE_WIDE): vtables of the map screen, of the map and of the pause menu's team panel; count of open menu windows
+VT_WORLD3 = (0xBF8420, 0xBF6CC0, 0xBF9F54)
+MENUS3 = 0x8823FF4
+if P.WIDE:              # the world's sprites at the sides of 16:9 (WORLD_CULL1 in patch60)
+    WORDS.update({
+        0xAABA00: (0xE2800010, 0xE2800040),
+        0xAABA04: (0xE3500E12, 0xE3500E18),
+    })
+if P.WIDEM:             # matches in 16:9: the words of ie2_match (see TOUCH_WORDS and CULL_WORDS1 in patch60)
+    WORDS.update({
+        0xA06CA0: (0xE1D510B0, 0xE1D510F0),         # CMainPlayScreenAction: touch, touch held, and the point kept
+        0xA06CE8: (0xE1D510B0, 0xE1D510F0),
+        0xA06D00: (0xE1D510B0, 0xE1D510F0),
+        0x9F39A4: (0xE3500000, 0xE3700001),         # last point: "< 0" -> "== -1"
+        0x9F39A8: (0xB2840040, 0x02840040),
+        0x9F39B0: (0xB8800060, 0x08800060),
+        0xAE6DD4: (0xE1D410B0, 0xE1D410F0),         # CMainPlayScreenFormation, and its last point
+        0xAE211C: (0xE3500000, 0xE3700001),
+        0xAE2120: (0xB2840020, 0x02840020),
+        0xAE2128: (0xB88000A0, 0x088000A0),
+        0xAA8F1C: (0xE0922000, 0xE2800030),         # sprites past the sides of 4:3
+        0xAA8F20: (0x4A000006, 0xE0922000),
+        0xAA8F24: (0xE3500C01, 0x52700F57),
+        0xAA8F28: (0xAA000004, 0x4A000004),
+        0x95D398: (0xE3510000, 0xE3710028),         # marks over a player, arrows to those out of sight
+        0x95D39C: (0xB3A01000, 0xB3E01027),
+        0x95D3A0: (0xE263CC01, 0xE263CF4A),
+        0x95D3A8: (0xB2631C01, 0xB2631F4A),
+        0x95E524: (0xE3500000, 0xE3700028),
+        0x95E528: (0xB3A00000, 0xB3E00027),
+        0x95E530: (0xE35000F0, 0xE3500F46),
+        0x95E534: (0xC3A000F0, 0xC3A00F46),
+        0x95E8D4: (0xE3530000, 0xE3730028),
+        0x95E8D8: (0xB3A03000, 0xB3E03027),
+        0x95E8DC: (0xE26C7C01, 0xE26C7F4A),
+        0x95E8E4: (0xB26C3C01, 0xB26C3F4A),
+        0x95EA04: (0xE3530000, 0xE3730028),
+        0x95EA08: (0xB3A03000, 0xB3E03027),
+        0x95EA0C: (0xE2612C01, 0xE2612F4A),
+        0x95EA14: (0xB2613C01, 0xB2613F4A),
+        0x95EB8C: (0xE3510000, 0xE3710028),
+        0x95EB90: (0xB3A01000, 0xB3E01027),
+        0x95EB94: (0xE2623C01, 0xE2623F4A),
+        0x95EB9C: (0xB2621C01, 0xB2621F4A),
+    })
+
+
 # Menu counters at the original pace, see PULSE2 in ie2_match
 PULSE3 = {0x9CF244: (0, 2), 0xAC7D50: (0, 0), 0xB130C0: (1, 3), 0xB367A4: (0, 1), 0xB99D74: (2, 2)}
 DELAY3 = {0x9ADE58: (2, 15), 0x9B01D8: (0, 30), 0x9B0C28: (0, 30), 0x9B1DD4: (0, 30), 0x9CF89C: (2, 7), 0xAC8290: (2, 15),
@@ -182,6 +230,15 @@ def _build_hooks():
         t = [v - 0xBF0000 for v in ADV_VT3] + [0, 0]
         HOOKS["ADVT3"] = (None, None, None, "\n        .word " + ", ".join(
             f"0x{t[i] | t[i + 1] << 16:X}" for i in range(0, len(t) - 1, 2)))
+        if P.WIDE:                      # the overworld in 16:9: tells the emulator when it is on (see WORLD in patch60); before ADV3, which goes there
+            src = P.world_text(*VT_WORLD3, MENUS3, 0)
+            tail = "cmp r1, #0                      @ ADV's moved instruction\n        b 0x0\n"
+            assert src.count(tail) == 1
+            menu = f"ldreq r3, =0x{P.WORLD:X}"      # under the team panel: another word that is never 0, by which LABT knows IE3
+            assert src.count(menu) == 1
+            src = src.replace(menu, f"ldreq r3, =0x{VBL:X}")
+            HOOKS["WORLD_3"] = (None, None, None, src.replace(tail, "movs r5, r1\n        bx lr\n"))
+        out = "b @@WORLD_3@@" if P.WIDE else "movs r5, r1\n        bx lr"
         HOOKS["ADV3"] = (0xA287A4, 0xE1B05001, "bl", f"""
         ldr ip, =0x{VBL:X}              @ stamp ADVVB (VM30 runs at 30 only in the adventure phase)
         ldr r2, [ip]
@@ -203,8 +260,7 @@ def _build_hooks():
         mov r2, #2
         str r2, [ip]{P.ADVFINE}
     done:
-        movs r5, r1
-        bx lr
+        {out}
         .ltorg""")
     if P.FADE60:
         HOOKS["FADE3"] = (0xAA2D94, 0xE59F117C, "b", f"""
@@ -228,12 +284,11 @@ def _build_hooks():
         ldr r1, =0x8811080
         b 0xAA2D98
         .ltorg""")
-    names = (FIELD120 + (MATCH120 if MATCHES else []) if P.INTERP120 else []) + [n for n in COMMON if n in M2.HOOKS]
+    names = (FIELD120 + ((["MATCHW_2"] if P.WIDEM else []) + MATCH120 if MATCHES else []) if P.INTERP120 else []) + [n for n in COMMON if n in M2.HOOKS]
     f = _map()
     for n in names:
         a, o, how, src = M2.HOOKS[n]
         src = re.sub(r"@ .*", "", src)
-        src = src.replace("        bl @@MATCHW_2@@\n", "").replace("\n        bl @@MATCHW_2@@", "")   # no 16:9 in IE3 yet
         for old, new in MATCH_SUBS.get(n, []):
             assert src.count(old) == 1, (n, old)
             src = src.replace(old, new)

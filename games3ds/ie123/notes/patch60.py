@@ -3041,11 +3041,20 @@ LABT_SRC = f"""{_fresh("r2", "r3")}
         ldrhs r3, =0xC1900000           @ -18.0
         b 8f
     3:  sub r2, r0, #128                @ the line of the level and the number of players
-        cmp r2, #290 - 128
+        cmp r2, #234 - 128
         bls 9f
         cmp r0, #128
         ldrlt r3, =0x42000000           @ 32.0
-        ldrge r3, =0xC2000000           @ -32.0
+        blt 8f
+        cmp r0, #312                    @ "Players" (its last letter starts before 312 in Spanish), then its number
+        ldrlt r3, =0xC0800000           @ -4.0
+        blt 8f
+        ldr r3, =0x{MENUON:X}
+        ldr r3, [r3]
+        ldr r2, =0x{VBL_COUNT:X}         @ IE3 (see WORLD_3): the number starts at 335 and not at 322
+        cmp r3, r2
+        ldreq r3, =0xC1D00000           @ -26.0
+        ldrne r3, =0xC1400000           @ -12.0
         b 8f
     2:  ldr r2, =0x3F6B851F             @ 0.92
         vmov s2, r2
@@ -3229,9 +3238,9 @@ LABP_SRC = f"""
         cmp r4, r5
         bne 1f
         ldr r4, [ip, #0xC]
-        ldr r5, =0x41880000             @ x 17 (IE2) to 19 (IE1)
+        ldr r5, =0x41880000             @ x 17 (IE2), 19 (IE1), 20 (IE3)
         sub r4, r4, r5
-        cmp r4, #0x100000
+        cmp r4, #0x180000               @ 20 in IE3
         bhi 1f
         ldr r5, =0x42440000             @ + 32
         add r4, r5, r4, lsr #1
