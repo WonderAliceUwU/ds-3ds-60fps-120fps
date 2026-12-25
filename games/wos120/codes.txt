@@ -30,10 +30,6 @@
 020742C4 EB0BF1B1   # ground friction vx / 2 per step -> vx * 2^(-1/F) (caves/enemymove.s)
 020743CC EB0BF0FB   # hit pause of every object (byte +0x20): counts one step in F
 02075A8C EB0BEB4B   # camera track node duration: count one step in F (caves/enemy.s)
-0207D534 EB0BCC91   # camera controller accel A / F^2 (caves/camera.s)
-0207D544 EB0BCC85   # camera controller gain B / F
-0207D5D4 EB01F499   # camera spring FX_Div call, original (an older cave there was undone)
-0207D5FC EB0BCC5B   # camera spring product / F^2
 0208BADC EA0B9297   # enemy wait between attacks obj+0x80: count one step in F (caves/timers.s)
 0208BD4C CB0B929B   # enemy countdown, wait obj+0x7C: counts one step in F
 0208BF14 EB0B9229   # enemy countdown, idle wait obj+0x78: counts one step in F
@@ -468,23 +464,6 @@
 02370740 E591003C   # cave backjump.s
 02370744 E1A00140   # cave backjump.s
 02370748 E12FFF1E   # cave backjump.s
-02370760 E59700A0   # cave camera.s
-02370764 E1A00140   # cave camera.s
-02370768 E12FFF1E   # cave camera.s
-02370770 E1A01241   # cave camera.s
-02370774 E0921001   # cave camera.s
-02370778 E12FFF1E   # cave camera.s
-02370780 E5920000   # cave camera.s
-02370784 E3500000   # cave camera.s
-02370788 B2600000   # cave camera.s
-0237078C E59F3014   # cave camera.s
-02370790 E5933000   # cave camera.s
-02370794 E203300F   # cave camera.s
-02370798 E0800003   # cave camera.s
-0237079C E1A00220   # cave camera.s
-023707A0 B2600000   # cave camera.s
-023707A4 E12FFF1E   # cave camera.s
-023707A8 0237069C   # cave camera.s
 023707B0 E5911024   # cave enemy.s
 023707B4 E1A01141   # cave enemy.s
 023707B8 E12FFF1E   # cave enemy.s
@@ -1104,6 +1083,79 @@
 02116594 E1A00004   # cave motion.c
 02116598 E28DD008   # cave motion.c
 0211659C E8BD8070   # cave motion.c
+021165A0 E92D4FF0   # cave motion.c
+021165A4 E24DD004   # cave motion.c
+021165A8 E1A04000   # cave motion.c
+021165AC E59F00F8   # cave motion.c
+021165B0 E59FB0F8   # cave motion.c
+021165B4 E59F70F8   # cave motion.c
+021165B8 E3A01000   # cave motion.c
+021165BC E5909000   # cave motion.c
+021165C0 E59B0000   # cave motion.c
+021165C4 E59B8004   # cave motion.c
+021165C8 E7D72001   # cave motion.c
+021165CC E1500004   # cave motion.c
+021165D0 E08B5101   # cave motion.c
+021165D4 E7943102   # cave motion.c
+021165D8 1A000004   # cave motion.c
+021165DC E5956048   # cave motion.c
+021165E0 E1530006   # cave motion.c
+021165E4 1A000001   # cave motion.c
+021165E8 E5953028   # cave motion.c
+021165EC EA000001   # cave motion.c
+021165F0 E5853008   # cave motion.c
+021165F4 E5853028   # cave motion.c
+021165F8 E2811001   # cave motion.c
+021165FC E7843102   # cave motion.c
+02116600 E3510008   # cave motion.c
+02116604 1AFFFFEF   # cave motion.c
+02116608 E1500004   # cave motion.c
+0211660C E3A0A000   # cave motion.c
+02116610 E3A05000   # cave motion.c
+02116614 0209A003   # cave motion.c
+02116618 E35A0000   # cave motion.c
+0211661C 11590008   # cave motion.c
+02116620 1A00000B   # cave motion.c
+02116624 E59F108C   # cave motion.c
+02116628 E1A00004   # cave motion.c
+0211662C E12FFF31   # cave motion.c
+02116630 E08B0105   # cave motion.c
+02116634 E5901028   # cave motion.c
+02116638 E5801008   # cave motion.c
+0211663C E7D71005   # cave motion.c
+02116640 E2855001   # cave motion.c
+02116644 E3550008   # cave motion.c
+02116648 E7941101   # cave motion.c
+0211664C E5801028   # cave motion.c
+02116650 1AFFFFF6   # cave motion.c
+02116654 E28A0001   # cave motion.c
+02116658 E1590008   # cave motion.c
+0211665C E3A01000   # cave motion.c
+02116660 03A00004   # cave motion.c
+02116664 E08B2101   # cave motion.c
+02116668 E5923008   # cave motion.c
+0211666C E5926028   # cave motion.c
+02116670 E0466003   # cave motion.c
+02116674 E0050096   # cave motion.c
+02116678 E1A06FC5   # cave motion.c
+0211667C E0856F26   # cave motion.c
+02116680 E0833146   # cave motion.c
+02116684 E5823048   # cave motion.c
+02116688 E7D72001   # cave motion.c
+0211668C E2811001   # cave motion.c
+02116690 E3510008   # cave motion.c
+02116694 E7843102   # cave motion.c
+02116698 1AFFFFF1   # cave motion.c
+0211669C E58B9004   # cave motion.c
+021166A0 E58B4000   # cave motion.c
+021166A4 E28DD004   # cave motion.c
+021166A8 E8BD8FF0   # cave motion.c
+021166AC 0237069C   # cave motion.c
+021166B0 02116AA0   # cave motion.c
+021166B4 021166BC   # cave motion.c
+021166B8 0207C6C8   # cave motion.c
+021166BC 514A4948   # cave motion.c
+021166C0 55545352   # cave motion.c
 020708E4 EB0295E8   # gravity: way fallen inside a step (caves/motion.c)
 02070928 EB0295B4   # gravity: speed left after the move (caves/motion.c)
 02070960 EB0295B0   # run-up: way moved sideways (caves/motion.c)
@@ -1115,6 +1167,7 @@
 0201404C EB040921   # animations: where is it? (caves/motion.c)
 020135F4 EB040BB7   # animations: has it ended? (caves/motion.c)
 02014094 EA04091E   # animations: how many rounds? (caves/motion.c)
+02130690 021165A0   # camera: its four springs, once per original step (vtable) (caves/motion.c)
 02112000 E3A00001   # cave screen.c
 02112004 EA000000   # cave screen.c
 02112008 E3A00000   # cave screen.c

@@ -31,10 +31,6 @@
 020742C4 EB0BF1B1   # ground friction vx / 2 per step -> vx * 2^(-1/F) (caves/enemymove.s)
 020743CC EB0BF0FB   # hit pause of every object (byte +0x20): counts one step in F
 02075A8C EB0BEB4B   # camera track node duration: count one step in F (caves/enemy.s)
-0207D534 EB0BCC91   # camera controller accel A / F^2 (caves/camera.s)
-0207D544 EB0BCC85   # camera controller gain B / F
-0207D5D4 EB01F499   # camera spring FX_Div call, original (an older cave there was undone)
-0207D5FC EB0BCC5B   # camera spring product / F^2
 0208BADC EA0B9297   # enemy wait between attacks obj+0x80: count one step in F (caves/timers.s)
 0208BD4C CB0B929B   # enemy countdown, wait obj+0x7C: counts one step in F
 0208BF14 EB0B9229   # enemy countdown, idle wait obj+0x78: counts one step in F
@@ -500,23 +496,6 @@
 02370740 E591003C   # cave backjump.s
 02370744 E1A000C0   # cave backjump.s
 02370748 E12FFF1E   # cave backjump.s
-02370760 E59700A0   # cave camera.s
-02370764 E1A000C0   # cave camera.s
-02370768 E12FFF1E   # cave camera.s
-02370770 E1A01141   # cave camera.s
-02370774 E0921001   # cave camera.s
-02370778 E12FFF1E   # cave camera.s
-02370780 E5920000   # cave camera.s
-02370784 E3500000   # cave camera.s
-02370788 B2600000   # cave camera.s
-0237078C E59F3014   # cave camera.s
-02370790 E5933000   # cave camera.s
-02370794 E2033003   # cave camera.s
-02370798 E0800003   # cave camera.s
-0237079C E1A00120   # cave camera.s
-023707A0 B2600000   # cave camera.s
-023707A4 E12FFF1E   # cave camera.s
-023707A8 0237069C   # cave camera.s
 023707B0 E5911024   # cave enemy.s
 023707B4 E1A010C1   # cave enemy.s
 023707B8 E12FFF1E   # cave enemy.s
@@ -1163,11 +1142,93 @@ D2000000 00000000   # end of the condition
 02116560 E1A00004   # cave motion.c
 02116564 E28DD008   # cave motion.c
 02116568 E8BD8070   # cave motion.c
-020708E4 EB0295E8   # gravity: way fallen inside a step (caves/motion.c)
-02070928 EB0295B4   # gravity: speed left after the move (caves/motion.c)
-02070960 EB0295B0   # run-up: way moved sideways (caves/motion.c)
+0211656C E92D4FF0   # cave motion.c
+02116570 E24DD004   # cave motion.c
+02116574 E1A04000   # cave motion.c
 D2000000 00000000   # end of the condition
 5213D87C 00000004   # only once the start-up functions have run
+02116578 E59F00F4   # cave motion.c
+0211657C E59FB0F4   # cave motion.c
+02116580 E59F70F4   # cave motion.c
+02116584 E3A01000   # cave motion.c
+02116588 E5909000   # cave motion.c
+0211658C E59B0000   # cave motion.c
+02116590 E59B8004   # cave motion.c
+02116594 E7D72001   # cave motion.c
+02116598 E1500004   # cave motion.c
+0211659C E08B5101   # cave motion.c
+021165A0 E7943102   # cave motion.c
+021165A4 1A000004   # cave motion.c
+021165A8 E5956048   # cave motion.c
+021165AC E1530006   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+021165B0 1A000001   # cave motion.c
+021165B4 E5953028   # cave motion.c
+021165B8 EA000001   # cave motion.c
+021165BC E5853008   # cave motion.c
+021165C0 E5853028   # cave motion.c
+021165C4 E2811001   # cave motion.c
+021165C8 E7843102   # cave motion.c
+021165CC E3510008   # cave motion.c
+021165D0 1AFFFFEF   # cave motion.c
+021165D4 E1500004   # cave motion.c
+021165D8 E3A0A000   # cave motion.c
+021165DC E3A05000   # cave motion.c
+021165E0 0209A001   # cave motion.c
+021165E4 E35A0000   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+021165E8 11590008   # cave motion.c
+021165EC 1A00000B   # cave motion.c
+021165F0 E59F1088   # cave motion.c
+021165F4 E1A00004   # cave motion.c
+021165F8 E12FFF31   # cave motion.c
+021165FC E08B0105   # cave motion.c
+02116600 E5901028   # cave motion.c
+02116604 E5801008   # cave motion.c
+02116608 E7D71005   # cave motion.c
+0211660C E2855001   # cave motion.c
+02116610 E3550008   # cave motion.c
+02116614 E7941101   # cave motion.c
+02116618 E5801028   # cave motion.c
+0211661C 1AFFFFF6   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+02116620 E28A0001   # cave motion.c
+02116624 E1590008   # cave motion.c
+02116628 E3A01000   # cave motion.c
+0211662C 03A00002   # cave motion.c
+02116630 E08B2101   # cave motion.c
+02116634 E5923008   # cave motion.c
+02116638 E5926028   # cave motion.c
+0211663C E0466003   # cave motion.c
+02116640 E0050096   # cave motion.c
+02116644 E0856FA5   # cave motion.c
+02116648 E08330C6   # cave motion.c
+0211664C E5823048   # cave motion.c
+02116650 E7D72001   # cave motion.c
+02116654 E2811001   # cave motion.c
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+02116658 E3510008   # cave motion.c
+0211665C E7843102   # cave motion.c
+02116660 1AFFFFF2   # cave motion.c
+02116664 E58B9004   # cave motion.c
+02116668 E58B4000   # cave motion.c
+0211666C E28DD004   # cave motion.c
+02116670 E8BD8FF0   # cave motion.c
+02116674 0237069C   # cave motion.c
+02116678 02116AA0   # cave motion.c
+0211667C 02116684   # cave motion.c
+02116680 0207C6C8   # cave motion.c
+02116684 514A4948   # cave motion.c
+02116688 55545352   # cave motion.c
+020708E4 EB0295E8   # gravity: way fallen inside a step (caves/motion.c)
+D2000000 00000000   # end of the condition
+5213D87C 00000004   # only once the start-up functions have run
+02070928 EB0295B4   # gravity: speed left after the move (caves/motion.c)
+02070960 EB0295B0   # run-up: way moved sideways (caves/motion.c)
 020C11AC EB0153A3   # web swing: distance to the anchor (caves/motion.c)
 020C1284 EB015372   # web swing: speed on the rope (caves/motion.c)
 020132E8 EB040B61   # animations: one small step (caves/motion.c)
@@ -1176,4 +1237,5 @@ D2000000 00000000   # end of the condition
 0201404C EB040914   # animations: where is it? (caves/motion.c)
 020135F4 EB040BAA   # animations: has it ended? (caves/motion.c)
 02014094 EA040911   # animations: how many rounds? (caves/motion.c)
+02130690 0211656C   # camera: its four springs, once per original step (vtable) (caves/motion.c)
 D2000000 00000000   # end of the condition

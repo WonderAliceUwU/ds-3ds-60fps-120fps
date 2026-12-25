@@ -171,7 +171,7 @@ States 1, 2, 7, 9 and 10 from the history were DeSmuME-on-Windows states and are
 17. **A question asked once a step has a delay of one step.** The game sets something and looks at it at the next step: at F that is 1/F
     of the time, so chains of states run early by (F-1)/F a link. Delay the answer, not every counter.
 
-## Shorter steps: falling, the web swing, animations (`caves/motion.c`, F = 2 and 4)
+## Shorter steps: falling, the web swing, animations, camera (`caves/motion.c`, F = 2 and 4)
 | | Original step | With F steps | Fix |
 |---|---|---|---|
 | Free fall `0x0207069C` | `v -= g; y += v` | the fall inside a step is short by g (F-1) / 2F: jumps 3-5 % higher | each small step moves g (F-1) / 2 more; the speed does not change |
@@ -180,6 +180,7 @@ States 1, 2, 7, 9 and 10 from the history were DeSmuME-on-Windows states and are
 | Thrown crate (`caves/crate.s`) | same sum | same | taken from its first vy; the launch is the last small step of its original step |
 | Animations `0x020131BC` | position += speed; the game asks at the next step (ended? past frame n? rounds?) | answers come (F-1)/F of a step early | the answers (`0x02014030`, `0x02013570`, `0x02014094`) give the last whole step, F-1 small steps late; the picture moves on |
 | Jump cut window T+0x28..T+0x34 | the speed falls into it in one step, 3 steps after the jump; button up -> short jump | asked F times, from one step too early | a window one small step wide round 11982 / F |
+| Camera `0x0207C6C8` (vtable word `0x02130690`) | four springs: offset, zoom, look-ahead, roll | only the zoom had been scaled; the rest ran F times too fast (the "fast shadows" of the opening scene were the roll) | the untouched update runs once per original step; the eight values it leaves are reached in F even parts |
 
 T+0x90 (12 instead of 122/4) had been tuned against the second one; it is 122 / F^2 now, like T+0x5C.
 - The radius is the rope's (+0x98 of the web object at hero+0x40 - 4) and not hero+0xDC: when the web bends round a corner the

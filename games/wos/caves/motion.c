@@ -1,4 +1,4 @@
-// Spider-Man: Web of Shadows (USA): three things the game does once per step that do not survive shorter steps.
+// Spider-Man: Web of Shadows (USA): four things the game does once per step that do not survive shorter steps.
 // Compiled for F = 2 and F = 4 (build_codes.py). Stubs: motionhooks.s. Worked out in games/wos/GAME.md, "Shorter steps".
 //
 // 1. Falling. Each step does  y += v - g; v -= g.  With v / F and g / F^2 the speed is the original's at every
@@ -13,6 +13,8 @@
 // 3. Animations. They advance by 1/F, but the game asks "has it ended?", "is it past frame n?", "how many rounds?" and
 //    the answer came up to (F-1)/F of an original step before its time: wall jumps, throws and enemies' jumps started
 //    early. The questions are answered with where the animation was at its last whole step; the picture moves on.
+// 4. The camera. Four springs (offset, zoom, look-ahead, roll) with rounding of their own in 1/16 of a unit: divided, the small
+//    ones stop. They run once per original step, untouched, and the camera goes there in F even parts.
 typedef unsigned int u32; typedef int s32; typedef unsigned char u8;
 #define R32(a) (*(volatile u32*)(a))
 #define G      R32(0x0237069C)              // copy of the game's step counter (gcopy.s)
@@ -131,4 +133,30 @@ s32 anim_rounds(u8* o)
     s32 n = a->rounds & 0x3FF;
     if (n > 0 && a->obj && abs_(live(a) - (s32)(a->bits >> 10)) > ((s32 (*)(Anim*))a->vt[3])(a) << 11) n--;   // a new round the game has not heard of
     return n;
+}
+
+// In place of the camera's update (vtable word 0x02130690, 0x0207C6C8). The eight values it leaves, as offsets in words.
+static const u8 cam_out[8] = { 0x48, 0x49, 0x4A, 0x51, 0x52, 0x53, 0x54, 0x55 };
+struct { s32* who; u32 step; s32 from[8], to[8], put[8]; } cam_last;
+
+void cam(s32* c)
+{
+    u32 now = G, n = now & (F - 1);
+    s32 i, stalled = now == cam_last.step;      // steps are not counted: each call is an original step
+    if (cam_last.who != c) n = 0;
+    for (i = 0; i < 8; i++) {
+        s32 v = c[cam_out[i]];
+        if (cam_last.who != c || v != cam_last.put[i]) cam_last.from[i] = cam_last.to[i] = v;  // someone else moved it
+        c[cam_out[i]] = cam_last.to[i];
+    }
+    if (n == 0 || stalled) {
+        ((void (*)(s32*))0x0207C6C8)(c);
+        for (i = 0; i < 8; i++) cam_last.from[i] = cam_last.to[i], cam_last.to[i] = c[cam_out[i]];
+    }
+    if (stalled) n = F - 1;
+    for (i = 0; i < 8; i++) {
+        s32 a = cam_last.from[i];
+        c[cam_out[i]] = cam_last.put[i] = a + (cam_last.to[i] - a) * (s32)(n + 1) / F;
+    }
+    cam_last.who = c, cam_last.step = now;
 }

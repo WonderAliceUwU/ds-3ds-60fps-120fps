@@ -40,7 +40,6 @@ CAVE_FILES = [
     (0x023706A0, "air.s", (2, 4)),
     (0x023706AC, "limiter.s", (2,)),
     (0x02370740, "backjump.s", (2, 4)),
-    (0x02370760, "camera.s", (2, 4)),
     (0x023707B0, "enemy.s", (2, 4)),
     (0x02370800, "crate.s", (2, 4)),
     (0x02370860, "lerp.s", (2, 4)),
@@ -124,10 +123,6 @@ PATCHES = [
     (0x020743CC, 0xE2400001, ("hook", "bl 0x023707C0"), "hit pause of every object (byte +0x20): counts one step in F"),
     (0x020742C4, 0xE5900000, ("hook", "bl 0x02370990"), "ground friction vx / 2 per step -> vx * 2^(-1/F) (caves/enemymove.s)"),
     (0x02075A8C, 0xE2400001, ("hook", "bl 0x023707C0"), "camera track node duration: count one step in F (caves/enemy.s)"),
-    (0x0207D534, 0xE5920000, ("hook", "bl 0x02370780"), "camera controller accel A / F^2 (caves/camera.s)"),
-    (0x0207D544, 0xE59700A0, ("hook", "bl 0x02370760"), "camera controller gain B / F"),
-    (0x0207D5D4, 0xEB01F499, ("hook", "bl 0x020FA840"), "camera spring FX_Div call, original (an older cave there was undone)"),
-    (0x0207D5FC, 0xE0921001, ("hook", "bl 0x02370770"), "camera spring product / F^2"),
     (0x0208BADC, 0xC2400001, ("hook", "b 0x02370540"), "enemy wait between attacks obj+0x80: count one step in F (caves/timers.s)"),
     (0x02090B30, 0xC2400001, ("hook", "blgt 0x023707C0"), "enemy AI countdown brain+0x7C: count one step in F"),
     (0x0209201C, 0xE2400001, ("hook", "bl 0x023707C0"), "enemy AI countdown brain+0x7C, second site"),
@@ -540,6 +535,7 @@ MOTION_SITES = [
     (0x0201404C, 0xE12FFF32, "bl {anim_pos}", "animations: where is it?"),
     (0x020135F4, 0xE12FFF32, "bl {anim_pos}", "animations: has it ended?"),
     (0x02014094, 0xE59020FC, "b {anim_rounds}", "animations: how many rounds?"),
+    (0x02130690, 0x0207C6C8, "{cam}", "camera: its four springs, once per original step (vtable)"),
 ]
 SCREEN_GUARD = (0x5213D87C, 0x00000004, "only once the start-up functions have run")
 SCREEN_FILES = ["screenhooks.s", "screen.c"]
