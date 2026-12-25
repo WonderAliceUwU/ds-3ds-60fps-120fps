@@ -1402,12 +1402,18 @@ fouls; a special move in Spark; the encounter dice in IE1 (same code as IE2, no 
 - Banner in the corner at the start of a street match: fixed (five constants, 0xAE30F0..0xAE3630: it waits at tile 64, not 32). Of 250 pictures
   only the 7 with the fault change. IE2 never showed it: its slide starts before the fade.
 - Fields: walked end to end in the forest of Bomber and the town of Spark, and all round the first street of The Ogre: map, dialogs and menu right.
-- A door: not checked. Three ways failed: on foot (in the three versions the story turns the player back before each exit), the exits' boxes made larger, and
-  another destination written in them (table in the map info 0x8800374+0x44A0, stride 0x78: centre, half size, name of the map at +0x22; the
-  box is not what lets the player out, and who reads it was not found).
+- A door: see the third round.
 - Build of this round: only `ie123-120fps-16x9-partidos/romfs/cro/ina_main3ogre.cro` changes, md5 9a935e4b0e947764e4b313bb68d5b6c1.
-**Not checked**: the Retroid; a goal of ours in IE3; the lists of the submenus one by one; other maps than the first
-field of each version (so no second or third field of The Ogre); a door; still pictures of the story (none came up); Spark and Bomber from a new game (they were still in the opening film).
+**Third round (2026-12-25): later maps and still pictures**
+- **Any map by program**: `map3.py`. The exits of a map are at the map info 0x8800374 + 0x4494, stride 0x78 (name +0x2E, arrival +0x50); 0xA68F78 tells whether
+  the player is inside one. Making it answer 10 for half a second takes the player through the first exit, wherever its name leads.
+- 14 places at 120 and in 16:9, 750 steps each (walk in four directions, pause menu): mr02b02, mr02b08, mr09b01, mr10b01, mr16i10/i13, mr16i21, mr20b01, mr20b04,
+  mr20i01, mr26b01, mr26b02, mr34b01/b11, mr88b01, mr88b40. Several exits and stairs were crossed on foot on the way. World, map, names, characters and menu right. New
+  pictures walking: 60 of 60 steps (original 15 to 30). Three of them (mr20b01, mr10b01, mr09b01) against the original: same place at every stop.
+- **Still pictures**: all go through 0x9742AC (manager, slot, name), as 0xA3A014 in IE2. The opening of The Ogre uses it six times. Real ones and forced ones (title
+  `pdn_t01`, photo `c3t0101`, referee `gmdn_f02`, result `gmdn_v00`): none stretched; the referee's strip reaches both edges, a photo keeps its shape.
+
+**Not checked**: the Retroid; a goal of ours in IE3; the lists of the submenus one by one; the other maps; Spark and Bomber from a new game (they were still in the opening film).
 **Lessons**: the state of a selector carries the mod's CRO it booted with: make it again for each build. A translated vtable must be compared by its
 methods. In the bench the 16:9 picture has 225 lines, so a touch at game y needs y * 0.9375.
 
