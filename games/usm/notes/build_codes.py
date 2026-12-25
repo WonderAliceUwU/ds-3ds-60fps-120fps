@@ -19,7 +19,7 @@ from asm import assemble  # noqa: E402
 CAVES = os.path.join(ROOT, "games", "usm", "caves")
 ROM = os.path.join(ROOT, "roms", "Ultimate Spiderman.nds")
 FILES = ["data.s", "frame.s", "blend.s", "pose.s", "sprites.s"]
-BASE, END = 0x023E9000, 0x023F0000      # memory of the ARM7's heap, never used; see caves/data.s
+BASE, END = 0x023EB000, 0x023F0000      # memory of the ARM7's heap, never used; see caves/data.s
 # main() writes this pointer (to one of its locals, always the same) after the start-up code has run
 GUARD = (0x021475C8, 0x023C2EEC)
 SITES = [   # (address, cave, original instruction, note)
