@@ -45,6 +45,20 @@ User data on the Retroid:
 ## Current status
 - **Where the 16:9 stands (2026-12-25)**: IE1 and IE2 done (overworld and matches), waiting for the player's look at the last fixes. IE3: not
   started; **next step** = "Plan: Inazuma Eleven 3 in 16:9". `ie123-120` is merged up to 610cabf.
+  Files as built today (md5), 16:9 mods and APK:
+
+  | File | md5 |
+  |---|---|
+  | `azahar-rf120-dc83ee771-avisos16x9.apk` | 2f2fbc16a3cb33a790e6e512454fb597 |
+  | `ie123-120fps-16x9-partidos/exefs/code.ips` | 06cd07c6822bdccc5bdab2b6fba6dcc6 |
+  | `ie123-120fps-16x9-partidos/romfs/cro/ina_main1.cro` | 74b5b630d03717bc374ca5c40b310264 |
+  | `ie123-120fps-16x9-partidos/romfs/cro/ina_main2.cro` | 84db508a8f1d468554cc2726fd6cba84 |
+  | `ie123-120fps-16x9-partidos/romfs/cro/ina_main3ogre.cro` | 0f1f430dae3d9afabc7783a13542ddd6 |
+  | `ie123-120fps-16x9/exefs/code.ips` | 4f0099679d7e1f6b4421549d9c286a8a |
+  | `ie123-120fps-16x9/romfs/cro/ina_main1.cro` | 162ee266ee5dcaf13bb8cc0e86dac842 |
+  | `ie123-120fps-16x9/romfs/cro/ina_main2.cro` | 09528a2cde69498d28d925a638363097 |
+  | `ie123-120fps-16x9/romfs/cro/ina_main3ogre.cro` | 6edfba5a5277114383c47e5bcda5b7e5 |
+
 - **Street matches in 16:9 (2026-12-25): lightning, "DUELO" band and IE2's panel fill their displays; the scene after a conceded goal was
   measured and is not faster than the original.** Bench only; needs emulator `dc83ee771`. See "Effects and panel of a street match in 16:9".
 ### Start here (hand-over, 2026-12-25)
@@ -53,8 +67,8 @@ accepted). The last round compared IE3 with the original: passes, our shots, the
 **Half done**: nothing in the code. **Not on the Retroid**: every fix from the seventh round (2026-12-23) on. The player has not approved installing these builds.
 **Next step**
 1. Ask the player, then install the plain 120 build on the Retroid under the switch `external/ie123-120fps` (never `build_mod.py --push`).
-2. The 16:9 builds (`IE_WIDE=1`, `IE_WIDE=1 IE_WIDEMATCH=1`) were not rebuilt with the fixes of 2026-12-25 (encounter dice, held button in IE3) nor tested with IE3: rebuild, check
-   IE1 and IE2 again and install them together with their emulator (branch `wide-field`).
+2. The 16:9 builds have been rebuilt with everything above (emulator `wide-field` dc83ee771) and boot in the three games; IE3 has no 16:9 yet. Install
+   them together with their emulator, when the player says so.
 3. Open question for the player: whether the default 60 build's IE1 and IE2 matches should use the original logic too, as the 120 build does.
 4. What nobody has checked: the list at the end of "Matches of IE3, second round".
 
@@ -1499,8 +1513,8 @@ Seen by the player on the Retroid in the match met while walking; both reproduce
   goalkeeper was made to miss).
 - **The player's two states** (IE2, mod with matches in 16:9): slot 1, the notice, wrong with the emulator before and right with this one; slot 2, a
   street match before the kick-off, bars on the panel before and none now. On the bench the scene of slot 1 does not go on after its notice, with
-  the original's words and the old emulator too; on the Retroid it did (slot 2 is later). The bench itself dies about 300 VBlanks into slot 2, with
-  the old emulator too; cause not found.
+  the original's words and the old emulator too; on the Retroid it did (slot 2 is later). The bench itself dies when play starts in slot 2, with
+  the original's words and the old emulator too; cause not found.
 - **Not checked**: the Retroid, how the blur comes and goes, fades of fouls and half time, a street match that goes on after a conceded goal, IE3.
 
 ## Still pictures in 16:9 (2026-12-24, emulator `86b71c3d8`, no change in the mod)
