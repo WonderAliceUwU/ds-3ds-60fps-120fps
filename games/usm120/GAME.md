@@ -4,15 +4,16 @@ Game ID `AUSE 09CD33CA`. The codes are **generated**: `.venv/bin/python games/us
 `codes.txt` from `games/usm/caves/*.s`. Never edit it by hand. Engine, memory map and lessons: `games/usm/GAME.md`.
 
 ## Current status
-- 1444 codes (46 parts). Measured on a computer only, in WideMelon 120's core. The version before this one (0480dd7) is on
-  the Retroid since 2026-12-23, no word about it yet.
+- One cheat, generated. Measured on a computer only, in WideMelon 120's core. Not tried on the Retroid by anybody yet, as far as is known.
+- 2026-12-25: **every level of the story opened and compared** (27 of 27), menus, options, comics, saving, widescreen, ten-minute runs.
+  See "Every level" and the four lists at the end. Two faults found and fixed: a step too many after long loads, and a picture that shook 1 pixel far from
+  the middle of the map.
 - The original already runs at 60. The logic keeps its 60 steps a second and an extra real 3D picture is drawn between
   two steps, with everything halfway: camera, models, poses, web line, tentacles, shadows, sprites. The logic is
-  **not** run at 120.
+  **not** run at 120 (kind B: 120 pictures, not 120 steps; why, in "Would the logic itself at 120 be realistic?").
 - 2026-12-23: buttons are seen sooner, 17 ms on average at ARM9 x4 (first version 34, original 42-59). See "Button delay".
 - 2026-12-23: **the whole game runs at 120 Hz**: menus, comic pages, pause, retry, loading. Everything that slides gets
   its in-between places. See "Menus, comics and interface".
-- Checked: the 4 levels a 17 % save opens (football field, suburb, park as Venom, Chinatown). Everything else in "Not checked".
 
 ## How it works
 - `0x04FFFA80` gets 2 in every step, if it reads 2 and there is no wireless play. Every step, because a save state does not
@@ -136,16 +137,49 @@ functions, level by level, with saves of the whole game to check them: several t
 original's word by word, so the comparison that found every bug here would be lost. The gain: the press would wait 4 ms on
 average instead of 8 for the next step, 13 ms instead of 17.
 
-## Not checked
-- The Retroid: real speed, how it feels, battery.
-- Any level after the first 17 % of the game, the fight with Rhino itself, most bosses, races, and the ending. A later save would open them.
-- 2-player wireless: it stays at 60 and is left out on purpose. Saving with the codes on, and sessions longer than two minutes.
-- Full scenes with more than 192 models or 32 animated characters: what does not fit would move at 60 instead of 120.
-- The bottom screen's touch gestures (lift, smash) were seen on screen, but not carried out. Only a tap was timed.
+## Every level
+The loader takes the level from `0x02143928`. Held there while the level menu loads "the one chosen", it opens any of them without
+touching the save: `notes/levels.py open`. The per-level table at `0x0211A488` has 29 entries. 0 to 26 are the story (27 titles in the table at
+`0x020B5130`). 27 and 28 have no title, and the original stops with a data abort at `0x0208258C`: surely the wireless arenas.
 
-- Pulling an enemy right against a wall, and boss grabs: only what the random runs met.
+`notes/levels.py check`: ten seconds of the same buttons, step by step (run, jump, swing, blows, webs held, pulls up), codes at x4 against the
+original at x4. Memory: 622,592 words at 14 moments, a word counts when it is neither the original's now nor one step later.
 
-## To do
-- [ ] Try on the Retroid (any ARM9 clock from x1, x2 recommended).
-- [ ] The comic pages of later levels.
-- [ ] Later levels, with a save further on.
+| Id | Player, kind | Steps, original / 120 | Memory: looks, unequal | New pictures/s (upper, lower), original / 120 | Whole: equal, median and worst px | Halfway too far |
+|---|---|---|---|---|---|---|
+| 0 | Peter, fight | 603 / 603 | 14, 0 | 60, 0 / 119, 0 | 2 of 545, 2568, 30534 | 0 of 549 |
+| 1 | Spider-Man | 604 / 604 | 14, 0 | 60, 0 / 120, 0 | 21 of 545, 692, 4112 | 4 of 549 |
+| 2 | Venom | 601 / 601 | 14, 0 | 5, 60 / 6, 119 | 82 of 545, 659, 43709 | 0 of 585 |
+| 3 | Spider-Man, indoors | 604 / 604 | 14, 0 | 60, 4 / 119, 7 | 61 of 545, 971, 18975 | 2 of 583 |
+| 4 | Spider-Man, indoors | 604 / 604 | 14, 0 | 60, 4 / 119, 7 | 61 of 545, 995, 18806 | 2 of 583 |
+| 5 | Spider-Man, fight | 604 / 604 | 14, 0 | 60, 0 / 119, 0 | 22 of 545, 765, 24587 | 0 of 549 |
+| 6 | Spider-Man, fight | 604 / 604 | 14, 0 | 60, 0 / 120, 0 | 43 of 545, 878, 23942 | 0 of 548 |
+| 7 | Spider-Man | 604 / 604 | 14, 0 | 60, 0 / 120, 0 | 19 of 545, 1051, 5093 | 0 of 549 |
+| 8 | Spider-Man | 604 / 604 | 14, 4 | 60, 0 / 119, 0 | 15 of 545, 1230, 5614 | 0 of 549 |
+| 9 | Spider-Man | 600 / 601 | 14, 0 | 49, 0 / 99, 0 | 192 of 545, 360, 5042 | 0 of 444 |
+| 10 | Spider-Man | 604 / 604 | 14, 0 | 60, 0 / 120, 0 | 50 of 545, 442, 4764 | 0 of 539 |
+| 11 | Spider-Man, fight | 604 / 604 | 14, 0 | 60, 4 / 120, 5 | 40 of 545, 1405, 12709 | 2 of 581 |
+| 12 | Spider-Man, fight | 604 / 604 | 14, 0 | 60, 0 / 120, 0 | 24 of 545, 713, 3746 | 0 of 549 |
+| 13 | Venom, special goal (vehicles) | 601 / 601 | 14, 1 | 4, 60 / 4, 119 | 32 of 545, 826, 40757 | 0 of 584 |
+| 14 | Venom, special goal (vehicles) | 601 / 601 | 14, 0 | 5, 60 / 6, 119 | 20 of 545, 866, 35125 | 0 of 594 |
+| 15 | Venom, fight | 604 / 605 | 14, 0 | 5, 60 / 9, 119 | 33 of 545, 770, 10404 | 0 of 595 |
+| 16 | Spider-Man, fight | 604 / 605 | 14, 0 | 60, 4 / 119, 6 | 29 of 545, 1208, 15006 | 0 of 585 |
+| 17 | Venom, indoors | 604 / 605 | 14, 0 | 0, 60 / 0, 119 | 34 of 545, 616, 2683 | 1 of 549 |
+| 18 | Venom | 602 / 602 | 14, 0 | 6, 60 / 8, 118 | 31 of 545, 1325, 35671 | 0 of 599 |
+| 19 | Venom, fight | 601 / 601 | 14, 0 | 5, 60 / 8, 118 | 5 of 545, 1270, 21489 | 0 of 591 |
+| 20 | Venom, fight | 604 / 605 | 14, 0 | 1, 60 / 4, 119 | 0 of 545, 1138, 28205 | 0 of 558 |
+| 21 | Venom | 604 / 604 | 14, 5 | 0, 60 / 0, 119 | 36 of 545, 946, 4961 | 0 of 549 |
+| 22 | Peter, fight | 604 / 604 | 14, 0 | 59, 0 / 120, 0 | 41 of 545, 1125, 23511 | 0 of 549 |
+| 23 | Venom, fight | 604 / 604 | 14, 2 | 2, 60 / 6, 120 | 43 of 545, 2168, 24252 | 0 of 570 |
+| 24 | Spider-Man, indoors | 604 / 604 | 14, 0 | 60, 0 / 118, 0 | 45 of 545, 386, 4915 | 0 of 549 |
+| 25 | Venom, indoors | 604 / 604 | 14, 0 | 2, 60 / 4, 109 | 152 of 545, 967, 11450 | 1 of 571 |
+| 26 | Spider-Man, special goal (escort) and fight | 602 / 603 | 14, 0 | 60, 2 / 119, 2 | 0 of 545, 611, 18717 | 0 of 565 |
+
+- The unequal words, 1 to 5 of them, are the cartridge cache (`0x021B25xx`), or 34 to 152 that are the bones of a character no longer drawn (left at the last pose).
+- The original at x4 and at x2 leave each other in some levels (37,163 words in level 22): they are compared at the same clock.
+- 9 has fewer new pictures because it loads in the middle, in the original too. 25: the player blinks after a blow with the camera still, and
+  between "drawn" and "not drawn" there is nothing.
+- At x2, with other buttons, the 14 even levels: steps the same or one apart at the end, 116 to 118 new pictures a second, no crash.
+- The 3D is on one screen at a time in every level: upper with Spider-Man and Peter, lower with Venom, and upper too with the option "Venom on top".
+- `shake` in the 27: 17 groups of about 9,500 sprites and layers that move disagree, all icons that turn or change, by 1 pixel. 3D: half under 0.02 pixels from the straight path.
+
