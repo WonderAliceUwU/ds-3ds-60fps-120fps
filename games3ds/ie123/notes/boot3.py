@@ -4,6 +4,7 @@
 Own save folder modtest/b3_<version> (copy of save_ie2_1212). Checks that every word of ie3.patches() is in RAM, prints
 the engine's delta and the pictures' swaps, and leaves a contact sheet modtest/b3_<version>.png (one per 2 s).
 --boot: only up to the selector (then --save it); --from <state>: go on from there (the CRO is still loaded from the mod).
+--orig: the game without the mod (translation only), own folder b3_<version>_orig: base states for the bench (EMU3DS_VBLANK_MULT=1).
 --field: a new game, A pressed until the first walkable field."""
 import collections
 import os
@@ -21,9 +22,13 @@ V = sys.argv[1]
 M = int(os.environ.get("EMU3DS_VBLANK_MULT", "1"))
 XY = {"ogre": (270, 180), "spark": (53, 180), "bomb": (165, 188)}[V]
 T = os.path.join(B.ROOT, "out", "ie123", "modtest")
-SAVE = os.path.join(T, "b3_" + V)
+ORIG = "--orig" in sys.argv
+SAVE = os.path.join(T, "b3_" + V + ("_orig" if ORIG else ""))
 if not os.path.exists(SAVE):
     shutil.copytree(os.path.join(B.ROOT, "out", "ie123", "save_ie2_1212"), SAVE, symlinks=True)
+if ORIG:
+    B.OUT = os.path.join(T, "nomod")      # an empty mod: install() adds only the translation layer
+    os.makedirs(os.path.join(B.OUT, B.TID), exist_ok=True)
 B.install(os.path.join(SAVE, "Azahar"))
 emu = Emu3DS(B.ROM, options=dict(OPTIONS, citra_is_new_3ds="New 3DS"), savedir=SAVE)
 if "--from" in sys.argv:

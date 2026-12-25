@@ -1,6 +1,7 @@
 """IE3 bench: one state, one script, one build -> per 1/60 s: positions, engine delta, new pictures.
 
     run3.py <state> <n60> "<script>" [--orig] [--out name] [--watch addr[:type],...] [--shot N] [--save st]
+            [--at clock:addr=value,...]      write once, when the match clock (0x598 of the match manager) gets there: same update in both builds
 EMU3DS_VBLANK_MULT=1 with the default build (60) or --orig; =2 with IE_HZ120=1 IE_INTERP120=1. Script in 1/60 s units.
 Prints new pictures per screen and second, the engine delta's histogram; saves everything to out/ie123/hz120/run3_<name>.npz.
 cmp3.py-style comparisons: `run3.py --cmp a b` = where the camera target of b is, against a, at the same 1/60 s.
@@ -27,6 +28,8 @@ def run(a):
         put_words(e, even120.words("3"))
     rd = lambda x, t="u32": e.read(x, t) if e.host(x) else 0  # noqa: E731
     w = [(int(x.split(":")[0], 16), (x.split(":") + ["u32"])[1]) for x in opt("--watch", "").split(",") if x]
+    at = opt("--at", "")
+    at = (int(at.split(":")[0]), [[int(q, 16) for q in x.split("=")] for x in at.split(":")[1].split(",")]) if at else None
     seq = steps(a[2])
     n = int(a[1])
     seq += [(None, None)] * (n - len(seq))
@@ -36,6 +39,11 @@ def run(a):
         for _ in range(m):
             e.touch = seq[f][1]
             e.step(seq[f][0])
+            if at and rd(0x87EB0FC) and rd(rd(0x87EB0FC) + 0x598, "s32") >= at[0]:
+                for x, v in at[1]:
+                    e.write(x, v, 4)
+                print("placed at", f, "clock", rd(rd(0x87EB0FC) + 0x598))
+                at = None
             d, wd, h, p = e.fb
             im = np.frombuffer(d, np.uint8).reshape(h, p)[:, :wd * 4].reshape(h, wd, 4)[:, :, 2::-1].copy()
             new.append([changed(im[:h // 2], prev[:h // 2]), changed(im[h // 2:], prev[h // 2:])] if prev is not None else [0, 0])
