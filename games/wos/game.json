@@ -7,9 +7,7 @@
   "completion": 95,
   "summary": "Runs the game at 60 fps instead of 30, with physics, enemies and timers rescaled so it plays at the original speed.",
   "known_issues": [
-    "Wall jump with a short press goes lower than in the original.",
-    "In the opening scene the shadows that cross the screen still move about twice as fast.",
-    "Some animations (symbiote waterfall), other enemy types and bosses are not fully reviewed.",
-    "When thrown, a crate leaves the hands about 1/60 s earlier than in the original."
+    "The map and texts of the lower screen move about twice as fast during play.",
+    "Long fights and long chains of wall jumps do not go exactly as in the original. Most bosses and some animations are not reviewed."
   ]
 }

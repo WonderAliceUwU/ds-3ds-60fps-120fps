@@ -55,6 +55,10 @@ Mac workshop.
   the full rate. Details and what is left: `notes/retroid_bugs_3.md`. Pending the player's check on
   the Retroid.
 
+- 2026-12-25 (1348 codes): compared again with the original together with the 120 version: swings, jumps, short wall jumps, crates, the whole
+  camera (the "fast shadows" of the opening were its roll), every wait kept in memory, enemies' corners, homing shots. Before / after
+  tables: `games/wos120/GAME.md`. Pending the player's check on the Retroid.
+
 ## States
 | State | What it is |
 |---|---|
@@ -181,6 +185,27 @@ States 1, 2, 7, 9 and 10 from the history were DeSmuME-on-Windows states and are
 | Animations `0x020131BC` | position += speed; the game asks at the next step (ended? past frame n? rounds?) | answers come (F-1)/F of a step early | the answers (`0x02014030`, `0x02013570`, `0x02014094`) give the last whole step, F-1 small steps late; the picture moves on |
 | Jump cut window T+0x28..T+0x34 | the speed falls into it in one step, 3 steps after the jump; button up -> short jump | asked F times, from one step too early | a window one small step wide round 11982 / F |
 | Camera `0x0207C6C8` (vtable word `0x02130690`) | four springs: offset, zoom, look-ahead, roll | only the zoom had been scaled; the rest ran F times too fast (the "fast shadows" of the opening scene were the roll) | the untouched update runs once per original step; the eight values it leaves are reached in F even parts |
+
+18. **A wait set inside a step ends inside a step.** n set in the middle holds the n-1 steps after it. Counting only when G % F == 0 adds up to a
+    step, and the hero (+0x91) fell through a wall. The last 1 goes at the next small step.
+
+19. **List every `x = x - 1` kept in memory.** The attacks came early because of one wait (enemy brain +0xA8, 12 steps) that no test
+    pointed at. The list of all of them found 40 more.
+
+20. **Values not set yet are not a place to come from.** A new camera holds 0x7FFFFFFF: interpolating from there is a black picture.
+
+21. **Twin functions.** Enemies on walls use a copy of the hero's corner function; fixing one means looking for the other.
+
+| Address | What |
+|---|---|
+| `0x023707C0`, `0x02370A40` | helpers: count down / up one step in F |
+| enemy state machine +0x14, +0x8, +0x44 | state, steps in it, object; position [object+0x30]+0x44, +0x48 |
+| enemy brain +0xA8 | steps before an attack |
+| `0x0209026C` | walk / jump distance, 24.0 units |
+| `0x020B3738` | hero takes a hit; +0x94 = 20 steps safe, only after some attacks |
+| `0x0209CD98`-`0x0209D0BC` | enemies' corner on a wall, twin of `0x020BF330` |
+| `0x0212D8E4` | class of the shots; type rows at `0x02138C54`; homing between two steps (type 6: `0x02138E48`, `0x02138E4C`) |
+| `0x020D2864` | room id of a new game (`r1`): the way into any room |
 
 T+0x90 (12 instead of 122/4) had been tuned against the second one; it is 122 / F^2 now, like T+0x5C.
 - The radius is the rope's (+0x98 of the web object at hero+0x40 - 4) and not hero+0xDC: when the web bends round a corner the
