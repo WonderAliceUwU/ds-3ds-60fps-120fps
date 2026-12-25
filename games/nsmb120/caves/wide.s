@@ -263,16 +263,18 @@ W_SIGN:
     add   r1, r1, #128
     bx    lr
 
-@ W_CURTAIN: site 0x020082AC (was `str r2, [sp, #44]`): width (20.12) of the curtains that go down and up when the level
-@ changes screens in a pipe. They are 288 px wide in the original; 360 cover the wide picture. r2 (1.0) is still needed.
+@ W_CURTAIN: site 0x02013BC0 (was `bl 0x02013C00`: draws the shape r1 of a wipe, of size r2 (3 words, 20.12), which both the
+@ game and SHAPED of the 120 codes write anew each time). From 8 on they are the curtains that go down and up when the level
+@ changes screens in a pipe: 288 px wide in the original; 360 cover the wide picture.
 W_CURTAIN:
     ldr   r12, =WDATA
     ldr   r12, [r12]
-    cmp   r12, #0
-    addne r12, r2, r2, lsr #2
-    moveq r12, r2
-    str   r12, [sp, #44]
-    bx    lr
+    cmp   r12, #1                 @ (0: not wide)
+    cmphs r1, #8
+    ldrhs r12, [r2]
+    addhs r12, r12, r12, lsr #2
+    strhs r12, [r2]
+    ldr   pc, =0x02013C00
 
 @ W_BARS: called by W_LAYERS in a place that stays in 4:3. WideMelon draws the 3D wider than the screen even so, and pieces of
 @ water, clouds and figures would show at both sides. Two black rectangles there, in front of everything.

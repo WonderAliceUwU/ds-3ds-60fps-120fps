@@ -28,7 +28,9 @@ class M(b.M):
 
 # what is drawn, and where from: the wide picture has its own camera (W_LAYERS in caves/wide.s)
 b.wm.Game.__init__ = (lambda f: lambda g, *a: (f(g, *a), g.bench["skip"].extend(DRAWN))[0])(b.wm.Game.__init__)
-DRAWN = ["02085AB4-02085AB8", "02085B40-02085C04", "021B6954-021B6978"]   # the last: the 3D camera, in 1-1
+DRAWN = ["02085AB4-02085AB8", "02085B40-02085C04", "021B6954-021B6978",   # the last: the 3D camera, in 1-1
+         "0217225C-021725E0",    # heights of the surface of water, lava and poison, from where it begins to be drawn
+         "0237A000-02388000"]    # the tables of lines of the layers behind (heap; see 0x020CAC94 in GAME.md)
 play = b.chance
 b.M = M
 b.chance = lambda seed, n: [(k, None) for k, _ in play(seed, n)]
