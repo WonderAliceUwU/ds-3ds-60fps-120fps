@@ -275,6 +275,7 @@ WCAM = 0x42FBA0                # the scroll the pitch view shows (x, y in 1/4096
 LINES_AT = 0x42FA20            # LSCR: scroll shown for the lines (2 words); LSTART from +0x20: 16 lines of 4 words (whose position,
 #                                update count, x, y shown), then LTIP2's points (11 x, y)
 STEP_AT = 0x42F7B0             # STB: quarters of a step kept
+WHOLE = 0x42F7B4               # STQ: not 0 while something runs once per update of the match, not on every picture
 BAN_AT = 0x42F620              # BAN: VBlank of the last pass, then from +8 the true x, y of the 48 elements of the 2D layer manager
 MATCHON = 0x42F7AC             # MATCHW: the VBlank count while the pitch is on (as WORLD), 0 when it is not
 BAN_SHOWN = 0x42F7C0           # BAN: the x, y it left in each of them (to 0x42F940; bench buffers of gpulog.py and hook.py overlap it)
@@ -2100,6 +2101,12 @@ WORDS = {
     0xB4D5C8: (0xE35B0000, 0xE1A00080),  # cmp fp, #0  -> lsl r0, r0, #1
     0xB4D5CC: (0xE320F000, 0xE35B0000),  # nop         -> cmp fp, #0
 }
+if INTERP120:
+    # A character's hop in a scene (height [obj+0x30] by the field's steps): with 0 steps the engine asks "height 0?" and ends
+    # the hop. A draw-only pass has 0 steps, so every hop ended before it left the ground: now 0 steps does nothing.
+    # Same code in IE2 (0xA32914, ie2_match) and IE3 (0x969FEC, ie3).
+    WORDS[0xAC9A7C] = (0x9A00000B, 0x9A000012)      # bls 0xAC9AB0 -> bls 0xAC9ACC
+    WORDS[0xB9392C] = (0xE3500000, 0xE3700001)      # encounter dice: the timer (even) fires at -2; steps of 1 fired it at -1, every 61 instead of 62
 if M30:     # FADE_WORDS: the fade's rectangle in code.bin (both games) takes levels with a fraction, see FADEW
     WORDS.update({
         0x1597D8: (0xE1D000B4, 0xE0411005),  # level of a layer: (level, 4 bits of fraction), returned not 0 as before
@@ -2778,6 +2785,11 @@ if INTRO120:
 STEPS120 = M30 and os.environ.get("IE_STEPS120", "1") == "1"
 if STEPS120:
     HOOKS["STQ"] = (None, None, None, f"""
+        ldr ip, =0x{WHOLE:X}
+        ldr ip, [ip]
+        cmp ip, #0
+        movne r3, #4                    @ called once per update of the original
+        bxne lr
         ldr ip, =0x{D2 + 0xC:X}         @ -> r3: quarters of a step (r0 stays)
         ldr ip, [ip]                    @ HALF: at 120
         cmp ip, #0
@@ -2803,6 +2815,22 @@ if STEPS120:
         pop {r3, lr}
         b 0x1B1818
         .ltorg""")
+
+    def whole_step(hook):
+        """The banner call of the match process (once per update, DEC): its sheets take the whole step of the original."""
+        a, o, how, src = hook
+        i = src.rindex("        b 0x")
+        fn = src[i:].split()[1]
+        assert src[i:].split() == ["b", fn, ".ltorg"], src
+        return a, o, how, src[:i] + f"""        push {{r4, lr}}
+        ldr r4, =0x{WHOLE:X}
+        str ip, [r4]                    @ DEC, not 0
+        bl {fn}
+        mov ip, #0
+        str ip, [r4]
+        pop {{r4, pc}}
+        .ltorg"""
+    HOOKS["R_B4DD38"] = whole_step(HOOKS["R_B4DD38"])
     HOOKS["STA"] = (0xA8AA80, 0xE51FF004, "b", f"""
         push {{r4, r5, r6, r7, r8, r9, r10, lr}}
         add r5, r0, #0x100
@@ -3013,11 +3041,20 @@ LABT_SRC = f"""{_fresh("r2", "r3")}
         ldrhs r3, =0xC1900000           @ -18.0
         b 8f
     3:  sub r2, r0, #128                @ the line of the level and the number of players
-        cmp r2, #290 - 128
+        cmp r2, #234 - 128
         bls 9f
         cmp r0, #128
         ldrlt r3, =0x42000000           @ 32.0
-        ldrge r3, =0xC2000000           @ -32.0
+        blt 8f
+        cmp r0, #312                    @ "Players" (its last letter starts before 312 in Spanish), then its number
+        ldrlt r3, =0xC0800000           @ -4.0
+        blt 8f
+        ldr r3, =0x{MENUON:X}
+        ldr r3, [r3]
+        ldr r2, =0x{VBL_COUNT:X}         @ IE3 (see WORLD_3): the number starts at 335 and not at 322
+        cmp r3, r2
+        ldreq r3, =0xC1D00000           @ -26.0
+        ldrne r3, =0xC1400000           @ -12.0
         b 8f
     2:  ldr r2, =0x3F6B851F             @ 0.92
         vmov s2, r2
@@ -3195,15 +3232,20 @@ LABS_SRC = f"""
 LABP_SRC = f"""
         push {{r4, r5}}{_fresh("r4", "r5")}
         bhi 1f
+        ldr r4, =0x{MENUON:X}
+        ldr r4, [r4]
+        sub r4, r4, #1
+        cmp r4, #0x800000               @ a code.bin address under the team panel, else 0 or the count of windows:
+        bhs 1f                          @ the speaker's portrait of a dialog is a 64 px picture at the same x
         ldr ip, [sp, #8]                @ the picture's matrix, made on the caller's stack for this call
         ldr r4, [ip]
         ldr r5, =0x42800000             @ 64.0 wide
         cmp r4, r5
         bne 1f
         ldr r4, [ip, #0xC]
-        ldr r5, =0x41880000             @ x 17 (IE2) to 19 (IE1)
+        ldr r5, =0x41880000             @ x 17 (IE2), 19 (IE1), 20 (IE3)
         sub r4, r4, r5
-        cmp r4, #0x100000
+        cmp r4, #0x180000               @ 20 in IE3
         bhi 1f
         ldr r5, =0x42440000             @ + 32
         add r4, r5, r4, lsr #1

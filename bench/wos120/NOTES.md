@@ -21,3 +21,14 @@ Full results, rounding list and what is not checked: games/wos120/GAME.md.
 - Found and fixed: in play the lower screen ran 4x too fast at 120. The 60 fps codes have it at 2x (not fixed).
 - Building codes.txt now needs Apple clang and arm-none-eabi binutils.
 - Test scripts: wos-120-tools (they expect the bench folder with libwm, st/ and gl/ next to them).
+
+## Play against the original (2026-12-25, same branch, not merged)
+- Results: games/wos120/GAME.md, "Tests". Causes: games/wos/GAME.md, "Shorter steps". Codes: 2176 (120), 1348 (60).
+- New tools: `rooms_open.py ids` (any of the 75 rooms from the menu state), `rooms.py` + `roomsum.py` (same keys in each room, three
+  versions, 2 min), `multi.py` (fights from many moments; few independent samples), `depth.py` (homing shots), `stuck2.py` (random keys, black screens).
+
+## Difficulty (2026-12-25)
+- `hard.py out rooms sets seeds steps [name=codes,...]` + `hardtab.py out`: the same fight many times in every version, same random number per
+  decision (`hard.s`). `quiet.py` makes the starting states (no attack, no shot in the air); `traj.py` follows each shot, `moves.py` compares
+  the attacks chosen, `hseq.py` / `sdur.py` list the states of the enemies. Needs a `hard.bin` assembled from `hard.s`.
+- Results: games/wos120/GAME.md, "Is it as hard as the original?".

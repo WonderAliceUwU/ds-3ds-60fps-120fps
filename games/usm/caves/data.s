@@ -1,7 +1,7 @@
 @ Ultimate Spider-Man, 120 fps: addresses of the game and layout of the caves' own data.
 @ Code and data live in main memory that belongs to the ARM7's heap (0x023D8B54-0x023FF000) and is never asked for:
 @ all zeros in every state looked at. The data is never written by a code.
-@   0x023D9000 REC tables, 0x023E1000 NOWHERE, 0x023E2000-0x023E3FFF free (tests), 0x023E4000 DATA, 0x023E9000 caves
+@   0x023D9000 REC tables, 0x023E1000 NOWHERE, 0x023E2000-0x023E3FFF free (tests), 0x023E4000 DATA, 0x023EB000 caves
 @ Up to commit 0480dd7 they were in start-up code at 0x020A1B00-0x020A77C0. A save state made then can have the main
 @ thread waiting inside the old code: it is still there in the state, so nothing may be written on it.
 
@@ -68,6 +68,7 @@
 .equ REC_ON,   DATA + 0x6C
 .equ STEPS,    DATA + 0x70      @ steps, counted
 .equ RHYTHM,   DATA + 0x74      @ log2 of the parts of a first move: like the last moves seen
+.equ LATE,     DATA + 0x78      @ VBlanks that the last step came late
 .equ NODES_A,  DATA + 0xC0      @ 192 x (instance | matrix buffer | pose buffer << 1)
 .equ NODES_B,  NODES_A + 0x300
 .equ NODES_MAX, 192

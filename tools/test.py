@@ -117,6 +117,8 @@ def one_run(emu: Emu, spec: dict, gdir: str, codes, label: str):
         if f in shots:
             name = os.path.splitext(os.path.basename(spec["_path"]))[0]
             emu.screenshot(os.path.join(ROOT, "out", f"{name}_{label}_f{f}.png"))
+    if "_G" in trace[0]:
+        trace[0]["_G0"] = g0
     if gexec_addr is not None:
         emu.on_exec(gexec_addr, None)
     for addr in list(spec.get("count", {}).values()) + [p[0] for p in spec.get("poke_on_exec", [])]:
@@ -130,7 +132,7 @@ def by_steps(spec, a, b):
     factor = spec.get("factor", 2)
 
     def index(tr):
-        g0, d = tr[0]["_G"], {}
+        g0, d = tr[0]["_G0"], {}  # the count before the first frame, the same one the inputs use
         for r in tr:
             d[r["_G"] - g0] = r  # last frame of each step
         return d

@@ -41,7 +41,7 @@ Mac workshop.
 - 2026-12-21: 120 fps version for WideMelon 120 built from the same sources at F = 4: `games/wos120/`
   (folder "120 FPS"). It found three enemy movements the 60 fps code never scaled, now fixed at
   every F (`caves/enemymove.s`, 321 codes): the enemy speed ramps `0x0209ED18`/`0x0209ED60` (target
-  / F, step / F^2, not the hero; the chase cave only caught the 4096 the ramp landed on), ground
+  / F, step / F^2, not the hero; the chase cave only caught the 4096 the ramp landed on, and was removed on 2026-12-25), ground
   friction `0x020742C4` (vx / 2 per step -> vx * 2^(-1/F)) and the enemy walk speed after landing
   (`0x020986DC`). `tests/enemy_jump.json`: the enemy now brakes, jumps and walks after landing as in
   the original. Pending the player's check on the Retroid.
@@ -54,6 +54,12 @@ Mac workshop.
   state counters of hero and enemies, projectiles, pickups, lobby button and the revive minigame at
   the full rate. Details and what is left: `notes/retroid_bugs_3.md`. Pending the player's check on
   the Retroid.
+
+- 2026-12-25 (1348 codes): compared again with the original together with the 120 version: swings, jumps, short wall jumps, crates, the whole
+  camera (the "fast shadows" of the opening were its roll), every wait kept in memory, enemies' corners, homing shots. Before / after
+  tables: `games/wos120/GAME.md`. Pending the player's check on the Retroid.
+- 2026-12-25, difficulty (1454 codes): the fights compared with the same random choices in every version; causes below ("Enemies").
+  The chase cave (`0x02370600`, hook `0x02070A6C`) is gone: with the ramps corrected it halved the run a second time.
 
 ## States
 | State | What it is |
@@ -163,3 +169,65 @@ States 1, 2, 7, 9 and 10 from the history were DeSmuME-on-Windows states and are
 - Open items of `notes/retroid_bugs_3.md`.
 - Enemies: check other enemy types against the new ramp scaling (only the chasing enemy of
   `enemyjump.dst` is measured).
+
+16. **Shorter steps are not the same sum.** Scaling every speed by 1/F and every acceleration by 1/F^2 is not enough where the game's
+    sum has an error of its own that depends on the step (next section). Work out what the original loses or gains per step before
+    "tuning" a value.
+
+17. **A question asked once a step has a delay of one step.** The game sets something and looks at it at the next step: at F that is 1/F
+    of the time, so chains of states run early by (F-1)/F a link. Delay the answer, not every counter.
+
+## Shorter steps: falling, the web swing, animations, camera (`caves/motion.c`, F = 2 and 4)
+| | Original step | With F steps | Fix |
+|---|---|---|---|
+| Free fall `0x0207069C` | `v -= g; y += v` | the fall inside a step is short by g (F-1) / 2F: jumps 3-5 % higher | each small step moves g (F-1) / 2 more; the speed does not change |
+| Swing `0x020C0EA8` | `P += v`, then P back to the circle: D -> L | that projection scales the speed by L/D, a brake of (v/L)^2 a step, F times weaker in the same time | the missing F-1 parts of (D-L)/L |
+| Run-up and braking (same place) | `vx += a; x += vx` | short by vx (F-1) / 2F while the speed changes, half a pixel | the same extra sideways, for changes up to 819 a step |
+| Thrown crate (`caves/crate.s`) | same sum | same | taken from its first vy; the launch is the last small step of its original step |
+| Animations `0x020131BC` | position += speed; the game asks at the next step (ended? past frame n? rounds?) | answers come (F-1)/F of a step early | the answers (`0x02014030`, `0x02013570`, `0x02014094`) give the last whole step, F-1 small steps late; the picture moves on |
+| Jump cut window T+0x28..T+0x34 | the speed falls into it in one step, 3 steps after the jump; button up -> short jump | asked F times, from one step too early | a window one small step wide round 11982 / F |
+| Camera `0x0207C6C8` (vtable word `0x02130690`) | four springs: offset, zoom, look-ahead, roll | only the zoom had been scaled; the rest ran F times too fast (the "fast shadows" of the opening scene were the roll) | the untouched update runs once per original step; the eight values it leaves are reached in F even parts |
+
+18. **A wait set inside a step ends inside a step.** n set in the middle holds the n-1 steps after it. Counting only when G % F == 0 adds up to a
+    step, and the hero (+0x91) fell through a wall. The last 1 goes at the next small step.
+
+19. **List every `x = x - 1` kept in memory.** The attacks came early because of one wait (enemy brain +0xA8, 12 steps) that no test
+    pointed at. The list of all of them found 40 more.
+
+20. **Values not set yet are not a place to come from.** A new camera holds 0x7FFFFFFF: interpolating from there is a black picture.
+
+21. **Twin functions.** Enemies on walls use a copy of the hero's corner function; fixing one means looking for the other.
+
+| Address | What |
+|---|---|
+| `0x023707C0`, `0x02370A40` | helpers: count down / up one step in F |
+| enemy state machine +0x14, +0x8, +0x44 | state, steps in it, object; position [object+0x30]+0x44, +0x48 |
+| enemy brain +0xA8 | steps before an attack |
+| `0x0209026C` | walk / jump distance, 24.0 units |
+| `0x020B3738` | hero takes a hit; +0x94 = 20 steps safe, only after some attacks |
+| `0x0209CD98`-`0x0209D0BC` | enemies' corner on a wall, twin of `0x020BF330` |
+| `0x0212D8E4` | class of the shots; type rows at `0x02138C54`; homing between two steps (type 6: `0x02138E48`, `0x02138E4C`) |
+| `0x020D2864` | room id of a new game (`r1`): the way into any room |
+
+T+0x90 (12 instead of 122/4) had been tuned against the second one; it is 122 / F^2 now, like T+0x5C.
+- The radius is the rope's (+0x98 of the web object at hero+0x40 - 4) and not hero+0xDC: when the web bends round a corner the
+  anchor (+0x78, +0x7C) and the radius change.
+- Free fall is told from states that write vy in every step (hovering, ramps): only a speed that is the one left by the step before.
+- The code is in the start-up functions' place (0x02116000, see `games/wos120/GAME.md`), under `5213D87C 00000004`. In the 60 fps codes the
+  condition is asked again every 14 words, so that parts of 18 lines still work.
+
+## Enemies: what made the fights differ (2026-12-25, every F)
+| What | Where | Fix |
+|---|---|---|
+| Lunge drawn into the attack animation: the enemy went on at one small step in F, so it stopped short (12 px at 120) | `0x02073A68`: from / to of the animation at `0x02073D18`, `0x02073D2C`; events at `0x02073C44`, `0x02073C84` | the move uses the real position each small step, the events the last whole one (`anim_whole`) |
+| Speed left when that animation ends | `0x02075224` | / F |
+| Attack out of a run never happened: asks for 8 steps and the full run speed | `0x0208DFE4`, `0x0208E004`; twin `0x020AEFE0`, `0x020AF010` | x F, / F |
+| How far ahead it aims when it jumps | `0x0208FCA4`-`0x0208FCC8` | time counted in small steps |
+| Homing shot flew up to 9 % faster | thrust `0x02138E50`: each step (v + thrust) x 0.8 | the thrust that keeps the same speed |
+| Wall crawling, running jump, group following the hero, wait before one off the screen is replaced | `MOTION_SITES`, `0x02082F54` | / F, one step in F |
+| How far touching characters are pushed apart, moving floors | `0x0213046C`, `0x02130474` | / F |
+
+22. **A constant equal to a scaled value gets scaled twice.** The chase cave recognised +-4096; an enemy that runs at 8192 is at 4096 at 60, and was
+    halved again.
+23. **Compare a speed or a counter: scale the other side too.** `|vx| >= run speed` was never true, and a whole attack was missing without any error.
+24. **Thrust and drag balance at another speed with shorter steps.** Solve for the speed that must stay, do not divide by F^2.

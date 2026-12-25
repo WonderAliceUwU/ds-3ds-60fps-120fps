@@ -24,7 +24,8 @@ def tblx(site, target, what):
             f"1{site + 2:07X} 0000{w >> 16:04X}   # second half (unaligned site)"]
 
 MENU, MENU_DATA, MENU_FAR, MENU_END = 0x023D8000, 0x023D0000, 0x023C0400, 0x023DF000   # C caves: code, variables (not written by the codes), limit
-MENU_FILES = ("menu.c", "layers.c", "scene3d.c")
+MENU_FILES = ("menu.c", "layers.c", "scene3d.c", "fieldscene.c", "world.c")
+ASM_FILES = ("menuhooks.s", "world.s")
 LINK = """SECTIONS {
   . = %#x; .text : { *(.text .text.*) *(.rodata .rodata.*) . = ALIGN(4); CODEEND = .; }
   . = %#x; .bss (NOLOAD) : { D = .; . += 0x200; *(.bss .bss.*) *(COMMON) . = ALIGN(4); BUFEND = .; }
@@ -42,8 +43,9 @@ def menu():
             raise SystemExit(r.stderr)
         return r.stdout
     with tempfile.TemporaryDirectory() as t:
-        objs = [f"{t}/hooks.o"]
-        run("arm-none-eabi-as", "-mcpu=arm946e-s", os.path.join(CAVES, "menuhooks.s"), "-o", objs[0])
+        objs = [f"{t}/{f}.o" for f in ASM_FILES]
+        for f, o in zip(ASM_FILES, objs):
+            run("arm-none-eabi-as", "-mcpu=arm946e-s", os.path.join(CAVES, f), "-o", o)
         for f in MENU_FILES:
             objs.append(f"{t}/{f}.o")
             run("clang", "--target=armv5te-none-eabi", "-mcpu=arm946e-s", "-O2", "-ffreestanding", "-fomit-frame-pointer", "-fno-builtin",
@@ -51,7 +53,7 @@ def menu():
         open(f"{t}/ld", "w").write(LINK)
         run("arm-none-eabi-ld", "--no-warn-execstack", "-T", f"{t}/ld", "-o", f"{t}/a.elf", *objs)
         run("arm-none-eabi-objcopy", "-O", "binary", "-j", ".text", f"{t}/a.elf", f"{t}/a.bin")
-        names = {q[2]: int(q[0], 16) for q in (l.split() for l in run("arm-none-eabi-nm", f"{t}/a.elf").splitlines()) if len(q) == 3 and q[2][0] != "$"}
+        names = {q[2]: int(q[0], 16) for q in (l.split() for l in run("arm-none-eabi-nm", "-g", f"{t}/a.elf").splitlines()) if len(q) == 3 and q[2][0] != "$"}
         b = open(f"{t}/a.bin", "rb").read()
     if names["CODEEND"] > MENU_END or names["BUFEND"] > MENU or names["FAREND"] > MENU_DATA:
         raise SystemExit(f"the menu caves do not fit: code to {names['CODEEND']:08X}, variables to {names['BUFEND']:08X}")
@@ -64,6 +66,8 @@ def entry(site, target, reg, what):
 
 
 CODE, NAME = menu()
+(_, W), = assemble(0x021E6022, ".thumb\nblx 0x%X" % NAME["field_draw"])[:1]
+FIELDDRAW = {"FIELD_LO": 0x1C28 | (W & 0xFFFF) << 16, "FIELD_HI": 0xBD380000 | W >> 16}
 
 out = ["# Action Replay codes for this game: \"ADDRESS VALUE\" in hex, one per line.",
        "# Single source of truth: the XML is built from here with  tools/codes.py xml games/<game>",
@@ -81,18 +85,24 @@ a slow emulator) it goes back to 30 instead of slow motion, and returns to 60 wh
 Battle part (caves/battlegate.s): inert unless the optional "Battles at 60" writes its enable byte.""",
     cave(0x023DF000, "gate.s") + cave(0x023DF280, "load.s") + cave(0x023DFD40, "refresh.s", {"GATE": NAME["gate"]}) + cave(0x023DF328, "battlegate.s") + tblx(0x02000DF4, 0x023DF000, "was ldr r0,[r4,#0x30] + cmp r0,#0"))
 sec("""Walking and animations at the original speed in the overworld (cave source: caves/field.s). While the
-gate flag is set: MovementAction_InitWalk 0x020624CC (every map object) halves the distance per step and
-doubles the duration, InitWalkOnSpot 0x020627B0 doubles its duration, and Sprite_UpdateAnim 0x020249B0
-(2D cell anims), billboard GetAndAdvanceAnim 0x020243A4 (overworld characters) and
-Easy3DAnim_UpdateLooped 0x02018124 halve their frame delta. Movement action Delay 0x02062D54 (waits in
-movement scripts, caves/field2.s) counts 2N+1 steps, InitJump 0x02062958 (ledges, hops) halves distance and
-height step per step and doubles the duration.""",
+gate flag is set, Sprite_UpdateAnim 0x020249B0 (2D cell anims), billboard GetAndAdvanceAnim 0x020243A4 (overworld
+characters) and Easy3DAnim_UpdateLooped 0x02018124 advance a quarter of their frame delta.""",
     cave(0x023DF060, "field.s")
     + tblx(0x020249B2, 0x023DF060, "Sprite_UpdateAnim") + tblx(0x020243A6, 0x023DF078, "billboard anim")
-    + tblx(0x02018126, 0x023DF094, "Easy3DAnim_UpdateLooped") + tblx(0x020624D4, 0x023DF0B0, "MovementAction_InitWalk")
-    + tblx(0x020627C2, 0x023DF0D0, "InitWalkOnSpot")
-    + cave(0x023DFC00, "field2.s") + tblx(0x02062D60, 0x023DFC00, "movement action Delay")
-    + tblx(0x02062968, 0x023DFC28, "InitJump: distance, duration") + tblx(0x0206297C, 0x023DFC48, "InitJump: height step"))
+    + tblx(0x02018126, 0x023DF094, "Easy3DAnim_UpdateLooped"))
+sec("""Movement actions, waits of characters, height of the camera, field effects (caves/world.s, world.c, linked with the
+menus' caves below).""",
+    tblx(0x0206251E, NAME["WALK"], "walk: one step") + tblx(0x02062D7A, NAME["DELAY"], "movement action Delay")
+    + tblx(0x0206146C, NAME["NPCWAIT"], "wandering character's wait") + tblx(0x0206136A, NAME["NPCWAIT"], "looking around character's wait")
+    + tblx(0x02061796, NAME["NPCSPIN"], "turning character's wait") + tblx(0x020627C2, NAME["SPOT"], "InitWalkOnSpot")
+    + tblx(0x02062968, NAME["JUMP"], "InitJump: distance, steps") + tblx(0x0206297C, NAME["JUMPH"], "InitJump: height clock")
+    + tblx(0x02062A44, NAME["JUMPY"], "jump: height") + tblx(0x02062FC0, NAME["UNINIT"], "uneven walk: steps")
+    + tblx(0x02063000, NAME["UNSTEP"], "uneven walk: distance")
+    + tblx(0x02062E10, NAME["RISE"], "going up: one step") + tblx(0x02062E84, NAME["RISE"], "going down: one step")
+    + entry(0x020629CC, NAME["JUMPUP"], 3, "jump: one step") + entry(0x020627E4, NAME["SPOTUP"], 3, "walk on the spot: one step")
+    + entry(0x02062FEC, NAME["UNEVENUP"], 3, "uneven walk: one step") + entry(0x020631F0, NAME["HOP"], 3, "small hop: one step")
+    + entry(0x02063424, NAME["AXES"], 3, "long jump: one step") + entry(0x02063170, NAME["COUNT8"], 3, "a wait of 8 steps") + entry(0x02063290, NAME["COUNT21"], 3, "a wait of 21 steps")
+    + entry(0x02022FA4, NAME["CAMERAY"], 3, "camera: height") + tblx(0x02068D26, NAME["FXSTEP"], "field effect: one step"))
 sec("""3D animations at the original speed in the overworld (cave source: caves/anim3d.s): Easy3DAnim_Update
 0x0201815C and Simple3D_UpdateAnim 0x020698E8 halve their frame delta while the gate flag is set.""",
     cave(0x023DF100, "anim3d.s")
@@ -103,14 +113,14 @@ overlays, so the gate patches it itself every step while the original/patched wo
 animated map textures (water, flowers: frame duration x2 at 60) and map prop animations (doors,
 looping props: updated every other step at 60) and the emote effect ("!" over a character: bounce and
 wait at the original speed, caves/fxtable.s).""",
-    cave(0x023DF160, "overlay.s") + cave(0x023DFC80, "fxtable.s"))
+    cave(0x023DF160, "overlay.s") + cave(0x023DFC80, "fxtable.s", FIELDDRAW))
 
 sec("""Menus, dialogue, title, battles: three pictures in between each two steps (cave sources: caves/menu.c, layers.c,
 scene3d.c, menuhooks.s). The code, then the calls to it.""",
     [f"{a:08X} {v:08X}" for a, v in CODE]
     + tblx(0x0201A094, NAME["VBL"], "VBlank interrupt")
     + tblx(0x02000DB4, NAME["BEGIN"], "main loop: the step begins")
-    + tblx(0x0201F8A8, NAME["TASK"], "a task: the place's banner at its speed") + tblx(0x02000E2A, NAME["BRIGHTNESS"], "main loop: brightness")
+    + tblx(0x0201F8A8, NAME["TASK"], "a task: every step or one in 4") + tblx(0x02000E2A, NAME["BRIGHTNESS"], "main loop: brightness")
     + tblx(0x02000E2E, NAME["FADE"], "main loop: fades") + tblx(0x02000E3C, NAME["SOUND"], "main loop: sound fades")
     + tblx(0x02000DFE, NAME["wait1"], "main loop: OS_WaitIrq, first") + tblx(0x02000E1E, NAME["wait2"], "main loop: OS_WaitIrq, second")
     + tblx(0x02000E10, NAME["scene_late_swap"], "main loop: the swap asked for")

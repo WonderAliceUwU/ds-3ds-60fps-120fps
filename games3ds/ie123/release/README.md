@@ -1,4 +1,4 @@
-# Inazuma Eleven 1-2-3 at 60 fps for Azahar (work in progress)
+# Inazuma Eleven 1-2-3 at 60 fps for Azahar
 
 Inazuma Eleven 1 and 2 run at 60 fps at their normal speed: walking, story scenes, matches, menus.
 Some scenes still run at 30 (listed below). Inazuma Eleven 3 is not done yet.

@@ -60,7 +60,8 @@ The price: the buttons are read 60 times a second. The picture is not later than
 ## Code caves (free memory in use)
 | Address | Purpose | Patched site |
 |---|---|---|
-| 0x023E9000-0x023EA4F0 | all the caves | see below |
+| 0x023EB000-0x023EC590 | all the caves | see below |
+| 0x023E9000-0x023EA4F0 | caves of 8c11599. Free, but save states made then return into them: write nothing here |
 | 0x023E4000-0x023E87C0 | data: last step's nodes, shadows, bones, next sprites, what the extra picture overwrites | cleared by `init` |
 | 0x023D9000-0x023E1040 | things drawn with sprites, this step and the last | |
 | 0x020A1B00-0x020A77C0 | caves up to 0480dd7. Do not write here: save states made then still return into them | |

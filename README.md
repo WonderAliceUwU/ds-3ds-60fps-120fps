@@ -16,7 +16,7 @@ the level in 16:9: Action Replay codes for DS games, and Gateway codes or Azahar
   <img src="docs/screenshots/inazuma-widescreen.png" width="700" alt="A walk in Inazuma Eleven 2 and a match of Inazuma Eleven 1, twice each: on the left the original, with the map or the scoreboard above and the game below; on the right the game in 16:9 above and the map or the scoreboard below">
   <br>
   <sub>Inazuma Eleven 2 and 1 (3DS), the same moments. Left: the original, with the game on the small lower screen. Right: the game above in 16:9,
-  with more field at both sides, and the map or the scoreboard below. Work in progress: there is no package to install yet</sub>
+  with more field at both sides, and the map or the scoreboard below. There is no package to install yet</sub>
 </p>
 
 ## Which emulator
@@ -32,8 +32,8 @@ the level in 16:9: Action Replay codes for DS games, and Gateway codes or Azahar
 need WideMelon 120, whose emulated screen can refresh at 120 Hz, and a 120 Hz display.
 
 **Widescreen** shows more at the sides, with nothing stretched. 3D games need no code: WideMelon widens them by itself, and
-the table says which ones were checked. 2D games need one, and **Sonic Rush** is the first: its acts show more of the level,
-with or without the 120 fps codes. On 3DS, Azahar RF 120 does it without a cheat in the games it recognises, such as Monster
+the table says which ones were checked. 2D games need one, and two have it: **Sonic Rush** and **New Super Mario Bros.** show more
+of the level, with or without the 120 fps codes. On 3DS, Azahar RF 120 does it without a cheat in the games it recognises, such as Monster
 Hunter 3 Ultimate.
 
 ## Cheats
@@ -60,34 +60,34 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 | Ben 10 Protector of Earth (USA) | the original already runs at 60 | **80%**<br>[code](cheats/Ben%2010%20Protector%20of%20Earth%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Ben%2010%20Protector%20of%20Earth%20%28USA%29%20for%20WideMelon%20120.xml) | — | `AWOE F20C5776` |
 | Code Lyoko (USA) | the original already runs at 60 | **85%**<br>[code](cheats/Code%20Lyoko%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Code%20Lyoko%20%28USA%29%20for%20WideMelon%20120.xml) | — | `AL5E 3391BDF5` |
 | Mario Kart DS (USA) | the original already runs at 60 | **95%**<br>[code](cheats/Mario%20Kart%20DS%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Mario%20Kart%20DS%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `AMCE 59604513` |
-| New Super Mario Bros. (USA) | the original already runs at 60 | **90%**<br>[code](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120.xml) | — | `A2DE 77DAD131` |
+| New Super Mario Bros. (USA) | the original already runs at 60 | **90%**<br>[code](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120.xml) | **80%**<br>[code](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.md) · [.xml](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.xml) | `A2DE 77DAD131` |
 | Pokemon - White Version 2 (USA, Europe) | **75%**<br>[code](cheats/Pokemon%20-%20White%20Version%202%20%28USA%2C%20Europe%29.md) · [.xml](cheats/Pokemon%20-%20White%20Version%202%20%28USA%2C%20Europe%29.xml) | **75%**<br>[code](cheats/Pokemon%20White%20Version%202%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20White%20Version%202%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `IRDO 012AF769` |
 | Pokemon Black (USA, Europe) | **85%**<br>[code](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29.md) · [.xml](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29.xml) | **85%**<br>[code](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `IRBO 106820A5` |
-| Pokemon Platinum (USA) | **85%**<br>[code](cheats/Pokemon%20Platinum%20%28USA%29.md) · [.xml](cheats/Pokemon%20Platinum%20%28USA%29.xml) | **90%**<br>[code](cheats/Pokemon%20Platinum%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Platinum%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `CPUE D074D1B3` |
+| Pokemon Platinum (USA) | **85%**<br>[code](cheats/Pokemon%20Platinum%20%28USA%29.md) · [.xml](cheats/Pokemon%20Platinum%20%28USA%29.xml) | **93%**<br>[code](cheats/Pokemon%20Platinum%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Platinum%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `CPUE D074D1B3` |
 | Pokemon Ranger (USA) | the original already runs at 60 | **88%**<br>[code](cheats/Pokemon%20Ranger%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Ranger%20%28USA%29%20for%20WideMelon%20120.xml) | — | `ARGE 05EE47DF` |
-| Pokemon SoulSilver (USA) | **65%**<br>[code](cheats/Pokemon%20SoulSilver%20%28USA%29.md) · [.xml](cheats/Pokemon%20SoulSilver%20%28USA%29.xml) | **80%**<br>[code](cheats/Pokemon%20SoulSilver%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20SoulSilver%20%28USA%29%20for%20WideMelon%20120.xml) | — | `IPGE 2D5118CA` |
+| Pokemon SoulSilver (USA) | **65%**<br>[code](cheats/Pokemon%20SoulSilver%20%28USA%29.md) · [.xml](cheats/Pokemon%20SoulSilver%20%28USA%29.xml) | **90%**<br>[code](cheats/Pokemon%20SoulSilver%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20SoulSilver%20%28USA%29%20for%20WideMelon%20120.xml) | — | `IPGE 2D5118CA` |
 | Sonic Chronicles - The Dark Brotherhood (USA) | — | **85%**<br>[code](cheats/Sonic%20Chronicles%20-%20The%20Dark%20Brotherhood%20%28USA%29.md) · [.xml](cheats/Sonic%20Chronicles%20-%20The%20Dark%20Brotherhood%20%28USA%29.xml) | — | `YWSE ACB0DF12` |
 | Sonic Rush (USA) | the original already runs at 60 | **90%**<br>[code](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120.xml) | **85%**<br>[code](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.md) · [.xml](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.xml) | `ASCE 5DAD0049` |
 | Sonic Rush Adventure (USA) | the original already runs at 60 | **70%**<br>[code](cheats/Sonic%20Rush%20Adventure%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Sonic%20Rush%20Adventure%20%28USA%29%20for%20WideMelon%20120.xml) | — | `A3YE 84287F32` |
-| Spider-Man - Web of Shadows (USA) | **95%**<br>[code](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29.md) · [.xml](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29.xml) | **90%**<br>[code](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `CS5E 87DEB62E` |
+| Spider-Man - Web of Shadows (USA) | **95%**<br>[code](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29.md) · [.xml](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29.xml) | **94%**<br>[code](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%20-%20Web%20of%20Shadows%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `CS5E 87DEB62E` |
 | Spider-Man 2 (USA) | the original already runs at 60 | **90%**<br>[code](cheats/Spider-Man%202%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%202%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `AS2E C15D283F` |
 | Spider-Man 3 (USA) | **85%**<br>[code](cheats/Spider-Man%203%20%28USA%29.md) · [.xml](cheats/Spider-Man%203%20%28USA%29.xml) | **80%**<br>[code](cheats/Spider-Man%203%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%203%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `AQ3E C38FB991` |
 | Spider-Man Friend or Foe (Europe) | **75%**<br>[code](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29.md) · [.xml](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29.xml) | **70%**<br>[code](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Spider-Man%20Friend%20or%20Foe%20%28Europe%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `YSFP 5C5398FC` |
 | SpongeBob SquarePants - The Yellow Avenger (Europe) | **80%**<br>[code](cheats/SpongeBob%20SquarePants%20-%20The%20Yellow%20Avenger%20%28Europe%29.md) · [.xml](cheats/SpongeBob%20SquarePants%20-%20The%20Yellow%20Avenger%20%28Europe%29.xml) | **85%**<br>[code](cheats/SpongeBob%20SquarePants%20-%20The%20Yellow%20Avenger%20%28Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/SpongeBob%20SquarePants%20-%20The%20Yellow%20Avenger%20%28Europe%29%20for%20WideMelon%20120.xml) | — | `AS9X 92455D59` |
-| Ultimate Spider-Man (USA) | the original already runs at 60 | **80%**<br>[code](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `AUSE 09CD33CA` |
+| Ultimate Spider-Man (USA) | the original already runs at 60 | **95%**<br>[code](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Ultimate%20Spider-Man%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `AUSE 09CD33CA` |
 
 ### 3DS
 
-| Game | Status | 60 fps (Azahar) | Game ID |
-|---|---|---|---|
-| Inazuma Eleven 1 (Inazuma Eleven 1-2-3) | Work in progress<br>Field, story scenes, matches, duels, special moves, menus and title screen at 60; pre-match dialogs still 30 | **90%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | `00040000000BB800` |
-| Inazuma Eleven 2 (Inazuma Eleven 1-2-3) | Work in progress<br>Field, story scenes, matches, duels, special moves, menus, title screen and the pre-match stadium flyover at 60; pre-match dialogs still 30 | **85%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | `00040000000BB800` |
-| Inazuma Eleven 3 (Inazuma Eleven 1-2-3) | Work in progress<br>Not started: runs at the original 30 | **0%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | `00040000000BB800` |
-| Pokemon Omega Ruby (v1.4) | Work in progress<br>Test build. Thanks to Schlemmes: ideas from their [Omega Ruby 1.4 True 60 FPS Patch](https://www.reddit.com/r/PokemonROMhacks/comments/1y5x2ym/omega_ruby_14_true_60_fps_patch_release_1/) | **70%**<br>[Azahar mod](games3ds/oras/release14/README.md) | `000400000011C400` |
-| Super Mario 3D Land (EUR) | Work in progress<br>Real 60 at the original speed; World 1-1 checked, rest of the game not yet | **35%**<br>[Azahar mod](games3ds/sm3dl/release/README.md) | `0004000000053F00` |
+| Game | Status | 60 fps (Azahar) | 120 fps (Azahar RF 120) | Widescreen 16:9 (Azahar RF 120) | Game ID |
+|---|---|---|---|---|---|
+| Inazuma Eleven 1 (Inazuma Eleven 1-2-3) | Done<br>Field, story scenes, matches, duels, special moves, menus and title screen. In the 60 fps build the dialogs before a match stay at 30, as in the original | **100%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | **100%**<br>no package to install yet | **90%**<br>World and matches; no package to install yet | `00040000000BB800` |
+| Inazuma Eleven 2 (Inazuma Eleven 1-2-3) | Done<br>Played from start to end on a Retroid Pocket Duo with the 120 fps and 16:9 build. Field, story scenes, matches, duels, special moves, menus and title screen. In the 60 fps build the dialogs before a match stay at 30, as in the original | **100%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | **100%**<br>no package to install yet | **95%**<br>World and matches; no package to install yet | `00040000000BB800` |
+| Inazuma Eleven 3 (Inazuma Eleven 1-2-3) | Work in progress<br>Field, scenes, dialogs and pause menu at 60 and 120; matches, duels and special moves at 120 only (30 in the 60 fps build). Measured on a computer only; the 60 fps build is not in the package yet | **55%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | **80%**<br>no package to install yet | **75%**<br>World and matches; no package to install yet | `00040000000BB800` |
+| Pokemon Omega Ruby (v1.4) | Work in progress<br>Test build. Thanks to Schlemmes: ideas from their [Omega Ruby 1.4 True 60 FPS Patch](https://www.reddit.com/r/PokemonROMhacks/comments/1y5x2ym/omega_ruby_14_true_60_fps_patch_release_1/) | **70%**<br>[Azahar mod](games3ds/oras/release14/README.md) | — | — | `000400000011C400` |
+| Super Mario 3D Land (EUR) | Work in progress<br>Real 60 at the original speed; World 1-1 checked, rest of the game not yet | **35%**<br>[Azahar mod](games3ds/sm3dl/release/README.md) | — | — | `0004000000053F00` |
 <!-- cheats-table:end -->
 
-Everything here is work in progress: it works, but may still have bugs. The percentage is a rough estimate of how much
+Unless a game says otherwise, everything here is work in progress: it works, but may still have bugs. The percentage is a rough estimate of how much
 of the game already plays right at that rate; some parts may keep the original one. The 120 fps codes cover menus, texts and the
 title as well as the game itself, and each game is one single cheat to turn on.
 In Web of Shadows and Spider-Man 3 the game itself takes 120 steps a second while you play; in most of the others its own steps stay as they
@@ -98,7 +98,7 @@ Most 120 fps codes have only been measured on a computer so far. On a Retroid Po
 SoulSilver have been measured, and Spider-Man 3, Mario Kart DS, New Super Mario Bros., Bakugan and Sonic Rush, also in widescreen, have been played, some of
 them in an earlier version. Each game's page says what was checked and its known issues.
 
-Inazuma Eleven 1 and 2 at 120 fps are being worked on too (3DS, in our
+Inazuma Eleven 1 and 2 are finished at 60 and 120 fps, and the third game is being worked on (3DS, 120 fps in our
 [Azahar fork](https://github.com/WonderAliceUwU/azahar-rf-framegen)): field, matches, duels and menus, and an optional 16:9 picture of the
 field and the matches on the upper screen. There is no package to install yet.
 
