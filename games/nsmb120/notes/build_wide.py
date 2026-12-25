@@ -20,9 +20,9 @@ OUT = os.path.join(ROOT, "games/nsmb120wide/codes.txt")
 BASE, END, WDATA = 0x023FA000, 0x023FBF00, 0x023FBF00
 GATE = 0x02002DF0   # 16 bytes that the 120 codes leave free, and 16 more at 0x02002FF0
 OVERLAYS = 0x02098000
-SITES = [(0x02004F1C, "bl {GATE}", 0xEB003EC3), (0x0209AD94, "bl {W_OUT}", 0xEBFDC040),
+SITES = [(0x02014A3C, ".word {GATE}", 0x02015474), (0x0209AD94, "bl {W_OUT}", 0xEBFDC040),
          (0x020BAC98, "bl {W_LAYERS}", 0xEBFFC974), (0x020CE448, "bl {W_SPRX}", 0xE7922100), (0x020CE344, "b {W_3DX}", 0xE7923104),
-         (0x020A37EC, "bl {W_COINS}", 0xE58D0014), (0x020A3824, "bl {W_TIME}", 0xE58D2014), (0x020FC1FC, "bl {W_SIGN}", 0xE1A01641), (0x02013BC0, "bl {W_CURTAIN}", 0xEB00000E),
+         (0x020A3714, "bl {W_BARS}", 0xE24DD01C), (0x020A37EC, "bl {W_COINS}", 0xE58D0014), (0x020A3824, "bl {W_TIME}", 0xE58D2014), (0x020FC1FC, "bl {W_SIGN}", 0xE1A01641), (0x02013BC0, "bl {W_CURTAIN}", 0xEB00000E),
          (0x02165C30, "bl {W_FLUID}", 0xE2425A01)]
 # The six functions that put sprites on a screen leave out those past its sides: x under -width (twice it, if turned or
 # scaled), or from 256 on. Now 44 pixels further: (address of the first compare, x, width, spare register, twice)

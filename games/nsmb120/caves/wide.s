@@ -6,13 +6,15 @@
 @ screens << 24).
 @
 @ WDATA: +0 how many pixels more are being drawn at each side, or 0. +4 how far the drawn camera is from the game's (20.12),
-@ +8 the same in whole pixels, for sprites and figures. +12 the game's camera a step before, +16 1 if +4 and +12 are good, +20 which table of lines was new.
+@ +8 the same in whole pixels, for sprites and figures. +12 the game's camera a step before, +16 1 if +4 and +12 are good, +20 which table of lines was new,
+@ +24 1 in a place that stays in 4:3, +28 how many pixels there is room for, or 0 if this is not a level on the upper screen.
 
-@ W_STEP: site 0x02004F1C, was `bl 0x02014A30`: once a step, after reading the buttons. The code is in memory that the
-@ game keeps closed (GATE opens it), so it is entered through GATE.
+@ W_STEP: in place of 0x02015474 in the literal 0x02014A3C of 0x02014A30, which the main loop calls once a step after reading
+@ the buttons, and LATER of the 120 codes too. The code is in memory that the game keeps closed (GATE opens it), so it is
+@ entered through GATE.
 W_STEP:
     push  {r4, lr}
-    ldr   r12, =0x02014A30
+    ldr   r12, =0x02015474
     blx   r12
     ldr   r4, =WDATA
     ldr   r3, =0x04FFFA84
@@ -28,10 +30,11 @@ W_STEP:
     tst   r2, #0x100
     moveq r2, #0
     and   r2, r2, #0xFF
-    str   r2, [r4]
-    cmp   r2, #0
-    orrne r2, r2, #0x01000000
-    str   r2, [r3]
+    str   r2, [r4, #28]
+    cmp   r2, #0                  @ if there is, W_LAYERS decides and asks: there may be a picture between the two
+    streq r2, [r4]
+    streq r2, [r4, #24]
+    streq r2, [r3]
     pop   {r4, pc}
 
 @ W_OUT: site 0x0209AD94, was `bl 0x0200AE9C` (r0 a point, r1 its box: x, y, half its width and height, r2 player -> r0 1 if
@@ -66,7 +69,7 @@ W_LAYERS:
     ldr   r6, =WDATA
     ldr   r7, =0x020CAF20
     ldr   r7, [r7, r5, lsl #4]    @ r7 the camera of the level
-    ldr   r8, [r6]
+    ldr   r8, [r6, #28]
     movs  r8, r8, lsl #12
     beq   5f
     mov   r9, #0                  @ r9 where the drawn one should be, from it
@@ -103,7 +106,14 @@ W_LAYERS:
     rsb   r3, r0, #0
     cmp   r2, r3
     sublt r9, r1, r0
-2:  mov   r0, r7, asr #12
+2:  mov   r0, r8, lsr #12
+    str   r0, [r6]
+    orr   r0, r0, #0x01000000
+    ldr   r1, =0x04FFFA84
+    str   r0, [r1]
+    mov   r0, #0
+    str   r0, [r6, #24]
+    mov   r0, r7, asr #12
     add   r1, r7, r9
     mov   r1, r1, asr #12
     sub   r1, r1, r0
@@ -202,7 +212,8 @@ W_LAYERS:
     mov   r0, #0
     str   r0, [r6]
     str   r0, [r1]
-    bl    W_BARS
+    mov   r0, #1
+    str   r0, [r6, #24]
 5:  mov   r0, #0
     str   r0, [r6, #4]
     str   r0, [r6, #8]
@@ -276,9 +287,18 @@ W_CURTAIN:
     strhs r12, [r2]
     ldr   pc, =0x02013C00
 
-@ W_BARS: called by W_LAYERS in a place that stays in 4:3. WideMelon draws the 3D wider than the screen even so, and pieces of
+@ W_BARS: site 0x020A3714 (was `sub sp, sp, #28`), in the function that draws the counters: every level has it, and it runs
+@ once for each picture, with the 120 codes too. Only in a place that stays in 4:3. WideMelon draws the 3D wider than the screen even so, and pieces of
 @ water, clouds and figures would show at both sides. Two black rectangles there, in front of everything.
 W_BARS:
+    sub   sp, sp, #28
+    ldr   r12, =WDATA
+    ldr   r12, [r12, #24]
+    cmp   r12, #0
+    bxeq  lr
+    push  {r0, lr}
+    ldr   r12, =0x01FF9010        @ the geometry commands on their way go first
+    blx   r12
     ldr   r0, =0x04000400
     mov   r1, #0
     str   r1, [r0, #0x40]         @ projection: keep it, and none
@@ -309,7 +329,7 @@ W_BARS:
     mov   r1, #2
     str   r1, [r0, #0x40]
     str   r2, [r0, #0x48]
-    bx    lr
+    pop   {r0, pc}
 2:  .word 0x10001000, 0x10001700, 0xF0001700, 0xF0001000    @ y, x (4.12) from the edge of the screen (1) outwards
     .word 0x1000F000, 0x1000E900, 0xF000E900, 0xF000F000
 
