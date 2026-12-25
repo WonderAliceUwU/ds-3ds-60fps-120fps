@@ -32,8 +32,8 @@ the level in 16:9: Action Replay codes for DS games, and Gateway codes or Azahar
 need WideMelon 120, whose emulated screen can refresh at 120 Hz, and a 120 Hz display.
 
 **Widescreen** shows more at the sides, with nothing stretched. 3D games need no code: WideMelon widens them by itself, and
-the table says which ones were checked. 2D games need one, and **Sonic Rush** is the first: its acts show more of the level,
-with or without the 120 fps codes. On 3DS, Azahar RF 120 does it without a cheat in the games it recognises, such as Monster
+the table says which ones were checked. 2D games need one, and two have it: **Sonic Rush** and **New Super Mario Bros.** show more
+of the level, with or without the 120 fps codes. On 3DS, Azahar RF 120 does it without a cheat in the games it recognises, such as Monster
 Hunter 3 Ultimate.
 
 ## Cheats
@@ -60,7 +60,7 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 | Ben 10 Protector of Earth (USA) | the original already runs at 60 | **80%**<br>[code](cheats/Ben%2010%20Protector%20of%20Earth%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Ben%2010%20Protector%20of%20Earth%20%28USA%29%20for%20WideMelon%20120.xml) | — | `AWOE F20C5776` |
 | Code Lyoko (USA) | the original already runs at 60 | **85%**<br>[code](cheats/Code%20Lyoko%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Code%20Lyoko%20%28USA%29%20for%20WideMelon%20120.xml) | — | `AL5E 3391BDF5` |
 | Mario Kart DS (USA) | the original already runs at 60 | **95%**<br>[code](cheats/Mario%20Kart%20DS%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Mario%20Kart%20DS%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `AMCE 59604513` |
-| New Super Mario Bros. (USA) | the original already runs at 60 | **90%**<br>[code](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120.xml) | — | `A2DE 77DAD131` |
+| New Super Mario Bros. (USA) | the original already runs at 60 | **90%**<br>[code](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120.xml) | **80%**<br>[code](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.md) · [.xml](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.xml) | `A2DE 77DAD131` |
 | Pokemon - White Version 2 (USA, Europe) | **75%**<br>[code](cheats/Pokemon%20-%20White%20Version%202%20%28USA%2C%20Europe%29.md) · [.xml](cheats/Pokemon%20-%20White%20Version%202%20%28USA%2C%20Europe%29.xml) | **75%**<br>[code](cheats/Pokemon%20White%20Version%202%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20White%20Version%202%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `IRDO 012AF769` |
 | Pokemon Black (USA, Europe) | **85%**<br>[code](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29.md) · [.xml](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29.xml) | **85%**<br>[code](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Black%20%28USA%2C%20Europe%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `IRBO 106820A5` |
 | Pokemon Platinum (USA) | **85%**<br>[code](cheats/Pokemon%20Platinum%20%28USA%29.md) · [.xml](cheats/Pokemon%20Platinum%20%28USA%29.xml) | **93%**<br>[code](cheats/Pokemon%20Platinum%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Pokemon%20Platinum%20%28USA%29%20for%20WideMelon%20120.xml) | 3D, by the emulator | `CPUE D074D1B3` |
