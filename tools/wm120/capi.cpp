@@ -7,6 +7,7 @@
 #include "Savestate.h"
 #include "Platform.h"
 #include "ARCodeFile.h"
+#include "GPU3D_Soft.h"
 #include <cstdarg>
 #include <unistd.h>
 #include <cstdio>
@@ -83,6 +84,12 @@ X void wm_mem(u32 lo,u32 hi,int kinds){gLo[gNR]=lo;gHi[gNR]=hi;gKinds[gNR]=kinds
 X long wm_events(Ev**p){*p=gEv.data();return gEv.size();} X void wm_evclr(){gEv.clear();}
 // places of the picture about to be drawn: per engine DISPCNT, 4 BGCNT, 4 x, 4 y, 2 refx, 2 refy (17 words)
 X void wm_regs2d(M*m,s32*o){ GPU2D::Unit*u[2]={&m->n->GPU.GPU2D_A,&m->n->GPU.GPU2D_B}; for(auto*g:u){*o++=g->DispCnt;for(int i=0;i<4;i++)*o++=g->BGCnt[i];for(int i=0;i<4;i++)*o++=g->BGXPos[i];for(int i=0;i<4;i++)*o++=g->BGYPos[i];for(int i=0;i<2;i++)*o++=g->BGXRef[i];for(int i=0;i<2;i++)*o++=g->BGYRef[i];} *o=m->n->PowerControl9; }
+// a game drawn wide (register 0x04FFFA84): room for w pixels on these screens (1 top, 2 bottom). From here on the sides are drawn; the 3D in them is only seen with glhost
+struct WideSoft:melonDS::SoftRenderer{bool ShowsWide2D() const noexcept override{return true;}};
+X void wm_wide(M*m,int w,int screens){auto&g=m->n->GPU; if(!g.GPU3D.GetCurrentRenderer().ShowsWide2D())m->n->SetRenderer3D(std::make_unique<WideSoft>()); g.SetWideRoom(w,screens); g.GPU3D.SetViewWidth(screens?w:256);}
+// the strips of a screen: 192 lines of 256, each beginning with the strip; right: 0 the left one, 1 the right one
+X u32* wm_side(M*m,int s,int right){auto&g=m->n->GPU; return (u32*)g.SideFramebuffer[g.FrontBuffer][s].get()+right*256*192;}
+X u32 wm_wide2d(M*m){return m->n->GPU.Wide2D;}
 // width of the 3D view, for the emulator's widescreen
 X void wm_view(M*m,int w){m->n->GPU.GPU3D.SetViewWidth(w);}
 X int wm_polys(M*m,s32*o,int max){ auto&g=m->n->GPU.GPU3D; int n=0; for(u32 i=0;i<g.RenderNumPolygons&&n<max;i++){auto*p=g.RenderPolygonRAM[i]; s64 x=0,y=0; for(u32 v=0;v<p->NumVertices;v++){x+=p->Vertices[v]->HiresPosition[0];y+=p->Vertices[v]->HiresPosition[1];} *o++=p->TexParam;*o++=p->TexPalette;*o++=p->NumVertices;*o++=(s32)(x*16/p->NumVertices);*o++=(s32)(y*16/p->NumVertices);n++;} return n; }
