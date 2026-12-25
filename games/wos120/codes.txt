@@ -102,7 +102,12 @@
 0209AD48 E2877064   # enemy state counter == 25, 50, 75 (loop step)
 0209AD58 E3500E19   # enemy state counter < 100
 0209B3B4 E3500080   # enemy state counter == 32
-0209CD98 E3500014   # enemy state counter >= 5
+0209CD98 E3500014   # enemy on a wall, corner: first half lasts 5 steps: 5 x F
+0209CE28 E2634014   # enemy corner, first half: move remaining / (5 - counter): 5 x F
+0209CEFC E2634014   # enemy corner, first half (other directions): 5 x F
+0209CFBC E3500027   # enemy corner: second half until counter 9: 10 x F - 1
+0209D010 E2634028   # enemy corner, second half: move remaining / (10 - counter): 10 x F
+0209D0BC E2634028   # enemy corner, second half (other directions): 10 x F
 0209D9DC EB0B4C43   # enemy |vx| limit / F (caves/velread.s)
 0209E7F4 E3500007   # enemy state counter <= 1
 0209EAAC E350008C   # enemy state counter < 35
@@ -425,8 +430,8 @@
 02138E04 00000800   # projectile type 5: speed
 02138E0C 0000015D   # projectile type 5: drag after the hit
 02138E38 000000F0   # projectile type 6: life 60 steps
-02138E48 001400E4   # projectile type 6: turn rate, homing from step 5
-02138E4C 00000050   # projectile type 6: homing until step 20
+02138E48 001200E4   # projectile type 6: turn rate, homing from step 5 (half a step before: the original turns, then moves)
+02138E4C 0000004B   # projectile type 6: homing until step 20
 02138E50 00000080   # projectile type 6: thrust
 02138E54 00000800   # projectile type 6: speed
 02138E58 000000DE   # projectile type 6: drag
