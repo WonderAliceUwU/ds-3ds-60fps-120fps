@@ -375,7 +375,9 @@ moving:
     .word 0x0212dfb8, 0x0212f710, 0x0212fc38, 0x0212fe14, 0x0212f5a8, 0x0212e988, 0x0212dddc, 0x0212f050  @ HeroBasicMotion, WallCrawl, WebSwing, WebZip, WallActions, Hover, Glide, StupidCrawl
     .word 0
 
-@ ---- 01FFAA44, was blx r2: new speed from the one at the start of the step
+@ ---- 01FFAA44, was blx r2: new speed from the one at the start of the step. A wall touched in any quarter of a step (+0x208, its
+@ sign = the side) halves the speed in the whole of the next one, as in the original: flags +0x270, bits 26 and 27 (free) =
+@ touched in this step, in the last one; 31 = the side
 vel:
     ldr   r12, =ST
     ldr   r3, [r12, #oQ]
@@ -395,8 +397,31 @@ vel:
     ldrne r3, [r6, #12]
     strne r0, [r7, #0x18]
     strne r3, [r7, #0x1C]
+    ldr   r1, [r5, #0x270]
+    ldr   r3, [r5, #0x208]
+    cmp   r3, #0
+    orrne r1, r1, #0x04000000
+    bicne r1, r1, #0x80000000
+    orrmi r1, r1, #0x80000000
+    cmp   r12, #0
+    biceq r1, r1, #0x08000000
+    andeq r12, r1, #0x04000000
+    orreq r1, r1, r12, lsl #1
+    biceq r1, r1, #0x04000000
+    str   r1, [r5, #0x270]
+    push  {r3, lr}
+    tst   r1, #0x08000000
+    moveq r3, #0
+    movne r3, #0x1000
+    tstne r1, #0x80000000
+    rsbne r3, r3, #0
+    str   r3, [r5, #0x208]
     mov   r0, r4
+    ldr   r1, [r5, #0x13C]      @ as the game had it: the state
+    ldr   r1, [r1, #0xF4]
     blx   r2
+    pop   {r3, lr}
+    str   r3, [r5, #0x208]
     ldr   r0, [r4]
     ldr   r1, [r4, #4]
     str   r0, [r6, #16]
@@ -536,6 +561,25 @@ other:
     cmp   r12, #0
     movne r0, r0, asr #2
     bx    lr
+
+@ ---- 020AD4EA, was bl 020FCD0C (r0 = where): how much the floor drags in a step (conveyor belts: 0.3 or 1.8 units): its quarter
+belt:
+    push  {r4, r5, r6, lr}
+    mov   r5, r0
+    ldr   r2, =0x020FCD0D
+    blx   r2
+    ldr   r12, =ST
+    ldr   r12, [r12, #oQ]
+    cmp   r12, #0
+    beq   1f
+    ldr   r12, [r12, #4]
+    ldr   r0, [r5]
+    ldr   r1, [r5, #4]
+    quart r0, r12
+    quart r1, r12
+    str   r0, [r5]
+    str   r1, [r5, #4]
+1:  pop   {r4, r5, r6, pc}
 
 @ ---- 020A7200, was blx r2; ldrsh r0, [r4, r6]: a quarter of the turn
 turn:

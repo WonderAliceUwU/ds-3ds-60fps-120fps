@@ -70,6 +70,7 @@ PATCHES = [
     hook(0x020DCBFC, "demo", "the demos of the abilities menu: whole steps"),
     hook(0x020DC708, "demo", "the same, their first step"),
     hook(0x020AD784, "other", "speed of the body that pushes"),
+    hook(0x020AD4EA, "belt", "how much the floor drags a character (conveyor belts)"),
     hook(0x020A7200, "turn", "turn of a character"),
     *(hook(a, "ramp", "ramps of the camera") for a in (0x020C64DE, 0x020C64E8, 0x020C64F2)),
     hook(0x020C6434, "shake", "shaking of the camera, once a step"),
