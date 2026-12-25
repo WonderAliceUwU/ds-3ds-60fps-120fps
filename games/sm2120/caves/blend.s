@@ -54,6 +54,10 @@ blend_all:
     addeq r9, r9, #0x200
     ldreq r9, [r9, #0xF4]
     beq   4f
+    ldr   r1, =SEND_SCENE
+    cmp   r0, r1
+    ldreq r9, [r9, #0x2F4 - 0x5A8]
+    beq   4f
     ldr   r1, =SEND_CAMERA
     cmp   r0, r1
     bleq  camera

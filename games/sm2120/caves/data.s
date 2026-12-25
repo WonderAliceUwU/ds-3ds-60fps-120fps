@@ -33,6 +33,7 @@
 .equ SEND_ACTOR,  0x01FFB95C    @ instance = [node + 0x2F4], these three
 .equ SEND_ACTOR2, 0x0201BCE4
 .equ SEND_ACTOR3, 0x0204C0A8
+.equ SEND_SCENE,  0x0204C264    @ the camera of a scene, an animation: goes to SEND_ACTOR3 with the node - 0x5A8
 .equ SEND_CAMERA, 0x02044E40
 .equ SEND_SHADOW, 0x0204C390
 
