@@ -48,6 +48,8 @@ play_frame:
     ldr   r1, [r4, #KEYS - DATA]
     eor   r0, r0, r1
     str   r0, [r4, #KEYS_NEW - DATA]
+    bl    lines_left
+    str   r0, [r4, #T0 - DATA]
     mov   r0, #1
     str   r0, [r4, #HALF - DATA]
     ldr   r6, [r7, #8]          @ released and pressed: the STEP has to see them too
@@ -58,6 +60,8 @@ play_frame:
     mov   r0, #0
     str   r0, [r4, #HALF - DATA]
     str   r0, [r4, #PLAYING - DATA]
+    mov   r0, #4
+    bl    late_play
     mov   r0, r7
     ldr   r12, =READ_PAD
     blx   r12
@@ -71,12 +75,16 @@ play_frame:
     str   r0, [r7, #0xC]
 2:  ldr   r0, [r7, #4]
     str   r0, [r4, #KEYS - DATA]
+    bl    lines_left
+    str   r0, [r4, #T0 - DATA]
     mov   r0, r8
     ldr   r12, =STEP
     blx   r12
     ldr   r0, =SPEED_REG
     mov   r1, #2
     str   r1, [r0]
+    mov   r0, #0
+    bl    late_play
     pop   {r4-r10, lr}
     bx    lr
 

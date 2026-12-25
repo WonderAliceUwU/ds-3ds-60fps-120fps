@@ -18,7 +18,7 @@ GAME = os.path.join(ROOT, "games", "bfny120")
 CAVES = os.path.join(GAME, "caves")
 ROM = os.path.join(ROOT, "roms", "Spider-Man Battle for New York.nds")
 FILES = ["data.s", "frame.s", "blend.s", "pose.s", "sprites.s", "play.s"]
-BASE, END = 0x023DD800, 0x023DFB00
+BASE, END = 0x023DD800, 0x023DFE00
 HEAP_END = (0x02028E44, 0x023E0000, 0x023CC000)     # literal of the function that creates the main heap: was, now
 # Everything else waits for that literal: no heap end changed, no caves
 GUARD = (HEAP_END[0], HEAP_END[2])
@@ -93,8 +93,8 @@ def render():
     out = [HEADER, "## Memory for the codes: the game's heap ends 80 KB sooner. Written before the game creates it",
            f"5{NO_HEAP:07X} 00000000", f"5{HEAP_END[0]:07X} {HEAP_END[1]:08X}", f"{HEAP_END[0]:08X} {HEAP_END[2]:08X}   # was {HEAP_END[1]:08X}",
            "D2000000 00000000", "",
-           "## Extra picture between two steps, at 120 Hz: camera, objects, poses, shadows and sprites halfway.",
-           "## The game's own 60 steps a second do not change (caves/frame.s, blend.s, pose.s, sprites.s)"]
+           "## Play: 120 steps a second, each step of the game in two halves (caves/play.s). Menus, comics, texts, fades: the game's 60",
+           "## steps and a picture between two, with everything halfway (caves/frame.s, blend.s, pose.s, sprites.s)"]
     code = [f"{a:08X} {v:08X}" for a, v in words]
     for i in range(0, len(code), PER_PART):
         out += cond + code[i:i + PER_PART] + ["D2000000 00000000"]

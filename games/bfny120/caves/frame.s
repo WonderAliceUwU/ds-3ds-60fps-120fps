@@ -258,7 +258,7 @@ step_swap:
     bx    lr
 
 @ Play: the picture goes out in the step that makes it, a refresh sooner than the original's order. No time for it: this
-@ picture is left out, the last one stays. When that happens often, back to the original's order for two seconds or more.
+@ picture is left out, the last one stays. When that happens often, back to the original's order for a second or more.
 play_swap:
     ldr   r0, =VCOUNT
     ldrh  r0, [r0]
@@ -293,6 +293,8 @@ play_swap:
     cmp   r0, r6
     movlt r0, r6
     str   r0, [r4, #P_COST - DATA]
+    mov   r5, #0
+    bl    play_used
     b     3b
 1:  add   r2, r2, #8
     cmp   r2, #48
@@ -303,17 +305,21 @@ play_swap:
     subs  r6, r6, #1
     movmi r6, #0
     str   r6, [r4, #P_COST - DATA]
+    mov   r5, r6
+    bl    play_used
     pop   {r4-r8, lr}           @ nothing sent, no swap: the last picture stays
     bx    lr
 2:  ldr   r2, [r4, #P_QUIET - DATA]
     cmp   r6, #100              @ a load may have left a number that means nothing
     movgt r6, #100
-    strgt r6, [r4, #P_COST - DATA]
+    cmp   r6, #56               @ not measured this way: what is known of it gets old, or there is no way back
+    subgt r6, r6, #1
+    str   r6, [r4, #P_COST - DATA]
     add   r1, r6, #MARGIN + SPARE
     cmp   r5, r1
     addgt r2, r2, #1
     movle r2, #0
-    cmp   r2, #240
+    cmp   r2, #120
     movge r2, #0
     strge r2, [r4, #P_LATE - DATA]
     str   r2, [r4, #P_QUIET - DATA]
@@ -354,6 +360,7 @@ late_buttons:
     bl    lines_left            @ of the step that ends: the second VBlank is at -263
     cmn   r0, #LINES_NOW
     blt   9f                    @ the refresh is about to start or has
+wait_2:
     ldr   r4, =VCOUNT
     ldr   r5, =IE
     mrs   r6, cpsr
@@ -383,6 +390,45 @@ late_buttons:
     str   r1, [r5, #4]
     msr   cpsr_c, r6
 9:  pop   {r4-r6, lr}
+    bx    lr
+
+@ The same in play, before each half: r0 = 0 half 1, 4 the whole step
+late_play:
+    push  {r4-r6, lr}
+    ldr   r1, [r4, #P_LATE - DATA]
+    cmp   r1, #0
+    addeq r1, r4, #P_USED - DATA
+    ldreq r1, [r1, r0]
+    cmpeq r1, r1
+    bne   9b
+    cmp   r1, #LINES_PLAY
+    bgt   9b
+    ldr   r1, =VCOUNT
+    ldrh  r1, [r1]
+    sub   r1, r1, #192
+    cmp   r1, #66               @ 192 to 257
+    blo   wait_2
+    b     9b
+
+@ Lines since T0, the start of this half, + r5, into its worst of late
+play_used:
+    push  {r3, lr}
+    bl    lines_left
+    ldr   r1, [r4, #T0 - DATA]
+    sub   r1, r1, r0
+    add   r1, r1, r5
+    cmp   r1, #WORST
+    movgt r1, #WORST
+    ldr   r0, [r4, #HALF - DATA]
+    cmp   r0, #1
+    add   r2, r4, #P_USED - DATA
+    addne r2, r2, #4
+    ldr   r0, [r2]
+    sub   r0, r0, #1
+    cmp   r1, r0
+    movlt r1, r0
+    str   r1, [r2]
+    pop   {r3, lr}
     bx    lr
 
 swap:
