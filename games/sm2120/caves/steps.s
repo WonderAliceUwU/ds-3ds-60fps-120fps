@@ -29,6 +29,7 @@ count_level:
     bx    lr
 
 @ Counters, once in a pair, with the first half: `bl` in the place of the store.
+count_end:                      @ the same, `b`: the last thing its function does
 count_01:                       @ str r0, [r1]
     ldr   r12, =PHASE
     ldr   r12, [r12]
@@ -52,6 +53,27 @@ count_23:                       @ str r2, [r3]
     ldr   r12, [r12]
     cmp   r12, #1
     strne r2, [r3]
+    bx    lr
+@ Site 0x020476BC: `bl`, was `bl 0x020478B0`: how far the camera shakes now, one side in a step and the other in the next.
+@ Once in a pair: the first half goes through the middle, the second arrives where the original is.
+shake_half:
+    ldr   r12, =PHASE
+    ldr   r12, [r12]
+    ldr   r1, =SHOOK
+    cmp   r12, #1
+    ldreq r0, [r1]
+    bxeq  lr
+    push  {r12, lr}
+    ldr   lr, [r1]
+    push  {r1, lr}
+    ldr   r12, =0x020478B0
+    blx   r12
+    pop   {r1, r2}
+    pop   {r12, lr}
+    str   r0, [r1]
+    cmp   r12, #0
+    addeq r0, r0, r2
+    moveq r0, r0, asr #1
     bx    lr
 @ Site 0x02038004: `b`, was `str r1, [r0]`: steps done. Sprite films ask if their time has come: with the second half.
 count_steps:

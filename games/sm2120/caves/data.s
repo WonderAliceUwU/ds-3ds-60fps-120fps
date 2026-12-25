@@ -79,6 +79,7 @@
 .equ REST_N,   DATA + 0x94      @ how many the next time
 .equ NOW,      DATA + 0x98      @ 1: my own sending, to be waited for
 .equ SOON,     DATA + 0x9C      @ play: halves with time enough still to see before sending each one at its own end
+.equ SHOOK,    DATA + 0xA0      @ how far the camera shook in the last whole step
 .equ NODES_A,  DATA + 0xC0      @ 256 x (instance | buffer)
 .equ NODES_B,  NODES_A + 0x400
 .equ NODES_MAX, 256
