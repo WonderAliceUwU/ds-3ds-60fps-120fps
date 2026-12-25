@@ -391,8 +391,8 @@ PATCHES = [
     (T + 0x78, 0x2000, "speed", "T+0x78 vy of the second chained wall jump"),
     (T + 0x7C, 0x2800, "same", "T+0x7C unchanged"),
     (T + 0x8C, 0x3999, "speed", "T+0x8C wall jump vy (first jump)"),
-    (T + 0x90, 0x007A, ("value", lambda F: {2: 12, 4: 3}[F]),
-     "T+0x90 swing acceleration (added to vx, 0x020C0F7C): the 60 fps patch has 12, not 122/4; 120 keeps its real-time value 12*4/16"),
+    (T + 0x90, 0x007A, "accel",
+     "T+0x90 swing acceleration without pushing (added to vx, 0x020C0F7C); 12 before caves/motion.c, against swings that grew"),
     (T + 0x94, 0x2800, "speed", "T+0x94 epic jump impulse"),
     (T + 0x98, 0x0266, "speed", "T+0x98 air-control ramp step (CA divides by F again)"),
     (T + 0x9C, 0x0333, "speed", "T+0x9C run/walk ramp step (CA divides by F again)"),
@@ -522,7 +522,15 @@ PATCHES = [
 # Place: the start-up functions (static initialisers, 0x02110354-0x021193B3), which run once at power-on. So the block
 # is written only after the last of them ran: it is the one that puts a 4 in 0x0213D87C (0 until then, 4 for good).
 # (The heap the SDK gives the ARM7, 0x023F91BC-0x023FF000, is free too, but code cannot run there.)
-SCREEN, SCREEN_DATA, SCREEN_END = 0x02112000, 0x02113800, 0x02119000
+SCREEN, SCREEN_DATA, SCREEN_END = 0x02112000, 0x02113800, 0x02116000
+# Falling and the web swing at every F: caves/motion.c, in the same place (see there)
+MOTION, MOTION_DATA, MOTION_END = 0x02116000, 0x02116400, 0x02116800
+MOTION_SITES = [
+    (0x020708E4, 0xEB00005C, "bl {fall}", "gravity: way fallen inside a step"),
+    (0x02070928, 0xEB001CF0, "bl {fall_speed}", "gravity: speed left after the move"),
+    (0x020C11AC, 0xE1A040C2, "bl {rope_dist}", "web swing: distance to the anchor"),
+    (0x020C1284, 0xE5801018, "bl {rope_fix}", "web swing: speed on the rope"),
+]
 SCREEN_GUARD = (0x5213D87C, 0x00000004, "only once the start-up functions have run")
 SCREEN_FILES = ["screenhooks.s", "screen.c"]
 SCREEN_SITES = [  # (address, original word, what goes there, what)
@@ -540,8 +548,8 @@ SCREEN_SITES = [  # (address, original word, what goes there, what)
 ]
 
 
-def screen():
-    """The C block and its sites: [(address, word, what)]. Needs a clang that knows ARM (Apple's does)."""
+def c_block(F, files, base, data, end, sites, name):
+    """A C block and its sites: [(address, word, what)]. Needs a clang that knows ARM (Apple's does)."""
     def run(*a):
         r = subprocess.run(a, capture_output=True, text=True)
         if r.returncode:
@@ -550,32 +558,46 @@ def screen():
     gnu = "/opt/homebrew/bin/arm-none-eabi-"
     with tempfile.TemporaryDirectory() as t:
         objs = []
-        for f in SCREEN_FILES:
+        for f in files:
             objs.append(f"{t}/{f}.o")
             src = os.path.join(CAVES, f)
             if f.endswith(".s"):
                 run(gnu + "as", "-mcpu=arm946e-s", src, "-o", objs[-1])
             else:
                 run("clang", "--target=armv5te-none-eabi", "-mcpu=arm946e-s", "-Os", "-ffreestanding", "-fomit-frame-pointer",
-                    "-fno-builtin", "-fno-unroll-loops", "-fno-vectorize", "-fno-jump-tables", "-Wall", "-c", src, "-o", objs[-1])
+                    "-fno-builtin", "-fno-unroll-loops", "-fno-vectorize", "-fno-jump-tables", "-Wall", f"-DF={F}", "-c", src, "-o", objs[-1])
         with open(f"{t}/ld", "w") as f:
             f.write("SECTIONS { . = %#x; .text : { *(.text .text.* .rodata .rodata.*) CODEEND = .; } . = %#x; "
-                    ".bss (NOLOAD) : { *(.bss) DATAEND = .; } /DISCARD/ : { *(.ARM*) *(.comment) *(.note*) } }" % (SCREEN, SCREEN_DATA))
+                    ".bss (NOLOAD) : { *(.bss) DATAEND = .; } /DISCARD/ : { *(.ARM*) *(.comment) *(.note*) } }" % (base, data))
         run(gnu + "ld", "-T", f"{t}/ld", "-o", f"{t}/a.elf", *objs)
         run(gnu + "objcopy", "-O", "binary", "-j", ".text", f"{t}/a.elf", f"{t}/a.bin")
         names = {q[2]: int(q[0], 16) for q in (l.split() for l in run(gnu + "nm", f"{t}/a.elf").splitlines())
                  if len(q) == 3 and q[2][0] != "$"}
         b = open(f"{t}/a.bin", "rb").read()
-    if names["CODEEND"] > SCREEN_DATA or names["DATAEND"] > SCREEN_END:
-        raise SystemExit("screen.c does not fit")
-    out = [SCREEN_GUARD] + [(SCREEN + i, int.from_bytes(b[i:i + 4], "little"), "cave screen.c") for i in range(0, len(b), 4)]
-    for addr, _, new, what in SCREEN_SITES:
+    if names["CODEEND"] > data or names["DATAEND"] > end:
+        raise SystemExit(f"{name} does not fit")
+    out = [(base + i, int.from_bytes(b[i:i + 4], "little"), f"cave {name}") for i in range(0, len(b), 4)]
+    for addr, _, new, what in sites:
         if new[0] == "{":
             word = names[new[1:-1]]
         else:
             (_, word), = assemble(addr, new.format(**{k: hex(v) for k, v in names.items()}))
-        out.append((addr, word, f"{what} (caves/screen.c)"))
-    return out + [(0xD2000000, 0, "end of the condition")]
+        out.append((addr, word, f"{what} (caves/{name})"))
+    return out
+
+
+def start_up_blocks(F):
+    """The C blocks in the start-up functions' place, under their condition. At F = 2 the condition is asked again every
+    15 lines or less, because the 60 fps code is delivered in parts of 18 lines."""
+    close = (0xD2000000, 0, "end of the condition")
+    words = c_block(F, ["motionhooks.s", "motion.c"], MOTION, MOTION_DATA, MOTION_END, MOTION_SITES, "motion.c")
+    if F == 4:
+        words += c_block(F, SCREEN_FILES, SCREEN, SCREEN_DATA, SCREEN_END, SCREEN_SITES, "screen.c")
+        return [SCREEN_GUARD] + words + [close]
+    out = []
+    for i in range(0, len(words), 14):
+        out += [SCREEN_GUARD] + words[i:i + 14] + [close]
+    return out
 
 
 def round_half_up(x):
@@ -619,9 +641,9 @@ def build(F):
                     rounded.append(f"{addr:08X} {what}: -921/{F*F} = {-exact:g} -> {-round_half_up(exact)}")
         codes.append((addr, value, what))
     codes.sort(key=lambda c: c[0])
-    if F == 4:
-        codes += screen()
-    assert len({a for a, _, _ in codes}) == len(codes), "two codes write the same address"
+    codes += start_up_blocks(F)
+    plain = [a for a, _, _ in codes if a >> 28 == 0]
+    assert len(set(plain)) == len(plain), "two codes write the same address"
     return codes, rounded
 
 

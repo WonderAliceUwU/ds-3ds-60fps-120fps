@@ -163,3 +163,20 @@ States 1, 2, 7, 9 and 10 from the history were DeSmuME-on-Windows states and are
 - Open items of `notes/retroid_bugs_3.md`.
 - Enemies: check other enemy types against the new ramp scaling (only the chasing enemy of
   `enemyjump.dst` is measured).
+
+13. **Shorter steps are not the same sum.** Scaling every speed by 1/F and every acceleration by 1/F^2 is not enough where the game's
+    sum has an error of its own that depends on the step (next section). Work out what the original loses or gains per step before
+    "tuning" a value.
+
+## Shorter steps: falling and the web swing (`caves/motion.c`, F = 2 and 4)
+| | Original step | With F steps | Fix |
+|---|---|---|---|
+| Free fall `0x0207069C` | `v -= g; y += v` | the fall inside a step is short by g (F-1) / 2F: jumps 3-5 % higher | each small step moves g (F-1) / 2 more; the speed does not change |
+| Swing `0x020C0EA8` | `P += v`, then P back to the circle: D -> L | that projection scales the speed by L/D, a brake of (v/L)^2 a step, F times weaker in the same time | the missing F-1 parts of (D-L)/L |
+
+T+0x90 (12 instead of 122/4) had been tuned against the second one; it is 122 / F^2 now, like T+0x5C.
+- The radius is the rope's (+0x98 of the web object at hero+0x40 - 4) and not hero+0xDC: when the web bends round a corner the
+  anchor (+0x78, +0x7C) and the radius change.
+- Free fall is told from states that write vy in every step (hovering, ramps): only a speed that is the one left by the step before.
+- The code is in the start-up functions' place (0x02116000, see `games/wos120/GAME.md`), under `5213D87C 00000004`. In the 60 fps codes the
+  condition is asked again every 14 words, so that parts of 18 lines still work.
