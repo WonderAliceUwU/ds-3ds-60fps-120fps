@@ -176,6 +176,43 @@ if P.WIDE:              # the world's sprites at the sides of 16:9 (WORLD_CULL1 
         0xAABA00: (0xE2800010, 0xE2800040),
         0xAABA04: (0xE3500E12, 0xE3500E18),
     })
+if P.WIDEM:             # matches in 16:9: the words of ie2_match (see TOUCH_WORDS and CULL_WORDS1 in patch60)
+    WORDS.update({
+        0xA06CA0: (0xE1D510B0, 0xE1D510F0),         # CMainPlayScreenAction: touch, touch held, and the point kept
+        0xA06CE8: (0xE1D510B0, 0xE1D510F0),
+        0xA06D00: (0xE1D510B0, 0xE1D510F0),
+        0x9F39A4: (0xE3500000, 0xE3700001),         # last point: "< 0" -> "== -1"
+        0x9F39A8: (0xB2840040, 0x02840040),
+        0x9F39B0: (0xB8800060, 0x08800060),
+        0xAE6DD4: (0xE1D410B0, 0xE1D410F0),         # CMainPlayScreenFormation, and its last point
+        0xAE211C: (0xE3500000, 0xE3700001),
+        0xAE2120: (0xB2840020, 0x02840020),
+        0xAE2128: (0xB88000A0, 0x088000A0),
+        0xAA8F1C: (0xE0922000, 0xE2800030),         # sprites past the sides of 4:3
+        0xAA8F20: (0x4A000006, 0xE0922000),
+        0xAA8F24: (0xE3500C01, 0x52700F57),
+        0xAA8F28: (0xAA000004, 0x4A000004),
+        0x95D398: (0xE3510000, 0xE3710028),         # marks over a player, arrows to those out of sight
+        0x95D39C: (0xB3A01000, 0xB3E01027),
+        0x95D3A0: (0xE263CC01, 0xE263CF4A),
+        0x95D3A8: (0xB2631C01, 0xB2631F4A),
+        0x95E524: (0xE3500000, 0xE3700028),
+        0x95E528: (0xB3A00000, 0xB3E00027),
+        0x95E530: (0xE35000F0, 0xE3500F46),
+        0x95E534: (0xC3A000F0, 0xC3A00F46),
+        0x95E8D4: (0xE3530000, 0xE3730028),
+        0x95E8D8: (0xB3A03000, 0xB3E03027),
+        0x95E8DC: (0xE26C7C01, 0xE26C7F4A),
+        0x95E8E4: (0xB26C3C01, 0xB26C3F4A),
+        0x95EA04: (0xE3530000, 0xE3730028),
+        0x95EA08: (0xB3A03000, 0xB3E03027),
+        0x95EA0C: (0xE2612C01, 0xE2612F4A),
+        0x95EA14: (0xB2613C01, 0xB2613F4A),
+        0x95EB8C: (0xE3510000, 0xE3710028),
+        0x95EB90: (0xB3A01000, 0xB3E01027),
+        0x95EB94: (0xE2623C01, 0xE2623F4A),
+        0x95EB9C: (0xB2621C01, 0xB2621F4A),
+    })
 
 
 # Menu counters at the original pace, see PULSE2 in ie2_match
@@ -246,12 +283,11 @@ def _build_hooks():
         ldr r1, =0x8811080
         b 0xAA2D98
         .ltorg""")
-    names = (FIELD120 + (MATCH120 if MATCHES else []) if P.INTERP120 else []) + [n for n in COMMON if n in M2.HOOKS]
+    names = (FIELD120 + ((["MATCHW_2"] if P.WIDEM else []) + MATCH120 if MATCHES else []) if P.INTERP120 else []) + [n for n in COMMON if n in M2.HOOKS]
     f = _map()
     for n in names:
         a, o, how, src = M2.HOOKS[n]
         src = re.sub(r"@ .*", "", src)
-        src = src.replace("        bl @@MATCHW_2@@\n", "").replace("\n        bl @@MATCHW_2@@", "")   # no 16:9 in IE3 yet
         for old, new in MATCH_SUBS.get(n, []):
             assert src.count(old) == 1, (n, old)
             src = src.replace(old, new)
