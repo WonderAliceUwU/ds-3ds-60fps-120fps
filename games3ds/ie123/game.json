@@ -23,7 +23,7 @@
       "name": "Inazuma Eleven 3 (Inazuma Eleven 1-2-3)",
       "status": "wip",
       "completion": 55,
-      "status_note": "Field, scenes, dialogs and pause menu at 60 and 120; matches, duels and special moves at 120 only (30 in the 60 build). Bench only, not in the release package yet"
+      "status_note": "Field, scenes, dialogs and pause menu at 60 and 120; matches, duels and special moves at 120 only (30 in the 60 build). 16:9 for the world and matches with the 120 build. Bench only, not in the release package yet"
     }
   ]
 }
