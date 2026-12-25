@@ -1,0 +1,17 @@
+{
+  "name": "Phoenix Wright: Ace Attorney - Dual Destinies (USA)",
+  "gameid": "00040000000F1400",
+  "status": "wip",
+  "completion": 85,
+  "summary": "120 fps as an Azahar RF 120 mod (movies stay at their own 24): trials, investigation, minigames, menus, saving and losing opened on the bench at 120 updates a second and the original speed; not yet played on the Retroid.",
+  "known_issues": [
+    "Not tried on a console yet",
+    "Needs Azahar RF 120, which reads the mod's `refresh` file",
+    "Sound, 16:9 and choosing an emotion in the mood matrix not checked"
+  ],
+  "cheats": "games3ds/aa5/release/README.md",
+  "cheats_label": "Azahar mod",
+  "status_note": "Trials, investigation, menus, saving and losing measured on a computer; not tried on a console yet. Movies stay at 24",
+  "folder": "120 FPS",
+  "original_60": true
+}

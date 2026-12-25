@@ -499,7 +499,12 @@ def export() -> None:
             # optional "fps120" and "widescreen" ({"completion", "note"}): one cell each
             def cell(c):
                 return completion(c) + c["note"] if c else "—"
-            n3ds.append(f"| {title} | {status} | {completion(g)}{link} | {cell(g.get('fps120'))} | {cell(g.get('widescreen'))} | `{g['gameid']}` |")
+            # "folder": "120 FPS" = a mod for 120 only, whose link goes in that column
+            sixty = f"{completion(g)}{link}"
+            if g.get("folder") == "120 FPS":
+                g = {**g, "fps120": {**g, "note": link}}
+                sixty = "the original already runs at 60" if g.get("original_60") else "—"
+            n3ds.append(f"| {title} | {status} | {sixty} | {cell(g.get('fps120'))} | {cell(g.get('widescreen'))} | `{g['gameid']}` |")
         else:
             q = quote(base)
             row = ds.setdefault(g["gameid"], {"title": title.removesuffix(" for WideMelon 120")})

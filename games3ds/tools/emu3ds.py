@@ -272,6 +272,27 @@ class Emu3DS:
         for _ in range(frames):
             self.step(keys)
 
+    # RasterizerSoftware's vtable slot for AddTriangle in the stock 2127.1 core: (slot, function, an empty method)
+    _ADD_TRIANGLE = (0x10B7C80, 0xBB5A34, 0xBB6D24)
+
+    def draw(self, on: bool):
+        """Turn the software renderer's triangles off or on (stock core only). Off, the game runs the same but the
+        pictures keep their old pixels: 20-100 times faster in 3D scenes, to travel through a game. Turn it on a
+        few frames before a screenshot."""
+        if self.core not in (CORE, CORE_DEBUG):
+            raise ValueError("draw() knows only the stock core")
+        slot, fn, empty = self._ADD_TRIANGLE
+        base = self._guard.base
+        word = C.c_uint64.from_address(base + slot)
+        if word.value not in (base + fn, base + empty):
+            raise RuntimeError("AddTriangle slot not found: another core build")
+        page = (base + slot) & ~0x3FFF
+        libc = C.CDLL(None)
+        libc.mprotect.argtypes = [C.c_void_p, C.c_size_t, C.c_int]
+        if libc.mprotect(page, 0x4000, 3):
+            raise RuntimeError("mprotect failed")
+        word.value = base + (fn if on else empty)
+
     # ---------- states ----------
     def save_state(self, path: str):
         path = path[:-3] if path.endswith(".xz") else path
@@ -449,6 +470,30 @@ def _scan(needle: bytes, align: int = 1):
                 i = buf.find(needle, i + 1)
 
 
+def _scan_ptrs(values):
+    """Yield (host address, value) of the 8-aligned words equal to one of `values`: one pass for all of them."""
+    import numpy as np
+    libc = C.CDLL(None)
+    task = C.c_uint.in_dll(libc, "mach_task_self_").value
+    rd = libc.mach_vm_read_overwrite
+    rd.argtypes = [C.c_uint, C.c_uint64, C.c_uint64, C.c_uint64, C.POINTER(C.c_uint64)]
+    chunk = 32 << 20
+    tmp = C.create_string_buffer(chunk)
+    arr = np.frombuffer(tmp, dtype="<u8")
+    got = C.c_uint64()
+    for base, size in list(_regions()):
+        if size > (4 << 30) or 0x180000000 <= base < 0x300000000 or base % 8:
+            continue
+        for off in range(0, size, chunk):
+            n = min(chunk, size - off) & ~7
+            if rd(task, base + off, n, C.addressof(tmp), C.byref(got)) != 0:
+                continue
+            a = arr[:got.value // 8]
+            for v in values:
+                for i in np.flatnonzero(a == v):
+                    yield base + off + 8 * int(i), v
+
+
 def _code_page(rom: str) -> bytes:
     """First 4 KiB of the decompressed code.bin (guest 0x00100000), cached in out/azahar/."""
     with open(rom, "rb") as f:
@@ -495,6 +540,7 @@ def _install_guard(lib, core: str = CORE) -> None:
     lo, size = _text_section(core)
     if g.swguard_install(info.fbase + lo, info.fbase + lo + size) != 0:
         raise RuntimeError("swguard_install failed")
+    g.base = info.fbase
     return g
 
 
@@ -532,40 +578,31 @@ def _find_page_table(rom: str) -> int:
     page = _code_page(rom)
     found = []
     # match the page's first 0x400 bytes only: a mod may patch code further into the first page
-    for h in list(_scan(page[:0x400], 0x1000)):
-        second = _safe_read(h + 0x1000, 0x1000)
-        for slot in list(_scan(struct.pack("<Q", h), 8)):
-            pt = slot - 8 * 0x100
-            head = _safe_read(pt, 8 * 0x102)
-            if head is None:
-                continue
-            first, nxt = struct.unpack_from("<QQ", head, 8 * 0x100)
-            # nothing mapped at guest page 0, and the next slot maps the next code page
-            if struct.unpack_from("<Q", head)[0] == 0 and first == h and \
-                    second is not None and _safe_read(nxt, 0x1000) == second:
-                found.append(pt)
+    second = {h: _safe_read(h + 0x1000, 0x1000) for h in _scan(page[:0x400], 0x1000)}
+    for slot, h in list(_scan_ptrs(list(second))):
+        pt = slot - 8 * 0x100
+        head = _safe_read(pt, 8 * 0x102)
+        if head is None:
+            continue
+        first, nxt = struct.unpack_from("<QQ", head, 8 * 0x100)
+        # nothing mapped at guest page 0, and the next slot maps the next code page
+        if struct.unpack_from("<Q", head)[0] == 0 and first == h and \
+                second[h] is not None and _safe_read(nxt, 0x1000) == second[h]:
+            found.append((pt, h))
     if not found:
         raise RuntimeError("page table not found (is the game booted?)")
     # After load_state the boot-time table can still be in memory (same code pages, but no CROs
     # and little heap): take the candidate that maps the most of the application heap (0x08000000-0x0FFFFFFF),
     # then the most mapped pages. (Most pages alone picked a stale table without the heap on an IE2 state
     # of the azahar-rf core.)
-    return max(found, key=lambda pt: (_heap_pages(pt), _mapped_pages(pt)))
+    # A stale table is freed memory and may hold other data: count only words near the code's host address.
+    return max(found, key=lambda c: (_near_pages(c[0] + 8 * 0x8000, 0x8000, c[1]), _near_pages(c[0], 0x100000, c[1])))[0]
 
 
-def _heap_pages(pt: int) -> int:
-    import array
-    raw = _safe_read(pt + 8 * 0x8000, 8 * 0x8000)
+def _near_pages(addr: int, n: int, h: int) -> int:
+    import numpy as np
+    raw = _safe_read(addr, 8 * n)
     if raw is None:
         return -1
-    a = array.array("Q", raw)
-    return len(a) - a.count(0)
-
-
-def _mapped_pages(pt: int) -> int:
-    import array
-    raw = _safe_read(pt, 8 << 20)
-    if raw is None:
-        return -1
-    a = array.array("Q", raw)
-    return len(a) - a.count(0)
+    a = np.frombuffer(raw, dtype="<u8")
+    return int(((a > h - (1 << 30) if h > (1 << 30) else a > 0) & (a < h + (1 << 30)) & (a % 0x1000 == 0)).sum())
