@@ -3232,6 +3232,11 @@ LABS_SRC = f"""
 LABP_SRC = f"""
         push {{r4, r5}}{_fresh("r4", "r5")}
         bhi 1f
+        ldr r4, =0x{MENUON:X}
+        ldr r4, [r4]
+        sub r4, r4, #1
+        cmp r4, #0x800000               @ a code.bin address under the team panel, else 0 or the count of windows:
+        bhs 1f                          @ the speaker's portrait of a dialog is a 64 px picture at the same x
         ldr ip, [sp, #8]                @ the picture's matrix, made on the caller's stack for this call
         ldr r4, [ip]
         ldr r5, =0x42800000             @ 64.0 wide

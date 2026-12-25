@@ -1370,6 +1370,29 @@ fouls; a special move in Spark; the encounter dice in IE1 (same code as IE2, no 
 - Not checked: a hop on screen in IE1 or IE2; whether IE1's lists have the same fault (its code has no such counter; the 30-update wait at
   0xBC69E8 was not looked at).
 
+## The speaker's portrait behind the name plate in 16:9 (2026-12-25, FIXED, emulator unchanged)
+Seen by the player in story dialogs: the portrait stands under the name plate. **Only in the two 16:9 mods** and only since IE3 got its pause panel (commit
+9444134, packages `ie123-16x9-ie3*-20261225`); the original, the plain 120 mod and the package before (`...-final`) are right.
+- Cause: `LABP` (code.bin 0x1A0730) moves the pictures of the left players of the pause panel 32 px. It knew them by a width of 64 and an x of 17 to 19; IE3
+  needed 20, and the portrait of a dialog is a picture of that kind there too, so it was moved to the right, under the plate.
+- Fix: it acts only while `MENUON` holds a code.bin address, which the world mark writes only under the team panel (IE1/IE2 `WORLD`, IE3 the VBlank count).
+- Only `code.ips` of the two 16:9 mods changes (25 words).
+- To see it: IE2, talk to a story character (plain townspeople have no portrait). Dialog object: argument of 0xA373CC; +0x5C and +0x138 = left and right portrait
+  (+0xCE phase, +0xCF on), +0x39 the plate's side. Copying one over the other puts the same face at the right or at both sides.
+
+| Checked on cold boots of the fixed mods (bench, software renderer) | |
+|---|---|
+| IE2, talk with a face at the left, at the right, at both sides, sliding in | placed as in the original |
+| IE2 with the overworld-only 16:9 mod, talk and pause | right |
+| IE1, story dialog after loading the save (3 lines) | face left of the plate |
+| IE3 (The Ogre), new game to the first field, 3 dialogs with a face | face left of the plate |
+| Pause panel in the three games, every step while it opens and closes | faces in their frames, in IE2 as in the build before |
+| IE2, from the talk into the match | right |
+
+**Not checked**: the Retroid; a real scene with two speakers (only the copied face); the box sliding out picture by picture; Spark and Bomber (same code); a dialog in a match.
+**Lesson**: a cave in code.bin that knows a piece by its size and place needs the state too (which menu is open): the same drawer serves every screen. And moving a
+state from one build to another (`ov3.to`) missed a page of code.bin: judge a change of code.ips from a cold boot.
+
 ## Inazuma Eleven 3 in 16:9 (2026-12-25, `IE_WIDE=1 IE_WIDEMATCH=1`)
 **What was needed** (`ie3.py`)
 - `WORLD_3`, last thing ADV3 does: `patch60.world_text` with main 0xBF8420, sub 0xBF6CC0 (map) or 0xBF9F54 (pause panel), count of windows 0x8823FF4.
