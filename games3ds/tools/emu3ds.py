@@ -424,29 +424,30 @@ def _regions():
         addr.value += size.value
 
 
-def _scan(needle: bytes, align: int = 1):
-    """Yield host addresses where `needle` occurs. Reads with mach_vm_read_overwrite, which
-    fails cleanly on pages that are not really readable instead of crashing."""
+def _scan(needle: bytes, align: int = 8):
+    """Yield host addresses (8-byte aligned) where `needle` occurs. Reads with mach_vm_read_overwrite, which
+    fails cleanly on pages that are not really readable instead of crashing. The first 8 bytes are compared
+    with numpy (bytes.find took 30 s on a needle that starts with zeros), biggest regions first."""
+    import numpy as np
     libc = C.CDLL(None)
     task = C.c_uint.in_dll(libc, "mach_task_self_").value
     rd = libc.mach_vm_read_overwrite
     rd.argtypes = [C.c_uint, C.c_uint64, C.c_uint64, C.c_uint64, C.POINTER(C.c_uint64)]
     chunk = 32 << 20
     tmp = C.create_string_buffer(chunk + 0x10000)
+    view = np.frombuffer(tmp, np.uint8)
+    first = np.frombuffer(needle[:8], np.uint64)[0]
     got = C.c_uint64()
-    for base, size in _regions():
-        if size > (4 << 30) or 0x180000000 <= base < 0x300000000:  # huge / dyld shared cache
-            continue
+    regs = [(b, s) for b, s in _regions() if s <= (4 << 30) and not 0x180000000 <= b < 0x300000000]
+    for base, size in sorted(regs, key=lambda r: -r[1]):
         for off in range(0, size, chunk):
             n = min(chunk + len(needle) - 1, size - off)
             if rd(task, base + off, n, C.addressof(tmp), C.byref(got)) != 0:
                 continue
-            buf = tmp.raw[:got.value]
-            i = buf.find(needle)
-            while i >= 0:
-                if (base + off + i) % align == 0:
-                    yield base + off + i
-                i = buf.find(needle, i + 1)
+            k = got.value & ~7
+            for i in np.nonzero(view[:k].view(np.uint64) == first)[0].tolist():
+                if tmp[8 * i:8 * i + len(needle)] == needle and (base + off + 8 * i) % align == 0:
+                    yield base + off + 8 * i
 
 
 def _code_page(rom: str) -> bytes:
