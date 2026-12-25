@@ -4,10 +4,10 @@ from lib import *
 MODE, GM = 0x023E4004, 0x0215B438
 pic = lambda m: np.concatenate([np.asarray(x).reshape(192, -1) for x in m.screens()]).copy()
 def modes(new, seq, st=None, sav=""):
-    m = M("sm2120", 2 if new else 1, 4 if new else 2, st, codes=new, sav=sav); k = 2 if new else 1; out = []
+    m = M("sm2120", 0 if new else 1, 4 if new else 2, st, codes=new, sav=sav); out = []      # 0: 120 Hz only when the game asks, as in the app (videos)
     for i, q in enumerate(seq):
-        m.f(*q, n=k); g = m.r(GM)
-        if not out or out[-1][1] != g: out.append((round(i / 60, 1), g))
+        m.f(*q, n=m.now); g = m.r(GM)
+        if not out or out[-1][1] != g: out.append((round(m.t, 1), g))
     return m, out
 def main():
     q = script("_*300 " + "A*6 _*54 " * 60)
