@@ -43,9 +43,82 @@ User data on the Retroid:
   credits roll `menu/data_replace/staff_credit/*`, `menu/title.arc`, in-game cutscene `.dat` subtitles.
 
 ## Current status
+- **Where the 16:9 stands (2026-12-25)**: IE1 and IE2 done (overworld and matches), waiting for the player's look at the last fixes. IE3: not
+  started; **next step** = "Plan: Inazuma Eleven 3 in 16:9". `ie123-120` is merged up to 610cabf.
+  Files as built today (md5), 16:9 mods and APK:
+
+  | File | md5 |
+  |---|---|
+  | `azahar-rf120-dc83ee771-avisos16x9.apk` | 2f2fbc16a3cb33a790e6e512454fb597 |
+  | `ie123-120fps-16x9-partidos/exefs/code.ips` | 06cd07c6822bdccc5bdab2b6fba6dcc6 |
+  | `ie123-120fps-16x9-partidos/romfs/cro/ina_main1.cro` | 74b5b630d03717bc374ca5c40b310264 |
+  | `ie123-120fps-16x9-partidos/romfs/cro/ina_main2.cro` | 84db508a8f1d468554cc2726fd6cba84 |
+  | `ie123-120fps-16x9-partidos/romfs/cro/ina_main3ogre.cro` | 0f1f430dae3d9afabc7783a13542ddd6 |
+  | `ie123-120fps-16x9/exefs/code.ips` | 4f0099679d7e1f6b4421549d9c286a8a |
+  | `ie123-120fps-16x9/romfs/cro/ina_main1.cro` | 162ee266ee5dcaf13bb8cc0e86dac842 |
+  | `ie123-120fps-16x9/romfs/cro/ina_main2.cro` | 09528a2cde69498d28d925a638363097 |
+  | `ie123-120fps-16x9/romfs/cro/ina_main3ogre.cro` | 6edfba5a5277114383c47e5bcda5b7e5 |
+
+- **Street matches in 16:9 (2026-12-25): lightning, "DUELO" band and IE2's panel fill their displays; the scene after a conceded goal was
+  measured and is not faster than the original.** Bench only; needs emulator `dc83ee771`. See "Effects and panel of a street match in 16:9".
+### Start here (hand-over, 2026-12-25)
+**Done, on the bench only**: the three games at 120 with the original's logic (field, scenes, menus, matches, duels, special moves), and at 60 except IE3's matches (30,
+accepted). The last round compared IE3 with the original: passes, our shots, the goalkeeper, the stylus picture before a match of 11, encounters and their rate, shops, equipment, lists.
+**Half done**: nothing in the code. **Not on the Retroid**: every fix from the seventh round (2026-12-23) on. The player has not approved installing these builds.
+**Next step**
+1. Ask the player, then install the plain 120 build on the Retroid under the switch `external/ie123-120fps` (never `build_mod.py --push`).
+2. The 16:9 builds have been rebuilt with everything above (emulator `wide-field` dc83ee771) and boot in the three games; IE3 has no 16:9 yet. Install
+   them together with their emulator, when the player says so.
+3. Open question for the player: whether the default 60 build's IE1 and IE2 matches should use the original logic too, as the 120 build does.
+4. What nobody has checked: the list at the end of "Matches of IE3, second round".
+
+**Build the mods** (from the repo root; result in `out/ie123/<IE_MOD_OUT>/00040000000BB800`)
+```bash
+IE_HZ120=1 IE_INTERP120=1 IE_MOD_OUT=mod120 .venv/bin/python games3ds/ie123/notes/build_mod.py
+IE_MOD_OUT=mod .venv/bin/python games3ds/ie123/notes/build_mod.py
+```
+They need `roms/Inazuma Eleven 1-2-3.3ds` (decrypted), `out/ie123/code.bin` (`games3ds/tools/ctr.py code <rom> out/ie123/code.bin`) and, for the player's Spanish text,
+`out/ie123/translation/romfs` (`translation.py`; without it the Japanese files are the base and the result differs). md5 of today's files, to check a rebuild:
+| File | 120 | 60 |
+|---|---|---|
+| `code.ips` | 7acffe7b57961e3a80b21954594517e8 | 63b79d6b6fae753952a446cf6d12a15e |
+| `ina_main1.cro` | cbda58347f98f67b4c69e33f59a61e98 | bcceed61f87b32d7dbbbe7fe91205092 |
+| `ina_main2.cro` | f5953b3385b318b73ce4672573c200aa | 5ed2cc566fb2d8db89e95d1b6afff664 |
+| `ina_main3ogre.cro` | 6edfba5a5277114383c47e5bcda5b7e5 | 81f106c3a8915dd95d75ccb1e659e1a6 |
+
+**Rebuild the bench.** `out/` is not in git: everything below has to be made again on another computer.
+1. `.venv` and the two cores in `out/azahar/`: `docs/3DS.md`; matches need the rf core ("120 Hz bench", patch described there, ~25 min to build).
+2. A save folder `out/ie123/save_ie2_1212` (an Azahar user folder with the player's IE1 and IE2 saves; saves are never in git). IE3 starts a new game and needs none of its own.
+3. The environment, from `games3ds/ie123/notes`:
+```bash
+export IE_HZ120=1 IE_INTERP120=1 EMU3DS_CORE=rf BENCH_CPU=100 PYTHONUNBUFFERED=1 P=../../../.venv/bin/python S=$PWD/../../../out/ie123/bench6
+mkdir -p $S ../../../out/ie123/hz120
+```
+   `EMU3DS_VBLANK_MULT=1` = the original (`--orig` in run3.py), `2` = the 120 build; 60 build = `env -u IE_HZ120 -u IE_INTERP120`. The patch is written into memory when a state is loaded, so
+   one state serves all builds. `IE_SAVEDIR=<folder under out/ie123>`: one copy per process running at the same time.
+4. The states, all of the game without the mod (words "original" in what boot3.py prints):
+```bash
+export EMU3DS_VBLANK_MULT=1
+$P boot3.py ogre --orig --field --save $S/f3_ogre.st                  # also spark, bomb: a new game up to the first field, some minutes
+$P team3.py $S/f3_ogre.st $S/t4.st 2,3,10,15 60                       # four starters
+$P startmatch3.py $S/t4.st 0x66 $S/t4m.st "-*900"                     # 4 against 4, before the kick-off
+$P team3.py $S/f3_ogre.st $S/t11.st 2,3,4,5,6,7,8,9,10,11,12,13,14,15 60    # 15 players
+$P startmatch3.py $S/t11.st 6 $S/m11.st "-*1500"                      # stylus picture of a match of 11
+$P run3.py $S/m11.st 1500 "-*20,touch:160:120*8,-*1472" --orig --save $S/m11b.st
+$P run3.py $S/m11b.st 900 "-*20,touch:160:120*8,-*300,touch:160:120*8,-*564" --orig --save $S/m11c.st                            # formation
+$P run3.py $S/m11c.st 1400 "-*20,touch:290:228*8,-*400,touch:290:228*8,-*400,touch:160:225*8,-*556" --orig --save $S/m11d.st    # before the kick-off
+$P screen3.py $S/t11.st 66 2 $S/shop.st                               # shop number 2; 5d -1 = equipment
+```
+5. Compare: `tour.py` (menus), `run3.py` with `--watch` and `--at` (matches), `encount3.py` (encounters), `regress.py` (old words against new), `boot3.py` and `modboot.py` (cold boot of a
+   built mod). Kick-off of the 4 against 4: `-*20,touch:160:225*8,-*172,touch:160:225*8`, then a pass: `-*107,touch:71:26*6`. A 3D scene at 120 takes minutes on the bench: run it in the background.
+
+### By topic
 - **Inazuma Eleven 3 (2026-12-24): field, story scenes, dialogs and the pause menu at 60 and at 120; matches, duels and special moves at 120
   with the original logic. Bench only, not on the Retroid.** One file (`ina_main3ogre.cro`) serves its three versions. **Limit accepted
   for now: in the 60 build matches stay at the original 30.** See "Inazuma Eleven 3" and "Matches of IE3".
+- **Two small faults fixed (2026-12-25), not on the Retroid**: at 120 the encounter dice came every 61 refreshes instead of 62 (three games);
+  in IE3 a held button repeated every 7 instead of 8 (60 and 120). Passes, shots, goalkeeper, 11 a side, shops, equipment and a special move
+  in Bomber compared with the original. See "Matches of IE3, second round".
 - **Fault of the 120 build in the three games, fixed (2026-12-24), not on the Retroid**: the prompt and the buttons of a duel pulsed four times too
   slowly (112 refreshes instead of 28). See "Matches of IE3", "Pulses of a duel".
 - **Faults of the first two games found on the way (2026-12-24), not on the Retroid**: a character's hop in a scene ended at once at 120
@@ -1181,8 +1254,8 @@ counter at +0x8BC4.
 **Stays at the original rate**: matches in the 60 build; title, logo and name entry (still pictures; the hooks of IE2's title are not ported).
 The glow steps 30 times a second also at 120.
 
-**Not checked**: walking until an encounter comes, and its rate; shops, equipment and technique lists with something in them; the hold delays in
-IE3's own screens (none of those opened uses one; the shared code was measured on IE2's technique list); other fields than the first of each
+**Not checked**: the hold delays of a touch in IE3's own screens (none of those opened uses one; the shared code was measured on IE2's technique
+list); a purchase carried to the end with a technique; other fields than the first of each
 version; a scene in Spark and Bomber; the fades against the original frame by frame; anything on the Retroid. For matches, see below.
 
 **For 16:9 (not started)**: the field is on the bottom screen and the map on the top one, as in IE1 and IE2; bag at the top right corner,
@@ -1199,7 +1272,8 @@ pause menu at the left, points panel at the bottom right.
   id, place, level, 0, 0); owned records [0x87EB390], lookup 0xAC0CB0(id). The player who leads the squad list is the one on the pitch.
 - Id 0x66 = first goal wins. "Empezar" at touch (160,225), then a tap where to kick. The duel comes about 330 refreshes later. Player 2 (Nathan) at
   level 60 has a dribble move: lightning (160,217), move (60,222). The hero (0x9A6) and ids 3, 9 and 10 have none there, so the lightning does nothing, also in the original.
-- **Bench limit**: only one of our four players is loaded (cause not found), so it is 1 against 4 and there is nobody to pass to.
+- The starters need a place too: bytes +0xA..+0xD of 0x8806420 = 1, 2, 3, 4 (0xAB4528 skips a starter whose place is 0). Without them only one
+  of the four is loaded, in the original as well. `team3.py` writes them since 2026-12-25: 4 against 4.
 
 **The port** (`MATCH120`, `MATCH_SUBS`, `EVENT3D` in ie3.py). IE2's caves with addresses translated. What differs: the match manager is a pointer
 [0x87EB0FC]; newest replay entry +0x1E8 (IE2 +0xC70; recorder 0xAB0514); line owner in the process +0x30 (+0x28); the player's work block
@@ -1230,10 +1304,53 @@ IE1 28 / over 100 / 28; IE2 28 / over 100 / 28; IE3 text 28 / 112 / 28, buttons 
 | Built mods | 60 build byte for byte as before; 120 cold boot: all words in RAM in Ogre, Spark, Bomber (20479), IE1 (25589) and IE2 (26222) |
 
 **Stays at the original rate**: pulses, gauges and sprite frames of a duel (30 steps a second).
-**Not checked**: passing to a teammate, tactics, shots of ours, goalkeeper prompts, long matches (11 a side), story matches and their stylus picture
-itself, penalties, fouls; the line as a picture (the bench does not draw it: its numbers were used); a special move in Spark or Bomber; the Retroid.
+**Not checked**: see the second round below.
 **Tools**: `team3.py`, `startmatch3.py`, `run3.py`.
 **Lesson**: a rule "a share per picture" must know who calls: compare the period of what blinks in every screen, not only in the one that was fixed.
+
+### Matches of IE3, second round (2026-12-25, 120 build)
+**A later save** was tried and is not accepted: the game offers "Continue" and then says the data is damaged, in Bomber and, renamed, in The Ogre. Its
+own checksums are right, but its layout is another edition's (block 0x5A28 instead of 0x59C0, header 8 bytes longer). Not converted. All below is
+with the bench team of 4 or 15 players.
+
+**Opening places**: 11 a side = `startmatch3.py <state with 15 players> 6 ...` (games.dat ids 3-0xD are 11 a side, 0x65... street matches): stylus picture,
+way into the stadium, formation, kick-off. Id 6 follows a script (dialogs, a team tactic, a goal), so there is little free play in it. Players and ball are placed with
+`run3.py --at clock:addr=value`: positions 0x88241D4+0x20*i (0-3 ours, 4-7 rivals in 4 against 4; x, y in 1/4096), ball 0x880CA40. Shops, equipment:
+`screen3.py`. Bomber duel with a move: starters 2,3,4,10, the second one (id 3) placed next to the rival with the ball, lightning (160,217), move (70,217).
+
+**The original does not repeat itself**: the same state and touches give two versions of a match, apart from update 56 on. A difference counts only against several
+runs of the original; a run equal to one of them is strong evidence.
+
+**Measured** (original against 120; refreshes of 1/60 s)
+| What | Result |
+|---|---|
+| Pass to a player, to a space; two players dragged | 157, 165 and 146 updates, all equal; 30 -> 120 new pictures/s |
+| Our shot, prompt and strength bar | same prompts, 115 updates, equal up to the original's own fork; scene 30 -> 112-120 |
+| Special shot (Ogre) | same order of scenes, 119-120 |
+| Goalkeeper prompt, save, the goal after it | play up to it equal to a run of the original for 158 updates; same result |
+| Special move in Bomber | match equal; every picture of the original's scene is in the 120 one (difference 0.0), about 6 earlier from first to last: the load |
+| 11 a side: stylus picture | taps of 4 and 30 accepted in both, on release |
+| 11 a side: way in, dialogs, team tactic, special move | same order, 119-120 |
+| 11 a side: match menu (formation, pick, back) | 191 pictures compared, all present |
+| Text windows | letters at the same pace (74 refreshes); the window is ready 7 or 8 refreshes earlier (states of one pass each) |
+| Player list with 15, holds, swap, info pages | 329 of 345 pictures present; the rest during page changes with a load |
+| Bag, formation, records | 506 of 508 |
+| Shop: amount held, list held, purchase and giving it; shop of techniques | 290 of 295; 106 of 106 |
+| Equipment: change of player, list, options | 239 of 243; the 3D figure 30 -> 90-106 |
+| Encounters, walking 1800 refreshes, rate 1 | 28 dice each; battle at 504 / 503 (rate 25), 164 / 166 (rate 100) |
+
+**Fault: encounter dice (three games, 120 only)**. The timer [map screen+0xE0] is even and fires below 0, so with steps of 2 at -2; steps of 1 fired it at -1: every 61
+refreshes, not 62. `cmp r0, #0` -> `cmn r0, #1` at IE1 0xB9392C, IE2 0xB376CC, IE3 0xA29B94. Measured after it: IE3 121, 183, 245... in both; IE2 7, 69, 131 in both.
+**Fault: held button in IE3 (60 and 120)**: first repeat after 33 and then every 7; now 34 and 8 (0xBC76A4-0xBC76C4), as the original and as IE1 and IE2.
+
+**Files**: `code.ips` of both builds and the 60 build's IE1 and IE2 files byte for byte as before. The 120 build's IE1 and IE2 files: one word, but `compact.py` then places the
+caves elsewhere (2750 and 949 bytes). Old and new words give the same pictures in an IE1 match and an IE2 screen (252 and 328); in an IE1 scene and the IE2 field they
+differ no more than the old words run twice.
+Cold boot of the 120 build: all words in RAM in Ogre and Bomber (20480), IE1 (25470) and IE2 (26193, save loaded).
+
+**Not checked**: the T and ST icons (they answer nothing in the scripted match: before the kick-off in both, before "Continue" and before the kick in the original); free play 11 a side; penalties,
+fouls; a special move in Spark; the encounter dice in IE1 (same code as IE2, no field state in this bench's format); the Retroid.
+**Tools**: `encount3.py`, `screen3.py`, `tour.py`.
 
 ### Changes in IE1 and IE2
 - IE1 0xAC9A7C and IE2 0xA32914 (120 build only): the hop above. One byte each.
@@ -1245,6 +1362,48 @@ itself, penalties, fouls; the line as a picture (the bench does not draw it: its
 - `code.ips` of both builds and IE1's file of the 60 build are byte for byte the same as before.
 - Not checked: a hop on screen in IE1 or IE2; whether IE1's lists have the same fault (its code has no such counter; the 30-update wait at
   0xBC69E8 was not looked at).
+
+## Plan: Inazuma Eleven 3 in 16:9 (2026-12-25, NOT STARTED)
+For somebody who starts from zero. Nothing of this is in any build: `ie3.py` strips `bl @@MATCHW_2@@`, and with IE3 running the flags stay stale, so
+the emulator leaves its layout alone. The emulator should need no change: it only follows flags and the lines of `widescreen.txt`.
+
+**Order**: 1 world flag, 2 characters at the ends, 3 map and pause panel in 4:3, 4 bag and pause menu at the sides, 5 match flag, 6 match sprites and
+touches, 7 look at fades, pictures, panel and duel texts. The Ogre first; then one field, one menu and one match in Spark and Bomber (same CRO).
+Commit after each step.
+
+**Sites** (IE2 -> IE3 by `align3.py`; read the instruction in both before writing a word: only the translation was done)
+| What | IE2 | IE3 |
+|---|---|---|
+| Adventure dispatcher's return, where WORLD is stamped (hook `ADV`) | 0xB36250 | none: dispatcher 0xA287A0, r1 kept in **r5**; look for its return |
+| vt map screen, main / sub | 0xC17188 / 0xC15EBC | 0xBF8420 / 0xBF6CC0 |
+| vt pause panel (sub) | 0xC185E0 | none: read it in RAM with the menu open |
+| Count of open menu windows (MENUON points to it) | 0x85B2D7C | 0x8823FF4, to be checked with the menu open |
+| Characters' cull at the sides, two words | 0xAF1A34 / 38 | 0xAABA00 / 04 |
+| vt match Action / Formation (`MATCHW`) | 0xC169B4 / 0xC179E4 | 0xBF7A18 / 0xBF726C |
+| Match sprites' cull | 0xAEF0B0 | 0xAA8F1C |
+| Touch held, x with sign | 0xB26E94, 0xB26ED8, 0xB26EE4 | none, 0xA06CE8, 0xA06CF4 |
+| "No last point" | 0xAA5294-A0 | none: three words `cmp #0; strlt; stmlt`, find by pattern |
+| Touch in Formation | 0xB6016C | 0xAE6DD4 (leave 0xAE6DE0 as it is: see the lesson on `ldrsh` in "Matches in 16:9") |
+| Marks and arrows kept in 0-255 | rest of the `WIDEM` words in `ie2_match.py` | translate each one |
+
+**Pitfalls**
+- LABT / LABS / LABP (map and panel in 4:3, code.bin) act on what IE1 and IE2 draw: IE3 may use other sheets and positions. Look first.
+- The bag's place and the menu's areas (`field_right`, `menu_left`, `menu_right`) are one set of lines for the three games: IE3 needs to fit the
+  same areas, or the emulator needs lines per game.
+- The match manager is on the heap ([0x87EB0FC]); IE2's is fixed.
+- IE3's CRO overlaps the addresses of IE1 and IE2: never put its words on a state of another game.
+- Room for caves is short: `place()` fails with "no room"; it now uses leftover blocks of packed functions.
+- A state carries the code it was made with: put the new words over it, or make the state again.
+- Fades and pictures: the emulator's rules (`wide_screen_policy.h`, `field_effect_policy.h`) are by shape, not by game: check photos, notices, the
+  bolt before a street match, the blur behind a notice and the match panel in IE3 before writing anything.
+
+**Commands** (from the root of the checkout; `.venv` and `roms` as in the README)
+- Build: `IE_HZ120=1 IE_INTERP120=1 IE_WIDE=1 IE_WIDEMATCH=1 IE_MOD_OUT=q120wm .venv/bin/python games3ds/ie123/notes/build_mod.py` (without the two
+  WIDE switches: the plain 120 mod; with `IE_WIDE=1` alone: overworld only). Result in `out/ie123/<name>/`.
+- State of a first field: `boot3.py ogre --field --save <state>`; give it a team and open a match: `team3.py`, `startmatch3.py` ("Matches of IE3").
+- Boot of the built mod: `boot3.py ogre --boot --save sel.st`, then `boot3.py ogre --from sel.st`; expected: 20479 words "mod".
+- Bench core: branch `wide-field` of the emulator, target `citra_libretro`; its path in `EMU3DS_CORE`. APK: delete `src/android/app/.cxx`, then
+  `./gradlew assembleVanillaRelease` in `src/android` with JDK 21.
 
 ## Overworld in 16:9: full version (2026-12-23, `IE_WIDE=1`)
 **Mod.** WORLD 0x42FA0C = `VBL_COUNT|1` while the world is on, 0 when it is off, stale in matches (VBL_COUNT 0x2B3AFC). Written at the
@@ -1323,6 +1482,40 @@ stylus prompt with one tap. Work: the same pictures are repeated with and withou
 same within its noise (before and after: IE1 41.6 and 41.3 ms, IE2 30.0 and 29.2 ms, three runs each). **Not tested**: the device, Vulkan, real speed.
 - **Bench** (not in git): `ov.py` puts a new build's CRO words over an older state (a state carries the code it was made with), `btn.py`
   (taps), `flat.py` (pictures of a script), `walkcmp.py` / `walkdif.py` (walks), `cost.py` (time per VBlank).
+
+## Effects and panel of a street match in 16:9 (2026-12-25, emulator `dc83ee771`)
+Seen by the player on the Retroid in the match met while walking; both reproduced on the bench (IE1 and IE2). No change in the mod's words.
+- **The lightning that covers the world left the scene in sight at both sides.** It is six flat pieces of one 8x16 texture, none as wide as
+  the screen: each kept its 4:3 shape. `field_effect_policy.h`: a plain flat piece as high as the screen that reaches past a side (1.03 or
+  more) marks its texture; every flat draw with it is stretched until 3 pictures go by without one. The bolt swings back to 1.02 in the
+  middle: a texture already marked renews itself without that limit (else one picture in 4:3 came out).
+- **The dark blur behind a notice (IE2) covered only the 4:3 middle** (the player's state of slot 1). It is one 128x128 texture drawn in the four
+  quarters of the screen. `NoteQuarter`: the same texture of up to 128x128 in two corners is a backdrop, and is stretched; a photo in quarters
+  has another texture in each, and stays as it was. The very first quarter of the first picture is not known yet.
+- **"DUELO" band**: two 512x64 pieces side by side, put back at the start when the second one's end reaches the 4:3 edge: a gap at one side
+  of the wide picture. `NoteBand` adds another copy there.
+- **IE2's panel had black bars above and below**: its backdrop is four quarters of a 16x16 texture, each one shrunk on its own. A plain quarter
+  of the screen in a corner is backdrop (`match_layout_policy.h`, `IsBackdropTile`). `MATCHON` was right all along.
+- **Length of what follows a conceded goal: not changed, it is as the original.** Same state (3D scene of the goalkeeper) with the words of
+  each build, VBlanks at 60 Hz from there to the end of the match:
+
+  | | original | 60 | 120 | 120 + 16:9 |
+  |---|---|---|---|---|
+  | IE2, first run | 907 | 905 | 892 | 892 |
+  | IE1 | 661 | 659 | 650 | 651 |
+
+  Picture against picture the 3D scene runs at the original's speed (offset constant, 2 to 5 VBlanks); IE2's defeat banner is full for 200
+  VBlanks in all four. The 1.6 % less at 120 is in the waits between scenes.
+- Same pictures and time as the emulator before in 150 VBlanks of a 3D scene of each game, in 4:3 and in 16:9.
+- Merges of `ie123-120` (0a44d4e, then 610cabf): IE2's caves needed leftover blocks of packed functions (`place()`), IE3 has no 16:9 yet.
+- Bench (not in git): `out/wide/sm.py` opens a street match by program from the overworld (IE2: state byte of the map screen = 0xB; IE1: its
+  encounter timer to -1 and walk) and plays, loses or repeats it with another build's words; `RNGV` fixes the random numbers (how IE1's
+  goalkeeper was made to miss).
+- **The player's two states** (IE2, mod with matches in 16:9): slot 1, the notice, wrong with the emulator before and right with this one; slot 2, a
+  street match before the kick-off, bars on the panel before and none now. On the bench the scene of slot 1 does not go on after its notice, with
+  the original's words and the old emulator too; on the Retroid it did (slot 2 is later). The bench itself dies when play starts in slot 2, with
+  the original's words and the old emulator too; cause not found.
+- **Not checked**: the Retroid, how the blur comes and goes, fades of fouls and half time, a street match that goes on after a conceded goal, IE3.
 
 ## Still pictures in 16:9 (2026-12-24, emulator `86b71c3d8`, no change in the mod)
 Seen by the player on the Retroid: the referee's picture, chapter titles, notices and story photos stretched, and the ground of an IE2 pitch
@@ -2183,6 +2376,7 @@ writes them right after load_state (before the JIT compiles them).
 - When a scene drifts, list start and end of each script command in both builds: the command at fault shows at once.
 - To know if a blink or a loop is right at 120, count what it is *given* per VBlank by caller, original against mod: one hook on the common step
   function lists every faulty caller at once, also the ones nobody has seen yet. A period read from pictures misled (4x looked like 2x).
+- An effect may be several pieces that only together cover the screen: look at where they reach, not at each one's width.
 - "As wide as the screen" does not tell a fade from a picture: look at what it draws (its texture) before stretching it.
 - A wider view needs its own look for culls in every engine and for every kind of thing drawn: the overworld's scenery is never culled by
   the sides, its characters and the match's players are, at 4:3, and it shows only as players that are

@@ -2106,6 +2106,7 @@ if INTERP120:
     # the hop. A draw-only pass has 0 steps, so every hop ended before it left the ground: now 0 steps does nothing.
     # Same code in IE2 (0xA32914, ie2_match) and IE3 (0x969FEC, ie3).
     WORDS[0xAC9A7C] = (0x9A00000B, 0x9A000012)      # bls 0xAC9AB0 -> bls 0xAC9ACC
+    WORDS[0xB9392C] = (0xE3500000, 0xE3700001)      # encounter dice: the timer (even) fires at -2; steps of 1 fired it at -1, every 61 instead of 62
 if M30:     # FADE_WORDS: the fade's rectangle in code.bin (both games) takes levels with a fraction, see FADEW
     WORDS.update({
         0x1597D8: (0xE1D000B4, 0xE0411005),  # level of a layer: (level, 4 bits of fraction), returned not 0 as before
