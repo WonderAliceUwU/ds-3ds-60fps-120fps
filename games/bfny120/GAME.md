@@ -4,23 +4,61 @@ Game ID `AC9P DE182785`, internal name `SMBFNY`, European ROM. The codes are **g
 `.venv/bin/python games/bfny120/notes/build_codes.py` writes `codes.txt` from `caves/*.s`. Never edit it by hand.
 
 ## Current status
-- **2026-12-24: play at 120 steps a second WORKS (way A) but its checklist is not finished.** `codes.txt` is still the finished older version
-  (way B, commit 6cc8913: 60 steps, pictures in between). The new one is `notes/at120/codes-play120.txt`, built from `caves/*.s`.
-  Running `notes/build_codes.py` overwrites `codes.txt` with it. The sections below on "Measured" and the numbers of pictures are of way B.
-- Way A: the game itself moves 120 times a second in play. Menus, comics, texts, fades and loads stay on way B.
-- Done with these exact codes: the whole game walked from mission 0 to the slot screen after the last, 29 parts, each part ended by posting the game's own
-  "part won" message, 2 s of play in each: 120 steps in 2 s as the original (one part 118). No hang. The table below.
-- Done with the codes before the last fix (one site, `place_gone`): 30 s of random play in the 29 parts, seed 1: steps within 1 %, no freeze, no more flashes
-  than the original. In mission 7 the ORIGINAL stops (data abort 01FFD820) with those buttons, the codes did not.
-- Delay from a button to the picture: 33 ms, original 67 (x4).
-- **Left to do**, in this order: 1) `notes/at120/harm.py out/bfny120/final.txt 10 22 p2_0 p5_0 p7_0 p21_0` (copy the codes there first): in the table the player loses less
-  health with the codes in some boss fights (p2, p5, p7, p21); chance or a real difference is NOT known. 2) A 10 minute random run, and 3 seeds of a minute. 3) Bosses beaten by
-  fighting (`endm.py`). 4) Saving, pause, upgrades, retry. 5) Codes turned on in mid play, 60 Hz display, x2 and x1 in every kind of scene, `gl`.
-  6) What still moves every other picture (`still.py`): a texture in mission 5 and 9, some effects. 7) The powers chosen with the stylus: choosing works the same; which
-  button uses the chosen one was not found (X does nothing in the states tried; L and R spend energy whichever is chosen).
-  8) Texts of `build_codes.py` and `game.json`, `codes.py check` and `export`, and only then replace `codes.txt`.
+- **2026-12-25: play at 120 steps a second (way A) is what `codes.txt` delivers.** Measured on a computer only, in WideMelon 120's core. Not tried on the Retroid.
+  The older version (way B: 60 steps, pictures in between) is `codes.txt` of commit 6cc8913.
+- Next: the player tries it on the Retroid. See "Not checked".
+
+### Done
+- **Play (A)**: the game itself moves 120 times a second: moves, jumps, physics, collisions, animations, camera, and the player's answer to a button.
+  Decisions of enemies, damage, timers and random numbers stay at 60 a second, so they are the original's.
+- **Menus, comics, texts, fades, loads (B)**: the game's 60 steps, with a picture between two where something moves.
+- Each picture goes out in the step that makes it, and the buttons are read as late as the work of the last steps allows (`late_play`).
+
+### Coverage
+| Check | Where | Result |
+|---|---|---|
+| Final pass: walk with the codes from mission 0 to the slot screen after the last (`walk.py`) | 29 of 29 parts, each ended by the game's own "part won" message | no hang, play at 120 in all |
+| Final pass: random buttons, 10 s, seed 3, x4 (`pass.sh`) | 29 of 29 parts | steps within 3 of the original's 600; longest still picture 0.2 s; no second stuck at 60; flashes 6, original 12 |
+| Final pass: random, 60 s, 3 seeds, x2 | p1 and p0_1 | steps within 0.5 %; flashes 6-13, original 12-26; one second at 60 (p1, seed 2, second 57) |
+| Final pass: random, 10 minutes, x2 | p2 | no stop; steps 35108, original 35019; flashes 56, original 126; stuck at 60 in at least 10 seconds of 600 (472, 481-492: cause not looked for) |
+| Speed (table below) | Goblin, Spider-Man | run within 0.5 %, jump height within 0.1 %, time in the air 55/55 and 47/48 steps |
+| Difficulty, 15 s of the same random buttons (`harm.py`) | boss fights p2, p5, p7, p21, 44 pairs of new seeds | health lost 174.7 original, 174.2 codes, difference -0.5 +- 9.9; hits 4.3 and 4.5. A difference under some 11 % would not be seen. Codes of the build before the late buttons; the logic is the same |
+| Buttons, ms from the press to the picture | table below | 50-67 before, 17-25 after |
+| New pictures a second, x4 / x2 / x1 | p12, p17; p2, p16 (build before the last camera fix) | 120 / 120 / 118, 120 / 119 / 118; 115 / 116 / 114, 120 / 118 / 117. Original 59-60 |
+| Pictures left out of 480 (`cost.py`) | p2 p5 p7 p14 p16, x4 and x2 | 0 to 5. p2 at x1: 18 |
+| Sprites and layers that go back and forth (`shake`) | p1, p12, p17 | 0 |
+| Death and retry (`die.py`) | p16 | same steps, same screens, back at 120 |
+| Boss beaten with the codes (`endm.py`) | p7 | goes on to mission 8 by itself, at 120 |
+| Saving (`save.py`) | mission 0 to 1 | both write the same bytes; power-on with that save loads mission 1 |
+| 60 Hz display with the codes on | p2 | 60 steps a second, 179 of 180 pictures equal |
+| Codes turned on in mid play, pause pressed fast, power-on (`modes.py`) | p2 | 60 steps a second of the game's clock |
+| OpenGL (`gl`) | p2, p12 | 116 and 120 new pictures a second, 0 errors |
+
+Boss beaten, death, saving and the pictures left out were run on builds before the last camera fix; the rest on the final codes.
+
+**Buttons** (`bench120.py delay`, final codes), ms from the press to the first changed picture:
+| Action | Original | Codes |
+|---|---|---|
+| Spider-Man (p1): B, A, RIGHT, L, R | 50 | 17 |
+| Spider-Man (p1): Y | 50 | 25 |
+| Spider-Man (p1): START | 50 | 21 |
+| Goblin (p0): B, A, RIGHT, R | 67 | 17 |
+| Upgrades menu: DOWN | 50 | 21 |
+| X, UP, the stylus | no change on the screen in the original in the places tried | - |
+
+### What stays at the original rate, and why
+- Decisions, artificial intelligence, damage, timers, random numbers: 60 a second, on purpose. At 120 they would change the difficulty.
+- Camera shake and landing shake: the original jumps to a new place every 4 steps (15 a second). There is no path between two places.
+- 3D that still moves in one picture of two (`still.py`, 4 s of random play): 0.8 % of the moves in p5, 1.2 % p9, 2.8 % p7, 3.1 % p16, 5.5-5.8 % p0, p2, p17,
+  10-12 % p14, p15, p19, p21, 6 of 34 in p12. The groups looked at in p15, p19 and p21 are those shakes; in p16, a strand of web in the 8 last pictures of its
+  life, when Spider-Man is hit (not fixed).
+- Energy rings (mission 12), explosions, flashes, animated textures: drawings that change, with nothing between two of them.
+- Fades: brightness has 16 levels, most steps have no level in between.
+- The lower screen in play: a still picture, 2-3 changes a second in the original too.
+- A step that comes late loses its extra half: that step is the original's, at 60.
 
 ### Speed and difficulty, original then codes (4096 = 1 unit; random play is the same buttons on both)
+The three seeds here gave less damage with the codes in p2, p5, p7 and p21. It was chance: 44 new pairs give none (`harm.py`, above).
 ```
 p0_0 run 2 s: 17763 17839 steps 139 139
 p0_0 jump: lowest, highest, steps in the air (-9036, 0, 55) (-9031, 0, 55)
@@ -92,6 +130,8 @@ where the original's step ends:
 - Animations: half of the time in each half. The engine already mixes poses by quarters of a frame. Keys with the flag "keep" on every frame
   stopped the pose at 120: `hold` believes the flag only when the next key is more than a frame away.
 - Camera 0x0200DC24: filters with a strength k. Half 1 uses `k/2 + k*k/8` from a copy, and the STEP starts again from the real one.
+- The camera's change to other settings (distance, height) is made by an object with a speed of its own (0x0200B284): half 1 goes half of the way and
+  gives the speed back (`tween`). What the camera drops a step after a fall (+0xE0) is halved with the filters.
 - What a character carries (0x0215F50C) is placed by it in the STEP: half 1 takes it along (`KIDS`).
 - Objects moved by their own decision (hovering bosses): the picture of the whole step shows half of that move (`lag`); the game's own place is not changed.
 - Menus, comics, texts, fades, loads: the last step did not update the objects, so the codes go back to a picture between two steps (mode 2).
@@ -115,7 +155,7 @@ where the original's step ends:
 - From power-on with the codes, 120 s with 75 of them of random fight in mission 2: the heap fills up to 0x023CBF24 and stops there.
 - There is no other room: 0x023E0000 up belongs to the ARM7 (its code is there) and the ARM9 may not touch it.
 
-## Measured
+## Measured (way B, commit 6cc8913)
 `notes/measure.py` (needs a computer build of the core, `notes/host_steps.diff`). Random buttons, one second in each mission.
 
 **Different pictures a second** (steps a second between brackets; 59.1 instead of 59.8 is the sum starting one step in):
@@ -202,19 +242,20 @@ The first level (mission 0) is played as Green Goblin, Spider-Man comes from mis
 |---|---|
 | 0x023CC000-0x023D0000 | bones of the last step |
 | 0x023D0000-0x023D8040 | things drawn with sprites, this step and the last |
-| 0x023D9000-0x023DDFF0 | data, and what the halfway picture overwrites |
-| 0x023DE000-0x023DF43C | code: `frame.s`, `blend.s`, `pose.s`, `sprites.s`. Sites and originals in `build_codes.py` |
-| 0x023DFB00-0x023E0000 | tests (`measure.py`) |
+| 0x023D9000-0x023DD800 | data, and what the halfway picture overwrites |
+| 0x023DD800-0x023DFB68 | code: `frame.s`, `play.s`, `blend.s`, `pose.s`, `sprites.s`. Sites and originals in `build_codes.py` |
+| 0x023DFB00-0x023E0000 | tests of `measure.py`: only with the codes of 6cc8913, way A's code reaches 0x023DFB68 |
 
 ## Not checked
-- The Retroid: real speed, how it feels, battery.
-- **The first level from start to end**, and the end of any level: buttons were scripted or random, no mission was finished. The missions were
-  entered by writing their number, so the way from one to the next and the comics between them are not seen.
-- Saving with the codes on, and sessions of more than two minutes.
-- Goals, bosses and scripted scenes that random buttons do not reach. The stylus powers.
-- Wireless: strings of a multiplayer mode are in the game, but nothing registers for the wireless messages of the ARM7 and no menu
-  for it was seen. The codes do not check for it.
+- Memory use during the 10 minute run, and why some 10 of its seconds stayed at 60 pictures.
+- Three seeds of a minute in a boss fight (p5: cut), and the difficulty again with the final codes: its 44 pairs are of a build before the late buttons.
+- The Retroid: real speed, how it feels, battery, its OpenGL picture.
+- Missions played by a person from start to end: the parts were ended by the game's own "part won" message, one boss by fighting.
+- The powers chosen with the stylus: choosing works the same; the button that uses the chosen one was not found in three tries.
+- Emulator save states made with one version of the codes and loaded with another. States made without the codes stay at 60.
+- Reset from the emulator's menu. Wireless: strings of a multiplayer mode are in the game, no menu for it was seen.
 - Scenes with more than 192 models or 32 characters: what does not fit would move at 60.
+- ARM9 x1 in every mission: only p2 and p16.
 
 ## Lessons
 1. "Free" memory at the start of a level proves nothing: look again after a minute of play. A cache fills what there is.
@@ -223,3 +264,8 @@ The first level (mission 0) is played as Green Goblin, Spider-Man comes from mis
    equal while the picture moves), then look for who writes the model.
 4. A whole picture far from the original's: compare the original with itself at another ARM9 speed first. After a halfway picture is left
    out the even and odd ones change places, too.
+5. A few seeds of random play prove nothing about difficulty: three seeds gave 2.6 sigma, 44 pairs gave zero. Use many short pairs.
+6. Compare the delay with the older version too, with the same tool: way A was 4 ms slower than way B until the buttons were read late again.
+7. An estimate used to choose a mode must also change while that mode is on, or there is no way back (`P_COST`).
+8. A filter table is not the whole camera: look with `still.py` for what moves on one side, then hook the camera's last sum and follow the word back.
+9. Object groups are destroyed before the level says it is over: anything that walks them needs a hook on the destruction (`place_gone`).
