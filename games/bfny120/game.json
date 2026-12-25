@@ -1,0 +1,28 @@
+{
+  "name": "Spider-Man: Battle for New York",
+  "public_name": "Spider-Man: Battle for New York (Europe) for WideMelon 120",
+  "rom": "roms/Spider-Man Battle for New York.nds",
+  "gameid": "AC9P DE182785",
+  "folder": "120 FPS",
+  "status": "wip",
+  "original_60": true,
+  "status_text": "Work in progress: measured on a computer, not tried on a device yet",
+  "completion": 90,
+  "summary": "Play runs at 120 steps a second in WideMelon 120: moves, jumps, physics, animations and camera advance 120 times a second, with the original's speed and difficulty. Menus, comics and texts keep the game's 60 steps and show an extra picture between two. Buttons are seen in about 17 ms instead of 50-67. In other emulators the game stays at its original 60.",
+  "known_issues": [
+    "Not tried on a device yet.",
+    "Turn the codes on before starting the game. If they are turned on later, or a save state made without them is loaded, it stays at its original 60 until the game is started again. The game's own saves work as always.",
+    "Enemies' decisions, damage and timers keep their 60 steps a second, on purpose: the difficulty is the original's.",
+    "Set the emulator's ARM9 clock to x2 or more: at x1 busy scenes lose some of the 120 images.",
+    "The camera's shake, screen fades and drawings that change instead of moving (flashes, explosions, animated textures) keep their original rate.",
+    "All 22 missions were tried by program, a few seconds in each part; nobody has played them from start to end yet."
+  ],
+  "blocks": true,
+  "bench": {
+    "step": "02000DAC",
+    "native": 60,
+    "skip": [
+      "023CC000-02400000"
+    ]
+  }
+}
