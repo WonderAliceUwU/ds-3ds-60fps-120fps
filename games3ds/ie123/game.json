@@ -18,7 +18,7 @@
       },
       "widescreen": {
         "completion": 90,
-        "note": "World and matches; no package to install yet"
+        "note": "[what it covers](games3ds/ie123/release/README.md#inazuma-eleven-1); no package to install yet"
       }
     },
     {
@@ -32,7 +32,7 @@
       },
       "widescreen": {
         "completion": 95,
-        "note": "World and matches; no package to install yet"
+        "note": "[what it covers](games3ds/ie123/release/README.md#inazuma-eleven-2); no package to install yet"
       }
     },
     {
@@ -46,7 +46,7 @@
       },
       "widescreen": {
         "completion": 75,
-        "note": "World and matches; no package to install yet"
+        "note": "[what it covers](games3ds/ie123/release/README.md#inazuma-eleven-3); no package to install yet"
       }
     }
   ]
