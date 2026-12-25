@@ -310,3 +310,14 @@ W_BARS:
     bx    lr
 2:  .word 0x10001000, 0x10001700, 0xF0001700, 0xF0001000    @ y, x (4.12) from the edge of the screen (1) outwards
     .word 0x1000F000, 0x1000E900, 0xF000E900, 0xF000F000
+
+@ W_FLUID: site 0x02165C30 (was `sub r5, r2, #0x1000`): x where the surface of water, lava or poison begins (what follows
+@ rounds it down to 16 px). It is 446 px long and began at the left edge of the original screen. r6 and lr are loaded later.
+W_FLUID:
+    sub   r5, r2, #0x1000
+    ldr   r6, =WDATA
+    ldr   r2, [r6]
+    sub   r5, r5, r2, lsl #12
+    ldr   r2, [r6, #8]
+    add   r5, r5, r2
+    bx    lr
