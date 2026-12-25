@@ -11,7 +11,11 @@ binutils), then `tools/codes.py export`. `gate.s` and `battlegate.s` are the 60 
   second and three pictures are drawn in between. Measured on a computer, **not tried on a device**.
 - Also fixed on the way: after a door the banner with the name of the place, the fades and the sound fades ran up to 4 times too
   fast in the free overworld. They last as in the original now.
-- Not checked: jumps and ledges, the bicycle, surfing, emotes, saving, double battles, evolution.
+- **Movement in the free overworld** (2026-12-25, `caves/world.s`, `world.c`). Checked for the first time beyond walking, and wrong until now:
+  a jump off a ledge lost its direction (its hook was one word off), the bicycle reached its goal in 0.99 s instead of 1.19, and 26 of the 113
+  movement actions ran 4 times too fast (bicycle, special jumps, a hop, waits). So did effects such as a Pokemon leaving its ball. Fixed.
+- **The map in events and behind dialogue** (2026-12-25, `caves/fieldscene.c`): characters, camera and effects at 120 there too.
+- Not checked: saving, double battles, evolution.
 
 ## Outside the free overworld (`caves/menu.c`, `layers.c`, `scene3d.c`, `menuhooks.s`)
 The same method and nearly the same code as Pokemon Platinum's (`games/plat/caves/`); every address is in `menu.h` and
@@ -31,13 +35,18 @@ game's own picture.
 | 0x021E9BED (ov60) | opening, the walk through the maps | a model whose animation moves everything |
 | 0x021EA8C7 (ov60) | opening | particles |
 | 0x021E6531 (ov60) | title | two models, their bones and the water |
+| 0x021E6309 (ov1) | the map, in events, dialogue and field menus | camera, characters, effects (`fieldscene.c`) |
 
 - **Water**: this library shows whole frames of an animation of textures (kind TA) whatever its flags say. While drawing, the
   animation's function (+0xC of its object) is replaced by `water`, which asks for both steps and mixes them.
+- **The map** has one drawing function, 0x021E6220, called from 0x021E6022 (patched through `ovpatch`). Read and write hooks showed that what it reads
+  and the rest of the step then changes is only: the camera, the characters' flat drawings (4 lists at 0x021D2208), the effects (list at
+  field system +0x44, +0x1C). They are kept as drawn; for each picture in between they are exchanged with memory, the game's own function is run again and
+  they are put back. Everything that moves goes through 0x0201F554, where its place is put on the way from the last step's. Which drawing of a
+  character is shown changes with the step's own picture. A cut of the camera (over 2.5 tiles) is not crossed.
 - Any other 3D scene is drawn as always, and its swap waits for refresh 3 to change together with the 2D side.
 
-What stays as in the original: letters, frames of animations, 1-pixel moves (HP bar, windows), cursors that jump, palettes; the
-3D map and characters behind dialogue and during events (30); the rush through the grass of the opening (60 in the original too,
+What stays as in the original: letters, frames of animations, 1-pixel moves (HP bar, windows), cursors that jump, palettes; the rush through the grass of the opening (60 in the original too,
 moved by a VBlank task); evolution, hatching, trades, the effect before a battle, the slide of the place's banner (30).
 
 ## Measured (2026-12-24, WideMelon 120's core on a computer, advanced save)
