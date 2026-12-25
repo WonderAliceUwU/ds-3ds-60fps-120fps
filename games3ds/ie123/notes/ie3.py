@@ -231,6 +231,7 @@ def _build_hooks():
     for n in names:
         a, o, how, src = M2.HOOKS[n]
         src = re.sub(r"@ .*", "", src)
+        src = src.replace("        bl @@MATCHW_2@@\n", "").replace("\n        bl @@MATCHW_2@@", "")   # no 16:9 in IE3 yet
         for old, new in MATCH_SUBS.get(n, []):
             assert src.count(old) == 1, (n, old)
             src = src.replace(old, new)

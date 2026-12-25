@@ -975,6 +975,16 @@ def place(C, blocks, hooks, entries, pinned, game="IE2"):
                     avail = {k: v for k, v in avail.items() if v[2] != b[2]}
                     avail[b[0], b[1]] = b
             got = split(src, avail) if P.INTERP120 else None
+            if not got and P.INTERP120:         # last, as in patch60.layout(): the other blocks of functions already packed, and
+                for b in blocks:                # what is left at the end of the blocks taken (the 16:9 builds need it)
+                    if any(b[2] <= x < b[3] for x in pinned):
+                        continue
+                    lo = b[0]
+                    if lo in taken:
+                        lo = max([w for w in p if b[0] <= w < b[1]] or [b[1]]) + 4
+                    if b[1] - lo >= 24 and lo not in taken:
+                        avail[lo, b[1]] = b
+                got = split(src, avail)
             if not got:
                 raise SystemExit(f"no room for {game} cave {name}")
             words, at, blks = got
