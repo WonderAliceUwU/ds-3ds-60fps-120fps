@@ -61,3 +61,19 @@ int swguard_install(uint64_t lo, uint64_t hi) {
 }
 
 long swguard_count(void) { return g_count; }
+
+/* Stand-in for RasterizerSoftware::AddTriangle (Emu3DS.render(False)): draws nothing, but keeps the
+ * triangles of the current frame, so pictures can be compared by geometry. One record = 3 vertices of
+ * x/w, y/w, texture u, v. A vertex (Pica OutputVertex) is floats: pos 4, quat 4, color 4, tc0 2. */
+#define TRI_MAX 200000
+float swguard_tri[TRI_MAX * 12];
+long swguard_ntri;
+void swguard_nop(void *self, const float *a, const float *b, const float *c) {
+    if (swguard_ntri >= TRI_MAX) return;
+    const float *v[3] = {a, b, c};
+    float *o = swguard_tri + 12 * swguard_ntri++;
+    for (int i = 0; i < 3; i++) {
+        float w = v[i][3] != 0 ? v[i][3] : 1;
+        *o++ = v[i][0] / w; *o++ = v[i][1] / w; *o++ = v[i][12]; *o++ = v[i][13];
+    }
+}

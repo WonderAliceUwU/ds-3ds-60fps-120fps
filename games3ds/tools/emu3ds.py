@@ -272,6 +272,58 @@ class Emu3DS:
         for _ in range(frames):
             self.step(keys)
 
+    def render(self, on: bool):
+        """Switch the software rasterizer off / on (the emulated game cannot tell). Off is several times
+        faster: use it to get somewhere or to log memory, and turn it on ~4 frames before a picture.
+        Done by pointing RasterizerSoftware::AddTriangle's vtable slot at an empty function."""
+        if not hasattr(self, "_addtri"):
+            name = b"N10SwRenderer18RasterizerSoftwareE\0"
+            raw = open(self.core, "rb").read()
+            i = raw.find(name)
+            if i < 0:
+                name = b"N8SwRenderer18RasterizerSoftwareE\0"
+                i = raw.find(name)
+            base = self._base()
+            lib = C.CDLL(None)
+            na = base + i
+            segs = [(base + a, n) for a, n in _data_sections(raw)]
+            def refs(v):
+                for a, n in segs:
+                    b = C.string_at(a, n)
+                    j = b.find(struct.pack("<Q", v))
+                    while j >= 0:
+                        yield a + j
+                        j = b.find(struct.pack("<Q", v), j + 1)
+            ti = [r - 8 for x in (na, na | 1 << 63) for r in refs(x)][0]
+            slot = [r for r in refs(ti) if C.c_uint64.from_address(r - 8).value == 0][0] + 8 + 16
+            pg = slot & ~0x3FFF
+            lib.mach_vm_protect.argtypes = [C.c_uint, C.c_uint64, C.c_uint64, C.c_int, C.c_int]
+            task = C.c_uint.in_dll(lib, "mach_task_self_").value
+            if lib.mach_vm_protect(task, pg, 0x4000, 0, 3 | 0x10) != 0:
+                raise RuntimeError("cannot make the vtable writable")
+            self._addtri = (slot, C.c_uint64.from_address(slot).value,
+                            C.cast(self._guard.swguard_nop, C.c_void_p).value)
+        slot, real, nop = self._addtri
+        C.c_uint64.from_address(slot).value = real if on else nop
+
+    def triangles(self):
+        """Triangles sent since the last call, with render(False): float32 array n x 3 x (x, y, u, v)."""
+        import numpy as np
+        n = C.c_long.in_dll(self._guard, "swguard_ntri")
+        buf = (C.c_float * (12 * n.value)).in_dll(self._guard, "swguard_tri")
+        out = np.frombuffer(bytes(buf), "<f4").reshape(-1, 3, 4)
+        n.value = 0
+        return out
+
+    def _base(self):
+        class _DlInfo(C.Structure):
+            _fields_ = [("fname", C.c_char_p), ("fbase", C.c_void_p), ("sname", C.c_char_p),
+                        ("saddr", C.c_void_p)]
+        info, libc = _DlInfo(), C.CDLL(None)
+        libc.dladdr.argtypes = [C.c_void_p, C.POINTER(_DlInfo)]
+        libc.dladdr(C.cast(self.lib.retro_run, C.c_void_p), C.byref(info))
+        return info.fbase
+
     # ---------- states ----------
     def save_state(self, path: str):
         path = path[:-3] if path.endswith(".xz") else path
@@ -496,6 +548,17 @@ def _install_guard(lib, core: str = CORE) -> None:
     if g.swguard_install(info.fbase + lo, info.fbase + lo + size) != 0:
         raise RuntimeError("swguard_install failed")
     return g
+
+
+def _data_sections(raw):
+    """[(vmaddr, size)] of the __DATA* segments of a thin 64-bit Mach-O."""
+    ncmds, off, out = struct.unpack_from("<I", raw, 16)[0], 32, []
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from("<II", raw, off)
+        if cmd == 0x19 and raw[off + 8:off + 24].startswith(b"__DATA"):
+            out.append(struct.unpack_from("<QQ", raw, off + 24))
+        off += size
+    return out
 
 
 def _text_section(path):
