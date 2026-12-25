@@ -234,3 +234,17 @@ W_3DX:
     ldr   lr, [lr, #8]
     add   r3, r3, lr
     ldr   pc, =0x020CE348
+
+@ W_COINS, W_TIME: sites 0x020A37EC (was `str r0, [sp, #20]`) and 0x020A3824 (was `str r2, [sp, #20]`): how far to the
+@ right each counter of the upper screen is drawn, 0 in the original. At the ends of the wide picture.
+W_COINS:
+    ldr   r12, =WDATA
+    ldr   r12, [r12]
+    rsb   r12, r12, #0
+    str   r12, [sp, #20]
+    bx    lr
+W_TIME:
+    ldr   r12, =WDATA
+    ldr   r12, [r12]
+    str   r12, [sp, #20]
+    bx    lr
