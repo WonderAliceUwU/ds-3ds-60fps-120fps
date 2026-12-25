@@ -44,7 +44,7 @@ User data on the Retroid:
 
 ## Current status
 - **Where the 16:9 stands (2026-12-25)**: done on the bench in the three games, overworld and matches, IE3 included (see "Inazuma Eleven 3 in
-  16:9"). Nothing half done. Nobody has seen IE3's on the Retroid. **Next step**: the player installs emulator and mods together and looks;
+  16:9"). Nothing half done. Nobody has seen IE3's on the Retroid. Good package: `ie123-16x9-ie3-b-20261225` (five bytes from the one before). **Next step**: the player installs emulator and mods together and looks;
   then what "Not checked" of that section lists. `ie123-120` is merged up to 1b92d39. IE1/IE2 CROs did not change with IE3's work; the code.ips
   of the two WIDE builds did (pause panel), and so did `ina_main3ogre.cro` of the plain 120 build (one address, see that section).
   Files as built today (md5), emulator `wide-field` 81734a133:
@@ -1385,7 +1385,7 @@ fouls; a special move in Spark; the encounter dice in IE1 (same code as IE2, no 
 **Measured on the bench** (New 3DS mode, emulator core of 81734a133)
 | What | Result |
 |---|---|
-| Cold boot, new game of The Ogre up to the first field | 21289 of 21289 words of the mod in RAM; scenes, dialogs and fades in 16:9 |
+| Cold boot, new game of The Ogre up to the first field | 21294 of 21294 words of the mod in RAM; scenes, dialogs and fades in 16:9 |
 | The Ogre: walk, map, sign, goal, bag, pause menu and its four submenus, players' list, shop and back | right |
 | Street match: bolt, banner, look at the teams, play, 3 duels, two 3D scenes, a shot to block | right; panel whole in 4:3 |
 | Match of 11: look at the teams, kick-off, dialog over the pitch | right |
@@ -1401,9 +1401,13 @@ fouls; a special move in Spark; the encounter dice in IE1 (same code as IE2, no 
   ways of shooting (always saved); it is the same scene as theirs.
 - Banner in the corner at the start of a street match: fixed (five constants, 0xAE30F0..0xAE3630: it waits at tile 64, not 32). Of 250 pictures
   only the 7 with the fault change. IE2 never showed it: its slide starts before the fade.
+- Fields: walked end to end in the forest of Bomber and the town of Spark, and all round the first street of The Ogre: map, dialogs and menu right.
+- A door: not checked. Three ways failed: on foot (in the three versions the story turns the player back before each exit), the exits' boxes made larger, and
+  another destination written in them (table in the map info 0x8800374+0x44A0, stride 0x78: centre, half size, name of the map at +0x22; the
+  box is not what lets the player out, and who reads it was not found).
 - Build of this round: only `ie123-120fps-16x9-partidos/romfs/cro/ina_main3ogre.cro` changes, md5 9a935e4b0e947764e4b313bb68d5b6c1.
 **Not checked**: the Retroid; a goal of ours in IE3; the lists of the submenus one by one; other maps than the first
-field of each version; a door; still pictures of the story (none came up); Spark and Bomber from a new game (they were still in the opening film).
+field of each version (so no second or third field of The Ogre); a door; still pictures of the story (none came up); Spark and Bomber from a new game (they were still in the opening film).
 **Lessons**: the state of a selector carries the mod's CRO it booted with: make it again for each build. A translated vtable must be compared by its
 methods. In the bench the 16:9 picture has 225 lines, so a touch at game y needs y * 0.9375.
 
