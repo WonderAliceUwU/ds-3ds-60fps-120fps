@@ -101,7 +101,7 @@
 .equ REC_MAX,  255
 .equ REC_A,    0x023D9000
 .equ REC_B,    REC_A + 0x4000
-.equ MOVE_NEW, 48               @ pixels: further is a jump
+.equ MOVE_NEW, 20               @ pixels: further is a jump (equal words of a menu are 43 apart)
 .equ MOVE_ON,  160              @ when it goes on the way it was going
 
 .equ LINES,    263              @ scanlines of a refresh, the VBlank starts at 192

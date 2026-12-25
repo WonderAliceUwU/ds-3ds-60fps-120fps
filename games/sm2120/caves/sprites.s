@@ -205,6 +205,10 @@ spr_match:
     cmp   r10, #0
     movgt r3, #MOVE_ON          @ the same way as the last one
     movle r3, #MOVE_NEW
+    ldr   r12, [r7, #52]
+    sub   r12, r9, r12
+    cmp   r12, #4               @ and it is still going: a cursor waits between two jumps
+    movgt r3, #MOVE_NEW
     cmp   r2, r3
     bgt   9f
     @ in how many parts
