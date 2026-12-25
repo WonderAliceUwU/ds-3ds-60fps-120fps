@@ -24,11 +24,14 @@ the step factor F = 4. Never edit `codes.txt` by hand. The 60 fps code (`games/w
   one-cheat delivery** (`tools/codes.py` of branch `one-cheat`): the new block sits inside one condition longer than 18
   lines, so the older `codes.py check`, `xml` and `export` stop with "a conditional block is longer than one part".
   `cheats/` and README are not regenerated yet for that reason.
+- 2026-12-25: play compared with the original again and corrected at 60 and 120 (2176 codes at F = 4, 1348 at F = 2): web swings, jumps,
+  wall jumps, crates, camera, enemies' waits and combat, homing shots. All 75 rooms opened by program. Tables below; the causes are in
+  `games/wos/GAME.md`, "Shorter steps". Mac only, not on the Retroid yet. `cheats/` and README not regenerated.
 
 ## How it works
 - Same patch as the 60 fps one with F = 4 instead of 2: speeds / 4, accelerations / 16, step
   limits x 4 (or `4(N+1)-1` where the 60 fps code had `2N+1`), countdowns counted one step in 4
-  (G % 4 == 0), camera accel / 16 dithered with G % 16, smooth-move n x 4, animation time delta
+  (G % 4 == 0), the camera run once per original step and shown in quarters, smooth-move n x 4, animation time delta
   `>> 14`.
 - Main loop wait (`caves/screen.c`, `frame`; the 60 fps code uses `caves/limiter.s`): 1 VBlank while G
   advances, 4 once G stalls for 3 loops (menus, comic, pause), always at 120 Hz (WideMelon 120's register
@@ -107,37 +110,60 @@ The last three were ported to the 60 fps code too (2026-12-21, at the player's r
 game time) and the states of `games/wos/states/`. Worst point-by-point difference against the
 original (fraction of the range of movement); the 60 fps column is `games/wos/tests/` today.
 
-| Test | 60 fps (F = 2) | 120 fps (F = 4) |
-|---|---|---|
-| crate_throw | cx 21.8 %, cy 5.0 % | cx 32.6 %, cy 11.0 % (release ~3/4 step early, was 1/2) |
-| dodge | x 0 %, 18 handler runs (9 x 2) | x 0 %, 36 handler runs (9 x 4) |
-| enemy_jump | ex 6.1 %, ey 13.7 % (was ex 11.9 % before the enemy fixes) | ex 9.5 %, ey 26.5 % (jumps ~2 original steps early; was 1) |
-| intro_web | cam 1.8 % | cam 2.5 % |
-| run_jump | x 3.5 %, y 16.2 % | x 4.2 %, y 19.1 % |
-| smoke_title | stays at 30 | stays at 30 |
-| stand_jump | x 2.9 %, y 12.5 % | x 3.4 %, y 14.6 % (peak +5 %, see below) |
-| symfloor_jump | x 1.8 %, y 10.2 % | x 3.0 %, y 11.1 % |
-| symfloor_run | x 1.2 % | x 2.2 % |
-| symwall_jumps | x 20.2 %, y 39.9 % | x 20.2 %, y 171.8 % (wall contacts diverge; max heights below) |
-| symwall_long | x 20.9 %, y 47.8 % | x 20.2 %, y 32.6 % |
-| walk_tutorial | x 3.6 % | x 6.2 % |
-| wallrun | x 13.5 %, y 10.6 % | x 13.8 %, y 10.0 % |
-| webzip_up | x 0 %, y 7.6 % | x 0 %, y 8.7 % |
-| yoyo | x 1.7 %, state 0 %, cam 9.2 % | x 2.5 %, state 0 %, cam 19.8 % (camera settles 15 units off) |
-| yoyo_ceiling | x 22.0 %, y 4.4 % | x 22.3 %, y 8.4 % |
-| yoyo_descend | x 3.7 %, y 16.6 % | x 4.2 %, y 16.5 % |
-| yoyo_swing | x 4.1 %, y 7.1 % | x 4.6 %, y 13.0 % |
+"Before" is the version of 2026-12-24. Same bench, same states.
 
-Symbiote wall, max height (relative to the start) over 240 original steps, holding RIGHT and B held
-H steps every P: original / 60 / 120 (thousands): P12 H9 103/112/95, P16 H12 90/102/107, P24 H20
-110/112/95, P10 H7 90/94/108, P20 H15 106/109/106, P6 H3 90/24/21 (the short-press wall jump issue
-of the 60 fps code, same at 120). With P8 H4 the 120 version walks into a collectible (the game
-pauses on its message) after ~110 original steps; the original and the 60 fps code do not reach it in
-600 steps. The trajectories on that wall are chaotic (each contact shifts by a fraction of a step).
+| Test | 60 before | 60 now | 120 before | 120 now |
+|---|---|---|---|---|
+| crate_throw | cx 21.8, cy 5.0 | cx 0.9, cy 9.4 | cx 32.6, cy 11.0 | cx 1.3, cy 14.0 |
+| dodge | x 0 | x 0 | x 0 | x 0 |
+| enemy_jump | ex 6.1, ey 13.7 | ex 2.4, ey 6.7 | ex 9.5, ey 26.5 | ex 6.0, ey 16.3 |
+| intro_web | cam 1.8 | cam 0.4 | cam 2.5 | cam 0.8 |
+| run_jump | x 3.5, y 16.2 | x 2.0, y 10.8 | x 4.2, y 19.1 | x 2.0, y 10.8 |
+| stand_jump | x 2.9, y 12.5 | x 1.8, y 6.0 | x 3.4, y 14.6 | x 1.7, y 9.2 |
+| symfloor_jump | x 1.8, y 10.2 | x 2.4, y **14.6** | x 3.0, y 11.1 | x 2.8, y 11.2 |
+| symfloor_run | x 1.2 | x **1.8** | x 2.2 | x **3.9** |
+| symwall_jumps | x 20.2, y 39.9 | x 20.2, y 38.4 | x 20.2, y 171.8 | x 21.0, y 156.6 |
+| symwall_long | x 20.9, y 47.8 | x 20.9, y 43.2 | x 20.2, y 32.6 | x 20.9, y **43.9** |
+| walk_tutorial | x 3.6 | x 1.5 | x 6.2 | x 2.2 |
+| wallrun | x 13.5, y 10.6 | x 13.0, y 11.4 | x 13.8, y 10.0 | x 13.0, y 9.7 |
+| webzip_up | y 7.6 | y 8.3 | y 8.7 | y 8.4 |
+| yoyo | x 1.7, cam 9.2 | x 1.7, cam **12.2** | x 2.5, cam 19.8 | x 2.5, cam 6.1 |
+| yoyo_ceiling | x 22.0, y 4.4 | x 10.0, y 1.6 | x 22.3, y 8.4 | x 8.4, y 2.4 |
+| yoyo_descend | x 3.7, y 16.6 | x 3.0, y 16.6 | x 4.2, y 16.5 | x 3.1, y 16.5 |
+| yoyo_swing | x 4.1, y 7.1 | x 3.3, y 5.4 | x 4.6, y 13.0 | x 3.3, y **16.6** |
 
-Jumps from the ground peak ~5 % higher than the original (60 fps: ~3.4 %): the game adds gravity
-after moving, so with smaller steps the arc is closer to a continuous one. Expected peak difference
-v0/2 x (1 - 1/F) per original step; correcting it would mean changing every impulse.
+Percent of the range of movement at the worst moment; what remains is mostly half a step of time at a fast moment. Bold: more than half
+a point worse than before (cy of the crate too). smoke_title stays at 30, as it should.
+
+| Measure | Original | 60 before | 60 now | 120 before | 120 now |
+|---|---|---|---|---|---|
+| Standing jump, highest (4096 = 1) | 110664 | 114496 | 110798 | 115290 | 110709 |
+| Short press jump | 42399 | | 42408 | | 42378 |
+| Web swings, highest of 8 in a row (three starts) | 170 / 161 / 162 | | 171 / 158 / 162 | | 172 / 158 / 161 |
+| Short wall jumps P6 H3 (thousands) | 90 | 24 | 107 | 21 | 90 |
+| P12 H9, P16 H12, P24 H20 | 102, 90, 109 | 112, 102, 112 | 106, 95, 106 | 95, 107, 95 | 107, 97, 104 |
+| P10 H7, P20 H15 | 90, 106 | 90, 109 | 90, 106 | 94, 108 | 90, 98 |
+| Chasing enemy's hits, step | 94, 160, 232, 361 | | 93.5, 159, 231, 334.5 | 84, 141, 204, 298 | 92.3, 158, 230, 333.3 |
+| Big enemy's hits, step | 68, 144 | | 67.5, 143 | 61.5, 131.5 | 66.8, 142.5 |
+| Homing shot, lowest point under its start | 11.45 | 11.99 | 11.48 | 12.11 | 11.48 |
+
+The 4th hit of the chasing enemy comes earlier because it stands at the edge of its walk / jump distance (24.0 units; 23.9 against 24.5).
+Damage per hit is the same number in these scenes.
+
+### Combat from many starts (WideMelon 120's core)
+The original plays nine fights (eight rooms, one with a boss) and is saved at 10 moments of each; each of the 90 goes on for 200 steps
+without keys in every version. Hits taken per 400 steps 7.3 / 7.0 / 6.7, damage 37587 / 33145 / 30444 (original / 60 / 120).
+**Read it with care:** the 10 moments of a fight are one fight, so a hit counts up to 5 times, and a shot already in the air at
+the start keeps the speed of the original's step and flies F times too fast. Each fight then goes its own way. No cause was left found that would make the
+codes easier, but 12-19 % less damage in this sample is not proof of equality. Most of the difference is in the boss's room (45504 / 28810 / 17633:
+its two strongest hits land or not) and the room with shots (52706 / 41957 / 35871).
+
+### Rooms
+`bench/wos120/tools/rooms_open.py` starts a new game from the menu with another room id: all 75 (0x00-0x4A) open. `rooms.py` plays the
+same 300 steps in each, original / 60 / 120: within 20 units of the original all the way in 53 rooms at 60 and 46 at 120; within 6 units
+for the first 60 steps in 59 and 56. The rest separate at an edge or a wall, where half a step decides (lands or slips), and then the
+same keys do other things. 119-120 steps a second in play; less mostly where the script goes through doors. The sweep found two faults of this
+version, fixed: the hero fell through the wall of the save rooms, and a black picture after some doors.
 
 ## Real time in WideMelon 120's core (Mac)
 `HOST=<widemelon-120 host binary> .venv/bin/python games/wos120/notes/host_scenes.py` boots the
@@ -166,8 +192,7 @@ original's range of movement.
   second is the useful number.
 - Zip: the action states change at the same times as the original within 1-2 original steps (jump
   2.00 s, shoot web 2.13/2.17, zip 2.27/2.30, wall 2.30/2.33).
-- Swing: 60 and 120 both swing higher than the original (later swings ~15 % more height); T+0x90 at
-  0, 3 or 8 changes nothing measurable. Same behaviour as the 60 fps code the player has played.
+- This table is of 2026-12-21. The swing (higher than the original then) is fixed: see the measures above.
 - (Before the menus were done, 2026-12-21.) From power-on with the 120 codes: title, profile menu and comic 0-4 % of frames at 120 Hz (G
   stalls), the 3D intro and the tutorial 119 steps a second at 100 % 120 Hz, reaching "Press + to
   move" at the same time as the original (~74 s).
@@ -179,26 +204,35 @@ T+0x4C 102.25 -> 102; T+0x5C 25.56 -> 26; T+0x8C 3686.25 -> 3686; T+0x98 153.5 -
 204.75 -> 205; T+0xBC 614.25 -> 614; T+0x110 3276.75 -> 3277; T+0x150 409.5 -> 410; T+0x158 204.75 ->
 205; T+0x204 and T+0x214 102.25 -> 102; T+0x220 2764.75 -> 2765; T+0x264 1945.5 -> 1946; T+0x278
 25.56 -> 26; prop gravity 922/16 57.63 -> 58; prop drag 123/16 7.69 -> 8; 0213CA94 204.75 -> 205.
-Special: T+0x90 (swing acceleration, 122) is 12 in the 60 fps code (not 30.5): 120 keeps that
-real-time value, 12 x 4 / 16 = 3. Friction 2^-1/4 = 0.840896 -> 3444/4096 = 0.84082 (truncated
+Special: T+0x90 (swing acceleration, 122) is 122 / F^2 since the missing brake of the rope is there. Friction 2^-1/4 = 0.840896 -> 3444/4096 = 0.84082 (truncated
 towards zero like the divider). Enemy ramp step / 16 rounds down, at least 1. The yoyo hang counter
 counts every other step, so the hang can end up to half an original step late.
 
-## Not checked
-- Anything on the Retroid (performance at 120 Hz, feel).
-- Real time in the host: the wall run, enemies and combat, the crate, the yoyo, the symbiote levels
-  (no route to them from a fresh profile yet); those are covered per step in DeSmuME only.
-- Other enemy types, bosses, long sessions, saving.
-- The cave area 0x02370400-0x02370C97 is inside the MAIN arena (0x0214F420-0x023E0000) but zero
-  in every bench state, like the 60 fps caves; not watched over a long session.
+## What does not match, and why
+- Contacts with walls and edges shift by up to one small step, so long chains (symwall_jumps; the 22 rooms at 60 and 29 at 120 that pass 20 units) end elsewhere.
+- Enemies' jumps: 6 % / 16 % off at the worst moment at 120, about one small step early.
+- Random choices are asked at other moments, so a long fight is not the same fight.
+- The lower screen in the 60 fps codes still goes 2 times too fast (not in this one).
 
-## Known issues (also in game.json)
-- Open issues of the 60 fps code apply (short-press wall jump lower, intro shadows fast: now ~4x).
-- Jumps from the ground ~5 % higher; enemies jump ~2 original steps early; a thrown crate leaves the
-  hands ~1/40 s early.
+## Not checked
+- Anything on the Retroid since 2026-12-22 (performance, feel).
+- Of the bosses only one, and only its attacks on a hero that stands still; the end of its fight no. Three other boss classes were not found in any room at load.
+- Enemies that appear only after a story event; symbiote waterfall animation; saving.
+- Rooms are opened at their first door, 10 s each; what is far inside was not visited.
+- Random keys in a room opened by program can end in a black screen (data abort 0x020360C4). The original does it too (2 of 8 seeds; 60: 3; 120: 2),
+  so it is the way in, not the codes. From normal play (3 seeds, 50 s each) it does not happen.
+
+## Definition of done (METHOD-120, section 5)
+- [x] Places by program: 75 of 75 rooms, title, menus, pause, comics, revive minigame. Rate and way of the hero in all of them.
+- [x] Random keys, 3 seeds in play and in a room; both screens; block of code intact, nobody else writes in it.
+- [x] Display at 60 Hz, ARM9 x2, states saved with the codes of 2026-12-24: random keys, 33 s each, no stop.
+- [x] Speeds, waits, damage per hit; OpenGL in play and menu; `codes.py check`.
+- [ ] A 10-minute run in one go; a whole boss fight; the Retroid.
 
 ## Lessons
 - A test that asks "is every 120 picture like one of the original" punishes the in-between ones. Ask the
   opposite: is every picture of the original there, in order and on time.
 - Start-up code is a good place for a big cave if the codes wait for it to have run.
 - Things that count main loops and not G (lower screen, fades) are missed when only the hero is measured.
+- After dividing the waits, sweep every room again: two faults of the last round (a wall, a camera) showed only through a door.
+- Ten starts of one fight are one sample. Say how many independent ones there are before calling a difference a bias.

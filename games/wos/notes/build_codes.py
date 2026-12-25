@@ -40,7 +40,6 @@ CAVE_FILES = [
     (0x023706A0, "air.s", (2, 4)),
     (0x023706AC, "limiter.s", (2,)),
     (0x02370740, "backjump.s", (2, 4)),
-    (0x02370760, "camera.s", (2, 4)),
     (0x023707B0, "enemy.s", (2, 4)),
     (0x02370800, "crate.s", (2, 4)),
     (0x02370860, "lerp.s", (2, 4)),
@@ -101,6 +100,43 @@ PATCHES = [
     (0x02013014, 0xE1811A02, ("asm", "orr r1, r1, r2, lsl #{}", lambda F: 20 - SH(F)), "animation time delta / F (high word)"),
     (0x0201304C, 0xE1A01623, ("asm", "lsr r1, r3, #{}", lambda F: 12 + SH(F)), "animation time delta / F, twin (low word)"),
     (0x02013050, 0xE1811A02, ("asm", "orr r1, r1, r2, lsl #{}", lambda F: 20 - SH(F)), "animation time delta / F, twin (high word)"),
+    # Waits found by listing every "x = x - 1" kept in memory (one step in F, caves/enemy.s)
+    (0x02080328, 0x12400001, ("hook", "blne 0x023707C0"), "wait, an enemy group (caller 0x0207FEB8): +0x10E, 30 steps: one step in F"),
+    (0x02080384, 0x12400001, ("hook", "blne 0x023707C0"), "wait, an enemy group: +0x11E: one step in F"),
+    (0x02080434, 0x12400001, ("hook", "blne 0x023707C0"), "wait, an enemy group: +0x11C, 240 steps: one step in F"),
+    (0x02080458, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, an enemy group: +0x11D: one step in F"),
+    (0x02080468, 0x12400001, ("hook", "blne 0x023707C0"), "wait, an enemy group: +0x11C: one step in F"),
+    (0x02080494, 0x12400001, ("hook", "blne 0x023707C0"), "wait, an enemy group: eight waits +0x113, 72 steps: one step in F"),
+    (0x02080554, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, an enemy group: life of a request +0xC: one step in F"),
+    (0x0208FE30, 0x12400001, ("hook", "blne 0x023707C0"), "wait, enemy: before an attack, brain+0xA8: one step in F"),
+    (0x0208FE70, 0x12400001, ("hook", "blne 0x023707C0"), "wait, enemy: before an attack, brain+0xA8: one step in F"),
+    (0x02093548, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, enemy: before an attack, brain+0xA8, 12 steps: one step in F"),
+    (0x020B3428, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, hero: hit pause of the other one, +0x20: one step in F"),
+    (0x020B3450, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, hero: hit pause of the other one, +0x20: one step in F"),
+    (0x020B4354, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x8C: one step in F"),
+    (0x020B4364, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x8D: one step in F"),
+    (0x020B4374, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x8E: one step in F"),
+    (0x020B43B0, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, hero: +0x8A, 60 steps until the list +0x4C is forgotten: one step in F"),
+    (0x020B445C, 0x12400001, ("hook", "blne 0x023707C0"), "wait, hero: +0x94: one step in F"),
+    (0x020B44AC, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, hero: +0x95, 40 steps: one step in F"),
+    (0x020C9E00, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x8B, squash of 8 steps: one step in F"),
+    (0x02045D4C, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, object in the world: +0x1AC: one step in F"),
+    (0x0204609C, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, object in the world: +0x1A4: one step in F"),
+    (0x0204C514, 0x12400001, ("hook", "blne 0x023707C0"), "wait, object in the world: +0x24: one step in F"),
+    (0x0204EE10, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, object in the world: +0x80: one step in F"),
+    (0x02056A20, 0xA2400001, ("hook", "blge 0x023707C0"), "wait, object in the world: +0x150: one step in F"),
+    (0x02056A3C, 0xA2400001, ("hook", "blge 0x023707C0"), "wait, object in the world: +0x14C: one step in F"),
+    (0x0205A1A8, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, object in the world: +0x1A8: one step in F"),
+    (0x0205EB48, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, object in the world: +0x58: one step in F"),
+    (0x020651C4, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, object in the world: +0x354: one step in F"),
+    (0x0206D230, 0x12400001, ("hook", "blne 0x023707C0"), "wait, object in the world: +0x1E0: one step in F"),
+    (0x020D50CC, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, object in the world: +0x210: one step in F"),
+    (0x02092F50, 0xE2800001, ("hook", "bl 0x02370A40"), "count up, enemy: burst delay brain+0x7C grows at random: one step in F (caves/falltime.s)"),
+    (0x0209F918, 0xE2800001, ("hook", "bl 0x02370A40"), "count up, enemy: +0xB0 grows: one step in F (caves/falltime.s)"),
+    (0x020BDCB4, 0xE2800001, ("hook", "bl 0x02370A40"), "count up, hero: idle for a long time, +0x96: one step in F (caves/falltime.s)"),
+    (0x020BE1A4, 0xE2800001, ("hook", "bl 0x02370A40"), "count up, hero: +0x92 in the state after a landing: one step in F (caves/falltime.s)"),
+    (0x020C3380, 0xE2800001, ("hook", "bl 0x02370A40"), "count up, hero: rounds +0x8F: one step in F (caves/falltime.s)"),
+    (0x020C33B8, 0x12800001, ("hook", "blne 0x02370A40"), "count up, hero: rounds +0x8F: one step in F (caves/falltime.s)"),
     # Timers
     # Pickups (health orbs), class 0x0212D510, update 0x0205402C / 0x020559F8, table 0x0212D13C
     (0x02054250, 0x03A00005, ("asm", "moveq r0, #{}", steps(5)), "pickup: 5 slow steps before it settles (+0x10C)"),
@@ -124,10 +160,6 @@ PATCHES = [
     (0x020743CC, 0xE2400001, ("hook", "bl 0x023707C0"), "hit pause of every object (byte +0x20): counts one step in F"),
     (0x020742C4, 0xE5900000, ("hook", "bl 0x02370990"), "ground friction vx / 2 per step -> vx * 2^(-1/F) (caves/enemymove.s)"),
     (0x02075A8C, 0xE2400001, ("hook", "bl 0x023707C0"), "camera track node duration: count one step in F (caves/enemy.s)"),
-    (0x0207D534, 0xE5920000, ("hook", "bl 0x02370780"), "camera controller accel A / F^2 (caves/camera.s)"),
-    (0x0207D544, 0xE59700A0, ("hook", "bl 0x02370760"), "camera controller gain B / F"),
-    (0x0207D5D4, 0xEB01F499, ("hook", "bl 0x020FA840"), "camera spring FX_Div call, original (an older cave there was undone)"),
-    (0x0207D5FC, 0xE0921001, ("hook", "bl 0x02370770"), "camera spring product / F^2"),
     (0x0208BADC, 0xC2400001, ("hook", "b 0x02370540"), "enemy wait between attacks obj+0x80: count one step in F (caves/timers.s)"),
     (0x02090B30, 0xC2400001, ("hook", "blgt 0x023707C0"), "enemy AI countdown brain+0x7C: count one step in F"),
     (0x0209201C, 0xE2400001, ("hook", "bl 0x023707C0"), "enemy AI countdown brain+0x7C, second site"),
@@ -186,7 +218,13 @@ PATCHES = [
     (0x0209AD48, 0xE2877019, ("asm", "add r7, r7, #{}", steps(25)), "enemy state counter == 25, 50, 75 (loop step)"),
     (0x0209AD58, 0xE3500064, ("asm", "cmp r0, #{}", steps(100)), "enemy state counter < 100"),
     (0x0209B3B4, 0xE3500020, ("asm", "cmp r0, #{}", steps(32)), "enemy state counter == 32"),
-    (0x0209CD98, 0xE3500005, ("asm", "cmp r0, #{}", steps(5)), "enemy state counter >= 5"),
+    # Enemies on walls turn corners with a copy of the hero's function (0x020BF330): the same six numbers.
+    (0x0209CD98, 0xE3500005, ("asm", "cmp r0, #{}", lambda F: 5 * F), "enemy on a wall, corner: first half lasts 5 steps: 5 x F"),
+    (0x0209CE28, 0xE2634005, ("asm", "rsb r4, r3, #{}", lambda F: 5 * F), "enemy corner, first half: move remaining / (5 - counter): 5 x F"),
+    (0x0209CEFC, 0xE2634005, ("asm", "rsb r4, r3, #{}", lambda F: 5 * F), "enemy corner, first half (other directions): 5 x F"),
+    (0x0209CFBC, 0xE3500009, ("asm", "cmp r0, #{}", lambda F: 10 * F - 1), "enemy corner: second half until counter 9: 10 x F - 1"),
+    (0x0209D010, 0xE263400A, ("asm", "rsb r4, r3, #{}", lambda F: 10 * F), "enemy corner, second half: move remaining / (10 - counter): 10 x F"),
+    (0x0209D0BC, 0xE263400A, ("asm", "rsb r4, r3, #{}", lambda F: 10 * F), "enemy corner, second half (other directions): 10 x F"),
     (0x0209E7F4, 0xE3500001, ("asm", "cmp r0, #{}", steps_incl(1)), "enemy state counter <= 1"),
     (0x0209EAAC, 0xE3500023, ("asm", "cmp r0, #{}", steps(35)), "enemy state counter < 35"),
     (0x0209ED00, 0xE3500001, ("asm", "cmp r0, #{}", steps_incl(1)), "enemy state counter <= 1"),
@@ -378,9 +416,12 @@ PATCHES = [
     (T + 0x18, 0x2666, "speed", "T+0x18 wall run start vy clamp, min"),
     (T + 0x1C, 0x1800, "speed", "T+0x1C speed"),
     (T + 0x20, 0x1800, "speed", "T+0x20 wall run ends (crawl) when vy is below"),
-    (T + 0x28, 0x2C00, "speed", "T+0x28 wall-jump apex window, low edge"),
+    (T + 0x28, 0x2C00, ("value", lambda F: 11982 // F - {2: 114, 4: 28}[F]), "T+0x28 jump cut window, low edge (see T+0x34)"),
     (T + 0x2C, 0x0800, "same", "T+0x2C slippery-surface ramp multiplier (x0.5, dimensionless): unchanged"),
-    (T + 0x34, 0x3000, "speed", "T+0x34 wall-jump apex window, high edge"),
+    # The original falls into this window (0x2C00-0x3000) in one step only: 3 steps after a jump of T+0x8C, at 14745 - 3 x 921 =
+    # 11982. Is the button still held? If not, vy = T+0x74. F steps would ask F times, the first one a step too early: a
+    # window one small step wide round the same speed asks once and at the same moment.
+    (T + 0x34, 0x3000, ("value", lambda F: 11982 // F + {2: 115, 4: 29}[F]), "T+0x34 jump cut window, high edge"),
     (T + 0x3C, 0x1800, "same", "T+0x3C max air speed: unchanged, scaled at its readers"),
     (T + 0x4C, 0x0199, "speed", "T+0x4C air-control ramp step (CA divides by F again)"),
     (T + 0x50, 0x2000, "speed", "T+0x50 speed"),
@@ -391,8 +432,8 @@ PATCHES = [
     (T + 0x78, 0x2000, "speed", "T+0x78 vy of the second chained wall jump"),
     (T + 0x7C, 0x2800, "same", "T+0x7C unchanged"),
     (T + 0x8C, 0x3999, "speed", "T+0x8C wall jump vy (first jump)"),
-    (T + 0x90, 0x007A, ("value", lambda F: {2: 12, 4: 3}[F]),
-     "T+0x90 swing acceleration (added to vx, 0x020C0F7C): the 60 fps patch has 12, not 122/4; 120 keeps its real-time value 12*4/16"),
+    (T + 0x90, 0x007A, "accel",
+     "T+0x90 swing acceleration without pushing (added to vx, 0x020C0F7C); 12 before caves/motion.c, against swings that grew"),
     (T + 0x94, 0x2800, "speed", "T+0x94 epic jump impulse"),
     (T + 0x98, 0x0266, "speed", "T+0x98 air-control ramp step (CA divides by F again)"),
     (T + 0x9C, 0x0333, "speed", "T+0x9C run/walk ramp step (CA divides by F again)"),
@@ -492,8 +533,8 @@ PATCHES = [
     (0x02138E04, 0x2000, "speed", "projectile type 5: speed"),
     (0x02138E0C, 0x04CD, ("value", DRAG(1229)), "projectile type 5: drag after the hit"),
     (0x02138E38, 0x0000003C, ("value", lambda F: 60 * F), "projectile type 6: life 60 steps"),
-    (0x02138E48, 0x0005038E, ("value", lambda F: round(910 / F) | 5 * F << 16), "projectile type 6: turn rate, homing from step 5"),
-    (0x02138E4C, 0x00000014, ("value", lambda F: 20 * F), "projectile type 6: homing until step 20"),
+    (0x02138E48, 0x0005038E, ("value", lambda F: round(910 / F) | (5 * F - F // 2) << 16), "projectile type 6: turn rate, homing from step 5 (half a step before: the original turns, then moves)"),
+    (0x02138E4C, 0x00000014, ("value", lambda F: 19 * F + 1 - F // 2), "projectile type 6: homing until step 20"),
     (0x02138E50, 0x0800, "accel", "projectile type 6: thrust"),
     (0x02138E54, 0x2000, "speed", "projectile type 6: speed"),
     (0x02138E58, 0x0333, ("value", DRAG(819)), "projectile type 6: drag"),
@@ -522,7 +563,30 @@ PATCHES = [
 # Place: the start-up functions (static initialisers, 0x02110354-0x021193B3), which run once at power-on. So the block
 # is written only after the last of them ran: it is the one that puts a 4 in 0x0213D87C (0 until then, 4 for good).
 # (The heap the SDK gives the ARM7, 0x023F91BC-0x023FF000, is free too, but code cannot run there.)
-SCREEN, SCREEN_DATA, SCREEN_END = 0x02112000, 0x02113800, 0x02119000
+SCREEN, SCREEN_DATA, SCREEN_END = 0x02112000, 0x02113800, 0x02116000
+# Falling and the web swing at every F: caves/motion.c, in the same place (see there)
+MOTION, MOTION_DATA, MOTION_END = 0x02116000, 0x02116800, 0x02116C00
+MOTION_SITES = [
+    (0x020708E4, 0xEB00005C, "bl {fall}", "gravity: way fallen inside a step"),
+    (0x02070928, 0xEB001CF0, "bl {fall_speed}", "gravity: speed left after the move"),
+    (0x02070960, 0xE5990264, "bl {side_way}", "run-up: way moved sideways"),
+    (0x020C11AC, 0xE1A040C2, "bl {rope_dist}", "web swing: distance to the anchor"),
+    (0x020C1284, 0xE5801018, "bl {rope_fix}", "web swing: speed on the rope"),
+    (0x020132E8, 0xEB000005, "bl {anim_step}", "animations: one small step"),
+    (0x02013F94, 0xEBFFFCDA, "bl {anim_set}", "animations: put at a frame"),
+    (0x020131A4, 0xE584000C, "bl {anim_clear}", "animations: a new one starts"),
+    (0x0201404C, 0xE12FFF32, "bl {anim_pos}", "animations: where is it?"),
+    (0x020135F4, 0xE12FFF32, "bl {anim_pos}", "animations: has it ended?"),
+    (0x02014094, 0xE59020FC, "b {anim_rounds}", "animations: how many rounds?"),
+    (0x0207FF40, 0xEB000DF4, "bl {combo}", "combo meter and its pop-ups: one step in F"),
+    (0x0209F924, 0xE59710B0, "bl {calm}", "enemy: +0xB0 fades one step in F"),
+    (0x020A87BC, 0xE2421001, "b {leaf_wait}", "enemy: wait +0x9C, one step in F"),
+    (0x020BDAA0, 0xE2801001, "bl {idle_up}", "hero: idle time +0x92"),
+    (0x020BDB38, 0xE2801001, "bl {idle_up}", "hero: idle time +0x92"),
+    (0x0205A3EC, 0xC2411001, "blgt {count_r1}", "object in the world: wait +0x1A4"),
+    (0x020B4344, 0xC2400001, "blgt {still}", "hero: wait +0x91, stands still 3 to 7 steps after some moves"),
+    (0x02130690, 0x0207C6C8, "{cam}", "camera: its four springs, once per original step (vtable)"),
+]
 SCREEN_GUARD = (0x5213D87C, 0x00000004, "only once the start-up functions have run")
 SCREEN_FILES = ["screenhooks.s", "screen.c"]
 SCREEN_SITES = [  # (address, original word, what goes there, what)
@@ -540,8 +604,8 @@ SCREEN_SITES = [  # (address, original word, what goes there, what)
 ]
 
 
-def screen():
-    """The C block and its sites: [(address, word, what)]. Needs a clang that knows ARM (Apple's does)."""
+def c_block(F, files, base, data, end, sites, name):
+    """A C block and its sites: [(address, word, what)]. Needs a clang that knows ARM (Apple's does)."""
     def run(*a):
         r = subprocess.run(a, capture_output=True, text=True)
         if r.returncode:
@@ -550,32 +614,46 @@ def screen():
     gnu = "/opt/homebrew/bin/arm-none-eabi-"
     with tempfile.TemporaryDirectory() as t:
         objs = []
-        for f in SCREEN_FILES:
+        for f in files:
             objs.append(f"{t}/{f}.o")
             src = os.path.join(CAVES, f)
             if f.endswith(".s"):
-                run(gnu + "as", "-mcpu=arm946e-s", src, "-o", objs[-1])
+                run(gnu + "as", "-mcpu=arm946e-s", "--defsym", f"F={F}", "--defsym", f"SH={int(math.log2(F))}", "--defsym", f"GCOPY={G}", src, "-o", objs[-1])
             else:
                 run("clang", "--target=armv5te-none-eabi", "-mcpu=arm946e-s", "-Os", "-ffreestanding", "-fomit-frame-pointer",
-                    "-fno-builtin", "-fno-unroll-loops", "-fno-vectorize", "-fno-jump-tables", "-Wall", "-c", src, "-o", objs[-1])
+                    "-fno-builtin", "-fno-unroll-loops", "-fno-vectorize", "-fno-jump-tables", "-Wall", f"-DF={F}", "-c", src, "-o", objs[-1])
         with open(f"{t}/ld", "w") as f:
             f.write("SECTIONS { . = %#x; .text : { *(.text .text.* .rodata .rodata.*) CODEEND = .; } . = %#x; "
-                    ".bss (NOLOAD) : { *(.bss) DATAEND = .; } /DISCARD/ : { *(.ARM*) *(.comment) *(.note*) } }" % (SCREEN, SCREEN_DATA))
+                    ".bss (NOLOAD) : { *(.bss) DATAEND = .; } /DISCARD/ : { *(.ARM*) *(.comment) *(.note*) } }" % (base, data))
         run(gnu + "ld", "-T", f"{t}/ld", "-o", f"{t}/a.elf", *objs)
         run(gnu + "objcopy", "-O", "binary", "-j", ".text", f"{t}/a.elf", f"{t}/a.bin")
         names = {q[2]: int(q[0], 16) for q in (l.split() for l in run(gnu + "nm", f"{t}/a.elf").splitlines())
                  if len(q) == 3 and q[2][0] != "$"}
         b = open(f"{t}/a.bin", "rb").read()
-    if names["CODEEND"] > SCREEN_DATA or names["DATAEND"] > SCREEN_END:
-        raise SystemExit("screen.c does not fit")
-    out = [SCREEN_GUARD] + [(SCREEN + i, int.from_bytes(b[i:i + 4], "little"), "cave screen.c") for i in range(0, len(b), 4)]
-    for addr, _, new, what in SCREEN_SITES:
+    if names["CODEEND"] > data or names["DATAEND"] > end:
+        raise SystemExit(f"{name} does not fit")
+    out = [(base + i, int.from_bytes(b[i:i + 4], "little"), f"cave {name}") for i in range(0, len(b), 4)]
+    for addr, _, new, what in sites:
         if new[0] == "{":
             word = names[new[1:-1]]
         else:
             (_, word), = assemble(addr, new.format(**{k: hex(v) for k, v in names.items()}))
-        out.append((addr, word, f"{what} (caves/screen.c)"))
-    return out + [(0xD2000000, 0, "end of the condition")]
+        out.append((addr, word, f"{what} (caves/{name})"))
+    return out
+
+
+def start_up_blocks(F):
+    """The C blocks in the start-up functions' place, under their condition. At F = 2 the condition is asked again every
+    15 lines or less, because the 60 fps code is delivered in parts of 18 lines."""
+    close = (0xD2000000, 0, "end of the condition")
+    words = c_block(F, ["motionhooks.s", "motion.c"], MOTION, MOTION_DATA, MOTION_END, MOTION_SITES, "motion.c")
+    if F == 4:
+        words += c_block(F, SCREEN_FILES, SCREEN, SCREEN_DATA, SCREEN_END, SCREEN_SITES, "screen.c")
+        return [SCREEN_GUARD] + words + [close]
+    out = []
+    for i in range(0, len(words), 14):
+        out += [SCREEN_GUARD] + words[i:i + 14] + [close]
+    return out
 
 
 def round_half_up(x):
@@ -619,9 +697,9 @@ def build(F):
                     rounded.append(f"{addr:08X} {what}: -921/{F*F} = {-exact:g} -> {-round_half_up(exact)}")
         codes.append((addr, value, what))
     codes.sort(key=lambda c: c[0])
-    if F == 4:
-        codes += screen()
-    assert len({a for a, _, _ in codes}) == len(codes), "two codes write the same address"
+    codes += start_up_blocks(F)
+    plain = [a for a, _, _ in codes if a >> 28 == 0]
+    assert len(set(plain)) == len(plain), "two codes write the same address"
     return codes, rounded
 
 

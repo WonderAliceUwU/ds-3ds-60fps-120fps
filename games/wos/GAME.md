@@ -55,6 +55,10 @@ Mac workshop.
   the full rate. Details and what is left: `notes/retroid_bugs_3.md`. Pending the player's check on
   the Retroid.
 
+- 2026-12-25 (1348 codes): compared again with the original together with the 120 version: swings, jumps, short wall jumps, crates, the whole
+  camera (the "fast shadows" of the opening were its roll), every wait kept in memory, enemies' corners, homing shots. Before / after
+  tables: `games/wos120/GAME.md`. Pending the player's check on the Retroid.
+
 ## States
 | State | What it is |
 |---|---|
@@ -163,3 +167,49 @@ States 1, 2, 7, 9 and 10 from the history were DeSmuME-on-Windows states and are
 - Open items of `notes/retroid_bugs_3.md`.
 - Enemies: check other enemy types against the new ramp scaling (only the chasing enemy of
   `enemyjump.dst` is measured).
+
+16. **Shorter steps are not the same sum.** Scaling every speed by 1/F and every acceleration by 1/F^2 is not enough where the game's
+    sum has an error of its own that depends on the step (next section). Work out what the original loses or gains per step before
+    "tuning" a value.
+
+17. **A question asked once a step has a delay of one step.** The game sets something and looks at it at the next step: at F that is 1/F
+    of the time, so chains of states run early by (F-1)/F a link. Delay the answer, not every counter.
+
+## Shorter steps: falling, the web swing, animations, camera (`caves/motion.c`, F = 2 and 4)
+| | Original step | With F steps | Fix |
+|---|---|---|---|
+| Free fall `0x0207069C` | `v -= g; y += v` | the fall inside a step is short by g (F-1) / 2F: jumps 3-5 % higher | each small step moves g (F-1) / 2 more; the speed does not change |
+| Swing `0x020C0EA8` | `P += v`, then P back to the circle: D -> L | that projection scales the speed by L/D, a brake of (v/L)^2 a step, F times weaker in the same time | the missing F-1 parts of (D-L)/L |
+| Run-up and braking (same place) | `vx += a; x += vx` | short by vx (F-1) / 2F while the speed changes, half a pixel | the same extra sideways, for changes up to 819 a step |
+| Thrown crate (`caves/crate.s`) | same sum | same | taken from its first vy; the launch is the last small step of its original step |
+| Animations `0x020131BC` | position += speed; the game asks at the next step (ended? past frame n? rounds?) | answers come (F-1)/F of a step early | the answers (`0x02014030`, `0x02013570`, `0x02014094`) give the last whole step, F-1 small steps late; the picture moves on |
+| Jump cut window T+0x28..T+0x34 | the speed falls into it in one step, 3 steps after the jump; button up -> short jump | asked F times, from one step too early | a window one small step wide round 11982 / F |
+| Camera `0x0207C6C8` (vtable word `0x02130690`) | four springs: offset, zoom, look-ahead, roll | only the zoom had been scaled; the rest ran F times too fast (the "fast shadows" of the opening scene were the roll) | the untouched update runs once per original step; the eight values it leaves are reached in F even parts |
+
+18. **A wait set inside a step ends inside a step.** n set in the middle holds the n-1 steps after it. Counting only when G % F == 0 adds up to a
+    step, and the hero (+0x91) fell through a wall. The last 1 goes at the next small step.
+
+19. **List every `x = x - 1` kept in memory.** The attacks came early because of one wait (enemy brain +0xA8, 12 steps) that no test
+    pointed at. The list of all of them found 40 more.
+
+20. **Values not set yet are not a place to come from.** A new camera holds 0x7FFFFFFF: interpolating from there is a black picture.
+
+21. **Twin functions.** Enemies on walls use a copy of the hero's corner function; fixing one means looking for the other.
+
+| Address | What |
+|---|---|
+| `0x023707C0`, `0x02370A40` | helpers: count down / up one step in F |
+| enemy state machine +0x14, +0x8, +0x44 | state, steps in it, object; position [object+0x30]+0x44, +0x48 |
+| enemy brain +0xA8 | steps before an attack |
+| `0x0209026C` | walk / jump distance, 24.0 units |
+| `0x020B3738` | hero takes a hit; +0x94 = 20 steps safe, only after some attacks |
+| `0x0209CD98`-`0x0209D0BC` | enemies' corner on a wall, twin of `0x020BF330` |
+| `0x0212D8E4` | class of the shots; type rows at `0x02138C54`; homing between two steps (type 6: `0x02138E48`, `0x02138E4C`) |
+| `0x020D2864` | room id of a new game (`r1`): the way into any room |
+
+T+0x90 (12 instead of 122/4) had been tuned against the second one; it is 122 / F^2 now, like T+0x5C.
+- The radius is the rope's (+0x98 of the web object at hero+0x40 - 4) and not hero+0xDC: when the web bends round a corner the
+  anchor (+0x78, +0x7C) and the radius change.
+- Free fall is told from states that write vy in every step (hovering, ramps): only a speed that is the one left by the step before.
+- The code is in the start-up functions' place (0x02116000, see `games/wos120/GAME.md`), under `5213D87C 00000004`. In the 60 fps codes the
+  condition is asked again every 14 words, so that parts of 18 lines still work.
