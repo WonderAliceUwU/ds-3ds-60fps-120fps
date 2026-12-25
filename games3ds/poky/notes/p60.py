@@ -228,7 +228,234 @@ HOOKS = {
 """),
     "JUMP": (F, 0x79ABC, 0xE5C59003, "bl", dbl("strb ip, [r5, #3]", "r9", 127)),
 }
-SHARE = {"PSTEP2": "PSTEP", "INPUT2": "INPUT1", "TEXT2": "TEXT1", "BLINK2": "BLINK1", "WAIT2": "WAIT1", "WAIT3": "WAIT1", "WAIT4": "WAIT1"}
+# --- battle ---
+# SQD: SeqSys Load doubles a sequence's length (+0x18) and every command's start/end in place, so
+# the sequence steps every VBlank in half units (same record layout as Omega Ruby's).
+SQD = GATE + """
+    bne   9f
+    ldr   r1, [r0, #0x18]
+    lsl   r1, r1, #1
+    str   r1, [r0, #0x18]
+    ldr   r2, [r0, #0xc]
+    add   r2, r2, #4
+    ldr   r3, [r5, #4]
+1:  ldr   r1, [r2]
+    cmn   r1, #1
+    beq   9f
+    lsl   r1, r1, #1
+    str   r1, [r2], #4
+    ldr   r1, [r2]
+    lsl   r1, r1, #1
+    str   r1, [r2], #4
+    ldr   r1, [r0, #0x20]
+    cmp   r1, #2
+    addge r2, r2, #2
+    ldrh  r1, [r2, #2]
+    add   r2, r2, #4
+    cmp   r3, #0
+    ldrne r1, [r3, r1, lsl #2]
+    addne r2, r2, r1
+    b     1b
+9:  ldr   r1, [r0, #0xc]
+    bx    lr
+"""
+# DSP = 1 while a sequence command runs: its durations are already doubled (TVEC leaves them)
+SQDSP = f"""
+    push  {{r4, lr}}
+    ldr   ip, ={DSP:#x}
+    ldrb  r4, [ip]
+    mov   lr, #1
+    strb  lr, [ip]
+    blx   r3
+    ldr   ip, ={DSP:#x}
+    strb  r4, [ip]
+    pop   {{r4, pc}}
+"""
+def cutb(target):                     # CUTF set while the battle camera samples its curves
+    return f"""
+    ldr   ip, ={CUTF:#x}
+    str   lr, [ip, #4]
+""" + GATE.replace("ip", "lr") + f"""
+    moveq lr, #1
+    movne lr, #0
+    strb  lr, [ip]
+    ldr   ip, ={target:#x}
+    blx   ip
+    ldr   ip, ={CUTF:#x}
+    mov   r1, #0
+    strb  r1, [ip]
+    ldr   pc, [ip, #4]
+"""
+# CUT (entry of the curve sampler 0x491728: r0 curve, r1 out (1 or 3 floats), r2, r3 flags, s0 frame):
+# at a fractional frame, look at n-1, n, n+1, n+2; when n..n+1 is a cut (or a hold beside a fast
+# move, where the curve overshoots) sample n instead. Four 3-float buffers on the stack.
+CUT = f"""
+    ldr   ip, ={CUTF:#x}
+    ldrb  ip, [ip]
+    cmp   ip, #0
+    beq   9f
+    vcvt.s32.f32 s1, s0
+    vcvt.f32.s32 s1, s1
+    vcmp.f32 s1, s0
+    vmrs  APSR_nzcv, fpscr
+    beq   9f
+    push  {{r4, r5, r6, r7, r8, lr}}
+    vpush {{d8, d9}}
+    sub   sp, sp, #56
+    mov   r4, r0
+    mov   r5, r1
+    mov   r6, r2
+    mov   r7, r3
+    vmov.f32 s16, s0
+    vmov.f32 s17, s1
+    vldr  s18, 1f
+    mov   r1, #0
+    mov   r0, #48
+4:  subs  r0, r0, #4
+    str   r1, [sp, r0]
+    bne   4b
+    vsub.f32 s19, s1, s18
+    mov   r8, sp
+3:  mov   r0, r4
+    mov   r1, r8
+    mov   r2, r6
+    add   r3, sp, #48
+    vmov.f32 s0, s19
+    bl    9f
+    vadd.f32 s19, s19, s18
+    add   r8, r8, #12
+    add   r0, sp, #48
+    cmp   r8, r0
+    bne   3b
+    mov   r0, sp
+    bl    5f
+    vmov.f32 s4, s1
+    add   r0, sp, #24
+    bl    5f
+    vcmp.f32 s4, s1
+    vmrs  APSR_nzcv, fpscr
+    vmovlt.f32 s4, s1
+    add   r0, sp, #12
+    bl    5f
+    vldr  s5, 2f
+    vldr  s6, 6f
+    vmul.f32 s2, s4, s5
+    vadd.f32 s2, s2, s6
+    vcmp.f32 s1, s2
+    vmrs  APSR_nzcv, fpscr
+    vmovgt.f32 s16, s17
+    vmul.f32 s2, s1, s5
+    vadd.f32 s2, s2, s6
+    vcmp.f32 s2, s4
+    vmrs  APSR_nzcv, fpscr
+    vmovmi.f32 s16, s17
+    vmov.f32 s0, s16
+    mov   r0, r4
+    mov   r1, r5
+    mov   r2, r6
+    mov   r3, r7
+    bl    9f
+    add   sp, sp, #56
+    vpop  {{d8, d9}}
+    pop   {{r4, r5, r6, r7, r8, pc}}
+5:  vldr  s1, [r0]
+    vldr  s2, [r0, #12]
+    vsub.f32 s1, s1, s2
+    vabs.f32 s1, s1
+    vldr  s2, [r0, #4]
+    vldr  s3, [r0, #16]
+    vsub.f32 s2, s2, s3
+    vabs.f32 s2, s2
+    vadd.f32 s1, s1, s2
+    vldr  s2, [r0, #8]
+    vldr  s3, [r0, #20]
+    vsub.f32 s2, s2, s3
+    vabs.f32 s2, s2
+    vadd.f32 s1, s1, s2
+    bx    lr
+9:  push  {{r4, r5, r6, r7, r8, lr}}
+    b     0x0049172c
+1:  .float 1.0
+2:  .float 4.0
+6:  .float 0.0001
+"""
+def imm2(op):                         # `op` (mov reg, #n) with reg doubled when boosted; flags kept
+    r = op.split()[1].rstrip(",")
+    return f"    push  {{r12}}\n    mrs   ip, CPSR\n    str   ip, [sp]\n" + GATE + f"""
+    {op}
+    lsleq {r}, {r}, #1
+    pop   {{ip}}
+    msr   CPSR_f, ip
+    bx    lr
+"""
+def gated(call, skip):                # a per-update call: even updates only when boosted
+    return GATE + ODD + f"    {call}\n    {skip}\n    bx    lr\n"
+
+B_, C_ = "DllBattle", "code"
+BATTLE = {
+    "SQD": (C_, 0x3AD3EC, 0xE590100C, "bl", SQD),
+    "SQDSP": (C_, 0x3AD27C, 0xE12FFF33, "bl", SQDSP),
+    "SQDSP2": (C_, 0x3AD104, 0xE12FFF33, "bl", SQDSP),
+    "SQDSP3": (C_, 0x3ACE54, 0xE12FFF33, "bl", SQDSP),
+    "C133A": (B_, 0x896C4, 0x11A00006, "bl", GATE + """
+    lsleq r1, r1, #1
+    mov   r0, r6
+    cmp   r1, #0
+    bx    lr
+"""),
+    "C133B": (B_, 0x896D4, 0xE5860018, "bl", GATE + """
+    lsleq r0, r0, #1
+    str   r0, [r6, #0x18]
+    bx    lr
+"""),
+    # battle sound/scene object: a 60-update release timer (+0x2B0) and an update count (+0x3D0)
+    "BTIM1": (C_, 0x447F54, 0xE2800001, "bl", every2("addeq r0, r0, #1")),
+    "BTIM2": (C_, 0x447F6C, 0xE2800001, "bl", every2("addeq r0, r0, #1")),
+    "CUT": (C_, 0x491728, 0xE92D41F0, "b", CUT),
+    "CUTB1": (B_, 0xD50, 0, "word", cutb(0x49AD90)),
+    "CUTB2": (B_, 0xD58, 0, "word", cutb(0x49AC2C)),
+    "CAM": (B_, 0x3697C, 0xEE300A01, "bl", GATE + """
+    bne   1f
+    vldr  s3, half
+    vmul.f32 s2, s2, s3
+1:  vadd.f32 s0, s0, s2
+    bx    lr
+"""),
+    "IDLE": (B_, 0x3B5E4, 0xE2800001, "bl", every2("addeq r0, r0, #1")),
+    "MSGW": (B_, 0x2A444, 0xE2500001, "bl", SUBS),
+    "BWAIT": (B_, 0x31F2C, 0xE2500001, "bl", SUBS),
+    "GAUGE": (B_, 0x2B908, 0xE5D40050, "bl", "    ldrb  r0, [r4, #0x50]\n" + GATE + ODD + """
+    bxeq  lr
+    pop   {r4, r5, r6, pc}
+"""),
+    "VDLY": (B_, 0x3EB18, 0xB2800001, "bl", "    bxge  lr\n" + GATE + ODD + """
+    addeq r0, r0, #1
+    msr   CPSR_f, #0x80000000
+    bx    lr
+"""),
+    "TVEC1": (B_, 0xCC9BC, 0xE1A07003, "bl", TVEC),
+    "TVEC2": (B_, 0xCCC9C, 0xE1A07003, "bl", TVEC),
+    "TVEC3": (B_, 0xCD038, 0xE1A07003, "bl", TVEC),
+    "LSRV": (B_, 0x16080, 0xE12FFF32, "bl", gated("bxeq  r2", "mov   r0, #0")),
+    "LSRV2": (B_, 0x160B0, 0xEB016331, "bl", gated("beq   0x6ed7c", "mov   r0, #0")),
+    "LCLI": (B_, 0x160EC, 0xE12FFF31, "bl", gated("bxeq  r1", "mov   r0, #0")),
+    "THROW2": (B_, 0x7E190, 0x03A00028, "bl", GATE + """
+    mov   r0, #40
+    moveq r0, #81
+    cmp   r0, r0
+    bx    lr
+"""),
+    # delay tasks (constants of 10, 18, 20 updates in their +8): count on even updates
+    "DLY1": (B_, 0x76D68, 0xE2400001, "bl", every2("subeq r0, r0, #1")),
+    "DLY2": (B_, 0x788E0, 0xE2400001, "bl", every2("subeq r0, r0, #1")),
+    "C104A": (B_, 0x7A598, 0x03A07028, "bl", imm2("mov r7, #40")),
+    "C104B": (B_, 0x7A5A4, 0xE3A0B005, "bl", imm2("mov fp, #5")),
+    "C105A": (B_, 0x8076C, 0x03A06028, "bl", imm2("mov r6, #40")),
+    "C105B": (B_, 0x80778, 0xE3A0B005, "bl", imm2("mov fp, #5")),
+}
+HOOKS.update(BATTLE)
+COND = {"THROW2", "C104A", "C105A", "C133A", "VDLY"}
+SHARE = {"BTIM2": "BTIM1", "SQDSP2": "SQDSP", "SQDSP3": "SQDSP", "TVEC2": "TVEC1", "TVEC3": "TVEC1", "BWAIT": "MSGW", "DLY2": "DLY1", "PSTEP2": "PSTEP", "INPUT2": "INPUT1", "TEXT2": "TEXT1", "BLINK2": "BLINK1", "WAIT2": "WAIT1", "WAIT3": "WAIT1", "WAIT4": "WAIT1"}
 OFF = set(x for x in os.environ.get("OFF", "").split(",") if x)       # bench: leave these hooks out
 
 @functools.lru_cache(None)
@@ -268,7 +495,6 @@ def layout(info=None):
         if m != "code": out[m][0x7C] = MAGIC
     if info is not None: info.update({m: [hex(g[1] - g[0]) for g in v] for m, v in at.items()})
     return out
-COND = set()
 
 def check():
     """Every hook site still holds its original word in the player's files."""

@@ -6,7 +6,7 @@ import pagewatch, p60, armdis
 st, keys, adr = sys.argv[1:4]; n = int(sys.argv[4]) if len(sys.argv) > 4 else 8
 emu = new("ab_x"); emu.run(1); emu.load_state(f"{ST}/{st}.st")
 if os.environ.get("P60"): p60.apply(emu)
-play(emu, keys, None, lambda n: False); last = keys.split(",")[-1].split("*")[0]; mods = p60.cros(emu)
+play(emu, keys, None, DR); last = keys.split(",")[-1].split("*")[0]; mods = p60.cros(emu)
 def where(a):
     for m, b in mods.items():
         if b <= a < b + 4 * len(armdis.load(m)[0]): return m, a - b

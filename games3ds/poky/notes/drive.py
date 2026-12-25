@@ -50,11 +50,13 @@ if __name__ == "__main__":
     st, out, spec = sys.argv[1:4]; ev = int(sys.argv[4]) if len(sys.argv) > 4 else 60
     emu = new()
     if st != "boot": emu.run(1); emu.load_state(f"{ST}/{st}.st")
+    lo, hi = map(int, os.environ.get('DRAW', '0-0').split('-'))      # DRAW=a-b: draw all of these VBlanks
     ims = []
     def each(n):
         if n % ev == 0: ims.append((n, img(emu)))
     total = sum(int((p.split('*') + [1])[1]) for p in spec.split(','))
-    try: play(emu, spec, each, lambda n: n % ev >= ev - 7 or n >= total - 7)
+    try: play(emu, spec, each, lambda n: n % ev >= ev - 7 or n >= total - 7 or lo <= n < hi)
     finally: sheet(ims, f"{OUT}/sheet_{out}.png")
     if out != "-": emu.save_state(f"{ST}/{out}.st")
     print("ok", len(ims))
+DR = (lambda n: n < 110 or n % 8 >= 6) if os.environ.get("BAT") else (lambda n: False)      # BAT=1: battles stall when nothing is drawn
