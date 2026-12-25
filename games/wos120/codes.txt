@@ -34,7 +34,6 @@
 0206F16C E3A0190A   # crate pickup: interpolation divisor D x F
 0206FCEC EB0C02C3   # crate launch velocity / F (caves/crate.s)
 02070A40 0000003A   # gravity literal 921 (not the hero's)
-02070A6C EB0BFEE3   # enemy chase speed / F (caves/chase.s)
 0207325C EB0BF57F   # smooth-move routine 0x02073098: n steps x F (caves/lerp.s)
 02073278 EB0BF57C   # smooth-move routine 0x02073098: n steps x F, twin
 020742C4 EB0BF1B1   # ground friction vx / 2 per step -> vx * 2^(-1/F) (caves/enemymove.s)
@@ -47,6 +46,8 @@
 02080468 1B0BC0D4   # wait, an enemy group: +0x11C: one step in F
 02080494 1B0BC0C9   # wait, an enemy group: eight waits +0x113, 72 steps: one step in F
 02080554 EB0BC099   # wait, an enemy group: life of a request +0xC: one step in F
+02082F54 E3A02F4B   # enemy group: ease of its centre to the hero, x
+02082F9C E3A00F4B   # enemy group: ease of its centre to the hero, y
 0208BADC EA0B9297   # enemy wait between attacks obj+0x80: count one step in F (caves/timers.s)
 0208BD4C CB0B929B   # enemy countdown, wait obj+0x7C: counts one step in F
 0208BF14 EB0B9229   # enemy countdown, idle wait obj+0x78: counts one step in F
@@ -56,6 +57,9 @@
 0208C214 EB0B9169   # enemy countdown, idle wait obj+0x78: counts one step in F
 0208C338 EB0B9120   # enemy countdown, idle wait obj+0x78: counts one step in F
 0208CAF0 EB0B8F32   # enemy countdown, idle wait obj+0x78: counts one step in F
+0208DFE4 E3500020   # enemy AI: attack out of a run after 8 steps
+0208FCB4 E3A00902   # enemy AI: aims at least 2 steps ahead
+0208FCC8 E3560902   # enemy AI: aims at least 2 steps ahead
 0208FE30 1B0B8262   # wait, enemy: before an attack, brain+0xA8: one step in F
 0208FE70 1B0B8252   # wait, enemy: before an attack, brain+0xA8: one step in F
 02090B30 CB0B7F22   # enemy AI countdown brain+0x7C: count one step in F
@@ -88,12 +92,16 @@
 02097348 E350001C   # enemy state counter >= 7
 02097410 E350003C   # enemy state counter >= 15
 02097514 E3500007   # enemy state counter <= 1
+02097548 E3A02B01   # enemy that bounces off a wall: vy at least 0x1000
+02097568 E3500B01   # enemy that bounces off a wall: vy at least 0x1000
 02097724 13A030F0   # enemy state counter limit 60
 02097728 03A03078   # enemy state counter limit 30
 020977F8 E3510024   # enemy state counter >= 9
 02098314 EB0B6125   # enemy jump impulse / F (caves/enemy.s)
 020986B8 EB0B6108   # enemy |vx| limit / F (caves/velread.s)
 020986DC EB0B60B7   # enemy walk speed after landing / F (caves/enemymove.s)
+02098F98 E3A01B02   # enemy that swings out of a wall: vx 0x2000
+02099054 E3A01B02   # enemy that swings out of a wall: vy 0x2000
 020997C4 E3500004   # enemy state counter == 1
 02099AFC E3500044   # enemy state counter < 17
 02099C04 E350005F   # enemy state counter <= 23
@@ -108,6 +116,7 @@
 0209CFBC E3500027   # enemy corner: second half until counter 9: 10 x F - 1
 0209D010 E2634028   # enemy corner, second half: move remaining / (10 - counter): 10 x F
 0209D0BC E2634028   # enemy corner, second half (other directions): 10 x F
+0209D850 E3A0001E   # enemy state 50: vx = distance / 8
 0209D9DC EB0B4C43   # enemy |vx| limit / F (caves/velread.s)
 0209E7F4 E3500007   # enemy state counter <= 1
 0209EAAC E350008C   # enemy state counter < 35
@@ -119,11 +128,13 @@
 0209FBA4 CB0B4305   # enemy countdown, brain+0x7C: counts one step in F
 020A0EB8 E3500007   # enemy state counter > 1
 020A11E4 E3500007   # enemy state counter > 1
+020A11F0 E3500023   # big enemy hit: state counter > 8
 020A172C E0810540   # enemy hit while falling: fall counter += speed / gravity, speed is / F
 020A213C 1B0B399F   # enemy countdown, state machine byte +0x90: counts one step in F
 020A2184 E3500023   # enemy state counter <= 8
 020A221C 1B0B3967   # enemy countdown, state machine byte +0x91: counts one step in F
 020A2258 E3500007   # enemy state counter > 1
+020A3788 E3A0001E   # big enemy, same state: vx = distance / 8
 020A3914 EB0B3479   # enemy |vx| limit / F (caves/velread.s)
 020A3A28 E3500048   # enemy state counter == 18
 020A3E00 CB0B326E   # enemy countdown, brain+0x84: counts one step in F
@@ -153,9 +164,11 @@
 020AD144 CB0B0D9D   # enemy countdown, state machine byte +0x8B: counts one step in F
 020AE23C CB0B095F   # enemy countdown, brain+0x80: counts one step in F
 020AE3D8 CB0B08F8   # enemy countdown, brain+0x7C: counts one step in F
+020AEFE0 E3500020   # big enemy AI: attack out of a run after 8 steps
 020AF37C EB0B050F   # enemy countdown, brain+0x78: counts one step in F
 020AFA40 E3500007   # enemy state counter > 1
 020AFC94 E3500007   # enemy state counter > 1
+020AFCA0 E3500023   # big enemy hit (2): state counter > 8
 020B00D4 E0810540   # enemy hit while falling: fall counter += speed / gravity, speed is / F
 020B0AC0 1B0AFF3E   # enemy countdown, state machine byte +0x88: counts one step in F
 020B0AD0 1B0AFF3A   # enemy countdown, state machine byte +0x89: counts one step in F
@@ -325,6 +338,10 @@
 0212D82C 00000300   # projectile knocked back: vy factor
 0212E258 00000200   # web rope: shortening speed while holding UP (rope class data 0x0212E244 +0x14, 0x0205FC50)
 0212E260 00000400   # animation timeline clock step (class 0x0212E244 +0x1C)
+0213046C 00000200   # characters that touch: how far they are pushed apart per step, at most
+02130474 00000071   # moving floor: how far it carries per step
+021329D8 00000800   # enemy E1+0x20 state 11, jumps in from the background: approach per step
+021329E4 00001000   # enemy E1+0x2C state 11, jumps in from the background: first vertical speed
 021329F0 00001000   # enemy E1+0x38 swing exit speed
 021329F8 00000400   # enemy E1+0x40 speed after a jump, split by an angle; vy threshold
 02132A18 00000400   # enemy E1+0x60 vy threshold
@@ -432,7 +449,7 @@
 02138E38 000000F0   # projectile type 6: life 60 steps
 02138E48 001200E4   # projectile type 6: turn rate, homing from step 5 (half a step before: the original turns, then moves)
 02138E4C 0000004B   # projectile type 6: homing until step 20
-02138E50 00000080   # projectile type 6: thrust
+02138E50 00000075   # projectile type 6: thrust
 02138E54 00000800   # projectile type 6: speed
 02138E58 000000DE   # projectile type 6: drag
 02138E5C 000004B0   # projectile type 6: drag after the hit
@@ -483,22 +500,6 @@
 02370580 E1A02142   # cave knockback.s
 02370584 E583201C   # cave knockback.s
 02370588 E12FFF1E   # cave knockback.s
-02370600 E1A05001   # cave chase.s
-02370604 E596C000   # cave chase.s
-02370608 E59CC000   # cave chase.s
-0237060C E24CC621   # cave chase.s
-02370610 E24CCA2E   # cave chase.s
-02370614 E25CCFFC   # cave chase.s
-02370618 0A000007   # cave chase.s
-0237061C E595C000   # cave chase.s
-02370620 E92D0010   # cave chase.s
-02370624 E28C4A01   # cave chase.s
-02370628 E3540000   # cave chase.s
-0237062C 13540A02   # cave chase.s
-02370630 01A0C14C   # cave chase.s
-02370634 0585C000   # cave chase.s
-02370638 E8BD0010   # cave chase.s
-0237063C E12FFF1E   # cave chase.s
 023706A0 E590103C   # cave air.s
 023706A4 E1A01141   # cave air.s
 023706A8 E12FFF1E   # cave air.s
@@ -772,29 +773,29 @@
 02116014 E58C3000   # cave motion.c
 02116018 E49D3004   # cave motion.c
 0211601C E59FF000   # cave motion.c
-02116020 02116A98   # cave motion.c
+02116020 02116E98   # cave motion.c
 02116024 02077CF0   # cave motion.c
 02116028 E5990264   # cave motion.c
 0211602C E59FC008   # cave motion.c
 02116030 E59CC000   # cave motion.c
 02116034 E040000C   # cave motion.c
 02116038 E12FFF1E   # cave motion.c
-0211603C 02116A9C   # cave motion.c
+0211603C 02116E9C   # cave motion.c
 02116040 E1A040C2   # cave motion.c
 02116044 E59FC004   # cave motion.c
 02116048 E58C4000   # cave motion.c
 0211604C E12FFF1E   # cave motion.c
-02116050 02116A80   # cave motion.c
+02116050 02116E80   # cave motion.c
 02116054 E92D500F   # cave motion.c
 02116058 E58D3008   # cave motion.c
 0211605C E28D1004   # cave motion.c
-02116060 EB0000B5   # cave motion.c
+02116060 EB0000D5   # cave motion.c
 02116064 E8BD500F   # cave motion.c
 02116068 E1A03002   # cave motion.c
 0211606C E5801018   # cave motion.c
 02116070 E12FFF1E   # cave motion.c
 02116074 E59D2034   # cave motion.c
-02116078 EA0000F6   # cave motion.c
+02116078 EA000116   # cave motion.c
 0211607C E584000C   # cave motion.c
 02116080 E5C40009   # cave motion.c
 02116084 E1C400BA   # cave motion.c
@@ -841,427 +842,503 @@
 02116128 02400001   # cave motion.c
 0211612C E3700001   # cave motion.c
 02116130 E12FFF1E   # cave motion.c
-02116134 E92D4FF0   # cave motion.c
-02116138 E24DD00C   # cave motion.c
-0211613C E1A04001   # cave motion.c
-02116140 E59F11DC   # cave motion.c
-02116144 E59FC1DC   # cave motion.c
-02116148 E1A05000   # cave motion.c
-0211614C E3A0001F   # cave motion.c
-02116150 E00002A5   # cave motion.c
-02116154 E514301C   # cave motion.c
-02116158 E594E000   # cave motion.c
-0211615C E0800100   # cave motion.c
-02116160 E0818100   # cave motion.c
-02116164 E514006C   # cave motion.c
-02116168 E59C6000   # cave motion.c
-0211616C E3530000   # cave motion.c
-02116170 E58D6008   # cave motion.c
-02116174 4A000002   # cave motion.c
-02116178 E5987000   # cave motion.c
-0211617C E3A0B000   # cave motion.c
-02116180 EA000008   # cave motion.c
-02116184 E5941004   # cave motion.c
-02116188 E5987000   # cave motion.c
-0211618C E3A0B000   # cave motion.c
-02116190 E1500001   # cave motion.c
-02116194 1A000003   # cave motion.c
-02116198 E0431103   # cave motion.c
-0211619C E1570005   # cave motion.c
-021161A0 E1A0B0A1   # cave motion.c
-021161A4 0A000049   # cave motion.c
-021161A8 E3A0A000   # cave motion.c
-021161AC E1570005   # cave motion.c
-021161B0 E3A09000   # cave motion.c
-021161B4 1A00000E   # cave motion.c
-021161B8 E59D3008   # cave motion.c
-021161BC E5981004   # cave motion.c
-021161C0 E3A09000   # cave motion.c
-021161C4 E2430001   # cave motion.c
-021161C8 E1510000   # cave motion.c
-021161CC 1A000008   # cave motion.c
-021161D0 E59F0154   # cave motion.c
-021161D4 E5900008   # cave motion.c
-021161D8 E1500003   # cave motion.c
-021161DC 0A000004   # cave motion.c
-021161E0 E5980010   # cave motion.c
-021161E4 E04E0000   # cave motion.c
-021161E8 E2801037   # cave motion.c
-021161EC E351006E   # cave motion.c
-021161F0 908090C0   # cave motion.c
-021161F4 E089000E   # cave motion.c
-021161F8 E59F3130   # cave motion.c
-021161FC E1A01004   # cave motion.c
-02116200 E58DE004   # cave motion.c
-02116204 E5840000   # cave motion.c
-02116208 E5940004   # cave motion.c
-0211620C E040000A   # cave motion.c
-02116210 E5840004   # cave motion.c
-02116214 E1A00005   # cave motion.c
-02116218 E12FFF33   # cave motion.c
-0211621C E5940004   # cave motion.c
-02116220 E5951268   # cave motion.c
-02116224 E59F7108   # cave motion.c
-02116228 E3A06000   # cave motion.c
-0211622C E5952264   # cave motion.c
-02116230 E3A03000   # cave motion.c
-02116234 E5885000   # cave motion.c
-02116238 E1510000   # cave motion.c
-0211623C 01A0600A   # cave motion.c
-02116240 11A0B003   # cave motion.c
-02116244 E5876000   # cave motion.c
-02116248 E59D6008   # cave motion.c
-0211624C E5947000   # cave motion.c
-02116250 E588B00C   # cave motion.c
-02116254 E5886004   # cave motion.c
-02116258 E1520007   # cave motion.c
-0211625C E59F20D4   # cave motion.c
-02116260 01A03009   # cave motion.c
-02116264 E5823000   # cave motion.c
-02116268 E59F20BC   # cave motion.c
-0211626C E5923008   # cave motion.c
-02116270 E1530006   # cave motion.c
-02116274 1A000009   # cave motion.c
-02116278 E1510000   # cave motion.c
-0211627C 1A000005   # cave motion.c
-02116280 E5947000   # cave motion.c
-02116284 E5956264   # cave motion.c
-02116288 E3A03000   # cave motion.c
-0211628C E1560007   # cave motion.c
-02116290 11A03005   # cave motion.c
-02116294 EA000000   # cave motion.c
-02116298 E1A03005   # cave motion.c
-0211629C E582300C   # cave motion.c
-021162A0 E5942004   # cave motion.c
-021162A4 E59D3004   # cave motion.c
-021162A8 E1510000   # cave motion.c
-021162AC E082200A   # cave motion.c
-021162B0 E5843000   # cave motion.c
-021162B4 E5842004   # cave motion.c
-021162B8 E5883010   # cave motion.c
-021162BC E3E02102   # cave motion.c
-021162C0 05942004   # cave motion.c
-021162C4 E5882008   # cave motion.c
-021162C8 E28DD00C   # cave motion.c
-021162CC E8BD8FF0   # cave motion.c
-021162D0 E5987004   # cave motion.c
-021162D4 E2461001   # cave motion.c
-021162D8 E3A0A000   # cave motion.c
-021162DC E1570001   # cave motion.c
-021162E0 1AFFFFB4   # cave motion.c
-021162E4 E5987008   # cave motion.c
-021162E8 E0401003   # cave motion.c
-021162EC E1570001   # cave motion.c
-021162F0 1AFFFFB0   # cave motion.c
-021162F4 E373003A   # cave motion.c
-021162F8 1A000005   # cave motion.c
-021162FC E59C1000   # cave motion.c
-02116300 E0611181   # cave motion.c
-02116304 E201100F   # cave motion.c
-02116308 E3510007   # cave motion.c
-0211630C 32800001   # cave motion.c
-02116310 E5840004   # cave motion.c
-02116314 E598000C   # cave motion.c
-02116318 E080A00B   # cave motion.c
-0211631C E3A0B000   # cave motion.c
-02116320 EAFFFFA4   # cave motion.c
-02116324 02116800   # cave motion.c
-02116328 0237069C   # cave motion.c
-0211632C 02116A80   # cave motion.c
-02116330 02070A5C   # cave motion.c
-02116334 02116A98   # cave motion.c
-02116338 02116A9C   # cave motion.c
-0211633C E92D4FF0   # cave motion.c
-02116340 E24DD004   # cave motion.c
-02116344 E5900040   # cave motion.c
-02116348 E59F8100   # cave motion.c
-0211634C E1A0B001   # cave motion.c
-02116350 E3A06000   # cave motion.c
-02116354 E5909074   # cave motion.c
-02116358 E590A078   # cave motion.c
-0211635C E5905094   # cave motion.c
-02116360 E59F00E4   # cave motion.c
-02116364 E5900000   # cave motion.c
-02116368 E5981008   # cave motion.c
-0211636C E598200C   # cave motion.c
-02116370 E588600C   # cave motion.c
-02116374 E58D0000   # cave motion.c
-02116378 E2400001   # cave motion.c
-0211637C E1510000   # cave motion.c
-02116380 15885004   # cave motion.c
-02116384 159B0004   # cave motion.c
-02116388 12400057   # cave motion.c
-0211638C 158B0004   # cave motion.c
-02116390 E5980010   # cave motion.c
-02116394 E5981014   # cave motion.c
-02116398 E0590000   # cave motion.c
-0211639C 42600000   # cave motion.c
-021163A0 E05A1001   # cave motion.c
-021163A4 42611000   # cave motion.c
-021163A8 E0810000   # cave motion.c
-021163AC E5981000   # cave motion.c
-021163B0 E3500C01   # cave motion.c
-021163B4 85885004   # cave motion.c
-021163B8 81A00005   # cave motion.c
-021163BC 95980004   # cave motion.c
-021163C0 E3520000   # cave motion.c
-021163C4 E3A02000   # cave motion.c
-021163C8 00412000   # cave motion.c
-021163CC E04601C5   # cave motion.c
-021163D0 E1A01005   # cave motion.c
-021163D4 E15201C5   # cave motion.c
-021163D8 A1A021C5   # cave motion.c
-021163DC E1520000   # cave motion.c
-021163E0 D1A02000   # cave motion.c
-021163E4 E0820082   # cave motion.c
-021163E8 E59F2064   # cave motion.c
-021163EC E1A00500   # cave motion.c
-021163F0 E12FFF32   # cave motion.c
-021163F4 E59B2004   # cave motion.c
-021163F8 E59B1000   # cave motion.c
-021163FC E3A03602   # cave motion.c
-02116400 E3A04602   # cave motion.c
-02116404 E3A07000   # cave motion.c
-02116408 E0E63092   # cave motion.c
-0211640C E0E74091   # cave motion.c
-02116410 E1A00B23   # cave motion.c
-02116414 E1A04B24   # cave motion.c
-02116418 E1800506   # cave motion.c
-0211641C E1847507   # cave motion.c
-02116420 E0420000   # cave motion.c
-02116424 E0411007   # cave motion.c
-02116428 E58B0004   # cave motion.c
-0211642C E59D0000   # cave motion.c
-02116430 E58B1000   # cave motion.c
-02116434 E5885004   # cave motion.c
-02116438 E5889010   # cave motion.c
-0211643C E588A014   # cave motion.c
-02116440 E5880008   # cave motion.c
-02116444 E28DD004   # cave motion.c
-02116448 E8BD8FF0   # cave motion.c
-0211644C 0237069C   # cave motion.c
-02116450 02116A80   # cave motion.c
-02116454 020FA840   # cave motion.c
-02116458 E92D4070   # cave motion.c
-0211645C E24DD008   # cave motion.c
-02116460 E1A05002   # cave motion.c
-02116464 E59F20B0   # cave motion.c
-02116468 E1A04000   # cave motion.c
-0211646C E12FFF32   # cave motion.c
-02116470 E3550000   # cave motion.c
-02116474 0A000026   # cave motion.c
-02116478 E5941008   # cave motion.c
-0211647C E3A050FF   # cave motion.c
-02116480 E3855C03   # cave motion.c
-02116484 E2010C03   # cave motion.c
-02116488 E3500C03   # cave motion.c
-0211648C 1A00000D   # cave motion.c
-02116490 E5940000   # cave motion.c
-02116494 E594600C   # cave motion.c
-02116498 E1A01004   # cave motion.c
-0211649C E5902008   # cave motion.c
-021164A0 E28D0004   # cave motion.c
-021164A4 E12FFF32   # cave motion.c
-021164A8 E59D1004   # cave motion.c
-021164AC E0060005   # cave motion.c
-021164B0 E1800501   # cave motion.c
-021164B4 E584000C   # cave motion.c
-021164B8 E5940008   # cave motion.c
-021164BC E3C00C03   # cave motion.c
-021164C0 E5840008   # cave motion.c
-021164C4 EA00000D   # cave motion.c
-021164C8 E3C12C03   # cave motion.c
-021164CC E2811C01   # cave motion.c
-021164D0 E3500C02   # cave motion.c
-021164D4 E2011C03   # cave motion.c
-021164D8 E1821001   # cave motion.c
-021164DC E5841008   # cave motion.c
-021164E0 1A000006   # cave motion.c
-021164E4 E594000C   # cave motion.c
-021164E8 E59F2030   # cave motion.c
-021164EC E0011005   # cave motion.c
-021164F0 E0002002   # cave motion.c
-021164F4 E1821001   # cave motion.c
-021164F8 E5841008   # cave motion.c
-021164FC EA000000   # cave motion.c
-02116500 E594000C   # cave motion.c
-02116504 E0001005   # cave motion.c
-02116508 E3510FFA   # cave motion.c
-0211650C 82400064   # cave motion.c
-02116510 8584000C   # cave motion.c
-02116514 E28DD008   # cave motion.c
-02116518 E8BD8070   # cave motion.c
-0211651C 02013304   # cave motion.c
-02116520 FFFFFC00   # cave motion.c
-02116524 E92D4010   # cave motion.c
-02116528 E24DD008   # cave motion.c
-0211652C E59F2048   # cave motion.c
-02116530 E1A04000   # cave motion.c
-02116534 E12FFF32   # cave motion.c
-02116538 E5940000   # cave motion.c
-0211653C E1A01004   # cave motion.c
-02116540 E5902008   # cave motion.c
-02116544 E28D0004   # cave motion.c
-02116548 E12FFF32   # cave motion.c
-0211654C E59D0004   # cave motion.c
-02116550 E5D41008   # cave motion.c
-02116554 E3A020FF   # cave motion.c
-02116558 E3822C03   # cave motion.c
-0211655C E1811500   # cave motion.c
-02116560 E5841008   # cave motion.c
-02116564 E594100C   # cave motion.c
-02116568 E0011002   # cave motion.c
-0211656C E1810500   # cave motion.c
-02116570 E584000C   # cave motion.c
-02116574 E28DD008   # cave motion.c
-02116578 E8BD8010   # cave motion.c
-0211657C 02013304   # cave motion.c
-02116580 E92D4830   # cave motion.c
-02116584 E24DD008   # cave motion.c
-02116588 E1A04000   # cave motion.c
-0211658C E5910000   # cave motion.c
-02116590 E1A05001   # cave motion.c
-02116594 E5902008   # cave motion.c
-02116598 E28D0004   # cave motion.c
-0211659C E12FFF32   # cave motion.c
-021165A0 E59D0004   # cave motion.c
-021165A4 E1B01B20   # cave motion.c
-021165A8 05950008   # cave motion.c
-021165AC 01A00520   # cave motion.c
-021165B0 E5840000   # cave motion.c
-021165B4 E28DD008   # cave motion.c
-021165B8 E8BD8830   # cave motion.c
-021165BC E92D4070   # cave motion.c
-021165C0 E24DD008   # cave motion.c
-021165C4 E59010FC   # cave motion.c
-021165C8 E3A020FF   # cave motion.c
-021165CC E3822C03   # cave motion.c
-021165D0 E0611201   # cave motion.c
-021165D4 E0800181   # cave motion.c
-021165D8 E5901018   # cave motion.c
-021165DC E0114002   # cave motion.c
-021165E0 0A000014   # cave motion.c
-021165E4 E280500C   # cave motion.c
-021165E8 E5950004   # cave motion.c
-021165EC E3500000   # cave motion.c
-021165F0 0A000011   # cave motion.c
-021165F4 E5950000   # cave motion.c
-021165F8 E1A01005   # cave motion.c
-021165FC E5902008   # cave motion.c
-02116600 E28D0004   # cave motion.c
-02116604 E12FFF32   # cave motion.c
-02116608 E59D1004   # cave motion.c
-0211660C E5952008   # cave motion.c
-02116610 E5950000   # cave motion.c
-02116614 E0416522   # cave motion.c
-02116618 E590100C   # cave motion.c
-0211661C E1A00005   # cave motion.c
-02116620 E3560000   # cave motion.c
-02116624 42666000   # cave motion.c
-02116628 E12FFF31   # cave motion.c
-0211662C E1560580   # cave motion.c
-02116630 C2444001   # cave motion.c
-02116634 EA000000   # cave motion.c
-02116638 E3A04000   # cave motion.c
-0211663C E1A00004   # cave motion.c
-02116640 E28DD008   # cave motion.c
-02116644 E8BD8070   # cave motion.c
-02116648 E92D4FF0   # cave motion.c
-0211664C E24DD004   # cave motion.c
-02116650 E59FA12C   # cave motion.c
-02116654 E1A04000   # cave motion.c
-02116658 E59F712C   # cave motion.c
-0211665C E59A0000   # cave motion.c
-02116660 E0506004   # cave motion.c
-02116664 E59F011C   # cave motion.c
-02116668 13A06001   # cave motion.c
-0211666C E5908000   # cave motion.c
-02116670 E59A9004   # cave motion.c
-02116674 E3A00000   # cave motion.c
-02116678 E7D71000   # cave motion.c
-0211667C E2800001   # cave motion.c
-02116680 E7941101   # cave motion.c
-02116684 E3710106   # cave motion.c
-02116688 03866001   # cave motion.c
-0211668C E3500008   # cave motion.c
-02116690 1AFFFFF8   # cave motion.c
-02116694 E3A00000   # cave motion.c
-02116698 E7D71000   # cave motion.c
-0211669C E3560000   # cave motion.c
-021166A0 E08A3100   # cave motion.c
-021166A4 E7942101   # cave motion.c
-021166A8 1A000004   # cave motion.c
-021166AC E5935048   # cave motion.c
-021166B0 E1520005   # cave motion.c
-021166B4 1A000001   # cave motion.c
-021166B8 E5932028   # cave motion.c
-021166BC EA000001   # cave motion.c
-021166C0 E5832008   # cave motion.c
-021166C4 E5832028   # cave motion.c
-021166C8 E2800001   # cave motion.c
-021166CC E7842101   # cave motion.c
-021166D0 E3500008   # cave motion.c
-021166D4 1AFFFFEF   # cave motion.c
-021166D8 E3560000   # cave motion.c
-021166DC E3A0B000   # cave motion.c
-021166E0 E3A05000   # cave motion.c
-021166E4 0208B003   # cave motion.c
-021166E8 E35B0000   # cave motion.c
-021166EC 11580009   # cave motion.c
-021166F0 1A00000D   # cave motion.c
-021166F4 E59F1094   # cave motion.c
-021166F8 E1A00004   # cave motion.c
-021166FC E12FFF31   # cave motion.c
-02116700 E08A0105   # cave motion.c
-02116704 E3560000   # cave motion.c
-02116708 E5901028   # cave motion.c
-0211670C E5801008   # cave motion.c
-02116710 E7D71005   # cave motion.c
-02116714 E2855001   # cave motion.c
-02116718 E7941101   # cave motion.c
-0211671C 15801008   # cave motion.c
-02116720 E3550008   # cave motion.c
-02116724 E5801028   # cave motion.c
-02116728 1AFFFFF4   # cave motion.c
-0211672C E28B0001   # cave motion.c
-02116730 E1580009   # cave motion.c
-02116734 E3A01000   # cave motion.c
-02116738 03A00004   # cave motion.c
-0211673C E08A2101   # cave motion.c
-02116740 E5923008   # cave motion.c
-02116744 E5926028   # cave motion.c
-02116748 E0466003   # cave motion.c
-0211674C E0050096   # cave motion.c
-02116750 E1A06FC5   # cave motion.c
-02116754 E0856F26   # cave motion.c
-02116758 E0833146   # cave motion.c
-0211675C E5823048   # cave motion.c
-02116760 E7D72001   # cave motion.c
-02116764 E2811001   # cave motion.c
-02116768 E3510008   # cave motion.c
-0211676C E7843102   # cave motion.c
-02116770 1AFFFFF1   # cave motion.c
-02116774 E58A8004   # cave motion.c
-02116778 E58A4000   # cave motion.c
-0211677C E28DD004   # cave motion.c
-02116780 E8BD8FF0   # cave motion.c
-02116784 02116AA0   # cave motion.c
-02116788 0237069C   # cave motion.c
-0211678C 02116794   # cave motion.c
-02116790 0207C6C8   # cave motion.c
-02116794 514A4948   # cave motion.c
-02116798 55545352   # cave motion.c
-020708E4 EB029612   # gravity: way fallen inside a step (caves/motion.c)
+02116134 E59F0010   # cave motion.c
+02116138 E5900000   # cave motion.c
+0211613C E3100003   # cave motion.c
+02116140 13A04000   # cave motion.c
+02116144 E5990084   # cave motion.c
+02116148 E12FFF1E   # cave motion.c
+0211614C 0237069C   # cave motion.c
+02116150 E5910020   # cave motion.c
+02116154 E1A00140   # cave motion.c
+02116158 E12FFF1E   # cave motion.c
+0211615C E5902020   # cave motion.c
+02116160 E1A02142   # cave motion.c
+02116164 E12FFF1E   # cave motion.c
+02116168 E5912020   # cave motion.c
+0211616C E1A02142   # cave motion.c
+02116170 E12FFF1E   # cave motion.c
+02116174 E591001C   # cave motion.c
+02116178 E1A00140   # cave motion.c
+0211617C E12FFF1E   # cave motion.c
+02116180 E591101C   # cave motion.c
+02116184 E1A01141   # cave motion.c
+02116188 E12FFF1E   # cave motion.c
+0211618C E5901024   # cave motion.c
+02116190 E1A01141   # cave motion.c
+02116194 E12FFF1E   # cave motion.c
+02116198 E59F1010   # cave motion.c
+0211619C E5911004   # cave motion.c
+021161A0 E12FFF1E   # cave motion.c
+021161A4 E59F3004   # cave motion.c
+021161A8 E5933000   # cave motion.c
+021161AC E12FFF1E   # cave motion.c
+021161B0 02116EA0   # cave motion.c
+021161B4 E92D4FF0   # cave motion.c
+021161B8 E24DD00C   # cave motion.c
+021161BC E1A04001   # cave motion.c
+021161C0 E59F11DC   # cave motion.c
+021161C4 E59FC1DC   # cave motion.c
+021161C8 E1A05000   # cave motion.c
+021161CC E3A0001F   # cave motion.c
+021161D0 E00002A5   # cave motion.c
+021161D4 E514301C   # cave motion.c
+021161D8 E594E000   # cave motion.c
+021161DC E0800100   # cave motion.c
+021161E0 E0818100   # cave motion.c
+021161E4 E514006C   # cave motion.c
+021161E8 E59C6000   # cave motion.c
+021161EC E3530000   # cave motion.c
+021161F0 E58D6008   # cave motion.c
+021161F4 4A000002   # cave motion.c
+021161F8 E5987000   # cave motion.c
+021161FC E3A0B000   # cave motion.c
+02116200 EA000008   # cave motion.c
+02116204 E5941004   # cave motion.c
+02116208 E5987000   # cave motion.c
+0211620C E3A0B000   # cave motion.c
+02116210 E1500001   # cave motion.c
+02116214 1A000003   # cave motion.c
+02116218 E0431103   # cave motion.c
+0211621C E1570005   # cave motion.c
+02116220 E1A0B0A1   # cave motion.c
+02116224 0A000049   # cave motion.c
+02116228 E3A0A000   # cave motion.c
+0211622C E1570005   # cave motion.c
+02116230 E3A09000   # cave motion.c
+02116234 1A00000E   # cave motion.c
+02116238 E59D3008   # cave motion.c
+0211623C E5981004   # cave motion.c
+02116240 E3A09000   # cave motion.c
+02116244 E2430001   # cave motion.c
+02116248 E1510000   # cave motion.c
+0211624C 1A000008   # cave motion.c
+02116250 E59F0154   # cave motion.c
+02116254 E5900008   # cave motion.c
+02116258 E1500003   # cave motion.c
+0211625C 0A000004   # cave motion.c
+02116260 E5980010   # cave motion.c
+02116264 E04E0000   # cave motion.c
+02116268 E2801037   # cave motion.c
+0211626C E351006E   # cave motion.c
+02116270 908090C0   # cave motion.c
+02116274 E089000E   # cave motion.c
+02116278 E59F3130   # cave motion.c
+0211627C E1A01004   # cave motion.c
+02116280 E58DE004   # cave motion.c
+02116284 E5840000   # cave motion.c
+02116288 E5940004   # cave motion.c
+0211628C E040000A   # cave motion.c
+02116290 E5840004   # cave motion.c
+02116294 E1A00005   # cave motion.c
+02116298 E12FFF33   # cave motion.c
+0211629C E5940004   # cave motion.c
+021162A0 E5951268   # cave motion.c
+021162A4 E59F7108   # cave motion.c
+021162A8 E3A06000   # cave motion.c
+021162AC E5952264   # cave motion.c
+021162B0 E3A03000   # cave motion.c
+021162B4 E5885000   # cave motion.c
+021162B8 E1510000   # cave motion.c
+021162BC 01A0600A   # cave motion.c
+021162C0 11A0B003   # cave motion.c
+021162C4 E5876000   # cave motion.c
+021162C8 E59D6008   # cave motion.c
+021162CC E5947000   # cave motion.c
+021162D0 E588B00C   # cave motion.c
+021162D4 E5886004   # cave motion.c
+021162D8 E1520007   # cave motion.c
+021162DC E59F20D4   # cave motion.c
+021162E0 01A03009   # cave motion.c
+021162E4 E5823000   # cave motion.c
+021162E8 E59F20BC   # cave motion.c
+021162EC E5923008   # cave motion.c
+021162F0 E1530006   # cave motion.c
+021162F4 1A000009   # cave motion.c
+021162F8 E1510000   # cave motion.c
+021162FC 1A000005   # cave motion.c
+02116300 E5947000   # cave motion.c
+02116304 E5956264   # cave motion.c
+02116308 E3A03000   # cave motion.c
+0211630C E1560007   # cave motion.c
+02116310 11A03005   # cave motion.c
+02116314 EA000000   # cave motion.c
+02116318 E1A03005   # cave motion.c
+0211631C E582300C   # cave motion.c
+02116320 E5942004   # cave motion.c
+02116324 E59D3004   # cave motion.c
+02116328 E1510000   # cave motion.c
+0211632C E082200A   # cave motion.c
+02116330 E5843000   # cave motion.c
+02116334 E5842004   # cave motion.c
+02116338 E5883010   # cave motion.c
+0211633C E3E02102   # cave motion.c
+02116340 05942004   # cave motion.c
+02116344 E5882008   # cave motion.c
+02116348 E28DD00C   # cave motion.c
+0211634C E8BD8FF0   # cave motion.c
+02116350 E5987004   # cave motion.c
+02116354 E2461001   # cave motion.c
+02116358 E3A0A000   # cave motion.c
+0211635C E1570001   # cave motion.c
+02116360 1AFFFFB4   # cave motion.c
+02116364 E5987008   # cave motion.c
+02116368 E0401003   # cave motion.c
+0211636C E1570001   # cave motion.c
+02116370 1AFFFFB0   # cave motion.c
+02116374 E373003A   # cave motion.c
+02116378 1A000005   # cave motion.c
+0211637C E59C1000   # cave motion.c
+02116380 E0611181   # cave motion.c
+02116384 E201100F   # cave motion.c
+02116388 E3510007   # cave motion.c
+0211638C 32800001   # cave motion.c
+02116390 E5840004   # cave motion.c
+02116394 E598000C   # cave motion.c
+02116398 E080A00B   # cave motion.c
+0211639C E3A0B000   # cave motion.c
+021163A0 EAFFFFA4   # cave motion.c
+021163A4 02116C00   # cave motion.c
+021163A8 0237069C   # cave motion.c
+021163AC 02116E80   # cave motion.c
+021163B0 02070A5C   # cave motion.c
+021163B4 02116E98   # cave motion.c
+021163B8 02116E9C   # cave motion.c
+021163BC E92D4FF0   # cave motion.c
+021163C0 E24DD004   # cave motion.c
+021163C4 E5900040   # cave motion.c
+021163C8 E59F8100   # cave motion.c
+021163CC E1A0B001   # cave motion.c
+021163D0 E3A06000   # cave motion.c
+021163D4 E5909074   # cave motion.c
+021163D8 E590A078   # cave motion.c
+021163DC E5905094   # cave motion.c
+021163E0 E59F00E4   # cave motion.c
+021163E4 E5900000   # cave motion.c
+021163E8 E5981008   # cave motion.c
+021163EC E598200C   # cave motion.c
+021163F0 E588600C   # cave motion.c
+021163F4 E58D0000   # cave motion.c
+021163F8 E2400001   # cave motion.c
+021163FC E1510000   # cave motion.c
+02116400 15885004   # cave motion.c
+02116404 159B0004   # cave motion.c
+02116408 12400057   # cave motion.c
+0211640C 158B0004   # cave motion.c
+02116410 E5980010   # cave motion.c
+02116414 E5981014   # cave motion.c
+02116418 E0590000   # cave motion.c
+0211641C 42600000   # cave motion.c
+02116420 E05A1001   # cave motion.c
+02116424 42611000   # cave motion.c
+02116428 E0810000   # cave motion.c
+0211642C E5981000   # cave motion.c
+02116430 E3500C01   # cave motion.c
+02116434 85885004   # cave motion.c
+02116438 81A00005   # cave motion.c
+0211643C 95980004   # cave motion.c
+02116440 E3520000   # cave motion.c
+02116444 E3A02000   # cave motion.c
+02116448 00412000   # cave motion.c
+0211644C E04601C5   # cave motion.c
+02116450 E1A01005   # cave motion.c
+02116454 E15201C5   # cave motion.c
+02116458 A1A021C5   # cave motion.c
+0211645C E1520000   # cave motion.c
+02116460 D1A02000   # cave motion.c
+02116464 E0820082   # cave motion.c
+02116468 E59F2064   # cave motion.c
+0211646C E1A00500   # cave motion.c
+02116470 E12FFF32   # cave motion.c
+02116474 E59B2004   # cave motion.c
+02116478 E59B1000   # cave motion.c
+0211647C E3A03602   # cave motion.c
+02116480 E3A04602   # cave motion.c
+02116484 E3A07000   # cave motion.c
+02116488 E0E63092   # cave motion.c
+0211648C E0E74091   # cave motion.c
+02116490 E1A00B23   # cave motion.c
+02116494 E1A04B24   # cave motion.c
+02116498 E1800506   # cave motion.c
+0211649C E1847507   # cave motion.c
+021164A0 E0420000   # cave motion.c
+021164A4 E0411007   # cave motion.c
+021164A8 E58B0004   # cave motion.c
+021164AC E59D0000   # cave motion.c
+021164B0 E58B1000   # cave motion.c
+021164B4 E5885004   # cave motion.c
+021164B8 E5889010   # cave motion.c
+021164BC E588A014   # cave motion.c
+021164C0 E5880008   # cave motion.c
+021164C4 E28DD004   # cave motion.c
+021164C8 E8BD8FF0   # cave motion.c
+021164CC 0237069C   # cave motion.c
+021164D0 02116E80   # cave motion.c
+021164D4 020FA840   # cave motion.c
+021164D8 E92D4070   # cave motion.c
+021164DC E24DD008   # cave motion.c
+021164E0 E1A05002   # cave motion.c
+021164E4 E59F20B0   # cave motion.c
+021164E8 E1A04000   # cave motion.c
+021164EC E12FFF32   # cave motion.c
+021164F0 E3550000   # cave motion.c
+021164F4 0A000026   # cave motion.c
+021164F8 E5941008   # cave motion.c
+021164FC E3A050FF   # cave motion.c
+02116500 E3855C03   # cave motion.c
+02116504 E2010C03   # cave motion.c
+02116508 E3500C03   # cave motion.c
+0211650C 1A00000D   # cave motion.c
+02116510 E5940000   # cave motion.c
+02116514 E594600C   # cave motion.c
+02116518 E1A01004   # cave motion.c
+0211651C E5902008   # cave motion.c
+02116520 E28D0004   # cave motion.c
+02116524 E12FFF32   # cave motion.c
+02116528 E59D1004   # cave motion.c
+0211652C E0060005   # cave motion.c
+02116530 E1800501   # cave motion.c
+02116534 E584000C   # cave motion.c
+02116538 E5940008   # cave motion.c
+0211653C E3C00C03   # cave motion.c
+02116540 E5840008   # cave motion.c
+02116544 EA00000D   # cave motion.c
+02116548 E3C12C03   # cave motion.c
+0211654C E2811C01   # cave motion.c
+02116550 E3500C02   # cave motion.c
+02116554 E2011C03   # cave motion.c
+02116558 E1821001   # cave motion.c
+0211655C E5841008   # cave motion.c
+02116560 1A000006   # cave motion.c
+02116564 E594000C   # cave motion.c
+02116568 E59F2030   # cave motion.c
+0211656C E0011005   # cave motion.c
+02116570 E0002002   # cave motion.c
+02116574 E1821001   # cave motion.c
+02116578 E5841008   # cave motion.c
+0211657C EA000000   # cave motion.c
+02116580 E594000C   # cave motion.c
+02116584 E0001005   # cave motion.c
+02116588 E3510FFA   # cave motion.c
+0211658C 82400064   # cave motion.c
+02116590 8584000C   # cave motion.c
+02116594 E28DD008   # cave motion.c
+02116598 E8BD8070   # cave motion.c
+0211659C 02013304   # cave motion.c
+021165A0 FFFFFC00   # cave motion.c
+021165A4 E92D4010   # cave motion.c
+021165A8 E24DD008   # cave motion.c
+021165AC E59F2048   # cave motion.c
+021165B0 E1A04000   # cave motion.c
+021165B4 E12FFF32   # cave motion.c
+021165B8 E5940000   # cave motion.c
+021165BC E1A01004   # cave motion.c
+021165C0 E5902008   # cave motion.c
+021165C4 E28D0004   # cave motion.c
+021165C8 E12FFF32   # cave motion.c
+021165CC E59D0004   # cave motion.c
+021165D0 E5D41008   # cave motion.c
+021165D4 E3A020FF   # cave motion.c
+021165D8 E3822C03   # cave motion.c
+021165DC E1811500   # cave motion.c
+021165E0 E5841008   # cave motion.c
+021165E4 E594100C   # cave motion.c
+021165E8 E0011002   # cave motion.c
+021165EC E1810500   # cave motion.c
+021165F0 E584000C   # cave motion.c
+021165F4 E28DD008   # cave motion.c
+021165F8 E8BD8010   # cave motion.c
+021165FC 02013304   # cave motion.c
+02116600 E92D4830   # cave motion.c
+02116604 E24DD008   # cave motion.c
+02116608 E1A04000   # cave motion.c
+0211660C E5910000   # cave motion.c
+02116610 E1A05001   # cave motion.c
+02116614 E5902008   # cave motion.c
+02116618 E28D0004   # cave motion.c
+0211661C E12FFF32   # cave motion.c
+02116620 E59D0004   # cave motion.c
+02116624 E1B01B20   # cave motion.c
+02116628 05950008   # cave motion.c
+0211662C 01A00520   # cave motion.c
+02116630 E5840000   # cave motion.c
+02116634 E28DD008   # cave motion.c
+02116638 E8BD8830   # cave motion.c
+0211663C E92D4830   # cave motion.c
+02116640 E24DD008   # cave motion.c
+02116644 E1A04000   # cave motion.c
+02116648 E59100FC   # cave motion.c
+0211664C E0600200   # cave motion.c
+02116650 E0815180   # cave motion.c
+02116654 E5B5000C   # cave motion.c
+02116658 E5902008   # cave motion.c
+0211665C E28D0004   # cave motion.c
+02116660 E1A01005   # cave motion.c
+02116664 E12FFF32   # cave motion.c
+02116668 E59F1024   # cave motion.c
+0211666C E59D0004   # cave motion.c
+02116670 E5912004   # cave motion.c
+02116674 E5810004   # cave motion.c
+02116678 E5812000   # cave motion.c
+0211667C E1B01B20   # cave motion.c
+02116680 0595000C   # cave motion.c
+02116684 01A00520   # cave motion.c
+02116688 E5840000   # cave motion.c
+0211668C E28DD008   # cave motion.c
+02116690 E8BD8830   # cave motion.c
+02116694 02116EA0   # cave motion.c
+02116698 E92D4010   # cave motion.c
+0211669C E24DD008   # cave motion.c
+021166A0 E1A04000   # cave motion.c
+021166A4 E59D0010   # cave motion.c
+021166A8 E59FC038   # cave motion.c
+021166AC E58D0000   # cave motion.c
+021166B0 E1A00004   # cave motion.c
+021166B4 E12FFF3C   # cave motion.c
+021166B8 E5940000   # cave motion.c
+021166BC E5941004   # cave motion.c
+021166C0 E1A02FC0   # cave motion.c
+021166C4 E0800F22   # cave motion.c
+021166C8 E1A00140   # cave motion.c
+021166CC E5840000   # cave motion.c
+021166D0 E1A00FC1   # cave motion.c
+021166D4 E0810F20   # cave motion.c
+021166D8 E1A00140   # cave motion.c
+021166DC E5840004   # cave motion.c
+021166E0 E28DD008   # cave motion.c
+021166E4 E8BD8010   # cave motion.c
+021166E8 02071BAC   # cave motion.c
+021166EC E92D4070   # cave motion.c
+021166F0 E24DD008   # cave motion.c
+021166F4 E59010FC   # cave motion.c
+021166F8 E3A020FF   # cave motion.c
+021166FC E3822C03   # cave motion.c
+02116700 E0611201   # cave motion.c
+02116704 E0800181   # cave motion.c
+02116708 E5901018   # cave motion.c
+0211670C E0114002   # cave motion.c
+02116710 0A000014   # cave motion.c
+02116714 E280500C   # cave motion.c
+02116718 E5950004   # cave motion.c
+0211671C E3500000   # cave motion.c
+02116720 0A000011   # cave motion.c
+02116724 E5950000   # cave motion.c
+02116728 E1A01005   # cave motion.c
+0211672C E5902008   # cave motion.c
+02116730 E28D0004   # cave motion.c
+02116734 E12FFF32   # cave motion.c
+02116738 E59D1004   # cave motion.c
+0211673C E5952008   # cave motion.c
+02116740 E5950000   # cave motion.c
+02116744 E0416522   # cave motion.c
+02116748 E590100C   # cave motion.c
+0211674C E1A00005   # cave motion.c
+02116750 E3560000   # cave motion.c
+02116754 42666000   # cave motion.c
+02116758 E12FFF31   # cave motion.c
+0211675C E1560580   # cave motion.c
+02116760 C2444001   # cave motion.c
+02116764 EA000000   # cave motion.c
+02116768 E3A04000   # cave motion.c
+0211676C E1A00004   # cave motion.c
+02116770 E28DD008   # cave motion.c
+02116774 E8BD8070   # cave motion.c
+02116778 E92D4FF0   # cave motion.c
+0211677C E24DD004   # cave motion.c
+02116780 E59FA12C   # cave motion.c
+02116784 E1A04000   # cave motion.c
+02116788 E59F712C   # cave motion.c
+0211678C E59A0000   # cave motion.c
+02116790 E0506004   # cave motion.c
+02116794 E59F011C   # cave motion.c
+02116798 13A06001   # cave motion.c
+0211679C E5908000   # cave motion.c
+021167A0 E59A9004   # cave motion.c
+021167A4 E3A00000   # cave motion.c
+021167A8 E7D71000   # cave motion.c
+021167AC E2800001   # cave motion.c
+021167B0 E7941101   # cave motion.c
+021167B4 E3710106   # cave motion.c
+021167B8 03866001   # cave motion.c
+021167BC E3500008   # cave motion.c
+021167C0 1AFFFFF8   # cave motion.c
+021167C4 E3A00000   # cave motion.c
+021167C8 E7D71000   # cave motion.c
+021167CC E3560000   # cave motion.c
+021167D0 E08A3100   # cave motion.c
+021167D4 E7942101   # cave motion.c
+021167D8 1A000004   # cave motion.c
+021167DC E5935048   # cave motion.c
+021167E0 E1520005   # cave motion.c
+021167E4 1A000001   # cave motion.c
+021167E8 E5932028   # cave motion.c
+021167EC EA000001   # cave motion.c
+021167F0 E5832008   # cave motion.c
+021167F4 E5832028   # cave motion.c
+021167F8 E2800001   # cave motion.c
+021167FC E7842101   # cave motion.c
+02116800 E3500008   # cave motion.c
+02116804 1AFFFFEF   # cave motion.c
+02116808 E3560000   # cave motion.c
+0211680C E3A0B000   # cave motion.c
+02116810 E3A05000   # cave motion.c
+02116814 0208B003   # cave motion.c
+02116818 E35B0000   # cave motion.c
+0211681C 11580009   # cave motion.c
+02116820 1A00000D   # cave motion.c
+02116824 E59F1094   # cave motion.c
+02116828 E1A00004   # cave motion.c
+0211682C E12FFF31   # cave motion.c
+02116830 E08A0105   # cave motion.c
+02116834 E3560000   # cave motion.c
+02116838 E5901028   # cave motion.c
+0211683C E5801008   # cave motion.c
+02116840 E7D71005   # cave motion.c
+02116844 E2855001   # cave motion.c
+02116848 E7941101   # cave motion.c
+0211684C 15801008   # cave motion.c
+02116850 E3550008   # cave motion.c
+02116854 E5801028   # cave motion.c
+02116858 1AFFFFF4   # cave motion.c
+0211685C E28B0001   # cave motion.c
+02116860 E1580009   # cave motion.c
+02116864 E3A01000   # cave motion.c
+02116868 03A00004   # cave motion.c
+0211686C E08A2101   # cave motion.c
+02116870 E5923008   # cave motion.c
+02116874 E5926028   # cave motion.c
+02116878 E0466003   # cave motion.c
+0211687C E0050096   # cave motion.c
+02116880 E1A06FC5   # cave motion.c
+02116884 E0856F26   # cave motion.c
+02116888 E0833146   # cave motion.c
+0211688C E5823048   # cave motion.c
+02116890 E7D72001   # cave motion.c
+02116894 E2811001   # cave motion.c
+02116898 E3510008   # cave motion.c
+0211689C E7843102   # cave motion.c
+021168A0 1AFFFFF1   # cave motion.c
+021168A4 E58A8004   # cave motion.c
+021168A8 E58A4000   # cave motion.c
+021168AC E28DD004   # cave motion.c
+021168B0 E8BD8FF0   # cave motion.c
+021168B4 02116EA8   # cave motion.c
+021168B8 0237069C   # cave motion.c
+021168BC 021168C4   # cave motion.c
+021168C0 0207C6C8   # cave motion.c
+021168C4 514A4948   # cave motion.c
+021168C8 55545352   # cave motion.c
+020708E4 EB029632   # gravity: way fallen inside a step (caves/motion.c)
 02070928 EB0295B4   # gravity: speed left after the move (caves/motion.c)
 02070960 EB0295B0   # run-up: way moved sideways (caves/motion.c)
 020C11AC EB0153A3   # web swing: distance to the anchor (caves/motion.c)
 020C1284 EB015372   # web swing: speed on the rope (caves/motion.c)
 020132E8 EB040B61   # animations: one small step (caves/motion.c)
-02013F94 EB040962   # animations: put at a frame (caves/motion.c)
+02013F94 EB040982   # animations: put at a frame (caves/motion.c)
 020131A4 EB040BB4   # animations: a new one starts (caves/motion.c)
-0201404C EB04094B   # animations: where is it? (caves/motion.c)
-020135F4 EB040BE1   # animations: has it ended? (caves/motion.c)
-02014094 EA040948   # animations: how many rounds? (caves/motion.c)
+0201404C EB04096B   # animations: where is it? (caves/motion.c)
+020135F4 EB040C01   # animations: has it ended? (caves/motion.c)
+02014094 EA040994   # animations: how many rounds? (caves/motion.c)
 0207FF40 EB025851   # combo meter and its pop-ups: one step in F (caves/motion.c)
 0209F924 EB01D9DE   # enemy: +0xB0 fades one step in F (caves/motion.c)
 020A87BC EA01B63E   # enemy: wait +0x9C, one step in F (caves/motion.c)
@@ -1269,7 +1346,26 @@
 020BDB38 EB016166   # hero: idle time +0x92 (caves/motion.c)
 0205A3EC CB02EF40   # object in the world: wait +0x1A4 (caves/motion.c)
 020B4344 CB018771   # hero: wait +0x91, stands still 3 to 7 steps after some moves (caves/motion.c)
-02130690 02116648   # camera: its four springs, once per original step (vtable) (caves/motion.c)
+0204BA7C EB0329AC   # enemy off the screen: wait before it is removed (+0x84), one step in F (caves/motion.c)
+0209BFF8 EB01E854   # enemy on a wall or ceiling: speed of its type, vx (caves/motion.c)
+0209C56C EB01E6F7   # enemy on a wall or ceiling: speed of its type, vx (caves/motion.c)
+0209C3B4 EB01E768   # enemy on a wall or ceiling: speed of its type, vx (caves/motion.c)
+0209C43C EB01E746   # enemy on a wall or ceiling: speed of its type, vx (caves/motion.c)
+0209CB40 EB01E585   # enemy on a wall or ceiling: speed of its type, vy (caves/motion.c)
+0209CBA4 EB01E56C   # enemy on a wall or ceiling: speed of its type, vy (caves/motion.c)
+0209CC4C EB01E542   # enemy on a wall or ceiling: speed of its type, vy (caves/motion.c)
+020967C0 EB01FE68   # enemy on a wall or ceiling: speed of its type, threshold of vy (caves/motion.c)
+02098334 EB01F78E   # enemy jump: vx, run speed of its type (caves/motion.c)
+0209610C EB02001B   # enemy run: |vx| that lets it end in a slide (caves/motion.c)
+0208E004 EB02205D   # enemy AI: attack out of a run only at full speed (caves/motion.c)
+020AF010 EB019C5A   # big enemy AI: attack out of a run only at full speed (caves/motion.c)
+0208FCA4 EB021938   # enemy AI: time a jump takes to reach the hero, in steps (caves/motion.c)
+02073C44 EB028A7C   # animations: where was it? (frame events) (caves/motion.c)
+02073C84 EB028A6C   # animations: where is it now? (frame events) (caves/motion.c)
+02073D18 EB02891E   # animations: the move drawn into one, up to (caves/motion.c)
+02073D2C EB02891C   # animations: the move drawn into one, from (caves/motion.c)
+020752FC EB0284E5   # animations: speed left by the move drawn into one (caves/motion.c)
+02130690 02116778   # camera: its four springs, once per original step (vtable) (caves/motion.c)
 02112000 E3A00001   # cave screen.c
 02112004 EA000000   # cave screen.c
 02112008 E3A00000   # cave screen.c

@@ -34,7 +34,6 @@ CAVE_FILES = [
     (0x02370400, "ramp.s", (2, 4)),
     (0x02370440, "knockback.s", (2, 4)),
     (0x02370500, "timers.s", (2, 4)),
-    (0x02370600, "chase.s", (2, 4)),
     (0x02370880, "hang120.s", (4,)),
     (0x023708A0, "enemymove.s", (2, 4)),
     (0x023706A0, "air.s", (2, 4)),
@@ -154,7 +153,6 @@ PATCHES = [
     (0x0206F16C, 0xE3A01A0A, ("asm", "mov r1, #0x{:X}", lambda F: 0xA000 * F), "crate pickup: interpolation divisor D x F"),
     (0x0206FCEC, 0xE5960108, ("hook", "bl 0x02370800"), "crate launch velocity / F (caves/crate.s)"),
     (0x02070A40, 0x00000399, "accel", "gravity literal 921 (not the hero's)"),
-    (0x02070A6C, 0xE1A05001, ("hook", "bl 0x02370600"), "enemy chase speed / F (caves/chase.s)"),
     (0x0207325C, 0xE1DD16D8, ("hook", "bl 0x02370860"), "smooth-move routine 0x02073098: n steps x F (caves/lerp.s)"),
     (0x02073278, 0xE1DD06D8, ("hook", "bl 0x02370870"), "smooth-move routine 0x02073098: n steps x F, twin"),
     (0x020743CC, 0xE2400001, ("hook", "bl 0x023707C0"), "hit pause of every object (byte +0x20): counts one step in F"),
@@ -165,6 +163,25 @@ PATCHES = [
     (0x0209201C, 0xE2400001, ("hook", "bl 0x023707C0"), "enemy AI countdown brain+0x7C, second site"),
     (0x02092134, 0xE2400001, ("hook", "bl 0x023707C0"), "enemy AI countdown brain+0x7C, third site"),
     (0x02093BBC, 0x00000399, "accel", "gravity literal 921"),
+    # An enemy group follows the hero's position with an ease of 1/75 of the distance per step (0x02082E60); it decides
+    # when a waiting enemy joins the fight. A divisor of 75 F gives the same curve (error < 0.3 % of the distance).
+    (0x02082F54, 0xE3A0204B, ("asm", "mov r2, #{}", steps(75)), "enemy group: ease of its centre to the hero, x"),
+    (0x02082F9C, 0xE3A0004B, ("asm", "mov r0, #{}", steps(75)), "enemy group: ease of its centre to the hero, y"),
+    # Enemy in the air that aims at its target: vx = distance / 8 per step -> 1 / (1 - (7/8)^(1/F))
+    (0x0209D850, 0xE3A00008, ("asm", "mov r0, #{}", lambda F: round(1 / (1 - (7 / 8) ** (1 / F)))), "enemy state 50: vx = distance / 8"),
+    (0x020A3788, 0xE3A00008, ("asm", "mov r0, #{}", lambda F: round(1 / (1 - (7 / 8) ** (1 / F)))), "big enemy, same state: vx = distance / 8"),
+    # Enemy AI: a run has to last 8 steps before the attack out of it; how far ahead it aims when it jumps
+    (0x0208DFE4, 0xE3500008, ("asm", "cmp r0, #{}", steps(8)), "enemy AI: attack out of a run after 8 steps"),
+    (0x020AEFE0, 0xE3500008, ("asm", "cmp r0, #{}", steps(8)), "big enemy AI: attack out of a run after 8 steps"),
+    (0x0208FCB4, 0xE3A00A02, ("asm", "mov r0, #{}", lambda F: 0x2000 * F), "enemy AI: aims at least 2 steps ahead"),
+    (0x0208FCC8, 0xE3560A02, ("asm", "cmp r6, #{}", lambda F: 0x2000 * F), "enemy AI: aims at least 2 steps ahead"),
+    (0x020A11F0, 0xE3500008, ("asm", "cmp r0, #{}", steps_incl(8)), "big enemy hit: state counter > 8"),
+    (0x020AFCA0, 0xE3500008, ("asm", "cmp r0, #{}", steps_incl(8)), "big enemy hit (2): state counter > 8"),
+    # Enemy speeds written as constants
+    (0x02097548, 0xE3A02A01, ("asm", "mov r2, #{}", lambda F: 0x1000 // F), "enemy that bounces off a wall: vy at least 0x1000"),
+    (0x02097568, 0xE3500A01, ("asm", "cmp r0, #{}", lambda F: 0x1000 // F), "enemy that bounces off a wall: vy at least 0x1000"),
+    (0x02098F98, 0xE3A01A02, ("asm", "mov r1, #{}", lambda F: 0x2000 // F), "enemy that swings out of a wall: vx 0x2000"),
+    (0x02099054, 0xE3A01A02, ("asm", "mov r1, #{}", lambda F: 0x2000 // F), "enemy that swings out of a wall: vy 0x2000"),
     (0x020986DC, 0xE5910024, ("hook", "bl 0x023709C0"), "enemy walk speed after landing / F (caves/enemymove.s)"),
     (0x0209ED18, 0xE5903044, ("hook", "b 0x023708A0"), "enemy ramp vx: target / F, step / F^2 (caves/enemymove.s)"),
     (0x0209ED60, 0xE5903044, ("hook", "b 0x02370920"), "enemy ramp vy: target / F, step / F^2 (caves/enemymove.s)"),
@@ -489,6 +506,8 @@ PATCHES = [
     (T + 0x25C, 0x0133, ("value", HOVER(307)), "T+0x25C air attack with a web line: vy kept every step (HOVER)"),
     (T + 0x2A0, 0x1333, "speed", "T+0x2A0 vy"),
     # Enemy physics tables E1 (0x021329B8) and E2 (0x0213366C), same layout ideas as T.
+    (0x021329D8, 0x2000, "speed", "enemy E1+0x20 state 11, jumps in from the background: approach per step"),
+    (0x021329E4, 0x4000, "speed", "enemy E1+0x2C state 11, jumps in from the background: first vertical speed"),
     (0x021329F0, 0x4000, "speed", "enemy E1+0x38 swing exit speed"),
     (0x021329F8, 0x1000, "speed", "enemy E1+0x40 speed after a jump, split by an angle; vy threshold"),
     (0x02132A18, 0x1000, "speed", "enemy E1+0x60 vy threshold"),
@@ -501,6 +520,8 @@ PATCHES = [
     (0x02132AC8, 0xFFFFC800, "speed", "enemy E1+0x110 dive vy"),
     (0x02132AD0, 0x1333, "speed", "enemy E1+0x118 vy"),
     (0x021336AC, 0xFFFFFECD, ("value", HOVER(-307)), "enemy E2+0x40 hit in the air: vy kept every step (HOVER)"),
+    (0x0213046C, 0x0800, "speed", "characters that touch: how far they are pushed apart per step, at most"),
+    (0x02130474, 0x01C2, "speed", "moving floor: how far it carries per step"),
     (0x0212D144, 0x0199, "accel", "pickup gravity"),
     (0x0212D150, 0x00CC, "speed", "pickup rest speed"),
     (0x0212D158, 0x1800, "speed", "pickup launch speed"),
@@ -535,7 +556,8 @@ PATCHES = [
     (0x02138E38, 0x0000003C, ("value", lambda F: 60 * F), "projectile type 6: life 60 steps"),
     (0x02138E48, 0x0005038E, ("value", lambda F: round(910 / F) | (5 * F - F // 2) << 16), "projectile type 6: turn rate, homing from step 5 (half a step before: the original turns, then moves)"),
     (0x02138E4C, 0x00000014, ("value", lambda F: 19 * F + 1 - F // 2), "projectile type 6: homing until step 20"),
-    (0x02138E50, 0x0800, "accel", "projectile type 6: thrust"),
+    # each step (v + thrust) x 0.8: the thrust that keeps the same 2 pixels a step with the drag of a small step (0x0800 / F^2 flew 9 % faster)
+    (0x02138E50, 0x0800, ("value", lambda F: round(0x2000 * (0.8 ** (-1 / F) - 1) / F)), "projectile type 6: thrust"),
     (0x02138E54, 0x2000, "speed", "projectile type 6: speed"),
     (0x02138E58, 0x0333, ("value", DRAG(819)), "projectile type 6: drag"),
     (0x02138E5C, 0x0C00, ("value", DRAG(3072)), "projectile type 6: drag after the hit"),
@@ -565,7 +587,7 @@ PATCHES = [
 # (The heap the SDK gives the ARM7, 0x023F91BC-0x023FF000, is free too, but code cannot run there.)
 SCREEN, SCREEN_DATA, SCREEN_END = 0x02112000, 0x02113800, 0x02116000
 # Falling and the web swing at every F: caves/motion.c, in the same place (see there)
-MOTION, MOTION_DATA, MOTION_END = 0x02116000, 0x02116800, 0x02116C00
+MOTION, MOTION_DATA, MOTION_END = 0x02116000, 0x02116C00, 0x02117000
 MOTION_SITES = [
     (0x020708E4, 0xEB00005C, "bl {fall}", "gravity: way fallen inside a step"),
     (0x02070928, 0xEB001CF0, "bl {fall_speed}", "gravity: speed left after the move"),
@@ -585,6 +607,25 @@ MOTION_SITES = [
     (0x020BDB38, 0xE2801001, "bl {idle_up}", "hero: idle time +0x92"),
     (0x0205A3EC, 0xC2411001, "blgt {count_r1}", "object in the world: wait +0x1A4"),
     (0x020B4344, 0xC2400001, "blgt {still}", "hero: wait +0x91, stands still 3 to 7 steps after some moves"),
+    (0x0204BA7C, 0xE5990084, "bl {far_wait}", "enemy off the screen: wait before it is removed (+0x84), one step in F"),
+    (0x0209BFF8, 0xE5910020, "bl {crawl_01}", "enemy on a wall or ceiling: speed of its type, vx"),
+    (0x0209C56C, 0xE5910020, "bl {crawl_01}", "enemy on a wall or ceiling: speed of its type, vx"),
+    (0x0209C3B4, 0xE5902020, "bl {crawl_20}", "enemy on a wall or ceiling: speed of its type, vx"),
+    (0x0209C43C, 0xE5902020, "bl {crawl_20}", "enemy on a wall or ceiling: speed of its type, vx"),
+    (0x0209CB40, 0xE5902020, "bl {crawl_20}", "enemy on a wall or ceiling: speed of its type, vy"),
+    (0x0209CBA4, 0xE5902020, "bl {crawl_20}", "enemy on a wall or ceiling: speed of its type, vy"),
+    (0x0209CC4C, 0xE5902020, "bl {crawl_20}", "enemy on a wall or ceiling: speed of its type, vy"),
+    (0x020967C0, 0xE5912020, "bl {crawl_21}", "enemy on a wall or ceiling: speed of its type, threshold of vy"),
+    (0x02098334, 0xE591001C, "bl {run_01}", "enemy jump: vx, run speed of its type"),
+    (0x0209610C, 0xE591101C, "bl {run_11}", "enemy run: |vx| that lets it end in a slide"),
+    (0x0208E004, 0xE591101C, "bl {run_11}", "enemy AI: attack out of a run only at full speed"),
+    (0x020AF010, 0xE591101C, "bl {run_11}", "big enemy AI: attack out of a run only at full speed"),
+    (0x0208FCA4, 0xE5901024, "bl {leap_10}", "enemy AI: time a jump takes to reach the hero, in steps"),
+    (0x02073C44, 0xEBFE80F9, "bl {anim_whole}", "animations: where was it? (frame events)"),
+    (0x02073C84, 0xEBFE80E9, "bl {anim_whole}", "animations: where is it now? (frame events)"),
+    (0x02073D18, 0xE59D1108, "bl {drawn_to}", "animations: the move drawn into one, up to"),
+    (0x02073D2C, 0xE5903000, "bl {drawn_from}", "animations: the move drawn into one, from"),
+    (0x020752FC, 0xEBFFF22A, "bl {drawn_speed}", "animations: speed left by the move drawn into one"),
     (0x02130690, 0x0207C6C8, "{cam}", "camera: its four springs, once per original step (vtable)"),
 ]
 SCREEN_GUARD = (0x5213D87C, 0x00000004, "only once the start-up functions have run")
