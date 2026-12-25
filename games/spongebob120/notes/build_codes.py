@@ -24,12 +24,12 @@ T = 1 if "--60" in sys.argv else 2    # refreshes of the display per VBlank of t
 NAME = "spongebob60" if T == 1 else "spongebob120"
 CAVES = os.path.join(ROOT, "games/spongebob120/caves")
 BASE, TOP = 0x023C0000, 0x023E0000
-CODEMAX = 0x4000                    # the code; after it the buffers, which the codes do not write
+CODEMAX = 0x5000                    # the code; after it the buffers, which the codes do not write
 MAIN = (0x020B7AE4, 0xE1A01005)     # an instruction of the program next to the heap's site
 READY = (0x023FFDA0, BASE)          # start of the free arena once the heap has taken its part
 BL = lambda a, to: assemble(a, f"bl {to:#x}")[0][1]
 HEAP = [(0x020B7AE0, "sub r5, r0, #0x20000")]
-SITES = [(0x020B862C, "bl {NODE}"), (0x020B57B8, "b {PRESENT}"), (0x02000854, "bl {LATE}"), (0x0200083C, "bl {STEP}")]
+SITES = [(0x020B862C, "bl {NODE}"), (0x020B57B8, "b {PRESENT}"), (0x020B7DE4, "bl {DARK}"), (0x020A4078, "bl {widen}"), (0x02000854, "bl {LATE}"), (0x0200083C, "bl {STEP}")]
 # Written by the game itself in every step: codes cannot reach the ITCM and DTCM.
 TABLE = [(0x027E16A8, "{VB:#x}", 0x01FFF158), (0x01FFF1DC, "b {RECORD}", 0xE92D4070)]
 FILES = ["frame.c", "stream.c", "sprites.c", "data.c"]

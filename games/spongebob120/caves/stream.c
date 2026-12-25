@@ -68,7 +68,7 @@ static const u8 NP[0x73] = {
 
 static s32 round12(s64 x) { return (s32)((x + 0x800) >> 12); }
 
-static u32 root(u32 x)                                       // square root of a number under 2^26
+u32 root(u32 x)                                              // square root of a number under 2^26
 {
     u32 r = 0;
     for (u32 b = 0x1000; b; b >>= 1) if ((r + b) * (r + b) <= x) r += b;
@@ -272,6 +272,8 @@ void match_streams(void)
 
 // ---- particles: groups of squares (a matrix, a scale, a texture, then squares), all in one piece. Their order changes from
 // step to step, so words at the same place are not the same bubble: each square looks for its own in the last step.
+// The bones of a character are a matrix and a scale too, but without squares. Those go only with the same model (`tex` is
+// then its list): with any other, a character that enters the view took the place of another one for three pictures.
 
 #define NGROUP 24
 #define NQUAD 160
@@ -291,7 +293,7 @@ static void find_parts(const Buf* b, Parts* t)
         const u32* w = &b->w[at];
         Group* g = 0;
         Quad* q = 0;
-        u32 mat = 0xFFFF, nv = 0;
+        u32 mat = 0xFFFF, nv = 0, first = t->n;
         for (u32 i = 0; i < n;) {
             u32 c = w[i++];
             for (; c; c >>= 8) {
@@ -324,15 +326,19 @@ static void find_parts(const Buf* b, Parts* t)
                 i += k;
             }
         }
+        for (; first < t->n; first++) if (!t->g[first].nquad) t->g[first].tex = b->e[e].ext;
     }
 }
 
 static s32 gap(s32 a, s32 b) { return a > b ? a - b : b - a; }
 
+// A bubble goes from one group to the next when another one is born, so it is looked for in every group of the last step that
+// is drawn with the same texture, scale and matrix, not only in its own.
 void match_parts(void)
 {
     static u8 used[NQUAD], gone[NGROUP];
     Parts *c = &PARTS[D.cur], *p = &PARTS[D.cur ^ 1];
+    const s32 *cw = (const s32*)B[D.cur].w, *pw = (const s32*)B[D.cur ^ 1].w;
     find_parts(&B[D.cur], c);
     if (!c->n) return;
     find_parts(&B[D.cur ^ 1], p);
@@ -342,22 +348,106 @@ void match_parts(void)
         Group* g = &c->g[i];
         for (u32 j = 0; j < p->n; j++) {
             Group* h = &p->g[j];
-            if (gone[j] || h->scale != g->scale || h->tex != g->tex) continue;
+            if (gone[j] || h->scale != g->scale || h->tex != g->tex || !h->nquad != !g->nquad) continue;
             gone[j] = 1; g->from = h->at;
-            for (u32 a = g->quad; a < (u32)g->quad + g->nquad; a++) {
-                Quad* q = &c->q[a];
-                s32 best = q->size * 2 + 16, who = -1;
-                for (u32 b = h->quad; b < (u32)h->quad + h->nquad; b++) {
-                    const Quad* o = &p->q[b];
-                    if (used[b]) continue;
-                    s32 d = gap(q->x, o->x) + gap(q->y, o->y) + gap(q->z, o->z) + gap(q->size, o->size);
-                    if (d < best) { best = d; who = b; }
-                }
-                if (who >= 0) { used[who] = 1; q->from = who; }
-            }
             break;
         }
+        // one group more than in the last step: the matrix of another one that has the same now
+        for (u32 j = 0; j < i && g->from == 0xFFFF && g->nquad; j++) {
+            Group* h = &c->g[j];
+            if (h->nquad && h->scale == g->scale && h->tex == g->tex && equal(cw + h->at, cw + g->at, 12)) g->from = h->from;
+        }
     }
+    for (u32 i = 0; i < 2 * c->n; i++) {                     // twice: near ones first, or a new bubble takes its neighbour's place
+        int far = i >= c->n;
+        Group* g = &c->g[far ? i - c->n : i];
+        if (g->from == 0xFFFF || !g->nquad) continue;
+        u32 like = 0;                                        // the groups of the last step where its squares may have been
+        for (u32 j = 0; j < p->n; j++) {
+            Group* h = &p->g[j];
+            if (h->nquad && h->scale == g->scale && h->tex == g->tex && equal(pw + h->at, pw + g->from, 12)) like |= 1u << j;
+        }
+        for (u32 a = g->quad; a < (u32)g->quad + g->nquad; a++) {
+            Quad* q = &c->q[a];
+            if (q->from != 0xFFFF) continue;
+            s32 best = far ? q->size * 2 + 16 : (q->size >> 1) + 2, who = -1;
+            for (u32 j = 0; j < p->n && best; j++) {
+                Group* h = &p->g[j];
+                if (!(like >> j & 1)) continue;
+                for (u32 b = h->quad; b < (u32)h->quad + h->nquad; b++) {
+                    const Quad* o = &p->q[b];
+                    s32 d = gap(q->x, o->x);
+                    if (d >= best || used[b]) continue;
+                    d += gap(q->y, o->y) + gap(q->z, o->z) + gap(q->size, o->size);
+                    if (d < best) { best = d; who = b; }
+                }
+            }
+            if (who >= 0) { used[who] = 1; q->from = who; }
+        }
+    }
+}
+
+// ---- the bones of a character
+//
+// Each one is a matrix from the model at rest to its pose, so it turns about a point far from the bone itself: rotation and
+// translation mixed apart pull the body into strips when a pose changes a lot in a step (from running to a jump). Mixed as
+// one, every joint stays joined, but what turns much gets thin. So the first bone of a model, its body, turns as something
+// solid, and the others are mixed as they are seen from it.
+static struct { u32 key, how; s32 a[12], b[12], s[12]; } BODY;       // how: 0 mix, 1 turn, 2 stay in the last pose
+
+static void body(const s32* a, const s32* b, s32 f)
+{
+    for (int i = 0; i < 12; i++) { BODY.a[i] = a[i]; BODY.b[i] = b[i]; }
+    BODY.how = 0;
+    s32 ab = 0;
+    for (int r = 0; r < 9; r += 3) {
+        s32 aa = round12((s64)a[r] * a[r] + (s64)a[r+1] * a[r+1] + (s64)a[r+2] * a[r+2]);
+        s32 bb = round12((s64)b[r] * b[r] + (s64)b[r+1] * b[r+1] + (s64)b[r+2] * b[r+2]);
+        if (aa < 4000 || aa > 4192 || bb < 4000 || bb > 4192) return;        // it has a scale
+        ab += round12((s64)a[r] * b[r] + (s64)a[r+1] * b[r+1] + (s64)a[r+2] * b[r+2]);
+    }
+    if (ab > 12268) return;                                  // under 4 degrees
+    if (ab < 2670) { BODY.how = 2; return; }                 // over 100: nothing says which way
+    BODY.how = 1;
+    s32 *s = BODY.s, c[3] = { 0, 0, 0 };
+    turn(a, b, f, s);
+    if (ab < 12005) {                                        // over 15: about the point that moves least, c, which goes straight
+        s32 q[9], t[3], w[3], k[3];
+        for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++)
+            q[y * 3 + x] = round12((s64)a[y] * b[x] + (s64)a[3 + y] * b[3 + x] + (s64)a[6 + y] * b[6 + x]);
+        for (int x = 0; x < 3; x++) t[x] = b[9 + x] - a[9 + x];
+        w[0] = (q[5] - q[7]) >> 1; w[1] = (q[6] - q[2]) >> 1; w[2] = (q[1] - q[3]) >> 1;
+        cross(w, t, k);
+        u32 d = (3 * ONE - ab) >> 1, inv = 0;                // 1 - cos; inv = 2^24 / d
+        for (u32 g = 0x20000; g; g >>= 1) if ((u64)(inv + g) * d <= 0x1000000) inv += g;
+        for (int x = 0; x < 3; x++) k[x] = (t[x] + (s32)(((s64)k[x] * inv) >> 12)) >> 1;
+        for (int y = 0; y < 3; y++) c[y] = round12((s64)k[0] * a[y * 3] + (s64)k[1] * a[y * 3 + 1] + (s64)k[2] * a[y * 3 + 2]);
+    }
+    for (int x = 0; x < 3; x++) {
+        s64 u = 0;
+        for (int y = 0; y < 3; y++) u += (s64)c[y] * (lerp(a[y * 3 + x], b[y * 3 + x], f) - s[y * 3 + x]);
+        s[9 + x] = lerp(a[9 + x], b[9 + x], f) + round12(u);
+    }
+}
+
+static void from_body(const s32* m, const s32* r, s32* o)    // m as seen from the body r
+{
+    for (int y = 0; y < 12; y += 3) {
+        s32 v[3] = { m[y], m[y + 1], m[y + 2] };
+        if (y == 9) for (int k = 0; k < 3; k++) v[k] -= r[9 + k];
+        for (int x = 0; x < 3; x++) o[y + x] = round12((s64)v[0] * r[x * 3] + (s64)v[1] * r[x * 3 + 1] + (s64)v[2] * r[x * 3 + 2]);
+    }
+}
+
+static void bone(const s32* a, const s32* b, s32 f, s32* o)
+{
+    if (BODY.how == 2) { for (int i = 0; i < 12; i++) o[i] = a[i]; return; }
+    if (BODY.how == 0) { for (int i = 0; i < 12; i++) o[i] = lerp(a[i], b[i], f); return; }
+    s32 p[12], q[12]; const s32* s = BODY.s;
+    from_body(a, BODY.a, p); from_body(b, BODY.b, q);
+    for (int i = 0; i < 12; i++) p[i] = lerp(p[i], q[i], f);
+    for (int y = 0; y < 12; y += 3) for (int x = 0; x < 3; x++)
+        o[y + x] = round12((s64)p[y] * s[x] + (s64)p[y + 1] * s[3 + x] + (s64)p[y + 2] * s[6 + x]) + (y == 9 ? s[9 + x] : 0);
 }
 
 // ---- the picture in between
@@ -371,11 +461,12 @@ static u32* room(u32 n)                                      // n words of the o
 static u32 MODE;
 
 // Words of a piece: w of this step, q of the last one (0: it is new, or has other commands).
-static void mix(const u32* w, const u32* q, u32 n, u32 cam, s32 f, u32* o, int old)
+static void mix(const u32* w, const u32* q, u32 n, u32 key, s32 f, u32* o, int old)
 {
+    u32 cam = key >> 14;
     const Delta* d = &DELTA[cam > NCAM ? NCAM : cam];
     const Parts* ps = &PARTS[D.cur];
-    const u32 *cb = B[D.cur].w, *pb = B[D.cur ^ 1].w;
+    const u32 *cb = B[D.cur].w, *pb = B[D.cur ^ 1].w, *same = q;     // same: q, also after a group of particles
     u32 base = w - cb, gi = 0, vi = 0, inside = 0;           // inside: a group of particles has begun
     u32 ng = old || n < 24 ? 0 : ps->n, nv = ng ? ps->nq * 4 : 0;
     while (gi < ng && ps->g[gi].at < base) gi++;
@@ -383,6 +474,7 @@ static void mix(const u32* w, const u32* q, u32 n, u32 cam, s32 f, u32* o, int o
     for (u32 i = 0; i < n;) {
         u32 c = o[i] = w[i];
         if (q && q[i] != c) q = 0;
+        if (same && same[i] != c) same = 0;
         i++;
         for (; c; c >>= 8) {
             u32 op = c & 0xFF, k = op < 0x73 ? NP[op] : 0;
@@ -390,9 +482,9 @@ static void mix(const u32* w, const u32* q, u32 n, u32 cam, s32 f, u32* o, int o
             const s32 *cw = (const s32*)w + i, *pw = q ? (const s32*)q + i : 0;
             s32* t = (s32*)o + i;
             if (op == 0x17 && gi < ng && ps->g[gi].at == base + i) {
-                u32 from = ps->g[gi++].from;
-                inside = 1; q = 0;
-                pw = from != 0xFFFF ? (const s32*)&pb[from] : 0;
+                const Group* g = &ps->g[gi++];
+                if (!g->nquad && same) { inside = 0; q = same; pw = (const s32*)q + i; }        // a bone, in its place
+                else { inside = 1; q = 0; pw = g->from != 0xFFFF ? (const s32*)&pb[g->from] : 0; }
             } else if (inside && op == 0x23) {
                 if (vi < nv && ps->q[vi >> 2].v[vi & 3] == base + i) {
                     u32 from = ps->q[vi >> 2].from;
@@ -400,6 +492,7 @@ static void mix(const u32* w, const u32* q, u32 n, u32 cam, s32 f, u32* o, int o
                     vi++;
                 }
             }
+            if (op == 0x17) BODY.key = 0;                    // where a thing begins: many share a name
             if (op == 0x10) MODE = w[i] & 3;
             else if (op == 0x2A || op == 0x2B) { if (D.pending && pw) t[0] = pw[0]; }
             else if (op == 0x17 && (MODE == 1 || MODE == 2)) {
@@ -422,7 +515,10 @@ static void mix(const u32* w, const u32* q, u32 n, u32 cam, s32 f, u32* o, int o
                     } else for (int x = 0; x < 12; x++) t[x] = a[x];         // it jumped: where it was, until the real picture
                 } else for (int x = 0; x < 12; x++) t[x] = b[x];
                 }
-            } else if (pw && (op == 0x19 || op == 0x17) && MODE != 3) {
+            } else if (pw && op == 0x19 && MODE != 3) {
+                if (BODY.key != key + 1) { BODY.key = key + 1; body(pw, cw, f); }
+                bone(pw, cw, f, t);
+            } else if (pw && op == 0x17 && MODE != 3) {
                 turn(pw, cw, f, t);
                 for (int x = 9; x < 12; x++) t[x] = lerp(pw[x], cw[x], f);
             } else if (pw && op == 0x1A) turn(pw, cw, f, t);
@@ -441,7 +537,7 @@ static void piece(const Buf* b, const Ent* e, const u32* q, s32 f, int old)
 {
     if (e->nring) {
         u32* o = room(e->nring);
-        mix(&b->w[e->ring], q, e->nring, e->key >> 14, f, o, old);
+        mix(&b->w[e->ring], q, e->nring, e->key, f, o, old);
         D.out += e->nring;
         dma(o, e->nring * 4);
     }
@@ -452,7 +548,7 @@ void send_between(s32 f)
 {
     Buf *c = &B[D.cur], *p = &B[D.cur ^ 1];
     views(f);
-    MODE = 0;
+    MODE = 0; BODY.key = 0;
     for (u32 i = 0; i < c->n; i++) {
         if (i + 1 == c->n)                                   // before the last words, which hold the swap
             for (u32 k = 0; k < D.nextra; k++) piece(p, &p->e[EXTRA[k]], 0, f, 1);

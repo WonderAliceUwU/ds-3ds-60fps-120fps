@@ -26,7 +26,8 @@ static const u16* fresh(int e) { return queued(0x07000000 + e * 0x400, 0x400); }
 static s32 dx(const u16* a, const u16* b) { return (((b[1] & 511) - (a[1] & 511) + 256) & 511) - 256; }
 static s32 dy(const u16* a, const u16* b) { return (((b[0] & 255) - (a[0] & 255) + 128) & 255) - 128; }
 static u32 away(const u16* a, const u16* b) { s32 x = dx(a, b), y = dy(a, b); return (x < 0 ? -x : x) + (y < 0 ? -y : y); }
-static int hidden(const u16* a) { return (a[0] & 0x300) == 0x200; }
+// Not drawn: switched off, or left just under the screen, where the game puts the ones it does not need.
+static int hidden(const u16* a) { return (a[0] & 0x300) == 0x200 || (a[0] & 0xFF) == 192; }
 
 // Equal drawings are common (two eyes, letters), and one sprite more or less moves all the others in the list. So first
 // come those that hardly moved: at the same place of the list, then anywhere. Larger moves count only at the same place
@@ -178,4 +179,26 @@ void sprites_keep(void)
     }
     matched = faded = 0;
     D.oamok = 1;
+}
+
+// In a wide view: the health at the left and the bar at the right go to the sides. They are always there together, with a
+// face (32x32) at x = 1 and another at 233: those tell that the list is new and has not been moved yet.
+void sprites_wide(u32 side)
+{
+    u16* n = side ? (u16*)fresh(0) : 0;
+    if (!n) return;
+    int faces = 0;
+    for (int i = 0; i < 128; i++) {
+        const u16* a = n + i * 4;
+        if (hidden(a) || (a[0] & 0xC000) || (a[1] & 0xC000) != 0x8000) continue;
+        faces |= (a[1] & 511) == 1 ? 1 : (a[1] & 511) == 233 ? 2 : 0;
+    }
+    if (faces != 3) return;
+    for (int i = 0; i < 128; i++) {
+        u16* a = n + i * 4;
+        u32 x = a[1] & 511, y = (a[0] + 32) & 255;
+        if (hidden(a) || y > 44) continue;                   // the top 12 lines, or coming in from above
+        if (x < 60) x -= side; else if (x >= 100 && x < 256) x += side; else continue;
+        a[1] = (a[1] & 0xFE00) | (x & 511);
+    }
 }

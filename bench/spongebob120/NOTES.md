@@ -1,7 +1,8 @@
 # SpongeBob: The Yellow Avenger (AS9X 92455D59), 120 and 60 fps
 
 Branch `spongebob-120`, worktree `ds-60fps-spongebob-120`. Codes: `games/spongebob120` and `games/spongebob60` (same caves, `build_codes.py --60`).
-Not on the Retroid yet, not merged, not exported. State: complete first version, 2026-12-24.
+The first version runs at 120 on the Retroid. The GAME.md below is that version's: the current one is `games/spongebob120/GAME.md`.
+New here (run from the repo root, states in `out/spongebob120/st`): door2.py opens an area from the Jellyfish Fields door; areas.py plays in it and looks for flashes.
 
 Tools in `spongebob-120-tools/` (run with `./py script`; they expect `repo`, `st/`, `o/`, `h/b/libwm.dylib` next to them; the bench is still in `out/sb/t` of the worktree):
 wm.py core as an object; mk.py / fin.sh original against patch with random play, flashes; mk60.py the 60 version; p4.py 3D against its straight path (shaking);

@@ -2,7 +2,7 @@
     .syntax unified
     .arm
     .text
-    .global VB, STEP, LATE, PRESENT, RECORD, NODE, halt_until_tick
+    .global VB, STEP, LATE, PRESENT, RECORD, NODE, DARK, halt_until_tick
 
 @ VB: the game's VBlank handler in the SDK's table (027E16A8). At 120 Hz (T = 2) the game only gets to know of every second one.
 VB:
@@ -75,6 +75,15 @@ NODE:
     bl    node
     strh  r0, [r8, #0x7A]
     pop   {r1, r2, r3, r12, pc}
+
+@ DARK: site 020B7DE4, was `bl 020C8F48`, in the function that darkens or fades the screen with a square (r8, r7: its left and
+@ right ends). One as wide as the screen goes on 64 pixels at each side, for a wider view; at 4:3 that is outside.
+DARK:
+    cmp   r8, #0
+    cmpeq r7, #256
+    mvneq r8, #63
+    addeq r7, r7, #64
+    ldr   pc, =0x020C8F48
 
 @ Sleeps until D.tick is r0 or more.
 halt_until_tick:
