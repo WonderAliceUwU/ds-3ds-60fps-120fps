@@ -54,7 +54,7 @@ What stays as in the original, and why:
 - a map where nothing moves gains nothing: the same picture is drawn again;
 - the rush through the grass of the opening (60 in the original too, moved by a VBlank task), the slide of the place's banner (30);
 - hatching and trades (30): each has scenes of its own (trades alone ask for the swap from six places in overlay 71), with their own order of
-  drawing, and no save to reach them. The effect before a battle (30): it moves by line effects over a map that stands still.
+  drawing, and no save to reach them.
 
 ## Measured (2026-12-24, WideMelon 120's core on a computer, advanced save)
 Same keys and touches at the same times, original at 60 Hz against these codes, ARM9 x4.
@@ -95,13 +95,14 @@ always answers "evolves into this". Original at 60 Hz against the codes, same ke
 | Time to draw the map once | at most 73 lines of the 263 of a refresh; x2 143 (11 late in 5 s in one of three events); x1 249 (late often, 29.8 steps a second) |
 | Saving | the cartridge's 512 KB identical byte by byte, and the original loads it |
 | Double battle, start and a turn | same course; 245 and 441 pictures of the original, 69 and 21 not found (sliding background and buttons, as in single battles); 30 / 120 |
+| Effect before a battle: a trainer's, a wild one on water | 15 to 60 / up to 120 while it moves; the others not run |
 | Evolution, whole | 480 of 485 pictures of the original found (five differ in 44 pixels or less); 30 / 120 |
 | Pictures wrong for one refresh | none in three events and a double battle; in the evolution 16, all a real bounce or half a pixel rounded |
 | Codes switched on in the middle, 180 times (events, bicycle, ledge; x4, x2, x1) | goes on every time |
 | Random keys, seven runs of 60 to 90 s | no hang, never at 60, none late |
 | OpenGL, seven scenes | up to 120 a second, no errors, original's pictures at most 0.39 % different in events |
 
-Not checked: hatching, trades; surfing left, right and up (a wild battle started at another tile each time); double battles against one trainer
+Not checked: hatching, trades; the other effects before a battle; surfing left, right and up (a wild battle started at another tile each time); double battles against one trainer
 with two Pokemon or with a partner; ice, spinning tiles and other special floors as a place (their movements were run as actions);
 the Retroid.
 

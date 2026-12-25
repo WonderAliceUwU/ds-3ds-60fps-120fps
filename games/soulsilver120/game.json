@@ -11,8 +11,8 @@
   "known_issues": [
     "Only for WideMelon 120: use the 60 FPS code elsewhere, and never both at once.",
     "Leave the emulator's DS processor speed on automatic (or x4). At x2 outdoor steps do not fit and the game goes back to 30 most of the time.",
-    "Hatching, trades and the effect before a battle stay at 30. Letters, cursors and frames of animations change as in the original.",
-    "Not checked: hatching, trades, double battles with a partner, and nothing newer than the first overworld version on a device."
+    "Hatching and trades stay at 30. Letters, cursors and frames of animations change as in the original.",
+    "Not checked: hatching, trades, most effects before a battle, double battles with a partner, and nothing newer than the first overworld version on a device."
   ],
   "guard": [
     "020041C8",
