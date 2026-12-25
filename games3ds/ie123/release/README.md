@@ -9,51 +9,47 @@ real 16:9 picture for the three of them.
 | [Inazuma Eleven 2](#inazuma-eleven-2) | 100% | 100% | 95% |
 | [Inazuma Eleven 3](#inazuma-eleven-3) | 55% | 80% | 75% |
 
-**What you can install from this page today is the 60 fps mod of Inazuma Eleven 1 and 2.** The 120 fps and 16:9 ones are made and in use, but
-there is not released yet. They need [Azahar RF 120](https://github.com/WonderAliceUwU/azahar-rf-framegen).
+## Get the mod
+
+**[Mod maker](inazuma-mod-maker.html)**: open that link, press the download button ("Download raw file") and open the file in your browser.
+It makes the mod from your own game file, in a few seconds and with nothing to install. Your game file never leaves your device.
+
+Why it is not a ready-made download: the mod changes some of the game's own files, and those cannot be shared. The mod maker only carries our
+changes.
+
+| Mod | Games | Emulator |
+|---|---|---|
+| **60 fps** | 1 and 2 | any [Azahar](https://azahar-emu.org/), on Android or PC |
+| **120 fps and widescreen** | 1, 2 and 3 | **Azahar RF 120** on Android, `wide-field` branch, with a 120 Hz screen |
+
+**Azahar RF 120 has no ready-made installer yet**: it has to be built from
+[its code](https://github.com/WonderAliceUwU/azahar-rf-framegen/tree/wide-field). Until there is one, most people will want the 60 fps mod.
 
 ## What you need
-- Your own copy of **Inazuma Eleven 1-2-3** (3DS, title ID `00040000000BB800`): the game file you
-  open in Azahar (`.3ds` or `.cci`).
-- The emulator **Azahar** (Android or PC).
-- **For this game only: a PC with Python 3, once**, to prepare the mod from your game file. The mod
-  has to be made from your own copy because it changes two of the game's files, and game files
-  can't be shared. After that you just copy one folder.
+- Your own copy of **Inazuma Eleven 1-2-3** (3DS, title ID `00040000000BB800`): the decrypted game file you open in the emulator (`.3ds` or `.cci`).
+- An up to date browser: Chrome, Edge, Firefox or Safari. A PC is the most comfortable, as the game file is about 2 GB.
 
-## Prepare the mod (on a PC, once)
-1. Install Python 3 if you don't have it: <https://www.python.org/downloads/> (on Windows, tick
-   "Add python.exe to PATH" in the installer).
-2. Download this project: <https://github.com/WonderAliceUwU/ds-3ds-60fps-120fps/archive/refs/heads/main.zip>
-   and unzip it.
-3. Open the unzipped folder, then `games3ds`, then `ie123`, then `release`. Put your game file in
-   this `release` folder.
-4. Open a terminal in that folder (Windows: click the address bar of the folder window, type `cmd`
-   and press Enter) and run, with your game file's name:
+## Install
+1. In the mod maker, choose the mod and your game file, and press **Make the mod**. You get a zip.
+2. Unzip it. Inside there is a folder called `00040000000BB800`.
+3. Copy that folder into `load/mods/`, inside the emulator's own folder (on PC: right-click the game > **Open Mods Location** takes you to the folder
+   `00040000000BB800` itself, so copy in what is inside).
+4. **Only for 120 fps and widescreen:** in the emulator, open the game's **Mods**, and under **External mods** turn on **one** of the three:
+   - *120 fps*
+   - *120 fps + world in 16:9*
+   - *120 fps + world and matches in 16:9*
+5. Start the game and go in from its own save, **not from an old save state**: a state keeps the code of the mod it was made with.
 
-   ```bash
-   python make_mod.py "Inazuma Eleven 1-2-3.3ds"
-   ```
-
-   On Windows, if `python` is not found, use `py` instead. When it says `done`, a new folder
-   `00040000000BB800` appears next to the file: that folder is the mod.
-
-## Install on Android (Retroid, phones)
-1. Copy the folder `00040000000BB800` to the device, into `Azahar/load/mods/` (create the
-   `load` and `mods` folders if they don't exist). You should end up with
-   `Azahar/load/mods/00040000000BB800/exefs/code.ips`.
-2. Start the game. No cheat needed.
-
-## Install on PC
-1. In Azahar, right-click the game > **Open Mods Location**.
-2. Copy the folder `00040000000BB800` there.
-3. Start the game. No cheat needed.
+Do not keep the 60 fps mod and a 120 fps one at the same time: delete the 60 fps files (`exefs` and `romfs` inside `00040000000BB800`) first,
+unless they belong to another mod, such as a translation.
 
 ## Check that it works
 Walk around in Inazuma Eleven 1 or 2: the characters and the camera move smoothly instead of the
 usual choppy 30 fps, and the game keeps its normal speed.
 
 ## Uninstall
-Delete the folder `00040000000BB800` from `Azahar/load/mods/`.
+- **60 fps:** delete `exefs/code.ips` and `romfs/cro/` from `load/mods/00040000000BB800/`.
+- **120 fps and widescreen:** turn the switch off, or delete the folder `external/` in the same place.
 
 ## Each game
 
@@ -74,10 +70,10 @@ the matches.
   game selector.
 - Still at 30: the dialogs and scenes before a match or a duel.
 
-**120 fps: 100%** (not released yet)
+**120 fps: 100%**
 - The same places, with real pictures drawn by the game.
 
-**Widescreen 16:9: 90%** (not released yet)
+**Widescreen 16:9: 90%**
 - World: walking, story scenes, dialogs, fades, the bag and the pause menu.
 - Matches: the pitch, duels, special moves and touching the pitch to move or pass.
 - Not played from start to end in 16:9.
@@ -94,25 +90,25 @@ the matches.
 - Everything listed for the first game, and the flight over the stadium before a match.
 - Still at 30: the conversation and the panels before a match or a duel.
 
-**120 fps: 100%** (not released yet)
+**120 fps: 100%**
 - Played from start to end on a Retroid Pocket Duo.
 
-**Widescreen 16:9: 95%** (not released yet)
+**Widescreen 16:9: 95%**
 - Played from start to end on a Retroid Pocket Duo, with the world and the matches in 16:9.
 - The half-time sign does not reach the edges: it is a closed box in the original too.
 - Not checked: penalties.
 
 ### Inazuma Eleven 3
 
-Measured on a computer only. Not in the 60 fps package of this page: with it, this game runs at its original 30.
+Measured on a computer only. The 120 fps mod has it; the 60 fps mod of this page does not, so with that one this game runs at its original 30.
 
 **60 fps: 55%**
 - World, scenes, dialogs and pause menu. Matches, duels and special moves stay at 30.
 
-**120 fps: 80%** (not released yet)
+**120 fps: 80%**
 - World, scenes, dialogs, pause menu, matches, duels and special moves.
 
-**Widescreen 16:9: 75%** (not released yet)
+**Widescreen 16:9: 75%**
 - World, scenes, dialogs, menus and matches, with fouls, half time and a penalty against you.
 - Not checked: a penalty for you, a penalty shoot-out and the end of an eleven-a-side match.
 
@@ -123,12 +119,10 @@ Measured on a computer only. Not in the 60 fps package of this page: with it, th
 - Loading screens between maps are a little shorter, so a scene can start a fraction of a second earlier.
 
 ## Files (for the curious)
-- `00040000000BB800/exefs/code.ips`: our code (a patch of the game's program; no game data).
-- `patches/cro/ina_main1.cro.bps`, `patches/cro/ina_main2.cro.bps`: patches for the two game modules
-  of IE1 and IE2. Azahar can patch game files by itself only when they are at the top level of the
-  game's data, and these two are in a subfolder, so `make_mod.py` applies them to your copy instead.
-- `make_mod.py`: builds the mod folder from your game file (Python 3, nothing to install).
+- `inazuma-mod-maker.html`: the page above. All its code is inside, and it works without internet.
+- `patches120/<mod>/`: the three 120 fps mods: our code (`exefs/code.ips`), settings, and patches (`.bps`) for the game's modules.
+- `00040000000BB800/exefs/code.ips` and `patches/cro/*.bps`: the same for the 60 fps mod.
+- `make_mod.py`: makes the 60 fps mod without a browser: `python make_mod.py "your game file.3ds"` (Python 3).
 
-Without Python: dump the game's RomFS with Azahar on PC, apply the two `.bps` files to
-`cro/ina_main1.cro` and `cro/ina_main2.cro` with any BPS patcher (for example Rom Patcher JS), and put
-the results in `load/mods/00040000000BB800/romfs/cro/` next to `exefs/code.ips`.
+The page is made by [`notes/make_page.py`](../notes/make_page.py), and [`notes/test_page.mjs`](../notes/test_page.mjs) runs its code with a real game file. The
+result is the same, byte by byte, as the mod in use on the Retroid, but for the names shown in the list of mods.

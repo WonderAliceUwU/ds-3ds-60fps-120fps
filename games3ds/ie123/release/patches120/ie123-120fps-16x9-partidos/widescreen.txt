@@ -1,0 +1,9 @@
+field = bottom
+field_flag = 0042FA0C 002B3AFC
+field_map = 4:3
+field_menu = 0042FA08
+field_right = 272 0 320 48
+menu_left = 0 0 190 180
+menu_right = 140 185 320 240
+menu_left_low = 0 0 145 240
+match_flag = 0042F7AC 002B3AFC

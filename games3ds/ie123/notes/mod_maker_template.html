@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inazuma Eleven 1-2-3: mod maker</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f3;--card:#fff;--ink:#17231b;--soft:#5a6b60;--line:#d5ddd6;--go:#1c7c3c;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#101612;--card:#19221c;--ink:#ecf2ed;--soft:#a3b3a8;--line:#2d3a31;--go:#46b86a;--bad:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:660px;margin:0 auto;padding:32px 16px 48px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:18px;margin:0 0 12px}
+p{margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:16px}
+label.opt{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+label.opt:first-of-type{border-top:0}
+label.opt input{width:20px;height:20px;margin-top:3px;flex:none;accent-color:var(--go)}
+small,.soft{color:var(--soft)}
+small{display:block;font-size:15px}
+input[type=file]{width:100%;font:inherit}
+button{font:inherit;font-weight:600;background:var(--go);color:#fff;border:0;border-radius:10px;padding:14px 20px;width:100%;cursor:pointer}
+@media (prefers-color-scheme:dark){button{color:#0b120d}}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+#msg{margin:12px 0 0;min-height:1.5em}
+#msg.bad{color:var(--bad)}
+ol{margin:0;padding-left:22px}
+code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>Inazuma Eleven 1-2-3 mod maker</h1>
+<p class="soft">Makes the mod from your own copy of the game. Everything happens on this device: your game file is not sent anywhere.</p>
+
+<section>
+<h2>1. Which mod?</h2>
+<label class="opt"><input type="radio" name="kind" value="120" checked><span>120 fps and widescreen<small>Needs the emulator Azahar RF 120 and a 120 Hz screen. You get three switches: 120 fps, the world in 16:9, and the world and matches in 16:9.</small></span></label>
+<label class="opt"><input type="radio" name="kind" value="60"><span>60 fps<small>Works in any Azahar. Inazuma Eleven 1 and 2 only.</small></span></label>
+</section>
+
+<section>
+<h2>2. Your game file</h2>
+<p><input type="file" id="rom" aria-label="Your game file"></p>
+<p class="soft">The file you open in the emulator, <code>.3ds</code> or <code>.cci</code>, decrypted.</p>
+<button id="go" disabled>Make the mod</button>
+<p id="msg" role="status"></p>
+</section>
+
+<section>
+<h2>3. Put it in place</h2>
+<ol>
+<li>Unzip the file you get. Inside there is a folder called <code>00040000000BB800</code>.</li>
+<li>Copy that folder into <code>load/mods/</code>, inside the emulator's own folder.</li>
+<li id="last"></li>
+</ol>
+</section>
+</main>
+<script>
+const DATA = /*DATA*/{};
+const TITLE = "00040000000BB800";
+// --- core (also run by the test in notes/test_page.mjs)
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function unpack(s) {
+  const raw = Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+}
+async function romfs(file) {
+  const read = async (o, n) => new Uint8Array(await file.slice(o, o + n).arrayBuffer());
+  const view = b => new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const M = 0x200;
+  const head = await read(0, 0x200), word = (b, o) => String.fromCharCode(...b.subarray(o, o + 4));
+  let off = 0;
+  if (word(head, 0x100) === "NCSD") off = view(head).getUint32(0x120, true) * M;
+  else if (word(head, 0x100) !== "NCCH") throw Error("This is not a .3ds or .cci game file.");
+  const h = await read(off, 0x200), hv = view(h);
+  if (word(h, 0x100) !== "NCCH" || !(h[0x18F] & 4)) throw Error("This game file is encrypted. Use a decrypted copy, the kind the emulator opens.");
+  if (hv.getBigUint64(0x118, true) !== BigInt("0x" + TITLE)) throw Error("This is another game. Choose Inazuma Eleven 1-2-3.");
+  const fs = off + hv.getUint32(0x1B0, true) * M;
+  const iv = view(await read(fs, 0x5C)), bs = 2 ** iv.getUint32(0x4C, true);
+  const l3 = fs + Math.ceil((0x60 + iv.getUint32(8, true)) / bs) * bs;
+  const t = view(await read(l3, 40)), T = i => t.getUint32(i * 4, true);
+  const dm = await read(l3 + T(3), T(4)), fm = await read(l3 + T(7), T(8)), d = view(dm), f = view(fm), END = 0xFFFFFFFF;
+  const name = (b, o, n) => new TextDecoder("utf-16le").decode(b.subarray(o, o + n)), out = {};
+  const walk = (o, prefix) => {
+    for (let x = d.getUint32(o + 12, true); x !== END; x = f.getUint32(x + 4, true))
+      out[prefix + name(fm, x + 32, f.getUint32(x + 28, true))] = [l3 + T(9) + Number(f.getBigUint64(x + 8, true)), Number(f.getBigUint64(x + 16, true))];
+    for (let x = d.getUint32(o + 8, true); x !== END; x = d.getUint32(x + 4, true))
+      walk(x, prefix + name(dm, x + 24, d.getUint32(x + 20, true)) + "/");
+  };
+  walk(0, "/");
+  return async p => { if (!out[p]) throw Error("A file is missing inside this game file: " + p); return read(...out[p]); };
+}
+function bps(src, p) {
+  let i = 4; const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
+  const num = () => { let data = 0, shift = 1; for (;;) { const x = p[i++]; data += (x & 127) * shift; if (x & 128) return data; shift *= 128; data += shift; } };
+  const ssize = num(), tsize = num(), meta = num(); i += meta;
+  const end = p.length - 12;
+  if (src.length !== ssize || crc32(src) !== v.getUint32(end, true)) throw Error("Your game file is a different version from the one this mod was made for, or it has been changed.");
+  const out = new Uint8Array(tsize); let o = 0, s = 0, t = 0;
+  while (i < end) {
+    const c = num(), cmd = c % 4, n = Math.floor(c / 4) + 1;
+    if (cmd === 0) { out.set(src.subarray(o, o + n), o); o += n; }
+    else if (cmd === 1) { out.set(p.subarray(i, i + n), o); i += n; o += n; }
+    else { const r = num(), m = (r & 1 ? -1 : 1) * Math.floor(r / 2);
+      if (cmd === 2) { s += m; out.set(src.subarray(s, s + n), o); s += n; o += n; }
+      else { t += m; for (let k = 0; k < n; k++) out[o++] = out[t++]; } }
+  }
+  if (o !== tsize || crc32(out) !== v.getUint32(end + 4, true)) throw Error("The result did not pass its check. Nothing was made.");
+  return out;
+}
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], dir = []; let at = 0;
+  for (const [name, b] of files) {
+    const n = enc.encode(name), h = new DataView(new ArrayBuffer(30)), c = new DataView(new ArrayBuffer(46)), crc = crc32(b);
+    h.setUint32(0, 0x04034B50, true); h.setUint16(4, 20, true); h.setUint16(12, 0x5B99, true); h.setUint32(14, crc, true);
+    h.setUint32(18, b.length, true); h.setUint32(22, b.length, true); h.setUint16(26, n.length, true);
+    c.setUint32(0, 0x02014B50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(14, 0x5B99, true); c.setUint32(16, crc, true);
+    c.setUint32(20, b.length, true); c.setUint32(24, b.length, true); c.setUint16(28, n.length, true); c.setUint32(42, at, true);
+    parts.push(h.buffer, n, b); dir.push(c.buffer, n); at += 30 + n.length + b.length;
+  }
+  const size = dir.reduce((a, x) => a + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054B50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, at, true);
+  return new Blob([...parts, ...dir, e.buffer], { type: "application/zip" });
+}
+async function make(file, kind, say = () => {}) {
+  const read = await romfs(file), original = {}, files = [], prefix = kind === "60" ? "60/" : "external/";
+  for (const [path, packed] of Object.entries(DATA)) {
+    if (!path.startsWith(prefix)) continue;
+    let b = await unpack(packed), name = kind === "60" ? path.slice(3) : path;
+    if (name.endsWith(".bps")) {
+      name = name.slice(0, -4); const cro = name.split("/").pop(); say(cro);
+      original[cro] ??= await read("/cro/" + cro); b = bps(original[cro], b);
+    }
+    files.push([TITLE + "/" + name, b]);
+  }
+  return zip(files);
+}
+// --- end of core
+const $ = id => document.getElementById(id), kind = () => document.querySelector("input[name=kind]:checked").value;
+const say = (t, bad) => { $("msg").textContent = t; $("msg").className = bad ? "bad" : ""; };
+const steps = () => { $("last").textContent = kind() === "60" ? "Start the game. Nothing to turn on." : "In the emulator, open the game's mods and turn on one of the three switches, only one at a time. Then start the game."; };
+document.querySelectorAll("input[name=kind]").forEach(r => r.onchange = () => { steps(); say(""); });
+$("rom").onchange = () => { $("go").disabled = !$("rom").files.length; say(""); };
+$("go").onclick = async () => {
+  $("go").disabled = true;
+  try {
+    if (!("DecompressionStream" in window)) throw Error("This browser is too old. Try an up to date Chrome, Edge, Firefox or Safari.");
+    const blob = await make($("rom").files[0], kind(), n => say("Working on " + n + "…"));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "inazuma-mod-" + kind() + ".zip"; a.click();
+    say("Done. The zip is in your downloads.");
+  } catch (e) { say(e.message, true); }
+  $("go").disabled = false;
+};
+steps();
+</script>
+</body>
+</html>

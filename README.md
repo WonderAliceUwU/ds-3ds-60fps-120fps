@@ -74,7 +74,7 @@ both sides, and the scoreboard goes below.
 
 - **In widescreen:** the world, story scenes, matches, duels and special moves.
 - **Touch:** still works on the pitch, now on the upper screen, to move your players and to pass.
-- **Get it:** not released yet. [What it covers](games3ds/ie123/release/README.md#inazuma-eleven-1)
+- **Get it:** [the mod and its steps](games3ds/ie123/release/README.md#get-the-mod). It needs Azahar RF 120, which has no ready-made installer yet.
 
 ### Inazuma Eleven 2 (3DS)
 
@@ -85,7 +85,7 @@ both sides, and the scoreboard goes below.
 The same idea, seen here while walking: the world above in 16:9, and the map below.
 
 - **In widescreen:** the world, story scenes, matches, duels and special moves. **Played from start to end on a Retroid Pocket Duo.**
-- **Get it:** not released yet. [What it covers](games3ds/ie123/release/README.md#inazuma-eleven-2)
+- **Get it:** [the mod and its steps](games3ds/ie123/release/README.md#get-the-mod). It needs Azahar RF 120, which has no ready-made installer yet.
 
 ### Inazuma Eleven 3 (3DS)
 
@@ -141,9 +141,9 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 
 | Game | Status | 60 fps (Azahar) | 120 fps (Azahar RF 120) | Widescreen 16:9 (Azahar RF 120) | Game ID |
 |---|---|---|---|---|---|
-| Inazuma Eleven 1 (Inazuma Eleven 1-2-3) | Done<br>Field, story scenes, matches, duels, special moves, menus and title screen. In the 60 fps build the dialogs before a match stay at 30, as in the original | **100%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | **100%**<br>not released yet | **90%**<br>[what it covers](games3ds/ie123/release/README.md#inazuma-eleven-1); not released yet | `00040000000BB800` |
-| Inazuma Eleven 2 (Inazuma Eleven 1-2-3) | Done<br>Played from start to end on a Retroid Pocket Duo with the 120 fps and 16:9 build. Field, story scenes, matches, duels, special moves, menus and title screen. In the 60 fps build the dialogs before a match stay at 30, as in the original | **100%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | **100%**<br>not released yet | **95%**<br>[what it covers](games3ds/ie123/release/README.md#inazuma-eleven-2); not released yet | `00040000000BB800` |
-| Inazuma Eleven 3 (Inazuma Eleven 1-2-3) | Work in progress<br>Field, scenes, dialogs and pause menu at 60 and 120; matches, duels and special moves at 120 only (30 in the 60 fps build). Measured on a computer only; the 60 fps build is not in the package yet | **55%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | **80%**<br>not released yet | **75%**<br>[what it covers](games3ds/ie123/release/README.md#inazuma-eleven-3); not released yet | `00040000000BB800` |
+| Inazuma Eleven 1 (Inazuma Eleven 1-2-3) | Done<br>Field, story scenes, matches, duels, special moves, menus and title screen. In the 60 fps build the dialogs before a match stay at 30, as in the original | **100%**<br>[Azahar mod](games3ds/ie123/release/README.md) | **100%**<br>[Azahar mod](games3ds/ie123/release/README.md#get-the-mod) | **90%**<br>[Azahar mod](games3ds/ie123/release/README.md#get-the-mod) · [what it covers](games3ds/ie123/release/README.md#inazuma-eleven-1) | `00040000000BB800` |
+| Inazuma Eleven 2 (Inazuma Eleven 1-2-3) | Done<br>Played from start to end on a Retroid Pocket Duo with the 120 fps and 16:9 build. Field, story scenes, matches, duels, special moves, menus and title screen. In the 60 fps build the dialogs before a match stay at 30, as in the original | **100%**<br>[Azahar mod](games3ds/ie123/release/README.md) | **100%**<br>[Azahar mod](games3ds/ie123/release/README.md#get-the-mod) | **95%**<br>[Azahar mod](games3ds/ie123/release/README.md#get-the-mod) · [what it covers](games3ds/ie123/release/README.md#inazuma-eleven-2) | `00040000000BB800` |
+| Inazuma Eleven 3 (Inazuma Eleven 1-2-3) | Work in progress<br>Field, scenes, dialogs and pause menu at 60 and 120; matches, duels and special moves at 120 only (30 in the 60 fps build). Measured on a computer only; not in the 60 fps mod yet | **55%**<br>[not in the 60 fps mod yet](games3ds/ie123/release/README.md) | **80%**<br>[Azahar mod](games3ds/ie123/release/README.md#get-the-mod) | **75%**<br>[Azahar mod](games3ds/ie123/release/README.md#get-the-mod) · [what it covers](games3ds/ie123/release/README.md#inazuma-eleven-3) | `00040000000BB800` |
 | Phoenix Wright: Ace Attorney - Dual Destinies (USA) | Work in progress<br>Trials, investigation, menus, saving and losing measured on a computer; not tried on a console yet. Movies stay at 24 | the original already runs at 60 | **85%**<br>[Azahar mod](games3ds/aa5/release/README.md) | — | `00040000000F1400` |
 | Pokemon Omega Ruby (v1.4) | Work in progress<br>Test build. Thanks to Schlemmes: ideas from their [Omega Ruby 1.4 True 60 FPS Patch](https://www.reddit.com/r/PokemonROMhacks/comments/1y5x2ym/omega_ruby_14_true_60_fps_patch_release_1/) | **70%**<br>[Azahar mod](games3ds/oras/release14/README.md) | — | — | `000400000011C400` |
 | Super Mario 3D Land (EUR) | Work in progress<br>Real 60 at the original speed; World 1-1 checked, rest of the game not yet | **35%**<br>[Azahar mod](games3ds/sm3dl/release/README.md) | — | — | `0004000000053F00` |
@@ -162,7 +162,7 @@ them in an earlier version. Each game's page says what was checked and its known
 
 Inazuma Eleven 1 and 2 are finished at 60 and 120 fps, and the third game is being worked on (3DS, 120 fps in our
 [Azahar fork](https://github.com/WonderAliceUwU/azahar-rf-framegen)): field, matches, duels and menus, and an optional 16:9 picture of the
-field and the matches on the upper screen. There is not released yet.
+field and the matches on the upper screen. [Get the mod](games3ds/ie123/release/README.md#get-the-mod).
 
 ## Credits
 
