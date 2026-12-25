@@ -80,6 +80,8 @@
 .equ NOW,      DATA + 0x98      @ 1: my own sending, to be waited for
 .equ SOON,     DATA + 0x9C      @ play: halves with time enough still to see before sending each one at its own end
 .equ SHOOK,    DATA + 0xA0      @ how far the camera shook in the last whole step
+.equ SCENE,    DATA + 0xA4      @ not 0: the instance at hand is the camera of a scene
+.equ CUT,      DATA + 0xA8      @ 1: that camera went to another shot in this step
 .equ NODES_A,  DATA + 0xC0      @ 256 x (instance | buffer)
 .equ NODES_B,  NODES_A + 0x400
 .equ NODES_MAX, 256
@@ -119,6 +121,8 @@
 .equ TURN_MAX, 0xE00            @ largest change of a rotation element (4096 = 1): about 50 degrees in one step
 .equ MOVE_MAX, 0x1800           @ largest move in one step, running is 244
 .equ BONE_MAX, 0x4000           @ the same for a bone in its model: the cars are bones that drive 6592 a step
+.equ CAM_TURN, 0x200            @ the camera of a scene: it turns up to 67 and moves up to 670 a step, the cuts seen are of 1224 and
+.equ CAM_MOVE, 0x800            @ 6388 or more
 
 .equ SOON_N,   60
 .equ TOO_LATE, 64               @ LATE: 16 late halves close together

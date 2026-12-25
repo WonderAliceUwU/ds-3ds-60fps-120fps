@@ -28,6 +28,8 @@ blend_all:
 
     mov   r0, #0
     str   r0, [r4, #POSE_N - DATA]
+    str   r0, [r4, #SCENE - DATA]
+    str   r0, [r4, #CUT - DATA]
 
     ldr   r0, =RENDER
     ldr   r0, [r0]
@@ -57,6 +59,7 @@ blend_all:
     ldr   r1, =SEND_SCENE
     cmp   r0, r1
     ldreq r9, [r9, #0x2F4 - 0x5A8]
+    streq r0, [r4, #SCENE - DATA]
     beq   4f
     ldr   r1, =SEND_CAMERA
     cmp   r0, r1
@@ -67,10 +70,15 @@ blend_all:
     bleq  shadow
     b     2b
 4:  bl    instance
+    mov   r0, #0
+    str   r0, [r4, #SCENE - DATA]
     b     2b
 3:  add   r6, r6, #1
     cmp   r6, #4
     blt   1b
+    ldr   r0, [r4, #CUT - DATA]
+    cmp   r0, #0
+    blne  restore_all           @ another shot of a scene: the new one, whole, twice
     pop   {r4-r11, lr}
     bx    lr
 
@@ -99,6 +107,9 @@ instance:
     bne   9f
     ldr   r6, [r8, #4]
     ldr   r5, [r5, #4]
+    ldr   r0, [r4, #SCENE - DATA]
+    cmp   r0, #0
+    blne  scene_cut
 1:  subs  r7, r7, #1
     bmi   2f
     mov   r0, r6
@@ -126,6 +137,32 @@ instance:
     ldr   r12, =POSE_COPY
     blx   r12
 9:  pop   {r5-r8, lr}
+    bx    lr
+
+@ r6, r5 = r7 bones of a scene's camera now and before. One of them far from where it was: a cut, CUT = 1. They are two
+@ (where it is, where it looks) and each one alone may move little enough to pass for a movement of the other bones.
+scene_cut:
+    push  {r5-r8, lr}
+1:  subs  r7, r7, #1
+    bmi   3f
+    mov   r0, r6
+    mov   r1, r5
+    mov   r2, #9
+    mov   r3, #CAM_TURN
+    bl    close
+    bne   2f
+    add   r0, r6, #36
+    add   r1, r5, #36
+    mov   r2, #3
+    mov   r3, #CAM_MOVE
+    bl    close
+    bne   2f
+    add   r6, r6, #48
+    add   r5, r5, #48
+    b     1b
+2:  mov   r0, #1
+    str   r0, [r4, #CUT - DATA]
+3:  pop   {r5-r8, lr}
     bx    lr
 
 @ r9 = camera: two blocks of 0xA0 at +4, index +0x144, +0x30 view (4x3), +0x60 projection (4x4). If it is in two
