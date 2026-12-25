@@ -99,6 +99,6 @@ def one(a):
 if __name__ == "__main__":
     a, b = (sys.argv[2] + "-" + sys.argv[2]).split("-")[:2]
     jobs = [(sys.argv[1] == "codes", i, int(s)) for i in range(int(a), int(b) + 1) for s in sys.argv[3].split(",")]
-    with mp.get_context("spawn").Pool(2) as pool:
+    with mp.get_context("spawn").Pool(int(os.environ.get("JOBS", 6))) as pool:
         for r in pool.imap(one, jobs):
             print(*r, flush=True)

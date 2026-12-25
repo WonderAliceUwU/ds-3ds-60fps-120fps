@@ -608,10 +608,20 @@ thrown:
     ldr   r0, [r5, r4]
     bx    lr
 
-@ ---- 020A5278, was bl 020AB9B0: states. The others only at the end of their step; the hero every time
+@ ---- 020A5278, was bl 020AB9B0: states. The others only at the end of their step; the hero every time.
+@ "It has just touched the floor, a wall, the ceiling" (bits 2-4 of +0x270) lasts one movement, and most states look at it
+@ once a step: what a quarter found is kept in bits 28-30 (free) and given back in the last one (r5 = data of the character)
 tick:
     ldr   r12, =ST
     ldr   r1, [r12, #oHOLD]
+    ldr   r2, [r5, #0x270]
+    cmp   r1, #0
+    andne r3, r2, #0x1C
+    orrne r2, r2, r3, lsl #26
+    andeq r3, r2, #0x70000000
+    orreq r2, r2, r3, lsr #26
+    biceq r2, r2, #0x70000000
+    str   r2, [r5, #0x270]
     ldr   r2, [r12, #oHERO]
     cmp   r1, #0
     cmpne r2, #1
@@ -703,6 +713,10 @@ bytime:
 trans:
     push  {r4, lr}
     ldr   r0, [r5, #0xF0]
+    ldr   r2, [r0, #0x28]       @ the new state does not see what the old one touched
+    ldr   r1, [r2, #0x270]
+    bic   r1, r1, #0x70000000
+    str   r1, [r2, #0x270]
     mov   r1, #0
     bl    slot
     cmp   r0, #0
