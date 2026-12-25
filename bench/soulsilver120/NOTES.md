@@ -15,3 +15,8 @@ capi.cpp from plat-120-tools built against the core; paths inside are this Mac's
 - Codes are written in the VBlank: hook interrupt handlers with ONE word, never at the entry.
 - NitroSystem of HGSS ignores the interpolation flag of texture animations (kind TA): see `water` in scene3d.c.
 - Random touches + final picture against the original (rndt.py) finds what scripted tours miss.
+
+## 2026-12-25: the rest of the overworld, events, evolution
+Results are in `games/soulsilver120/GAME.md`. Scripts added: `go.py` (path, speed and pictures of a walk), `acts.py` (every movement action),
+`mv2.py` and `sec.py` (events, rates), `cost.py` (lines a redraw takes), `gone.py` (one-refresh flashes), `un.py` (uneven 3D), `sv2.py` (saving),
+`dbl.py` (double battle from a single one), `evo.py` (evolution with a Rare Candy).

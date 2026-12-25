@@ -268,13 +268,14 @@ void scene_sprites(u32* m)                                   // PokemonSpriteMan
 }
 
 // Who asks for the swap in the scenes drawn here, and the order of their parts
-enum { BATTLE = 1, SHOW, LOGO, TITLE, FIELD };
+enum { BATTLE = 1, SHOW, LOGO, TITLE, FIELD, EVOLVE };
 static const struct { u32 lr, kind; } SITES[] = {
     { 0x0223984F, BATTLE },                                  // particles, sprites
     { 0x0208DEF5, SHOW },                                    // a Pokemon's summary: sprites
     { 0x021E9BED, LOGO },                                    // opening: a model, its animation moves all of it
     { 0x021EA8C7, LOGO },                                    // opening: particles
     { 0x021E6531, TITLE },                                   // title: two models
+    { 0x02077503, EVOLVE },                                  // evolution: sprites, particles; the main loop asks again
     { 0x021E6309, FIELD },                                   // the map (fieldscene.c)
 };
 
@@ -282,6 +283,7 @@ void scene_swap(u32 a, u32 b, u32 lr)                        // asks for the swa
 {
     u32 ok = 0;
     if (F.on == 2) { SWAP = T.swap; return; }
+    if (lr == 0x02075D2D && T.kind == EVOLVE && T.sitestep == T.step) return;   // the second time in the step
     for (u32 i = 0; i < sizeof SITES / sizeof SITES[0]; i++) if (lr == SITES[i].lr) ok = SITES[i].kind;
     int same = ok == T.kind;
     T.kind = T.siteok = ok; T.sitestep = T.step;
@@ -300,10 +302,12 @@ void scene_picture(void)                                     // in the waits: th
     if (T.kind == FIELD) { if (!field_again(k * (ONE / 4))) T.active = 2; return; }
     reset();
     if (T.models) { camera3d(); for (u32 i = 0; i < T.models; i++) draw_model(i, k * (ONE / 4)); if (T.parts) reset(); }
-    if (T.kind == SHOW) camera2d();
-    if (T.kind == SHOW && T.spr) draw_sprites(k * (ONE / 4));
+    if (T.kind == SHOW || T.kind == EVOLVE) camera2d();
+    if ((T.kind == SHOW || T.kind == EVOLVE) && T.spr) draw_sprites(k * (ONE / 4));
+    if (T.kind == EVOLVE) reset();
     if (T.parts && particles_at(k) && T.kind == BATTLE) { reset(); camera2d(); }
     if (T.kind == BATTLE && T.spr) draw_sprites(k * (ONE / 4));
+    if (T.kind == EVOLVE) { reset(); camera2d(); }           // as the game leaves it: its next sprites count on it
     SWAP = T.swap;
 }
 
