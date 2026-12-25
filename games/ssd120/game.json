@@ -10,14 +10,14 @@
   ],
   "status": "wip",
   "status_text": "Work in progress: measured on a computer, not tried on a device yet",
-  "completion": 90,
+  "completion": 95,
   "summary": "Runs at a real 120 fps in WideMelon 120 instead of 30. In play the game itself takes 120 steps a second: Spider-Man, enemies, bosses and bullets move, collide and answer the buttons every 1/120 s, with the speeds, jumps, damage and timers of the original (a button shows in 25 ms instead of 58). Everything else that moves is drawn at 120 too: camera, scenery, objects, sliding textures, comic scenes and the panels of both screens. With the display at 60 Hz, or in other emulators, it is the original.",
   "known_issues": [
     "Not tried on a device yet.",
     "Set the ARM9 clock to x2 or more. At x1 it goes back by itself to the original's 30 fps.",
     "Drawings that change picture (dust, flashes, sparks, the background of the lower screen, blinking marks) keep the original's rate: there is nothing between two drawings.",
     "Heavy projectiles, doors, objects and scripts still take 30 steps a second inside, and are drawn at 120.",
-    "Checked by program: about 10 seconds in each of the 91 maps and the eight bosses, not whole levels."
+    "Checked by program: about 10 seconds in each of the 91 maps, more places inside them and every boss, not whole levels."
   ],
   "blocks": true,
   "bench": {

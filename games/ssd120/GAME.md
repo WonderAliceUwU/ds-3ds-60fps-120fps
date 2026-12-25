@@ -7,6 +7,9 @@ display refreshes at 120 Hz while the game asks for it (register 0x04FFFA80). `c
 ## Current status
 - **2026-12-25: play goes at 120 steps a second** (way A) and everything else that moves is drawn at 120 (way B). `caves/step120.s`
   on top of `caves/inbetween.s`, one cheat. The four lists are in "Definition of done" below.
+- **Second session, same day: five faults found and fixed** that rates, pictures a second and `shake` had not shown (lessons 14-18):
+  air attacks not cut by landing, conveyor belts dragging 4 times too much, a wall braking a quarter of a step instead of a whole one,
+  **the camera following Spider-Man 4 times too fast in all of play**, and the time played (saved with the game) counting 4 times too fast.
 - The older version with the logic at 30 is commit 9f60dd6.
 - At 60 Hz, or by itself when the processor cannot keep up (ARM9 at x1), it is exactly the original.
 - Measured on a computer in WideMelon 120's core only: **not tried on a device**.
@@ -57,7 +60,8 @@ original's units (per step), so no threshold changes; the four quarters add up e
 - [x] places, `rate`, `shake`, `gl`, 60 Hz, ARM9 x1 and x2, codes from power-on and in play, emulator states, `delay`: table below
 - [x] `random` 3 seeds and the 10-minute run: table below
 - [x] speeds, difficulty: "Physics and difficulty"
-- [ ] save in the game, reset, interiors of the levels, challenge clocks by stopwatch: "Not checked"
+- [x] save in the game, start again, load, crossed between versions (`saving.py`); challenge clocks (one-off): table below
+- [x] insides of the levels (`inside.py`), the same route in every map (`paths.py`, `camera.py`)
 
 **1. Done.**
 - **A, 120 steps a second:** Spider-Man (walk, jump, swing, zip, wall crawl, combat), the enemies, the nine bosses, bullets.
@@ -100,9 +104,9 @@ original's units (per step), so no threshold changes; the four quarters add up e
 - A device: real speed, heat, touch.
 - Whole levels: about 10 seconds from the entrance (spawn 1) of each map. Other spawn numbers can abort the game, so they were left.
 - Rockets, homing shots, BrainCoral and ThunderBall (class names): in the data, never seen alive.
-- Saving inside the game and the reset button of the emulator. (Start from power-on, emulator states, and the codes switched on in play: yes.)
+- What a player does to set off a save point: the point's own routine was called by program. The reset button of the emulator (a start from power-on: yes).
 - Sound by ear. It is made once a step, as in the original.
-- Clocks of the challenges (maps 23-37) against a stopwatch: the maps run at the original's steps a second, and clocks count steps.
+- Clocks of three challenges, maps 27, 33 and 34: no clock on screen at their entrance.
 - `logic` (equal memory) says nothing here: positions go in quarters. `notes/physics.py`, `still.py` and `play_stats.py` take its place.
 
 ### Physics and difficulty, original | codes (`notes/physics.py`, `play_stats.py`, `still.py`)
@@ -137,12 +141,16 @@ place of the call at 0x020CF32E (r4 = InGame there): `notes/maps.py`. The curren
 | Address | What it is |
 |---|---|
 | 0x01FFA748 / 0x01FFA766 | list of processes / one of them |
-| 0x01FFA79C (update 0x020A92A1) | update of a character; impl +0x13C state machine, +0x5C position, +0x1F4 last displacement, +0x270 flags (1 = animation ended) |
+| 0x01FFA79C (update 0x020A92A1) | update of a character; impl +0x13C state machine, +0x5C position, +0x1F4 last displacement, +0x270 flags (bits 0, 1 = animation ended; 2, 3, 4 = just touched floor, wall, ceiling; the codes keep theirs in 26-31), +0x208 side of the wall just touched |
 | 0x020AB9B0, 0x020ABF54 | tick of the state machine, change of state; +0x14C state, +0x1A0 steps in it, queues of listeners +0x10C, +0x120 |
 | actor +0x24 | pause of a hit, in steps (0x020A5724) |
 | 0x020A68A0 | applies a movement with collisions |
 | 0x02157FF0 | step counter |
 | 0x020C64B8 | camera: countdown and three ramps |
+| 0x0205FE44 | what the camera adds to the place of Spider-Man, +0xC to +0x28 of its data: look ahead, up and down, height. Read at 0x02060FC0 |
+| 0x020AD4C0 | how much the floor or the ceiling drags a character: belts (0x020FCD0C), platforms |
+| 0x020F2BF6 | time played, in steps (24 bits, in the save) |
+| 0x02042A5C | routine of a save point; its object has the table 0x0212C0DC. 14 maps have one at spawn 1 (6, 9, 15, 21, 45, 49-51, 59, 61, 64, 77, 82, 87) |
 
 ## Memory map
 | Address | What it is |
@@ -166,7 +174,7 @@ place of the call at 0x020CF32E (r4 = InGame there): `notes/maps.py`. The curren
 |---|---|
 | 0x02000000-0x02001FFF | code (patched sites: the list in `notes/build_codes.py`) |
 | 0x02002000-0x02003FFF | sprites drawn in this step, sprites that slide |
-| 0x01FFCB00 (ITCM) | state; 0x01FFCC00 slots of the characters; 0x01FFCF00 slow processor; 0x01FFCFE0 sprites, fades |
+| 0x01FFCB00 (ITCM) | state; 0x01FFCC00 slots of the characters; 0x01FFCF00 slow processor; 0x01FFCFE0 sprites, fades; 0x01FFD000 camera (72 bytes) |
 | 0x01FFD800-0x01FFFFFF (ITCM) | 256 matrices of the step before (most in use at once: 197) |
 
 The 16 KB under the ARM9 program: the original never writes there (watched for 60 s from cold and 14 s of combat). The ITCM from
@@ -192,3 +200,16 @@ The 16 KB under the ARM9 program: the original never writes there (watched for 6
     use Spider-Man at once. Taken as a quarter, it made nobody and the game stopped (0x020A8254). The first step of a map (byte +8 = 0) is
     always whole; the demos play buttons recorded one a step, so they stay at 30 steps, drawn at 120 (`notes/demos.py`). Found by random play
     with START in it, after every fixed check had passed.
+14. **`steps/s` counts original steps** (0x02157FF0), so 30 in both is right. That play takes 120 is seen in the updates of Spider-Man a second
+    (`passes.py`, second column of `sweep.py`): 30.0 and 119.7.
+15. A flag that lasts one movement ("has just touched the floor") is lost when a step is four movements and the state looks once a step. The same for
+    a value that says what happened in the last movement (+0x208): what a quarter finds has to last what a whole movement lasts.
+16. **Rates do not show a wrong speed: compare places.** The same route in every map, position by position (`paths.py`), found the belts and the wall;
+    the numbers of the camera, step by step, showed it 4 times too fast. Start some of the comparisons at the change of map: a state saved
+    in play has the entrance of the camera already over.
+17. `fourfold.py` looks in the whole memory for words that move 4 times as far: it found the time played in a minute. Run it early in any game
+    whose steps are split.
+18. Before blaming the codes for ending elsewhere, run the original with the jump one step sooner and one later: where it stays the same, it is the codes.
+    Left like that: map 59, a corner so tight that finer steps pass by the side of a block that the original hits.
+19. This Mac's OpenGL draws the fog in random blocks, in the original too (depth texture read and written in one pass): fixed only in the measuring copy.
+20. Tools that write routines into ITCM's end (0x01FFFF00, `maps.py`) must not run with the codes on: their matrices are there.
