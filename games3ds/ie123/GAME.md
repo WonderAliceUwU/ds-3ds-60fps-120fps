@@ -1445,7 +1445,11 @@ state from one build to another (`ov3.to`) missed a page of code.bin: judge a ch
 - Seen right at 120 and in 16:9: a goal of ours (the rivals' keeper, player 4 of 0x88241D4 + 0x20*i, moved away), celebration, win and results, same steps as the
   original; a rival's special move and goal 11 a side, a blocked shot with its move; free play and duels 11 a side (match id 5) against the original; end of the
   first half with its band. The T and ST icons answer nothing before the pass in both. Half time: write [0x87EB0FC]+0x598, 0x88092E0 and 0x88092E4 (30 = a second).
-- Left: what follows the talk of half time; a real foul, a penalty; fades of fouls and half time (IE2 too); a move in Spark and one in Bomber.
+- **Real story scene with faces at the right (IE2, new game: the street before the first field)**: left face, right face and both at once, with the plate
+  changing sides, against the original: same places, both on their own side. The house scenes before it and the story photo (kept in 4:3) are right too.
+- The film of a new game of IE2 ends in black for ever on the bench **in the unmodded game too** (7000 steps); START skips it. Not a fault of the mod.
+- Special moves: one in Bomber (duel, choice, 3D scene, return, win) and one in Spark (street match 0x66, the rival's, then the duel for the shot): right.
+- Left: what follows the talk of half time; a real foul, a penalty; fades of fouls and half time (IE2 too).
 
 **Not checked**: the Retroid; the lists of the submenus one by one; the other maps; Spark and Bomber from a new game (they were still in the opening film).
 **Lessons**: the state of a selector carries the mod's CRO it booted with: make it again for each build. A translated vtable must be compared by its
