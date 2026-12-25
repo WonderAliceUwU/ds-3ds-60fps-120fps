@@ -248,3 +248,16 @@ W_TIME:
     ldr   r12, [r12]
     str   r12, [sp, #20]
     bx    lr
+
+@ W_SIGN: site 0x020FC1FC (was `asr r1, r1, #12`): x of the words that slide in and out at the end of a level. The original
+@ leaves them 136 px left of the screen, where the wide picture still shows their last letter. Farther from the centre in
+@ proportion to the wider picture; the centre stays. r3 is an argument of the call that follows.
+W_SIGN:
+    ldr   r12, =WDATA
+    ldr   r12, [r12]
+    asr   r1, r1, #12
+    sub   r1, r1, #128
+    mul   r12, r1, r12
+    add   r1, r1, r12, asr #8
+    add   r1, r1, #128
+    bx    lr
