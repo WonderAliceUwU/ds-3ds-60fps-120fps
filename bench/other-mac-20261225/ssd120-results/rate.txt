@@ -1,0 +1,4 @@
+a1 rate, new pictures a second (upper, lower): original x2 30, 30; codes x4 120, 30; codes x2 118, 30; codes x1 60, 15
+L60 rate, new pictures a second (upper, lower): original x2 30, 0; codes x4 119, 0; codes x2 119, 0; codes x1 102, 0
+k1 rate, new pictures a second (upper, lower): original x2 10, 0; codes x4 34, 2; codes x2 34, 2; codes x1 34, 2
+m0 rate, new pictures a second (upper, lower): original x2 3, 13; codes x4 6, 23; codes x2 6, 23; codes x1 7, 24

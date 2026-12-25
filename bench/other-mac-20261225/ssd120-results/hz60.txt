@@ -1,0 +1,8 @@
+a1 x4 different pictures 0 of 600 first None steps 300 | 300
+L60 x4 different pictures 0 of 600 first None steps 300 | 300
+k1 x4 different pictures 1 of 600 first 80 steps 298 | 298
+m0 x4 different pictures 0 of 600 first None steps 299 | 299
+a1 x1 different pictures 2 of 600 first 215 steps 300 | 300
+L60 x1 different pictures 2 of 600 first 564 steps 300 | 300
+k1 x1 different pictures 1 of 600 first 84 steps 293 | 293
+m0 x1 different pictures 0 of 600 first None steps 295 | 295

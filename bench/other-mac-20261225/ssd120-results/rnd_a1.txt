@@ -1,0 +1,6 @@
+a1 random, seed 1, 60 s: steps 1792 and 5000; longest still picture 1.7 and 0.8 s; flashes 0 and 3 [9.23, 10.77, 13.48]; seconds stuck at 60: []; last picture 41723 pixels apart
+   before, flash, after: out/ssd120/flash_a1_1.png
+a1 random, seed 2, 60 s: steps 1792 and 5809; longest still picture 1.8 and 1.1 s; flashes 0 and 1 [40.11]; seconds stuck at 60: []; last picture 44901 pixels apart
+   before, flash, after: out/ssd120/flash_a1_2.png
+a1 random, seed 3, 60 s: steps 1775 and 4065; longest still picture 2.6 and 2.6 s; flashes 0 and 3 [26.77, 39.88, 39.89]; seconds stuck at 60: []; last picture equal
+   before, flash, after: out/ssd120/flash_a1_3.png

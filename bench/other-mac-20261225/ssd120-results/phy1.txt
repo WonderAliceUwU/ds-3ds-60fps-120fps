@@ -1,0 +1,24 @@
+a1   walk right    way  60.00 |  60.00   height  0.00 |  0.00   steps up   0 |   0   gap 1.50
+a1   walk left     way -57.78 | -57.63   height 15.00 | 15.00   steps up  63 |  64   gap 1.99
+a1   turn          way   4.01 |   4.01   height  0.00 |  0.00   steps up   0 |   0   gap 1.50
+a1   jump          way   0.00 |   0.00   height 15.95 | 15.89   steps up  15 |  14   gap 2.85
+a1   long jump     way   0.00 |   0.00   height 26.71 | 26.67   steps up  24 |  23   gap 3.04
+a1   running jump  way  72.83 |  72.83   height 25.08 | 25.00   steps up  21 |  21   gap 4.34
+a1   double press  way  39.25 |  24.62   height 15.95 | 15.89   steps up  17 |  17   gap 14.63
+a1   swing         way  88.78 |  88.78   height 22.38 | 22.37   steps up  19 |  19   gap 4.21
+a1   zip           way   0.00 |   0.00   height 18.44 | 18.40   steps up  16 |  16   gap 2.85
+a1   combo         way  15.90 |  15.90   height  0.00 |  0.00   steps up   0 |   0   gap 1.85
+a1   strong hit    way   0.00 |   0.00   height  0.00 |  0.00   steps up   0 |   0   gap 0.00
+a1   air hit       way   0.00 |   0.00   height 18.44 | 18.40   steps up  16 |  16   gap 2.85
+L46  walk right    way -313.53 | -313.43   height  0.00 |  0.00   steps up   0 |   0   gap 347.95
+L46  walk left     way -60.00 | -60.00   height  0.00 |  0.00   steps up   0 |   0   gap 1.80
+L46  turn          way -33.53 | -33.53   height  0.00 |  0.00   steps up   0 |   0   gap 1.50
+L46  jump          way   0.00 |   0.00   height 15.95 | 15.89   steps up  15 |  14   gap 2.85
+L46  long jump     way   0.00 |   0.00   height 26.71 | 26.67   steps up  24 |  23   gap 3.04
+L46  running jump  way   6.01 |   6.01   height 24.75 | 24.75   steps up  64 |  64   gap 2.85
+L46  double press  way   1.06 |   6.41   height 15.95 | 15.89   steps up  25 |  74   gap 7.86
+L46  swing         way   6.01 |   6.01   height 22.38 | 22.38   steps up  74 |  74   gap 4.09
+L46  zip           way   0.76 |   6.01   height 18.44 | 18.40   steps up  25 |  74   gap 16.57
+L46  combo         way  12.61 |  12.61   height  0.00 |  0.00   steps up   0 |   0   gap 1.85
+L46  strong hit    way   0.00 |   0.00   height  0.00 |  0.00   steps up   0 |   0   gap 0.00
+L46  air hit       way   0.00 |   0.00   height 18.44 | 18.40   steps up  16 |  16   gap 2.85

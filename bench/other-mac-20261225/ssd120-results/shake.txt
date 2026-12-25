@@ -1,0 +1,3 @@
+a1 shake: 0 moving sprites and layers in pictures in between, 0 groups that disagree []; 3D away from its straight path, px: half under 0.01, 99 % under 0.87
+k1 shake: 0 moving sprites and layers in pictures in between, 0 groups that disagree []; 3D away from its straight path, px: half under 0.0, 99 % under 0.3
+L60 shake: 0 moving sprites and layers in pictures in between, 0 groups that disagree []; 3D away from its straight path, px: half under 0.01, 99 % under 7.0

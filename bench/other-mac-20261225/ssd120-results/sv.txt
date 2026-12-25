@@ -1,0 +1,4 @@
+off 59.8 steps/s 60 pictures/s
+switched on 29.8 steps/s 118 pictures/s
+state with codes, codes on 29.8 steps/s 120 pictures/s
+state with codes, codes off, 60 Hz 29.8 steps/s 30 pictures/s

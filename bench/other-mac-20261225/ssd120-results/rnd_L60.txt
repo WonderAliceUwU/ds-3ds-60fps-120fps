@@ -1,0 +1,6 @@
+L60 random, seed 1, 60 s: steps 1788 and 4857; longest still picture 1.4 and 1.4 s; flashes 0 and 5 [1.54, 7.46, 16.55, 17.18, 41.38]; seconds stuck at 60: []; last picture 45139 pixels apart
+   before, flash, after: out/ssd120/flash_L60_1.png
+L60 random, seed 2, 60 s: steps 1790 and 5570; longest still picture 1.1 and 1.1 s; flashes 0 and 4 [11.91, 13.16, 27.01, 34.36]; seconds stuck at 60: []; last picture 43587 pixels apart
+   before, flash, after: out/ssd120/flash_L60_2.png
+L60 random, seed 3, 60 s: steps 1795 and 4233; longest still picture 2.6 and 2.6 s; flashes 0 and 5 [17.58, 26.77, 39.9, 39.91, 52.17]; seconds stuck at 60: []; last picture 95806 pixels apart
+   before, flash, after: out/ssd120/flash_L60_3.png
