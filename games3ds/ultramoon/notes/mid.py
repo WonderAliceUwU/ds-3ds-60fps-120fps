@@ -17,6 +17,7 @@ def judge(pics, lo=3):
         a, b, c = a[ok][..., :2], b[ok][..., :2], c[ok][..., :2]
         mv = np.abs(c - a).max((1, 2)); err = np.abs(b - (a + c) / 2).max((1, 2))
         m = mv > 0.002                      # 0.4 pixels of the top screen
+        if m.sum() < 20: m[:] = False       # a few triangles at the clipping border are not a movement
         out.append((k, float(mv.mean()) if len(mv) else 0., float(np.median(err[m] / mv[m])) if m.any() else 0.,
                     100. * float((err[m] > 0.3 * mv[m]).mean()) if m.any() else 0.))
     return out

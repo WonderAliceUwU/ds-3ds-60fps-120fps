@@ -24,6 +24,7 @@ typedef struct {
     u32 pend[2];             /* spare buffers to show at the next VBlank (0 = none) */
     u32 last[2];              /* LCD buffers the game showed on the last frame */
     u32 fast;                /* most models jumped on the last frame */
+    s32 when;                /* VBlank of the last call */
     u32 count, skipped, segs, undo, cuts;    /* for the bench */
 } St;
 #define st ((St *)0x6D3F10)
@@ -121,7 +122,9 @@ void hookSwap(u32 S, u8 *app) {
     u32 top[2]; int ok, i, used = M->used;
     s32 due = *(s32 *)(app + 0xC) + 2;
     ok = app[9] == 1 && G_CUR == M && M->n > 0 && M->done == M->n && N->n > 0 && N->done == 0
-         && !*(u32 *)(S + 0xF4) && G_VSYNC < due;
+         && !*(u32 *)(S + 0xF4) && G_VSYNC < due
+         && G_VSYNC - st->when >= 2;    /* not while the game catches up after a loading, at 60 by itself */
+    st->when = G_VSYNC;
     glSwap(S);
     top[0] = *(u32 *)(S + 0xF0); top[1] = *(u32 *)(S + 0xF8);
     st->pend[0] = st->pend[1] = 0;
@@ -142,6 +145,8 @@ void hookSwap(u32 S, u8 *app) {
                 if (a == j) d *= 0.0625f;           /* in order unless another one is 4 times nearer */
                 if (best < 0 || d < bd) { best = a; bd = d; }
             }
+            /* one small batch is rebuilt in turns in two places a few bytes apart */
+            if (best < 0 && j < nm && sm[j].key - sn[i].key + 8 <= 16) best = j;
             sn[i].m = best;
             if (best < 0) continue;
             j = best + 1;

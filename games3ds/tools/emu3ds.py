@@ -493,6 +493,16 @@ def _scan(needle: bytes, align: int = 1):
             n = min(chunk + len(needle) - 1, size - off)
             if rd(task, base + off, n, C.addressof(tmp), C.byref(got)) != 0:
                 continue
+            if align >= 8 and off % align == 0 and base % align == 0:
+                # aligned needles: compare 8 bytes at a time (bytes.find can crawl on pointer-like needles)
+                import numpy as np
+                m = got.value // 8
+                a = np.frombuffer(tmp, "<u8", m)[::align // 8]
+                for k in np.flatnonzero(a == struct.unpack_from("<Q", needle)[0]):
+                    o = int(k) * align
+                    if C.string_at(C.addressof(tmp) + o, len(needle)) == needle:
+                        yield base + off + o
+                continue
             buf = tmp.raw[:got.value]
             i = buf.find(needle)
             while i >= 0:

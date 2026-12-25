@@ -27,9 +27,13 @@ if __name__ == "__main__":
     n = len(a["h"]); own = [i for i in range(n) if a["h"][i]]
     diff = [i for i in own if a["h"][i] != b["h"][i]]
     extra = [i for i in range(n) if b["h"][i] and not a["h"][i] and not b["made"][i]]
+    import difflib                      # same pictures in the same order, wherever a loading moved the phase by a VBlank
+    sa, sb = [a["h"][i] for i in own], [b["h"][i] for i in range(n) if b["h"][i] and not b["made"][i]]
+    order = sum(m.size for m in difflib.SequenceMatcher(None, sa, sb, autojunk=False).get_matching_blocks())
+    late = max([0] + [y - x for x, y in zip([i for i in own], [i for i in range(n) if b["h"][i] and not b["made"][i]])])
     j = b["judge"]; sh = [x for x in j if len(x) == 2]; ok = [x for x in j if len(x) > 2]
     bad = [x for x in ok if x[3] > 10 and not b["cut"][x[0]]]
-    print(f'{sys.argv[1]:8s} VBlanks {n}  pictures {len(own)} -> {sum(1 for h in b["h"] if h)}  same {len(own)-len(diff)}/{len(own)}'
+    print(f'{sys.argv[1]:8s} VBlanks {n}  pictures {len(own)} -> {sum(1 for h in b["h"] if h)}  same {order}/{len(own)} (at the same VBlank {len(own)-len(diff)}, latest by {late})'
           f'  halfway {len(ok)-len(bad)}/{len(ok)}  shape {len(sh)}  cuts {sum(b["cut"])}  held {b["h"].count("")} (orig {a["h"].count("")})  extra {len(extra)}')
     if "-v" in sys.argv:
         print(" first different", diff[:10], " held", [i for i in range(n) if not b["h"][i]][:30], b["stats"])
