@@ -10,11 +10,7 @@ real 16:9 picture for the three of them.
 | [Inazuma Eleven 3](#inazuma-eleven-3) | 55% | 80% | 75% |
 
 **What you can install from this page today is the 60 fps mod of Inazuma Eleven 1 and 2.** The 120 fps and 16:9 ones are made and in use, but
-there is no package to install yet. They need [Azahar RF 120](https://github.com/WonderAliceUwU/azahar-rf-framegen).
-
-<p align="center">
-  <img src="../../../docs/screenshots/inazuma-widescreen.png" width="700" alt="A walk in Inazuma Eleven 2 and a match of Inazuma Eleven 1, twice each: on the left the original, on the right the game in 16:9 above and the map or the scoreboard below">
-</p>
+there is not released yet. They need [Azahar RF 120](https://github.com/WonderAliceUwU/azahar-rf-framegen).
 
 ## What you need
 - Your own copy of **Inazuma Eleven 1-2-3** (3DS, title ID `00040000000BB800`): the game file you
@@ -67,29 +63,41 @@ the matches.
 
 ### Inazuma Eleven 1
 
+<p align="center">
+  <img src="../../../docs/screenshots/inazuma-1-widescreen.png" width="700" alt="A match of Inazuma Eleven 1, original and widescreen">
+  <br>
+  <sub>Left: the original. Right: widescreen.</sub>
+</p>
+
 **60 fps: 100%**
 - World, dialogs, buildings, random encounters, story scenes, matches, duels, special moves, goals, the pause menu, the title and the
   game selector.
 - Still at 30: the dialogs and scenes before a match or a duel.
 
-**120 fps: 100%** (no package yet)
+**120 fps: 100%** (not released yet)
 - The same places, with real pictures drawn by the game.
 
-**Widescreen 16:9: 90%** (no package yet)
+**Widescreen 16:9: 90%** (not released yet)
 - World: walking, story scenes, dialogs, fades, the bag and the pause menu.
 - Matches: the pitch, duels, special moves and touching the pitch to move or pass.
 - Not played from start to end in 16:9.
 
 ### Inazuma Eleven 2
 
+<p align="center">
+  <img src="../../../docs/screenshots/inazuma-2-widescreen.png" width="700" alt="A walk in Inazuma Eleven 2, original and widescreen">
+  <br>
+  <sub>Left: the original. Right: widescreen.</sub>
+</p>
+
 **60 fps: 100%**
 - Everything listed for the first game, and the flight over the stadium before a match.
 - Still at 30: the conversation and the panels before a match or a duel.
 
-**120 fps: 100%** (no package yet)
+**120 fps: 100%** (not released yet)
 - Played from start to end on a Retroid Pocket Duo.
 
-**Widescreen 16:9: 95%** (no package yet)
+**Widescreen 16:9: 95%** (not released yet)
 - Played from start to end on a Retroid Pocket Duo, with the world and the matches in 16:9.
 - The half-time sign does not reach the edges: it is a closed box in the original too.
 - Not checked: penalties.
@@ -101,10 +109,10 @@ Measured on a computer only. Not in the 60 fps package of this page: with it, th
 **60 fps: 55%**
 - World, scenes, dialogs and pause menu. Matches, duels and special moves stay at 30.
 
-**120 fps: 80%** (no package yet)
+**120 fps: 80%** (not released yet)
 - World, scenes, dialogs, pause menu, matches, duels and special moves.
 
-**Widescreen 16:9: 75%** (no package yet)
+**Widescreen 16:9: 75%** (not released yet)
 - World, scenes, dialogs, menus and matches, with fouls, half time and a penalty against you.
 - Not checked: a penalty for you, a penalty shoot-out and the end of an eleven-a-side match.
 

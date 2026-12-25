@@ -7,16 +7,9 @@ results are cheat codes and mods that make games run at 60 or 120 fps at the ori
 the level in 16:9: Action Replay codes for DS games, and Gateway codes or Azahar mods for 3DS ones, played on a Retroid Pocket Duo.
 
 <p align="center">
-  <img src="docs/screenshots/sonic-rush-widescreen.png" width="860" alt="Three moments of Sonic Rush, twice each: on the left the original picture with black bars, on the right a wider one that shows more of the level at both sides">
+  <img src="docs/screenshots/widescreen-hero.png" width="860" alt="New Super Mario Bros., the same moment twice: on the left the original picture with black bars, on the right a wider one with more level at both sides">
   <br>
-  <sub>Sonic Rush, the same moment of the same run. Left: the original. Right: widescreen, with more level at both sides</sub>
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/inazuma-widescreen.png" width="700" alt="A walk in Inazuma Eleven 2 and a match of Inazuma Eleven 1, twice each: on the left the original, with the map or the scoreboard above and the game below; on the right the game in 16:9 above and the map or the scoreboard below">
-  <br>
-  <sub>Inazuma Eleven 2 and 1 (3DS), the same moments. Left: the original, with the game on the small lower screen. Right: the game above in 16:9,
-  with more field at both sides, and the map or the scoreboard below. There is no package to install yet</sub>
+  <sub>New Super Mario Bros., the same moment. Left: the original. Right: widescreen. <a href="#widescreen-game-by-game">See every game in widescreen</a></sub>
 </p>
 
 ## Which emulator
@@ -31,10 +24,78 @@ the level in 16:9: Action Replay codes for DS games, and Gateway codes or Azahar
 **60 or 120?** The 60 fps codes work in any melonDS. A DS screen refreshes 60 times a second, so the 120 fps ones
 need WideMelon 120, whose emulated screen can refresh at 120 Hz, and a 120 Hz display.
 
-**Widescreen** shows more at the sides, with nothing stretched. 3D games need no code: WideMelon widens them by itself, and
-the table says which ones were checked. 2D games need one, and two have it: **Sonic Rush** and **New Super Mario Bros.** show more
-of the level, with or without the 120 fps codes. On 3DS, Azahar RF 120 does it without a cheat in the games it recognises, such as Monster
-Hunter 3 Ultimate.
+**Widescreen** shows more of the game at the sides, with nothing stretched: see the next section.
+
+## Widescreen, game by game
+
+**What it is.** These consoles have narrow screens, 4:3 on a DS and 5:3 or 4:3 on a 3DS. On a 16:9 display you get black bars, or a stretched
+picture. Here the game itself draws more scenery at the left and the right, so the bars go away and everything keeps its shape and size.
+
+**What does not change.** The rules, the speed and the difficulty. Enemies start to act at the same moment as in the original, even if you
+now see further.
+
+In all the pictures, the same moment twice: **the original at the left, widescreen at the right**.
+
+### Sonic Rush (DS)
+
+<p align="center">
+  <img src="docs/screenshots/sonic-rush-widescreen.png" width="860" alt="Three acts of Sonic Rush, original and widescreen">
+</p>
+
+You see what is coming sooner, which helps at Sonic's speed: 43 more pixels of level at each side, 342 x 192 instead of 256 x 192.
+
+- **In widescreen:** the acts. The counters move to the edge of the picture.
+- **Still in 4:3:** bosses, special stages, menus and the map.
+- **How to turn it on:** the "Widescreen acts" folder in WideMelon 120, with the 120 fps one or alone to play at 60.
+- **Get it:** [code and steps](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.md) · [.xml](cheats/Sonic%20Rush%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.xml)
+
+### New Super Mario Bros. (DS)
+
+<p align="center">
+  <img src="docs/screenshots/nsmb-widescreen.png" width="860" alt="A cave, an underwater level and a level in the sky of New Super Mario Bros., original and widescreen">
+</p>
+
+43 more pixels of level at each side too. The level is flat and Mario is a 3D figure on top of it, and both fit together in the new parts.
+
+- **In widescreen:** 118 of the game's 177 places, of every kind: overground, caves, water, castles and sky. Coins and time move to the edges, and fades
+  cover the whole picture.
+- **Still in 4:3:** narrow rooms, levels that go round, the title, the map and the minigames.
+- **How to turn it on:** the "Widescreen levels" folder in WideMelon 120, with the 120 fps one or alone to play at 60. Looked at on a computer only, so far.
+- **Get it:** [code and steps](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.md) · [.xml](cheats/New%20Super%20Mario%20Bros.%20%28USA%29%20for%20WideMelon%20120%2C%20widescreen.xml)
+
+### Inazuma Eleven 1 (3DS)
+
+<p align="center">
+  <img src="docs/screenshots/inazuma-1-widescreen.png" width="760" alt="A match of Inazuma Eleven 1: the original with the pitch on the small lower screen, and widescreen with the pitch above in 16:9 and the scoreboard below">
+</p>
+
+The original plays on the small lower screen. Here **the two screens swap places**: the pitch goes to the big upper one, in 16:9 and with more field at
+both sides, and the scoreboard goes below.
+
+- **In widescreen:** the world, story scenes, matches, duels and special moves.
+- **Touch:** still works on the pitch, now on the upper screen, to move your players and to pass.
+- **Get it:** not released yet. [What it covers](games3ds/ie123/release/README.md#inazuma-eleven-1)
+
+### Inazuma Eleven 2 (3DS)
+
+<p align="center">
+  <img src="docs/screenshots/inazuma-2-widescreen.png" width="760" alt="A walk in Inazuma Eleven 2: the original with the map above and the game below, and widescreen with the game above in 16:9 and the map below">
+</p>
+
+The same idea, seen here while walking: the world above in 16:9, and the map below.
+
+- **In widescreen:** the world, story scenes, matches, duels and special moves. **Played from start to end on a Retroid Pocket Duo.**
+- **Get it:** not released yet. [What it covers](games3ds/ie123/release/README.md#inazuma-eleven-2)
+
+### Inazuma Eleven 3 (3DS)
+
+In progress: the world and the matches are already in 16:9, checked on a computer only. No pictures, to spoil nothing.
+[What it covers](games3ds/ie123/release/README.md#inazuma-eleven-3)
+
+### 3D games
+
+They need no code. On DS, WideMelon widens 3D games by itself: turn its widescreen setting on. The table below says which ones were checked.
+On 3DS, Azahar RF 120 does it in the games it recognises, such as Monster Hunter 3 Ultimate.
 
 ## Cheats
 
@@ -80,9 +141,9 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 
 | Game | Status | 60 fps (Azahar) | 120 fps (Azahar RF 120) | Widescreen 16:9 (Azahar RF 120) | Game ID |
 |---|---|---|---|---|---|
-| Inazuma Eleven 1 (Inazuma Eleven 1-2-3) | Done<br>Field, story scenes, matches, duels, special moves, menus and title screen. In the 60 fps build the dialogs before a match stay at 30, as in the original | **100%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | **100%**<br>no package to install yet | **90%**<br>[what it covers](games3ds/ie123/release/README.md#inazuma-eleven-1); no package to install yet | `00040000000BB800` |
-| Inazuma Eleven 2 (Inazuma Eleven 1-2-3) | Done<br>Played from start to end on a Retroid Pocket Duo with the 120 fps and 16:9 build. Field, story scenes, matches, duels, special moves, menus and title screen. In the 60 fps build the dialogs before a match stay at 30, as in the original | **100%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | **100%**<br>no package to install yet | **95%**<br>[what it covers](games3ds/ie123/release/README.md#inazuma-eleven-2); no package to install yet | `00040000000BB800` |
-| Inazuma Eleven 3 (Inazuma Eleven 1-2-3) | Work in progress<br>Field, scenes, dialogs and pause menu at 60 and 120; matches, duels and special moves at 120 only (30 in the 60 fps build). Measured on a computer only; the 60 fps build is not in the package yet | **55%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | **80%**<br>no package to install yet | **75%**<br>[what it covers](games3ds/ie123/release/README.md#inazuma-eleven-3); no package to install yet | `00040000000BB800` |
+| Inazuma Eleven 1 (Inazuma Eleven 1-2-3) | Done<br>Field, story scenes, matches, duels, special moves, menus and title screen. In the 60 fps build the dialogs before a match stay at 30, as in the original | **100%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | **100%**<br>not released yet | **90%**<br>[what it covers](games3ds/ie123/release/README.md#inazuma-eleven-1); not released yet | `00040000000BB800` |
+| Inazuma Eleven 2 (Inazuma Eleven 1-2-3) | Done<br>Played from start to end on a Retroid Pocket Duo with the 120 fps and 16:9 build. Field, story scenes, matches, duels, special moves, menus and title screen. In the 60 fps build the dialogs before a match stay at 30, as in the original | **100%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | **100%**<br>not released yet | **95%**<br>[what it covers](games3ds/ie123/release/README.md#inazuma-eleven-2); not released yet | `00040000000BB800` |
+| Inazuma Eleven 3 (Inazuma Eleven 1-2-3) | Work in progress<br>Field, scenes, dialogs and pause menu at 60 and 120; matches, duels and special moves at 120 only (30 in the 60 fps build). Measured on a computer only; the 60 fps build is not in the package yet | **55%**<br>[Azahar mod (patches)](games3ds/ie123/release/README.md) | **80%**<br>not released yet | **75%**<br>[what it covers](games3ds/ie123/release/README.md#inazuma-eleven-3); not released yet | `00040000000BB800` |
 | Phoenix Wright: Ace Attorney - Dual Destinies (USA) | Work in progress<br>Trials, investigation, menus, saving and losing measured on a computer; not tried on a console yet. Movies stay at 24 | the original already runs at 60 | **85%**<br>[Azahar mod](games3ds/aa5/release/README.md) | — | `00040000000F1400` |
 | Pokemon Omega Ruby (v1.4) | Work in progress<br>Test build. Thanks to Schlemmes: ideas from their [Omega Ruby 1.4 True 60 FPS Patch](https://www.reddit.com/r/PokemonROMhacks/comments/1y5x2ym/omega_ruby_14_true_60_fps_patch_release_1/) | **70%**<br>[Azahar mod](games3ds/oras/release14/README.md) | — | — | `000400000011C400` |
 | Super Mario 3D Land (EUR) | Work in progress<br>Real 60 at the original speed; World 1-1 checked, rest of the game not yet | **35%**<br>[Azahar mod](games3ds/sm3dl/release/README.md) | — | — | `0004000000053F00` |
@@ -101,7 +162,7 @@ them in an earlier version. Each game's page says what was checked and its known
 
 Inazuma Eleven 1 and 2 are finished at 60 and 120 fps, and the third game is being worked on (3DS, 120 fps in our
 [Azahar fork](https://github.com/WonderAliceUwU/azahar-rf-framegen)): field, matches, duels and menus, and an optional 16:9 picture of the
-field and the matches on the upper screen. There is no package to install yet.
+field and the matches on the upper screen. There is not released yet.
 
 ## Credits
 
