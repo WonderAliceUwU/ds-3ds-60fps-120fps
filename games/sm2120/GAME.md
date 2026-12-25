@@ -19,6 +19,7 @@ picture as the new step (`scene_cut` in blend.s). Chapter 7: 2 of its 3 cuts had
 |---|---|
 | OpenGL against the software renderer in the same picture, 21 places (`glsame.py`) | The 12-18 % is not a fault. The two renderers sample a texture at other points, and **the original has the same distance**: in play 8-37 % of the pixels in both, never more than 0.7 apart between original and codes. In squares of 8 x 8, worst picture 4-25 % in both. Lower screen 0.00. The rest of the old figure is that the two runs are not at the same half step |
 | OpenGL, things shown or missing in one picture, 24 places (`glflash.py`) | no more than the original in 22 places; ch03 and ch11 have lights that blink in both. No GL error |
+| Parts of the chapters (`parts.py`) | only the first chapter has more than one: 3. The two new ones: 117 and 119 new pictures a second (x1 115, 119), OpenGL as far from the software one as the original, 40 s of random buttons x 2 seeds without a stop. With them the 16 parts of the story have been opened |
 | OpenGL at x4 size, looked at: street, ch03, ch05p, ch11, ch13 | nothing missing, doubled or out of order |
 | 28 of 28 touch minigames, 9 s each, the switch dragged about (`minirun.py`) | no stop. RAM equal in every step while they last (72-516 steps), but the music queue (02163308...) in 1 or 2 steps of 516 in 11 of them. 18 were solved at the same step as the original, 2 more after the compared steps in both, 8 in neither. Word 02161808 of the first pass: state of the sound channels, written by the ARM7 |
 | Switch dragged at 1.5 px a step, 3 boards (`minidrag.py`) | 104-112 new pictures of 152: a move of one pixel has nothing in between |
@@ -30,7 +31,7 @@ picture as the new step (`scene_cut` in blend.s). Chapter 7: 2 of its 3 cuts had
 
 ### Not checked
 - The device: real speed, how it feels, battery.
-- Chapters played from start to end, the last parts of bosses, the end of the game. The later parts of chapters 2 to 13 were not opened one by one.
+- Chapters played from start to end, the last parts of bosses, the end of the game.
 - Damage the hero does, as a number: the enemies' health was not found in memory after three tries. The enemies gone in `brawl.py` are the only figure.
 - Widescreen 3D with these codes, and emulator states saved with the codes on.
 - Difficulty at ARM9 x1, where the busiest fights stay at about 60 pictures.
