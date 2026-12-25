@@ -1390,7 +1390,11 @@ Seen by the player in story dialogs: the portrait stands under the name plate. *
 | Pause panel in the three games, every step while it opens and closes | faces in their frames, in IE2 as in the build before |
 | IE2, from the talk into the match | right |
 
-**Not checked**: the Retroid; a real scene with two speakers (only the copied face); the box sliding out picture by picture; Spark and Bomber (same code); a dialog in a match.
+A face at the RIGHT (the player said "the right side"), with the faulty build, the original and the fixed one: a new speaker sliding in there, the same without sliding,
+another expression, both sides at once: the same place in the three. The faulty build moves only the left speaker's face, to the right, and the plate covers its
+right part. The first delivery (mods of `ie123-zip-final-20261224`, core built just before 86b71c3d8) is right at both sides. The box does not slide out: it is gone within 8 steps.
+
+**Not checked**: the Retroid; a real scene with a speaker at the right or with two (only the copied face); Spark and Bomber (same code); a dialog in a match.
 **Lesson**: a cave in code.bin that knows a piece by its size and place needs the state too (which menu is open): the same drawer serves every screen. And moving a
 state from one build to another (`ov3.to`) missed a page of code.bin: judge a change of code.ips from a cold boot.
 
