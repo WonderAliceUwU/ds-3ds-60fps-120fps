@@ -188,3 +188,7 @@ The 16 KB under the ARM9 program: the original never writes there (watched for 6
 10. Bosses that are not at the entrance: look for their names in the data of every map loaded, then walk a few seconds there.
 11. A limit per step hides in a constant (the push, 0x02133904), not only in what is added: look for `min(x, constant)` in whatever runs in every pass.
 12. Before calling a different result luck, run the original against itself with other random numbers (`still.py ... 7`).
+13. The game can run a map from another place than its main loop: the demos of the abilities menu do its first step inside their constructor and
+    use Spider-Man at once. Taken as a quarter, it made nobody and the game stopped (0x020A8254). The first step of a map (byte +8 = 0) is
+    always whole; the demos play buttons recorded one a step, so they stay at 30 steps, drawn at 120 (`notes/demos.py`). Found by random play
+    with START in it, after every fixed check had passed.

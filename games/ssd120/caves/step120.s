@@ -80,6 +80,15 @@ mapstep:
     ldr   r12, =ST
     ldr   r1, [r12, #oINST]
     ldr   r2, [r12, #oMODE]
+    ldr   r3, =LATE             @ a demo of the abilities menu: buttons recorded one a step, so whole steps drawn at 120
+    ldr   r3, [r3, #12]
+    cmp   r3, #0
+    movne r1, #0
+    ldrb  r3, [r0, #8]          @ first step of a map: it makes Spider-Man and the rest, and has to be whole, whatever the
+    cmp   r3, #0                @ quarter (the demos of the abilities menu run it by themselves and use Spider-Man at once)
+    streq r3, [r12, #oG]
+    streq r3, [r12, #oLIVE]
+    moveq r1, #0
     ldr   r3, =0x02133904       @ how much two bodies push each other apart in a step, at most
     ands  r1, r1, r2
     ldreq r2, =0x547
@@ -117,6 +126,18 @@ mapstep:
     add   r0, r4, #0x144
     ldr   r1, =0x020AC769
     bl    call
+    pop   {r4, pc}
+
+@ ---- 020DCBFC, 020DC708, were bl 01FFA5B4: the demo runs its map
+demo:
+    push  {r4, lr}
+    ldr   r4, =LATE
+    mov   r1, #1
+    str   r1, [r4, #12]
+    ldr   r1, =0x01FFA5B5
+    bl    call
+    mov   r1, #0
+    str   r1, [r4, #12]
     pop   {r4, pc}
 
 @ ---- one process of a list (01FFA766, was bl 01FFA5B4)
