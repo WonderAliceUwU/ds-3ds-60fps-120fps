@@ -44,7 +44,8 @@ User data on the Retroid:
 
 ## Current status
 - **Where the 16:9 stands (2026-12-25)**: done on the bench in the three games, overworld and matches, IE3 included (see "Inazuma Eleven 3 in
-  16:9"). Nothing half done. Nobody has seen IE3's on the Retroid. Good package: `ie123-16x9-ie3-b-20261225` (five bytes from the one before). **Next step**: the player installs emulator and mods together and looks;
+  16:9"). Half done: "Matches of IE3, half done". Nobody has seen IE3's on the Retroid. Good package: `ie123-16x9-ie3-c-20261225` (the speaker's
+  portrait fixed; `-ie3-` and `-ie3-b-` have that fault). **Next step**: the player installs emulator and mods together and looks;
   then what "Not checked" of that section lists. `ie123-120` is merged up to 1b92d39. IE1/IE2 CROs did not change with IE3's work; the code.ips
   of the two WIDE builds did (pause panel), and so did `ina_main3ogre.cro` of the plain 120 build (one address, see that section).
   Files as built today (md5), emulator `wide-field` 81734a133:
