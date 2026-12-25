@@ -44,7 +44,7 @@ User data on the Retroid:
 
 ## Current status
 - **Street matches in 16:9 (2026-12-25): lightning, "DUELO" band and IE2's panel fill their displays; the scene after a conceded goal was
-  measured and is not faster than the original.** Bench only; needs emulator `44a07be71`. See "Effects and panel of a street match in 16:9".
+  measured and is not faster than the original.** Bench only; needs emulator `5abdcf26d`. See "Effects and panel of a street match in 16:9".
 - **Inazuma Eleven 3 (2026-12-24): field, story scenes, dialogs and the pause menu at 60 and at 120; matches, duels and special moves at 120
   with the original logic. Bench only, not on the Retroid.** One file (`ina_main3ogre.cro`) serves its three versions. **Limit accepted
   for now: in the 60 build matches stay at the original 30.** See "Inazuma Eleven 3" and "Matches of IE3".
@@ -1326,7 +1326,7 @@ same within its noise (before and after: IE1 41.6 and 41.3 ms, IE2 30.0 and 29.2
 - **Bench** (not in git): `ov.py` puts a new build's CRO words over an older state (a state carries the code it was made with), `btn.py`
   (taps), `flat.py` (pictures of a script), `walkcmp.py` / `walkdif.py` (walks), `cost.py` (time per VBlank).
 
-## Effects and panel of a street match in 16:9 (2026-12-25, emulator `44a07be71`)
+## Effects and panel of a street match in 16:9 (2026-12-25, emulator `5abdcf26d`)
 Seen by the player on the Retroid in the match met while walking; both reproduced on the bench (IE1 and IE2). No change in the mod's words.
 - **The lightning that covers the world left the scene in sight at both sides.** It is six flat pieces of one 8x16 texture, none as wide as
   the screen: each kept its 4:3 shape. `field_effect_policy.h`: a plain flat piece as high as the screen that reaches past a side (1.03 or
