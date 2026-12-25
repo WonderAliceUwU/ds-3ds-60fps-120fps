@@ -1449,7 +1449,13 @@ state from one build to another (`ov3.to`) missed a page of code.bin: judge a ch
   changing sides, against the original: same places, both on their own side. The house scenes before it and the story photo (kept in 4:3) are right too.
 - The film of a new game of IE2 ends in black for ever on the bench **in the unmodded game too** (7000 steps); START skips it. Not a fault of the mod.
 - Special moves: one in Bomber (duel, choice, 3D scene, return, win) and one in Spark (street match 0x66, the rival's, then the duel for the shot): right.
-- Left: what follows the talk of half time; a real foul, a penalty; fades of fouls and half time (IE2 too).
+- **A foul of IE3 by program**: 11 a side, a duel in defence, right-hand option (sliding tackle), with the dice fixed for 260 steps: generators 0x87EF040 and
+  0x87EF058 (state, multiplier +8, increment +0x10, 64 bits each) with multiplier 0 and state and increment high word = v * 0xFFFFFFFF; v 0.001 to 0.04 is
+  a foul, 0.5 a win. Moving ball (0x880CA40), our nearest player and the rival to (298, 650) during the first 40 steps makes it a **penalty**.
+  In 16:9 against the original: fall, fade, referee's band to both edges, the word, fade, look at the teams with its two buttons, the choice of where to
+  dive, kick, save in 3D, back to the pitch with its dialog. Same order and same places; every fade covers the whole width.
+- **Half time of IE3**: talk, fade, statistics, fade, band of substitutions, look at the teams; same as the original (both wait for a touch at the band).
+- Left: fades of fouls and half time in IE2.
 
 **Not checked**: the Retroid; the lists of the submenus one by one; the other maps; Spark and Bomber from a new game (they were still in the opening film).
 **Lessons**: the state of a selector carries the mod's CRO it booted with: make it again for each build. A translated vtable must be compared by its
