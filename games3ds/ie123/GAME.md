@@ -56,7 +56,7 @@ User data on the Retroid:
   | `ie123-120fps-16x9-partidos/widescreen.txt` | 4a5d50d17cee9d2e7769ce35af0e1e1f |
   | `ie123-120fps-16x9-partidos/romfs/cro/ina_main1.cro` | 74b5b630d03717bc374ca5c40b310264 |
   | `ie123-120fps-16x9-partidos/romfs/cro/ina_main2.cro` | 84db508a8f1d468554cc2726fd6cba84 |
-  | `ie123-120fps-16x9-partidos/romfs/cro/ina_main3ogre.cro` | a223e54de47da37170089e1a9b36ca6f |
+  | `ie123-120fps-16x9-partidos/romfs/cro/ina_main3ogre.cro` | 9a935e4b0e947764e4b313bb68d5b6c1 |
   | `ie123-120fps-16x9/exefs/code.ips` | cb98886ef10acd0612afa26938368042 |
   | `ie123-120fps-16x9/widescreen.txt` | 6f80436766a80f163a21237f39f0b800 |
   | `ie123-120fps-16x9/romfs/cro/ina_main1.cro` | 162ee266ee5dcaf13bb8cc0e86dac842 |
@@ -1395,8 +1395,14 @@ fouls; a special move in Spark; the encounter dice in IE1 (same code as IE2, no 
 | IE1 and IE2 pause panel; cold boot of IE2 with a save | right |
 | APK in a local Android emulator | installs, opens the game, 0 crashes in a minute |
 
-**Known**: when a street match opens, the banner waits at the upper right corner, just outside 4:3: 16:9 shows a piece of it for about 0.13 s in the fade.
-**Not checked**: the Retroid; IE3 after a goal and the end of a match; special moves in 16:9; the lists of the submenus one by one; other maps than the first
+**Second round (2026-12-25), points left unchecked**
+- Special move in a duel (Bomber), the way back to the pitch, winning, results and back to the field: same order as the original, in 16:9.
+- Goal of the rivals: shot, goal, count, "lost", back to the field with its notice: right. Our shot saved: right. Our own goal: not seen after three
+  ways of shooting (always saved); it is the same scene as theirs.
+- Banner in the corner at the start of a street match: fixed (five constants, 0xAE30F0..0xAE3630: it waits at tile 64, not 32). Of 250 pictures
+  only the 7 with the fault change. IE2 never showed it: its slide starts before the fade.
+- Build of this round: only `ie123-120fps-16x9-partidos/romfs/cro/ina_main3ogre.cro` changes, md5 9a935e4b0e947764e4b313bb68d5b6c1.
+**Not checked**: the Retroid; a goal of ours in IE3; the lists of the submenus one by one; other maps than the first
 field of each version; a door; still pictures of the story (none came up); Spark and Bomber from a new game (they were still in the opening film).
 **Lessons**: the state of a selector carries the mod's CRO it booted with: make it again for each build. A translated vtable must be compared by its
 methods. In the bench the 16:9 picture has 225 lines, so a touch at game y needs y * 0.9375.
