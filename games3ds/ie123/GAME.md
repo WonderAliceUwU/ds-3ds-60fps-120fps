@@ -1387,7 +1387,7 @@ fouls; a special move in Spark; the encounter dice in IE1 (same code as IE2, no 
 |---|---|
 | Cold boot, new game of The Ogre up to the first field | 21289 of 21289 words of the mod in RAM; scenes, dialogs and fades in 16:9 |
 | The Ogre: walk, map, sign, goal, bag, pause menu and its four submenus, players' list, shop and back | right |
-| Street match: bolt, banner, look at the teams, play, 4 duels, two 3D scenes, a shot to block | right; panel whole in 4:3 |
+| Street match: bolt, banner, look at the teams, play, 3 duels, two 3D scenes, a shot to block | right; panel whole in 4:3 |
 | Match of 11: look at the teams, kick-off, dialog over the pitch | right |
 | Touch at x -30 / 345 / 160 (3DS px) | kept as -33 / 284 / 128 (DS px) |
 | Spark and Bomber: field, pause menu, street match up to a duel; leaving a match and back to the field | right |
