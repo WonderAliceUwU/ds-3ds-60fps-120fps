@@ -16,6 +16,7 @@ binutils), then `tools/codes.py export`. `gate.s` and `battlegate.s` are the 60 
   movement actions ran 4 times too fast (bicycle, special jumps, a hop, waits). So did effects such as a Pokemon leaving its ball. Fixed.
 - **The map in events and behind dialogue** (2026-12-25, `caves/fieldscene.c`): characters, camera and effects at 120 there too.
 - **Evolution** at 120 (2026-12-25). Saving and double battles checked: right without changes.
+- The waves of the screen before some battles had broken pictures at 120 (`lines_again` in `caves/menu.c`). Fixed.
 - Nothing of this has run on a device yet.
 
 ## Outside the free overworld (`caves/menu.c`, `layers.c`, `scene3d.c`, `menuhooks.s`)
@@ -95,9 +96,9 @@ always answers "evolves into this". Original at 60 Hz against the codes, same ke
 | Time to draw the map once | at most 73 lines of the 263 of a refresh; x2 143 (11 late in 5 s in one of three events); x1 249 (late often, 29.8 steps a second) |
 | Saving | the cartridge's 512 KB identical byte by byte, and the original loads it |
 | Double battle, start and a turn | same course; 245 and 441 pictures of the original, 69 and 21 not found (sliding background and buttons, as in single battles); 30 / 120 |
-| Effect before a battle: a trainer's, a wild one on water | 15 to 60 / up to 120 while it moves; the others not run |
+| Effect before a battle: a trainer's, a wild one on water | 15 to 60 / up to 120 while it moves; the others not run. On water 14 pictures had wrong lines at 120; none now |
 | Evolution, whole | 480 of 485 pictures of the original found (five differ in 44 pixels or less); 30 / 120 |
-| Pictures wrong for one refresh | none in three events and a double battle; in the evolution 16, all a real bounce or half a pixel rounded |
+| Pictures wrong for one refresh, both screens | none in 4 s of walking about from 28 states, three events and a double battle; in the evolution 16, all a real bounce or half a pixel rounded |
 | Codes switched on in the middle, 180 times (events, bicycle, ledge; x4, x2, x1) | goes on every time |
 | Random keys, seven runs of 60 to 90 s | no hang, never at 60, none late |
 | OpenGL, seven scenes | up to 120 a second, no errors, original's pictures at most 0.39 % different in events |
@@ -122,12 +123,15 @@ Walking in the Pokemon Center (2026-12-21):
 ## Memory
 | Address | What |
 |---|---|
-| 0x023D8000-0x023DC43F | code of the caves in C, `menuhooks.s` and `world.s` (limit 0x023DF000) |
+| 0x023D8000-0x023DC473 | code of the caves in C, `menuhooks.s` and `world.s` (limit 0x023DF000) |
 | 0x023C0400-0x023D7D8B | their variables and copies (not written by the codes). The arena begins to be free at 0x023C0158 |
 | 0x023DF000-0x023DFD8F | the overworld's caves, see `games/soulsilver/GAME.md` |
 | Patched | 0x0201A094, 0x02000DB4, 0x02000DFE, 0x02000E10, 0x02000E1E, 0x02000E2A, 0x02000E2E, 0x02000E3C, 0x0201F8A8, 0x0201BCA6, 0x0201EEB4, 0x0201543C, 0x02008120, 0x02026E50, 0x0208DEF0, 0x0201F554 |
 
 ## Lessons
+- An effect made line by line copies a table to a register by DMA at each HBlank and only the game's VBlank starts the copy again. In a refresh
+  the game does not hear, the copy goes on past the table: garbage. The count of different pictures went up with it; what found it was
+  looking for pictures that differ from both neighbours while these are alike.
 - Before drawing a scene again, look at what state the game leaves at its end (camera): the next step's first drawing may count on it. The
   Pokemon was missing in one picture of four, and the count of new pictures looked better for it.
 - Count an address off by one word in a table of hooks as a likely bug: play every movement action by program (`bench/soulsilver120/tools/acts.py`).
