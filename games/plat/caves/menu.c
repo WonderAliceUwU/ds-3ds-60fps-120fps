@@ -17,11 +17,21 @@ static void (*const os_wait)(u32, u32) = (void*)0x020C12B4;  // OS_WaitIrq(clear
 static inline u32 irq_off(void) { u32 s, t; asm volatile("mrs %0, cpsr\n orr %1, %0, #0x80\n msr cpsr_c, %1" : "=r"(s), "=r"(t)); return s; }
 static inline void irq_on(u32 s) { asm volatile("msr cpsr_c, %0" : : "r"(s)); }
 
+// Waves of the screen (before some battles) come from a table copied one word a line by DMA. The game starts it again in each
+// VBlank of its own; in the others the copy would go on past the table, so it is started again here.
+static void lines_again(void)
+{
+    for (u32 a = 0x040000B8; a < 0x040000E0; a += 12) {
+        u32 c = R32(a);
+        if ((c & 0xBA000000) == 0x92000000) { R32(a) = 0; R32(a) = c; }   // on, repeats, at each HBlank
+    }
+}
+
 void vblank(void)                                            // the game's VBlank interrupt, instead of it
 {
     u32 t = ++D.tick;
     IRQFLAGS |= ANYVB;
-    if (D.mode && (t & 1) != D.parity) return;
+    if (D.mode && (t & 1) != D.parity) { lines_again(); return; }
     IRQFLAGS |= 1;
     ((void (*)(u32))0x020C458C)(3);                          // MI_WaitDma
     ((void (*)(u32))0x0201CDD5)(R32(GSYSTEM + 0x1C));        // the VBlank tasks

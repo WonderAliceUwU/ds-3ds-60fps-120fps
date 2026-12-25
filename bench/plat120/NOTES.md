@@ -60,3 +60,8 @@ Details in games/plat120/GAME.md, "fifth round". Hang on switching the codes on:
 30: reproduced, fixed except its condition page. Sprites left by a menu: the situation happens but no visible trace could be
 reproduced; fix in as a precaution. `same.py` compares two versions of the codes picture by picture: the quickest check that a fix
 changes nothing else.
+
+## 2026-12-25: events, evolution, wrong pictures
+Results are in `games/plat120/GAME.md`. Scripts added: `go.py` (path, speed and pictures of a walk; the others use it), `evcmp.py` (15 events, original,
+before and now), `sweep.py` (one-refresh flashes in many states), `owreg.py` (codes of before against now, many places), `cost.py` (lines a redraw takes),
+`evo.py` (evolution with a Rare Candy), `dbl.py` (double battle from a trainer's).

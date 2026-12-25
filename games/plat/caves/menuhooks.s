@@ -1,7 +1,7 @@
 @ Pokemon Platinum (US), 120 pictures a second outside the free overworld: ways into the C caves (menu.c, layers.c).
     .syntax unified
     .arm
-    .global VBL, SUMMARY, SETOFFSET, RUNSCROLL, SWAPREQ, sprites_body, MODEL3D, model_body
+    .global EFFECTRUN, VBL, SUMMARY, SETOFFSET, RUNSCROLL, SWAPREQ, sprites_body, MODEL3D, model_body
 @ The game's VBlank interrupt 0x02017728, site 0x02017730 (was ldr r2,[r3,r1] + orrs r0,r2), after its push {r3,lr}: all of
 @ it is done in menu.c. One word and not at the entry: codes are written during the VBlank, when it may be running.
 VBL:
@@ -94,4 +94,30 @@ model_body:
     blx   r12
     ldr   r12, =0x0201CA83
     bx    r12
+    .ltorg
+
+@ Field effect manager 0x0207153C: the update of one effect, site 0x0207154A (was ldr r2,[r4] + blx r2), through throttle120.s. Effects
+@ follow their character every step and their animations are scaled by FLAG, those that only count (THR) run
+@ at the original rate. Drawing is another callback and always runs.
+    .text
+    .arm
+    .balign 4
+EFFECTRUN:
+    ldr   r12, [r4]
+    ldr   r3, =0x0224B2CD       @ the whirl of an odd place: fieldscene.c
+    cmp   r3, r12
+    beq   whirl
+    adr   r3, thr
+1:  ldr   r2, [r3], #4
+    cmp   r2, r12
+    ldreq pc, =0x023DF41C       @ once in throttle120.s
+    cmp   r2, #0
+    bne   1b
+    bx    r12
+thr:
+    .word 0x021F1FE5            @ waits 16 steps, then fades out 2 levels a step
+    .word 0x021F235D            @ 5-frame animation with a wait step between frames
+    .word 0x021F5515            @ stays for a number of steps
+    .word 0x021F5E59, 0x021F5CD5, 0x021F5F25    @ "!" and the other emotes: bounce and wait
+    .word 0
     .ltorg
