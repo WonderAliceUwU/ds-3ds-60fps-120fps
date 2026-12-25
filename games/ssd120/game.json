@@ -17,7 +17,7 @@
     "Set the ARM9 clock to x2 or more. At x1 it goes back by itself to the original's 30 fps.",
     "Drawings that change picture (dust, flashes, sparks, the background of the lower screen, blinking marks) keep the original's rate: there is nothing between two drawings.",
     "Heavy projectiles, doors, objects and scripts still take 30 steps a second inside, and are drawn at 120.",
-    "Checked by program: about 10 seconds in each of the 91 maps and the nine bosses, not whole levels."
+    "Checked by program: about 10 seconds in each of the 91 maps and the eight bosses, not whole levels."
   ],
   "blocks": true,
   "bench": {

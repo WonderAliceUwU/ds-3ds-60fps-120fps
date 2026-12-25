@@ -1,6 +1,6 @@
 """Hits taken and done with random buttons: original | original with other random numbers | codes. How much of a gap is luck?
 
-    python games/ssd120/notes/hits.py L05,L18 1-8 400        states, seeds, steps
+    python games/ssd120/notes/hits.py L05,L18 1-8 400        states, seeds, steps [, runs at once]
 
 Prints, per state, the mean of hits a run and its standard error."""
 import multiprocessing as mp
@@ -32,7 +32,7 @@ if __name__ == "__main__":
     a, b = map(int, sys.argv[2].split("-"))
     seeds, steps = range(a, b + 1), int(sys.argv[3])
     jobs = [(s, q, steps, v) for s in sys.argv[1].split(",") for v in (0, 1, 2) for q in seeds]
-    with mp.get_context("spawn").Pool(2) as pool:
+    with mp.get_context("spawn").Pool(int(sys.argv[4]) if len(sys.argv) > 4 else 2) as pool:
         out = pool.map(run, jobs, chunksize=1)
     for i, s in enumerate(sys.argv[1].split(",")):
         for who in (0, 1):
