@@ -27,8 +27,8 @@ def words(base, name, F, lo=0, hi=1 << 32, syms={}):
     return [(a, v) for a, v in assemble(base, src) if lo <= a < hi]
 
 
-MENU, MENU_DATA, MENU_FAR, MENU_END = 0x023D8000, 0x023D0000, 0x023C0000, 0x023DED00   # C caves: code, variables (not written by the codes), limit
-MENU_FILES = ("menu.c", "layers.c", "scene3d.c")
+MENU, MENU_DATA, MENU_FAR, MENU_END = 0x023D9000, 0x023D0000, 0x023C0000, 0x023DED00   # C caves: code, variables (not written by the codes), limit
+MENU_FILES = ("menu.c", "layers.c", "scene3d.c", "fieldscene.c")
 LINK = """SECTIONS {
   . = %#x; .text : { *(.text .text.*) *(.rodata .rodata.*) . = ALIGN(4); CODEEND = .; }
   . = %#x; .bss (NOLOAD) : { D = .; . += 0x200; *(.bss .bss.*) *(COMMON) . = ALIGN(4); BUFEND = .; }
@@ -196,11 +196,12 @@ def sections_120(F):
     table = {"BLX_PKTICK_LO": (pk & 0xFFFF) << 16 | 0x2102, "BLX_PKTICK_HI": 0xF653 << 16 | pk >> 16,
              "BLX_FXWAIT": fx, "BLX_MATAW_LO": (mat & 0xFFFF) << 16 | 0x69E8, "BLX_MATAW_HI": 0x280F << 16 | mat >> 16}
     code, name = menu()
+    table["BLX_FIELD"], table["FIELD_WAS"] = thumb(0x021D13AC, name["field_draw"]), assemble(0x021D13AC, ".thumb\nbl 0x21D15F4")[0][1]
     f = 0x023DF800  # caves/field120.s
     t = 0x023DF400  # caves/throttle120.s
     return [
         ("""## Menus, dialogue, title, battles: three pictures in between each two steps (cave sources: caves/menu.c, layers.c,
-## menuhooks.s). The code, then the calls to it.""",
+## scene3d.c, fieldscene.c, menuhooks.s). The code, then the calls to it.""",
          fmt(code)
          + blx(0x02017730, name["VBL"], "VBlank interrupt")
          + halves(0x0209179E, name["SUMMARY"], "a Pokemon's summary: the swap")
@@ -248,7 +249,7 @@ def sections_120(F):
          + fmt(words(0x023DFC00, "table120.s", F, syms=table))),
         ("""## Everything else in the free overworld at the original rate, once every F steps (cave source:
 ## caves/throttle120.s): other tasks, fades, sound fades, effects that only count.""",
-         fmt(words(t, "throttle120.s", F, syms={"BEGIN": name["begin"]})) + blx(0x0201CDFC, t, "SysTaskManager_ExecuteTasks callback call")
+         fmt(words(t, "throttle120.s", F, syms={"BEGIN": name["begin"], "EFFECTRUN": name["EFFECTRUN"]})) + blx(0x0201CDFC, t, "SysTaskManager_ExecuteTasks callback call")
          + halves(0x0207154A, t + 4, "field effect update") + blx(0x02000D8C, t + 8, "main loop: bl ReadKeypadAndTouchpad")
          + halves(0x02000DFA, t + 0x14, "main loop: bl BrightnessController_Update")
          + halves(0x02000DFE, t + 0xC, "main loop: bl ExecScreenFade") + blx(0x02000E0C, t + 0x10, "main loop: bl SoundSystem_Tick")),

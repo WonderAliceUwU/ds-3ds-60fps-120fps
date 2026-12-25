@@ -34,6 +34,12 @@ the 60 fps codes, byte for byte the ones from before it existed (`build_codes.py
   - **Sprites that a menu clears by itself** in the middle of a step: in SoulSilver the old ones stayed on screen. Here the
     situation happens at many changes of menu, but **no visible trace could be reproduced** (42 random runs of 24 s in seven
     screens give the same pictures with and without the fix). The fix (`whose` in `layers.c`) is in as a precaution.
+- 2026-12-25, sixth round, brought from SoulSilver (4730 codes, 1 cheat, plus the extra). On a computer only:
+  - **The 3D map, characters, camera and effects at 120 in events, behind dialogue and menus** (`caves/fieldscene.c`).
+  - **Evolution** at 120 (its two swap requests, in `SITES`).
+  - Two old faults found on the way: the **waves of the screen before some battles** showed broken pictures (`lines_again` in `menu.c`),
+    and in the odd place of overlay 9 the **pieces that whirl** showed in one picture of four and turned 4 times too fast
+    (`whirl` in `fieldscene.c`, its sprite list in `throttle120.s`).
 - Without the emulator's register, or with the emulator set to 60 Hz, the game stays exactly like the original
   (same positions and same pixels after booting and walking with the codes on).
 
@@ -50,15 +56,20 @@ already known: refreshes 1, 2 and 3 show the last step on its way there (1/4, 2/
 - **Fades** (master brightness): the next value is not known, so they go on as they came, never past the ends.
 - **Curtain between menus** (line interrupt 0x0200F61D, table at +0xC0 of its block): 8 lines a refresh instead of 32 a step.
 - **3D**: only scenes listed in `SITES` (scene3d.c), by who asks for the swap 0x020241BC: battle, the two halves of the
-  opening, title, a Pokemon's summary. The Pokemon sprite manager is copied (0x340 bytes); the live blocks of the particle library are copied
+  opening, title, a Pokemon's summary, evolution, the map. The Pokemon sprite manager is copied (0x340 bytes); the live blocks of the particle library are copied
   and exchanged with memory while an in-between picture is drawn, then put back. The real picture is drawn from the
   copies, so it is exact. The title model's bone animation needs the library's interpolation flags (+8 of the JAC, bits
   0-1), set only while drawing.
+- **The map** has one drawing function, 0x021D15F4, called from 0x021D13AC (patched through `table120.s`). What it reads and the rest of the
+  step changes is only the camera, the characters' flat drawings (4 lists at 0x021C0774) and the effects (field system +0x40): they are kept as drawn,
+  exchanged with memory for each picture in between, the game's own function is run again, and they are put back. The places of what moves are put on
+  the way from the last step's. A cut of the camera is not crossed. The place with a camera of its own (overlay 9) is drawn as always in events.
+- **Lines**: an effect copied line by line by DMA is started again in the refreshes the game does not hear.
 - **Any other 3D scene**: drawn as always; its swap waits for refresh 3 so that it changes together with the 2D side.
 
 What stays at 30 because there is nothing half-way, or on purpose: letters appearing, animation frames, 1-pixel moves,
-cursor jumps, palette changes, the condition page of a Pokemon's summary, the 3D map and characters behind a dialogue or a menu and during events, evolution,
-hatching, trades, contests, and the encounter effect before a battle.
+cursor jumps, palette changes, the condition page of a Pokemon's summary, and events in the place of overlay 9. A map where nothing moves gains nothing:
+the same picture is drawn again. Hatching, trades and contests: each has scenes and an order of drawing of its own, and no save reaches them.
 
 ### Measured (2026-12-24, computer, core and OpenGL)
 Same keys at the same times, original at 60 Hz against these codes, both at ARM9 x4.
@@ -91,6 +102,26 @@ Fifth round, only what the three fixes can touch:
 Seen, not fixed (it was so before too): where a script of the story starts again on every step and holds the player (the
 made state "sunyshore", without the story's flags), one step in two is taken for a free one and the game goes at 48 steps a
 second instead of 30 (80 before). Not seen with a real save.
+
+### Measured (2026-12-25, computer, ARM9 x4 unless said)
+Events: states saved in the original just before the busiest second of an event, 4 s with A. "Before" is the fifth round.
+| Check | Result |
+|---|---|
+| 15 events (trainer, doors, climb, slides, gyms, weather, water, ledge): place at the end | the original's in all, no late picture |
+| Different pictures a second, busiest quarter, original / before / now | climb 52 / 120 / 120, trainer 32 / 32 / 100, slides 32 / 36 / 120, bridge 32 / 32 / 120, water gym 32 / 36 / 120, door 32 / 100 / 120 |
+| Unevenness of the 3D from picture to picture, median, before / now | trainer 1.22 / 0.02 px, slides 1.53 / 0.01, climb 2.62 / 0.02 |
+| Pictures wrong for one refresh, both screens, 4 s from 70 states | four states left, 2 to 12 each: a Pokemon's real shake as it comes out and a walking trainer's 1-pixel bob |
+| Waves before a battle | 24 wrong pictures before, 0 now |
+| Pieces that whirl in the odd place: turn in a quarter of a second, original / before / now | 1820 / 6918 / 1821 at most; 84 pictures without them / 0 |
+| Evolution, whole | 413 of 413 pictures of the original found exactly; 33 one-refresh pictures, all its real shake |
+| Double battle (made from a trainer's, party of one so two places are empty, in the original too), start and a turn | 407 of 492 and 304 of 304 found; the same as before this round (sliding background) |
+| Free overworld, 5 s in 53 places, against the codes of before | same path in all. Pictures differ only in events, the odd place and, with weather, in one line of the screen where the layer's cut falls |
+| Menus and tour, eight runs, against the codes of before | not one picture differs |
+| Lines of the 263 of a refresh to draw the map again, x4 / x2 / x1 | up to 97 / 186 / 239; late pictures only at x1 (19 in 5 s in one) |
+| Codes switched on in the middle, 180 times (x4, x2, x1) | goes on every time |
+| Random keys, 7 runs of 80 s | no hang, never at 60, no late picture |
+| OpenGL, seven scenes | up to 120 a second, no errors; nearest picture 0.00 % different in the median (city 0.20 %) |
+| Fixed 60 Hz, soft reset, cold boot, battle at x4, x2, x1 | as before |
 
 ## How it works
 - **Gate** (`caves/gate120.s`): one step per VBlank at 120 Hz when the field map runs, there is no field task and
@@ -219,7 +250,7 @@ real flags, party of 6 and bag, but the player is put there. The special moves w
 action was written in the player's object.
 
 ## Not checked
-- Double battles, long move animations with several particle systems at once, evolution, hatching, contests, the
+- Double battles with four Pokemon, long move animations with several particle systems at once, hatching, contests, the
   Battle Frontier, trades: not reached with these saves. If the particles do not fit in the copy, that step is drawn as always.
 - On a device: everything (heat, 120 Hz screen, touch).
 - The late places that use the special moves, as the story shows them: the maps load, but their platforms only appear
@@ -234,6 +265,11 @@ No `tests/*.json`: the bench (DeSmuME) has no 0x04FFFA80, so there the codes lea
 the battery files.
 
 ## Lessons (120)
+- An address in an overlay's space belongs to other code when another overlay is loaded. A task of overlay 9 let through by its address alone made a rock
+  climb stop half way. Look at the code there too, and compare paths in many places after touching those lists.
+- The words of `throttle120.s` must end before 0x023DF6A0 (`cross120.s`): nothing checks it. A longer one was overwritten and events never began.
+- A name used in a C file and in `menuhooks.s` clashes silently: the last one wins.
+- Looking for pictures that differ from both neighbours while these are alike finds what the count of different pictures hides (it goes up with garbage).
 - Two emulator objects alive at once in one process gave false differences: run one after the other.
 - A cave that delays a register write must let interrupts through: line effects call the same function.
 - Moving a model's position without its bones makes it shake; look for the animation's own interpolation flag first.
@@ -246,8 +282,8 @@ the battery files.
 |---|---|---|
 | 0x023DF060 / 0x023DF200 | `anim.s`, `anim3d.s` (shared) | as at 60 |
 | 0x023DF100, 0x023DF340 | `overlay.s`, `mapprop.s` (shared) | as at 60 |
-| 0x023D8000-0x023DAC4F | `menu.c`, `layers.c`, `scene3d.c`, `menuhooks.s` | 0x02017730, 0x0209179E, 0x02000DCE, 0x02000DE0, 0x02000DEE, 0x0201919E, 0x0201C2B8, 0x0201469C, 0x02007768, 0x0201CA74, 0x020241BC |
-| 0x023C0000-0x023D2923 | their variables and copies (not written by the codes) | |
+| 0x023D9000-0x023DCC27 (limit 0x023DED00) | `menu.c`, `layers.c`, `scene3d.c`, `fieldscene.c`, `menuhooks.s` | 0x02017730, 0x0209179E, 0x02000DCE, 0x02000DE0, 0x02000DEE, 0x0201919E, 0x0201C2B8, 0x0201469C, 0x02007768, 0x0201CA74, 0x020241BC |
+| 0x023C0000-0x023D8673 | their variables and copies (not written by the codes) | |
 | 0x023DF260, 0x023DED00 | `gate120.s`, `load120.s` | 0x02000DC4 |
 | 0x023DF6A0 | `cross120.s` | 0x02065C76, 0x02065EA0, 0x02065C98, 0x02066560 |
 | 0x023DFD60 | `wall120.s` | 0x020668EC, 0x02067068, 0x02066764, 0x02066368, 0x020663DC |
@@ -264,5 +300,4 @@ The guard word is 0x02000DF4 (0x02000DF8, the one of the 60 fps codes, is patche
 ## To do
 - [ ] The player tries it on the Retroid (processor speed on automatic)
 - [ ] The "Not checked" list
-- [ ] Evolution, hatching, trades: add their swap to `SITES` with a save from there
-- [ ] The 3D map behind dialogues and during events
+- [ ] Hatching, trades: add their swap to `SITES` with a save from there

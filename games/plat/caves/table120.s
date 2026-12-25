@@ -6,4 +6,5 @@
     .word 0x021F634C, 0x280F61E8, BLX_MATAW_HI, 0       @ the unaligned site
     .word 0x02255634, 0x30082102, BLX_PKTICK_LO, 0      @ overlay 25, Poketch sprites' clock: blx pktick
     .word 0x02255638, 0xF6530309, BLX_PKTICK_HI, 0      @ (throttle120.s), two words around the unaligned site
+    .word 0x021D13AC, FIELD_WAS, BLX_FIELD, 0           @ drawing of the map, bl 0x021D15F4: blx field_draw (fieldscene.c)
     .word 0, 0, 0, 0
