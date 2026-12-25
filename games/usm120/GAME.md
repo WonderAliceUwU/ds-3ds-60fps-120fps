@@ -4,15 +4,16 @@ Game ID `AUSE 09CD33CA`. The codes are **generated**: `.venv/bin/python games/us
 `codes.txt` from `games/usm/caves/*.s`. Never edit it by hand. Engine, memory map and lessons: `games/usm/GAME.md`.
 
 ## Current status
-- 1444 codes (46 parts). Measured on a computer only, in WideMelon 120's core. The version before this one (0480dd7) is on
-  the Retroid since 2026-12-23, no word about it yet.
+- One cheat, generated. Measured on a computer only, in WideMelon 120's core. Not tried on the Retroid by anybody yet, as far as is known.
+- 2026-12-25: **every level of the story opened and compared** (27 of 27), menus, options, comics, saving, widescreen, ten-minute runs.
+  See "Every level" and the four lists at the end. Two faults found and fixed: a step too many after long loads, and a picture that shook 1 pixel far from
+  the middle of the map.
 - The original already runs at 60. The logic keeps its 60 steps a second and an extra real 3D picture is drawn between
   two steps, with everything halfway: camera, models, poses, web line, tentacles, shadows, sprites. The logic is
-  **not** run at 120.
+  **not** run at 120 (kind B: 120 pictures, not 120 steps; why, in "Would the logic itself at 120 be realistic?").
 - 2026-12-23: buttons are seen sooner, 17 ms on average at ARM9 x4 (first version 34, original 42-59). See "Button delay".
 - 2026-12-23: **the whole game runs at 120 Hz**: menus, comic pages, pause, retry, loading. Everything that slides gets
   its in-between places. See "Menus, comics and interface".
-- Checked: the 4 levels a 17 % save opens (football field, suburb, park as Venom, Chinatown). Everything else in "Not checked".
 
 ## How it works
 - `0x04FFFA80` gets 2 in every step, if it reads 2 and there is no wireless play. Every step, because a save state does not
@@ -136,16 +137,112 @@ functions, level by level, with saves of the whole game to check them: several t
 original's word by word, so the comparison that found every bug here would be lost. The gain: the press would wait 4 ms on
 average instead of 8 for the next step, 13 ms instead of 17.
 
+## Every level
+The loader takes the level from `0x02143928`. Held there while the level menu loads "the one chosen", it opens any of them without
+touching the save: `notes/levels.py open`. The per-level table at `0x0211A488` has 29 entries. 0 to 26 are the story (27 titles in the table at
+`0x020B5130`). 27 and 28 have no title, and the original stops with a data abort at `0x0208258C`: surely the wireless arenas.
+
+`notes/levels.py check`: ten seconds of the same buttons, step by step (run, jump, swing, blows, webs held, pulls up), codes at x4 against the
+original at x4. Memory: 622,592 words at 14 moments, a word counts when it is neither the original's now nor one step later.
+
+| Id | Player, kind | Steps, original / 120 | Memory: looks, unequal | New pictures/s (upper, lower), original / 120 | Whole: equal, median and worst px | Halfway too far |
+|---|---|---|---|---|---|---|
+| 0 | Peter, fight | 603 / 603 | 14, 0 | 60, 0 / 119, 0 | 2 of 545, 2568, 30534 | 0 of 549 |
+| 1 | Spider-Man | 604 / 604 | 14, 0 | 60, 0 / 120, 0 | 21 of 545, 692, 4112 | 4 of 549 |
+| 2 | Venom | 601 / 601 | 14, 0 | 5, 60 / 6, 119 | 82 of 545, 659, 43709 | 0 of 585 |
+| 3 | Spider-Man, indoors | 604 / 604 | 14, 0 | 60, 4 / 119, 7 | 61 of 545, 971, 18975 | 2 of 583 |
+| 4 | Spider-Man, indoors | 604 / 604 | 14, 0 | 60, 4 / 119, 7 | 61 of 545, 995, 18806 | 2 of 583 |
+| 5 | Spider-Man, fight | 604 / 604 | 14, 0 | 60, 0 / 119, 0 | 22 of 545, 765, 24587 | 0 of 549 |
+| 6 | Spider-Man, fight | 604 / 604 | 14, 0 | 60, 0 / 120, 0 | 43 of 545, 878, 23942 | 0 of 548 |
+| 7 | Spider-Man | 604 / 604 | 14, 0 | 60, 0 / 120, 0 | 19 of 545, 1051, 5093 | 0 of 549 |
+| 8 | Spider-Man | 604 / 604 | 14, 4 | 60, 0 / 119, 0 | 15 of 545, 1230, 5614 | 0 of 549 |
+| 9 | Spider-Man | 600 / 601 | 14, 0 | 49, 0 / 99, 0 | 192 of 545, 360, 5042 | 0 of 444 |
+| 10 | Spider-Man | 604 / 604 | 14, 0 | 60, 0 / 120, 0 | 50 of 545, 442, 4764 | 0 of 539 |
+| 11 | Spider-Man, fight | 604 / 604 | 14, 0 | 60, 4 / 120, 5 | 40 of 545, 1405, 12709 | 2 of 581 |
+| 12 | Spider-Man, fight | 604 / 604 | 14, 0 | 60, 0 / 120, 0 | 24 of 545, 713, 3746 | 0 of 549 |
+| 13 | Venom, special goal (vehicles) | 601 / 601 | 14, 1 | 4, 60 / 4, 119 | 32 of 545, 826, 40757 | 0 of 584 |
+| 14 | Venom, special goal (vehicles) | 601 / 601 | 14, 0 | 5, 60 / 6, 119 | 20 of 545, 866, 35125 | 0 of 594 |
+| 15 | Venom, fight | 604 / 605 | 14, 0 | 5, 60 / 9, 119 | 33 of 545, 770, 10404 | 0 of 595 |
+| 16 | Spider-Man, fight | 604 / 605 | 14, 0 | 60, 4 / 119, 6 | 29 of 545, 1208, 15006 | 0 of 585 |
+| 17 | Venom, indoors | 604 / 605 | 14, 0 | 0, 60 / 0, 119 | 34 of 545, 616, 2683 | 1 of 549 |
+| 18 | Venom | 602 / 602 | 14, 0 | 6, 60 / 8, 118 | 31 of 545, 1325, 35671 | 0 of 599 |
+| 19 | Venom, fight | 601 / 601 | 14, 0 | 5, 60 / 8, 118 | 5 of 545, 1270, 21489 | 0 of 591 |
+| 20 | Venom, fight | 604 / 605 | 14, 0 | 1, 60 / 4, 119 | 0 of 545, 1138, 28205 | 0 of 558 |
+| 21 | Venom | 604 / 604 | 14, 5 | 0, 60 / 0, 119 | 36 of 545, 946, 4961 | 0 of 549 |
+| 22 | Peter, fight | 604 / 604 | 14, 0 | 59, 0 / 120, 0 | 41 of 545, 1125, 23511 | 0 of 549 |
+| 23 | Venom, fight | 604 / 604 | 14, 2 | 2, 60 / 6, 120 | 43 of 545, 2168, 24252 | 0 of 570 |
+| 24 | Spider-Man, indoors | 604 / 604 | 14, 0 | 60, 0 / 118, 0 | 45 of 545, 386, 4915 | 0 of 549 |
+| 25 | Venom, indoors | 604 / 604 | 14, 0 | 2, 60 / 4, 109 | 152 of 545, 967, 11450 | 1 of 571 |
+| 26 | Spider-Man, special goal (escort) and fight | 602 / 603 | 14, 0 | 60, 2 / 119, 2 | 0 of 545, 611, 18717 | 0 of 565 |
+
+- The unequal words, 1 to 5 of them, are the cartridge cache (`0x021B25xx`), or 34 to 152 that are the bones of a character no longer drawn (left at the last pose).
+- The original at x4 and at x2 leave each other in some levels (37,163 words in level 22): they are compared at the same clock.
+- 9 has fewer new pictures because it loads in the middle, in the original too. 25: the player blinks after a blow with the camera still, and
+  between "drawn" and "not drawn" there is nothing.
+- At x2, with other buttons, the 14 even levels: steps the same or one apart at the end, 116 to 118 new pictures a second, no crash.
+- The 3D is on one screen at a time in every level: upper with Spider-Man and Peter, lower with Venom, and upper too with the option "Venom on top".
+- `shake` in the 27: 17 groups of about 9,500 sprites and layers that move disagree, all icons that turn or change, by 1 pixel. 3D: half under 0.02 pixels from the straight path.
+
+## In depth, one of each kind (2026-12-25)
+Peter 0, Spider-Man 1, Venom 2, a level with loads 9, bosses 11 and 22.
+
+| Check | Places | Result |
+|---|---|---|
+| `rate` x4 / x2 / x1 | 0, 1, 2, 11, 22 | 119 / 117-119 / 108-116 new pictures a second (level 9, with a load: 109 / 107 / 102; the original 54) |
+| `gl` (the player's renderer) | the same 6 | 119 (level 9: 103), 0 GL errors |
+| `delay` of B, A, right / Y | 1, 2, 11 | 20.8 / 29.2 ms, original 50.0 |
+| `random`, 60 s | seeds 1, 2, 3 in 0, 1, 2, 9; seed 1 in 11; seeds 2, 3 in 10 | the only stops are those of "quit" below; went through deaths, "retry", pause, comics, menus |
+| ten minutes of random buttons from power-on (`notes/long_run.py`) | 2 seeds with the codes, 1 original | no stop: 3,250 to 3,580 steps every minute, caves unchanged |
+| pause and "quit", pause and "restart" | the 27 levels, each | with the codes "restart" works in 27; "quit" ends as in the original in 27, stops included (below) |
+| menus and comics (`notes/places.py`) | options, credits, erase slot, new game, the way out of 19 levels to the next comic | 120 while something moves (60 in the original) but the credits (30, below) and the options (short slides) |
+| saving (`notes/saving.py`) | options changed, slot erased, power-on again | the 512 bytes are the original's, and each opens the other's save |
+| emulator states | 2, 5, 24 | 358 of 359 pictures the same after loading |
+| codes turned on in play | 2, 5, 24 | 114 to 120 new pictures a second |
+| option "Venom on top" | 1, 2 | 119 on the upper screen |
+| web line, web pull | swing in 1, 5, 12, 16, 24; scenes `swing`, `pull`, `pulls` | one picture of 1,195 further from its neighbours than they are from each other (a blink after a blow); the scenes give the figures of "Measured" |
+| widescreen 16:9, OpenGL, HUD at the sides | 27 levels, 1.2 s each | no dark edge that the original does not have, life bars at the ends |
+| display at 60 Hz | 0, 1, 2, 9, 11, 22 | the original's code runs, 2 to 84 of 600 pictures differ: next line |
+
+- The original writes a character's bones while the 3D that uses them is being sent, so the picture depends on a few hundred cycles. Without codes, an
+  empty loop of 100 to 1,000 turns before each step changes 27 to 92 of 600 pictures: as much as the codes do at 60 Hz (levels 0, 2, 11, 22).
+- **"Quit" stops the original** in levels 3, 5, 8, 9, 11, 14, 16 and 24 when they are opened by number (data abort, mostly at `0x02065720`, adding
+  two texts). With the codes, the same 8. The cause was not followed; not known if it happens in a save that got there by playing.
+- "Restart" in level 26 stops the original at x4 (data abort at `0x01FFA988`), not at x2 or x1, and not with the codes at any of the three.
+- The web line is thin and looks dotted in some pictures, also in the original.
+
+## Definition of done
+- [x] Places, each with a state; ten seconds in each. [x] Both screens, menus, title, texts, fades. [x] Changes between places.
+- [x] `random`, 3 seeds in one of each kind. The boss had one seed. [x] Speeds in real time. [x] One press counts once, `delay` better.
+- [x] Difficulty: equal memory. [x] ARM9 x4, x2, x1; display at 60 Hz. [x] Power-on, in play, save, states. [x] `gl`. [x] Ten minutes.
+- [x] `codes.py check`: one cheat.
+
+## Done
+Camera, characters, web, shadows, sprites, menus, titles and comics show 120 pictures a second (B). Nothing is A: the logic takes its 60 steps. Buttons are
+seen sooner.
+
+## Coverage
+27 of 27 story levels, their ways out of the pause, and all the menus but the wireless ones. Tables above.
+
+## What stays at the original rate, and why
+- The logic, 60 steps a second: "Would the logic itself at 120 be realistic?".
+- Screen fades (16 levels), drawings that change instead of moving, the blinking after a blow: nothing in between.
+- Credits, 30: they climb one pixel every two steps, and there is nothing between two pixels.
+- Steps with a load, or too heavy for the halfway picture: only the whole one.
+
 ## Not checked
 - The Retroid: real speed, how it feels, battery.
-- Any level after the first 17 % of the game, the fight with Rhino itself, most bosses, races, and the ending. A later save would open them.
-- 2-player wireless: it stays at 60 and is left out on purpose. Saving with the codes on, and sessions longer than two minutes.
-- Full scenes with more than 192 models or 32 animated characters: what does not fit would move at 60 instead of 120.
-- The bottom screen's touch gestures (lift, smash) were seen on screen, but not carried out. Only a tap was timed.
+- What needs the levels to be played: their later parts, the last phases of bosses, the ending, and the comics after the 8 levels where "quit" stops.
+- Saving at the end of a level (the options and "erase slot" were saved).
+- 2-player wireless and its arenas (27, 28; two tries): left out on purpose, it is meant to stay at 60.
+- Scenes with more than 192 models or 32 animated characters: what does not fit would move at 60.
+- The stylus gestures (lift, smash) done well on purpose: only random touches and a tap.
 
-- Pulling an enemy right against a wall, and boss grabs: only what the random runs met.
+## Lessons
+- **A long load counted as two late steps**, and the codes ran one step too many after it. The original forgives one late step and runs a second one
+  only after two in a row: `frame.s` keeps how late the step before was (LATE).
+- **A halfway camera shakes far from the origin**: the view matrix is rounded, and the error of its turn is multiplied by the distance to the origin.
+  `blend.s` puts back what the halving took. The first maps hid it: test in maps far from it.
+- Before blaming the codes for a stop or a difference, run the original with the same buttons, and with a small wait.
 
 ## To do
-- [ ] Try on the Retroid (any ARM9 clock from x1, x2 recommended).
-- [ ] The comic pages of later levels.
-- [ ] Later levels, with a save further on.
+- [ ] Try on the Retroid (any ARM9 clock from x1, x2 recommended). The codes have to be imported again.

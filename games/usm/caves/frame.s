@@ -30,20 +30,26 @@ frame:
     ldr   r0, [r4, #MODE - DATA]
     cmp   r0, #2
     bne   1f
-    @ At 120 Hz the game's own catch-up (a second, undrawn step after two late syncs) would count a VBlank as a
-    @ step. Here a step is due every 2: ask for the catch-up only when a whole step is missing.
+    @ The game runs a second, undrawn step after two late steps in a row, and forgives a single one (a load). At
+    @ 120 Hz it would count a VBlank as a step, so its flags are set here: a step is due every 2 VBlanks, and the
+    @ catch-up is asked for when a whole step is missing and the step before came late too.
     ldr   r1, [r5]
     ldr   r2, [r4, #DUE - DATA]
     subs  r3, r1, r2
     movmi r3, #0
-    cmp   r3, #16               @ after a long load: start counting again
-    movgt r2, r1
-    movgt r3, #0
+    ldr   r12, [r4, #LATE - DATA]
+    str   r3, [r4, #LATE - DATA]
+    mov   r0, #0
     cmp   r3, #2
-    movlt r0, #0
-    movge r0, #1
-    addge r2, r2, #2
-    add   r2, r2, #2
+    blt   3f
+    cmp   r12, #0
+    movne r0, #1
+    moveq r2, r1                @ a load alone: forgiven
+    beq   3f
+    cmp   r3, #4
+    addlt r2, r2, #2
+    movge r2, r1
+3:  add   r2, r2, #2
     str   r2, [r4, #DUE - DATA]
     strb  r0, [r6, #4]
     strb  r0, [r6, #8]
