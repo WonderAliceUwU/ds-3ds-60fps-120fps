@@ -58,3 +58,57 @@ anim_clear:
     strb  r0, [r4, #9]
     strh  r0, [r4, #10]
     bx    lr
+
+@ Waits that no other cave counts: they move only when G % F == 0, like count_1_in_F of enemy.s.
+@ Site 0x0207FF40 (bl 0x02083718): the combo meter and its pop-ups, one step in F.
+    .global combo
+combo:
+    ldr   r1, 1f
+    ldr   r1, [r1]
+    tst   r1, #(F - 1)
+    bxne  lr
+    ldr   pc, 2f
+2:  .word 0x02083718
+
+@ Site 0x0209F924 (ldr r1, [r7, #0xb0]: an enemy calms down, x 0.8 a step): 0 = not on this step.
+    .global calm
+calm:
+    ldr   r1, 1f
+    ldr   r1, [r1]
+    tst   r1, #(F - 1)
+    ldreq r1, [r7, #0xb0]
+    movne r1, #0
+    bx    lr
+
+@ Site 0x020A87BC (sub r1, r2, #1 in a function without a frame: a wait from the enemy type).
+    .global leaf_wait
+leaf_wait:
+    ldr   r1, 1f
+    ldr   r1, [r1]
+    tst   r1, #(F - 1)
+    subeq r1, r2, #1
+    movne r1, r2
+    ldr   pc, 3f
+3:  .word 0x020A87C0
+
+@ Sites (add r1, r0, #1 of a byte): seconds the hero stands idle.
+    .global idle_up
+idle_up:
+    ldr   r1, 1f
+    ldr   r1, [r1]
+    tst   r1, #(F - 1)
+    addeq r1, r0, #1
+    movne r1, r0
+    bx    lr
+1:  .word GCOPY
+
+@ Site 0x0205A3EC (subgt r1, r1, #1). The flags are used after it.
+    .global count_r1
+count_r1:
+    ldr   r12, 1b
+    ldr   r12, [r12]
+    sub   r1, r1, #1
+    and   r12, r12, #(F - 1)
+    add   r12, r12, #(F - 1)
+    add   r1, r1, r12, lsr #SH
+    bx    lr

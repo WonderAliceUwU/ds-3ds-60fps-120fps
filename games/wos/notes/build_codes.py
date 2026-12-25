@@ -100,6 +100,44 @@ PATCHES = [
     (0x02013014, 0xE1811A02, ("asm", "orr r1, r1, r2, lsl #{}", lambda F: 20 - SH(F)), "animation time delta / F (high word)"),
     (0x0201304C, 0xE1A01623, ("asm", "lsr r1, r3, #{}", lambda F: 12 + SH(F)), "animation time delta / F, twin (low word)"),
     (0x02013050, 0xE1811A02, ("asm", "orr r1, r1, r2, lsl #{}", lambda F: 20 - SH(F)), "animation time delta / F, twin (high word)"),
+    # Waits found by listing every "x = x - 1" kept in memory (one step in F, caves/enemy.s)
+    (0x02080328, 0x12400001, ("hook", "blne 0x023707C0"), "wait, an enemy group (caller 0x0207FEB8): +0x10E, 30 steps: one step in F"),
+    (0x02080384, 0x12400001, ("hook", "blne 0x023707C0"), "wait, an enemy group: +0x11E: one step in F"),
+    (0x02080434, 0x12400001, ("hook", "blne 0x023707C0"), "wait, an enemy group: +0x11C, 240 steps: one step in F"),
+    (0x02080458, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, an enemy group: +0x11D: one step in F"),
+    (0x02080468, 0x12400001, ("hook", "blne 0x023707C0"), "wait, an enemy group: +0x11C: one step in F"),
+    (0x02080494, 0x12400001, ("hook", "blne 0x023707C0"), "wait, an enemy group: eight waits +0x113, 72 steps: one step in F"),
+    (0x02080554, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, an enemy group: life of a request +0xC: one step in F"),
+    (0x0208FE30, 0x12400001, ("hook", "blne 0x023707C0"), "wait, enemy: before an attack, brain+0xA8: one step in F"),
+    (0x0208FE70, 0x12400001, ("hook", "blne 0x023707C0"), "wait, enemy: before an attack, brain+0xA8: one step in F"),
+    (0x02093548, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, enemy: before an attack, brain+0xA8, 12 steps: one step in F"),
+    (0x020B3428, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, hero: hit pause of the other one, +0x20: one step in F"),
+    (0x020B3450, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, hero: hit pause of the other one, +0x20: one step in F"),
+    (0x020B4344, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x91, stands still 3 to 7 steps after some moves: one step in F"),
+    (0x020B4354, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x8C: one step in F"),
+    (0x020B4364, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x8D: one step in F"),
+    (0x020B4374, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x8E: one step in F"),
+    (0x020B43B0, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, hero: +0x8A, 60 steps until the list +0x4C is forgotten: one step in F"),
+    (0x020B445C, 0x12400001, ("hook", "blne 0x023707C0"), "wait, hero: +0x94: one step in F"),
+    (0x020B44AC, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, hero: +0x95, 40 steps: one step in F"),
+    (0x020C9E00, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, hero: +0x8B, squash of 8 steps: one step in F"),
+    (0x02045D4C, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, object in the world: +0x1AC: one step in F"),
+    (0x0204609C, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, object in the world: +0x1A4: one step in F"),
+    (0x0204C514, 0x12400001, ("hook", "blne 0x023707C0"), "wait, object in the world: +0x24: one step in F"),
+    (0x0204EE10, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, object in the world: +0x80: one step in F"),
+    (0x02056A20, 0xA2400001, ("hook", "blge 0x023707C0"), "wait, object in the world: +0x150: one step in F"),
+    (0x02056A3C, 0xA2400001, ("hook", "blge 0x023707C0"), "wait, object in the world: +0x14C: one step in F"),
+    (0x0205A1A8, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, object in the world: +0x1A8: one step in F"),
+    (0x0205EB48, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, object in the world: +0x58: one step in F"),
+    (0x020651C4, 0xE2400001, ("hook", "bl 0x023707C0"), "wait, object in the world: +0x354: one step in F"),
+    (0x0206D230, 0x12400001, ("hook", "blne 0x023707C0"), "wait, object in the world: +0x1E0: one step in F"),
+    (0x020D50CC, 0xC2400001, ("hook", "blgt 0x023707C0"), "wait, object in the world: +0x210: one step in F"),
+    (0x02092F50, 0xE2800001, ("hook", "bl 0x02370A40"), "count up, enemy: burst delay brain+0x7C grows at random: one step in F (caves/falltime.s)"),
+    (0x0209F918, 0xE2800001, ("hook", "bl 0x02370A40"), "count up, enemy: +0xB0 grows: one step in F (caves/falltime.s)"),
+    (0x020BDCB4, 0xE2800001, ("hook", "bl 0x02370A40"), "count up, hero: idle for a long time, +0x96: one step in F (caves/falltime.s)"),
+    (0x020BE1A4, 0xE2800001, ("hook", "bl 0x02370A40"), "count up, hero: +0x92 in the state after a landing: one step in F (caves/falltime.s)"),
+    (0x020C3380, 0xE2800001, ("hook", "bl 0x02370A40"), "count up, hero: rounds +0x8F: one step in F (caves/falltime.s)"),
+    (0x020C33B8, 0x12800001, ("hook", "blne 0x02370A40"), "count up, hero: rounds +0x8F: one step in F (caves/falltime.s)"),
     # Timers
     # Pickups (health orbs), class 0x0212D510, update 0x0205402C / 0x020559F8, table 0x0212D13C
     (0x02054250, 0x03A00005, ("asm", "moveq r0, #{}", steps(5)), "pickup: 5 slow steps before it settles (+0x10C)"),
@@ -535,6 +573,12 @@ MOTION_SITES = [
     (0x0201404C, 0xE12FFF32, "bl {anim_pos}", "animations: where is it?"),
     (0x020135F4, 0xE12FFF32, "bl {anim_pos}", "animations: has it ended?"),
     (0x02014094, 0xE59020FC, "b {anim_rounds}", "animations: how many rounds?"),
+    (0x0207FF40, 0xEB000DF4, "bl {combo}", "combo meter and its pop-ups: one step in F"),
+    (0x0209F924, 0xE59710B0, "bl {calm}", "enemy: +0xB0 fades one step in F"),
+    (0x020A87BC, 0xE2421001, "b {leaf_wait}", "enemy: wait +0x9C, one step in F"),
+    (0x020BDAA0, 0xE2801001, "bl {idle_up}", "hero: idle time +0x92"),
+    (0x020BDB38, 0xE2801001, "bl {idle_up}", "hero: idle time +0x92"),
+    (0x0205A3EC, 0xC2411001, "blgt {count_r1}", "object in the world: wait +0x1A4"),
     (0x02130690, 0x0207C6C8, "{cam}", "camera: its four springs, once per original step (vtable)"),
 ]
 SCREEN_GUARD = (0x5213D87C, 0x00000004, "only once the start-up functions have run")
@@ -568,7 +612,7 @@ def c_block(F, files, base, data, end, sites, name):
             objs.append(f"{t}/{f}.o")
             src = os.path.join(CAVES, f)
             if f.endswith(".s"):
-                run(gnu + "as", "-mcpu=arm946e-s", src, "-o", objs[-1])
+                run(gnu + "as", "-mcpu=arm946e-s", "--defsym", f"F={F}", "--defsym", f"SH={int(math.log2(F))}", "--defsym", f"GCOPY={G}", src, "-o", objs[-1])
             else:
                 run("clang", "--target=armv5te-none-eabi", "-mcpu=arm946e-s", "-Os", "-ffreestanding", "-fomit-frame-pointer",
                     "-fno-builtin", "-fno-unroll-loops", "-fno-vectorize", "-fno-jump-tables", "-Wall", f"-DF={F}", "-c", src, "-o", objs[-1])
