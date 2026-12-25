@@ -341,8 +341,30 @@ half_camera:
     strne r6, [r7, #0x4C]
     pop   {r5, r6, r7, lr}
     bx    lr
-3:  .hword 0x2C, 0x34, 0x6C, 0x70, 0x74, 0x7C, 0x80, 0x84, 0xA0, 0xB0, 0x114, 0x13C, 0
+3:  .hword 0x2C, 0x34, 0x6C, 0x70, 0x74, 0x7C, 0x80, 0x84, 0xA0, 0xB0, 0xE0, 0x114, 0x13C, 0   @ 0xE0: what the camera drops a step after a fall
     .align 2
+
+@ Site 0x0200B284 (first instruction): in half 1 the parameter goes half of the way and the speed stays for the STEP
+tween:
+    ldr   r12, =DATA
+    ldr   r12, [r12, #HALF - DATA]
+    cmp   r12, #0
+    bne   1f
+2:  push  {r3, r4, r5, r6, r7, r8, r9, lr}
+    ldr   pc, =TWEEN + 4
+1:  push  {r4, r5, r6, r7, r8, lr}
+    ldr   r4, [r0, #4]
+    add   r4, r1, r4
+    ldr   r5, [r4]
+    mov   r6, r0
+    ldr   r7, [r0, #0x18]
+    bl    2b
+    str   r7, [r6, #0x18]
+    ldr   r1, [r4]
+    add   r1, r1, r5
+    mov   r1, r1, asr #1
+    str   r1, [r4]
+    pop   {r4, r5, r6, r7, r8, pc}
 
 @ Site 0x02052AE0 (`bl` UPDATE_ALL): the level updates its objects, so this step is play. r5 = level
 play_objects:

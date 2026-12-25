@@ -57,6 +57,7 @@
 .equ SPEED_UP,      0x02086168  @ (axis, dt = 0x100)
 .equ MODEL_STEP,    0x02096C04
 .equ ANIM_ADV,      0x02096D60
+.equ TWEEN,         0x0200B284  @ (tween, parameters): takes a parameter of the camera to its new value, with a speed of its own
 .equ PLACE_GONE,    0x0208C40C  @ destroys the object groups, when a level is thrown away
 .equ ACTOR_LOOK,    0x01FFDB6C  @ inside UPDATE_ACTOR, when it is in its place: animation, matrices
 .equ ANIM_END,      0x0209708C  @ (model, animation): its last frame
