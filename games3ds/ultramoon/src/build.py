@@ -7,7 +7,7 @@ SRC, OUT = os.path.dirname(os.path.abspath(__file__)), ROOT + "/out/um/build/"
 ROOM = [(0x5B9A00, 0x5BA000), (0x666950, 0x667000)]
 HOOKS = [(0x401860, 0xEBFD49F1, "swapStub"), (0x40199C, 0xEBFD46F9, "hookVSync")]
 LD = """SECTIONS {
-  .a 0x%X : { *(.text.stub) *(.text.hookSwap) *(.text.hookVSync) *(.text.dist) *(.text.run) }
+  .a 0x%X : { *(.text.stub) *(.text.hookSwap) *(.text.hookVSync) }
   .b 0x%X : { *(.text*) *(.rodata*) }
   /DISCARD/ : { *(.ARM*) *(.comment) *(.note*) } }""" % (ROOM[0][0], ROOM[1][0])
 

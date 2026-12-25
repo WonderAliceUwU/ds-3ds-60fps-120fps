@@ -53,4 +53,4 @@ def bootp(state, defs=(), patch=True, **k):
 
 def stats(e):
     import struct
-    return dict(zip(("count", "skipped", "segs", "undo", "cuts"), struct.unpack("<5I", e.read_bytes(0x6D3F40, 20))))
+    return dict(zip(("count", "skipped", "segs", "undo", "cuts"), struct.unpack("<5I", e.read_bytes(0x6D3F24, 20))))

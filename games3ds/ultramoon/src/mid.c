@@ -9,7 +9,7 @@
 typedef unsigned int u32; typedef int s32; typedef unsigned char u8;
 
 typedef struct { u32 link, *buf, size, used, f10, f14, *ent; s32 maxent, n, done, f28, f2c, f30, f34; } List;
-typedef struct { u32 key; u32 *a, *b, *bone; } Seg;
+typedef struct { u32 key; u32 *a, *b, *bone; int m; } Seg;   /* m: its partner in the other list */
 
 #define G_CUR    (*(List **)0x6AF1B0)      /* nngx: current list */
 #define G_VSYNC  (*(volatile s32 *)0x6AF264)
@@ -23,8 +23,8 @@ typedef struct { u32 key; u32 *a, *b, *bone; } Seg;
 typedef struct {
     u32 pend[2];             /* spare buffers to show at the next VBlank (0 = none) */
     u32 last[2];              /* LCD buffers the game showed on the last frame */
-    float ang[4], pos[4];    /* previous camera step of each view, for the cut test */
-    u32 count, skipped, segs, undo, cuts;
+    u32 fast;                /* most models jumped on the last frame */
+    u32 count, skipped, segs, undo, cuts;    /* for the bench */
 } St;
 #define st ((St *)0x6D3F10)
 
@@ -67,24 +67,17 @@ static u32 *put(u32 *u, u32 *p, int k, float v) {
     return u;
 }
 
-/* 1 = the camera jumped between M and N: do not blend */
-static int isCut(const u32 *m, const u32 *n, int v) {
-    float dot = 0, d2 = 0, ang, pos; int r, c;
-    for (r = 0; r < 12; r += 4) for (c = 1; c < 4; c++) dot += F(m, r + c) * F(n, r + c);
-    for (c = 1; c < 4; c++) {                       /* camera position = -R^T t */
-        float a = 0, b = 0;
-        for (r = 0; r < 12; r += 4) { a += F(m, r + c) * F(m, r); b += F(n, r + c) * F(n, r); }
-        d2 += (a - b) * (a - b);
-    }
-    ang = 3 - dot; pos = d2;                        /* ~ angle^2, distance^2 */
-    r = (ang > 0.03f && ang > 9 * st->ang[v]) || (pos > 900.0f && pos > 9 * st->pos[v]);
-    st->ang[v] = ang; st->pos[v] = pos;
-    return r;
+/* 1 = this model turned over ~10 degrees or moved over 60 units, seen from the camera (the game bakes the
+ * camera into the model matrices, its view constant is always the identity) */
+static int jumped(const u32 *m, const u32 *n) {
+    float dot = 0, nn = 0; int k;
+    for (k = 0; k < 12; k++) if (k & 3) { dot += F(m, k) * F(n, k); nn += F(n, k) * F(n, k); }
+    return dot < 0.985f * nn || dist(m, n) > 3600.0f;
 }
 
 /* average the constants of one matched segment into N */
-static u32 *blend(const Seg *sm, const Seg *sn, u32 *u, int *view, int *cut) {
-    u32 *m = sm->a, *n = sn->a, idx = 0; int whole = *cut, k;
+static u32 *blend(const Seg *sm, const Seg *sn, u32 *u, int whole) {
+    u32 *m = sm->a, *n = sn->a, idx = 0; int k;
     while (m < sm->b && n < sn->b) {
         u32 h = n[1], r = h & 0xFFFF, c = h >> 20 & 0x7FF;
         if (h != m[1]) break;
@@ -92,7 +85,6 @@ static u32 *blend(const Seg *sm, const Seg *sn, u32 *u, int *view, int *cut) {
         else if (r == 0x2C1 && idx >> 31) {
             int i = idx & 0xFF, cnt = c + 1, model = 0;
             if (cnt == 12) {
-                if (i == 90) { *cut = whole = isCut(m, n, *view); if (*view < 3) ++*view; st->cuts += whole; }
                 if (i >= 10 && i < 82 && (u32)(i - 10) * 0xAAAAAAABu < 0x55555556u) model = 1;
                 if (i == 1 || i == 4 || i == 7) model = 2;
             }
@@ -134,7 +126,7 @@ void hookSwap(u32 S, u8 *app) {
     top[0] = *(u32 *)(S + 0xF0); top[1] = *(u32 *)(S + 0xF8);
     st->pend[0] = st->pend[1] = 0;
     if (ok && used < 0xA0000 && N->used < 0xA0000 && M->size == 0x120000) {
-        u32 *mb = M->buf, *nb = N->buf, *spare[2], *e, *u, *u0, *lim; Seg *sm, *sn; int nm, nn, view = 0, cut = 0, j = 0;
+        u32 *mb = M->buf, *nb = N->buf, *spare[2], *e, *u, *u0, *lim; Seg *sm, *sn; int nm, nn, j = 0, votes = 0, models = 0, cut;
         spare[0] = (u32 *)(((u32)((cur ? M : N)->buf) + 0x120000 - 0x46600) & ~0x7F);
         spare[1] = (u32 *)(((u32)((cur ? N : M)->buf) + 0x120000 - 0x46600) & ~0x7F);
         sm = (Seg *)(((u32)mb + used + 15) & ~15); lim = (u32 *)((u32)mb + 0x120000 - 0x46600 - 0x100);
@@ -150,10 +142,16 @@ void hookSwap(u32 S, u8 *app) {
                 if (a == j) d *= 0.0625f;           /* in order unless another one is 4 times nearer */
                 if (best < 0 || d < bd) { best = a; bd = d; }
             }
+            sn[i].m = best;
             if (best < 0) continue;
             j = best + 1;
+            if (sm[best].bone && sn[i].bone) { models++; votes += jumped(sm[best].bone, sn[i].bone); }
+        }
+        /* camera cut: most models jump at once, and did not on the frame before (then it is a fast turn) */
+        cut = 2 * votes > models; i = cut; cut &= !st->fast; st->fast = i; st->cuts += cut;
+        for (i = 0; i < nn; i++) if (sn[i].m >= 0) {
             if (u + 2 * (sn[i].b - sn[i].a) > lim) break;
-            u = blend(sm + best, sn + i, u, &view, &cut);
+            u = blend(sm + sn[i].m, sn + i, u, cut);
         }
         /* the copies to the LCD buffers go to the spare ones */
         for (e = N->ent, i = N->n; i--; e += 7) if ((e[0] & 0xFF) == 3) {
