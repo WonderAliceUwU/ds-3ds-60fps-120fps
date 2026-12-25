@@ -6,7 +6,7 @@
 @ screens << 24).
 @
 @ WDATA: +0 how many pixels more are being drawn at each side, or 0. +4 how far the drawn camera is from the game's (20.12),
-@ +8 the same in whole pixels, for sprites and figures. +12 the game's camera a step before, +16 1 if +4 and +12 are good.
+@ +8 the same in whole pixels, for sprites and figures. +12 the game's camera a step before, +16 1 if +4 and +12 are good, +20 which table of lines was new.
 
 @ W_STEP: site 0x02004F1C, was `bl 0x02014A30`: once a step, after reading the buttons. The code is in memory that the
 @ game keeps closed (GATE opens it), so it is entered through GATE.
@@ -73,8 +73,8 @@ W_LAYERS:
     ldr   r0, =0x0208B168
     ldr   r0, [r0]
     ldrh  r0, [r0, #2]
-    tst   r0, #0x20               @ a level that goes round has no ends
-    bne   1f
+    tst   r0, #0x20               @ the places that go round do it every 256 pixels: the sides would show the middle again
+    bne   4f
     ldr   r0, =0x020CAE60
     add   r0, r0, r5, lsl #3
     ldmia r0, {r1, r2}            @ the ends
@@ -87,7 +87,7 @@ W_LAYERS:
     sublt r9, r1, r7
     cmp   r7, r2
     subgt r9, r2, r7
-1:  ldr   r0, [r6, #16]
+    ldr   r0, [r6, #16]
     cmp   r0, #0
     beq   2f
     ldr   r0, [r6, #12]
@@ -120,23 +120,83 @@ W_LAYERS:
     add   r4, r4, #0x400          @ the two behind, each at its own pace
     add   r0, r5, r5, lsl #1
     add   r4, r4, r0, lsl #2
+    ldr   r11, =0x020CAC94        @ r11 which table of lines is new, 0 if none
+    ldrb  r11, [r11]
+    ldr   r0, [r6, #20]
+    str   r11, [r6, #20]
+    cmp   r0, r11
+    moveq r11, #0
     ldrh  r0, [r4, #0x7E]
     bl    3f
+    ldr   r1, =0x020CAD00         @ does it have a table?
+    add   r1, r1, r5, lsl #1
+    ldrh  r1, [r1]
+    cmp   r1, #0
+    bne   6f
     ldr   r1, [r10, #4]
     add   r1, r1, r0
     str   r1, [r10, #4]
-    ldrh  r0, [r4, #0xAE]
+    b     7f
+6:  cmp   r11, #0                 @ 192 halves, in pixels
+    beq   7f
+    cmp   r11, #1
+    ldreq r1, =0x020CAD18
+    ldrne r1, =0x020CAD34
+    ldr   r1, [r1]
+    ldr   r2, =0x020CAF1C         @ the sum up to the pixel, not each part
+    ldr   r2, [r2, r5, lsl #4]
+    add   r0, r0, r2
+    mov   r0, r0, asr #12
+    sub   r0, r0, r2, asr #12
+    cmp   r1, #0
+    beq   7f
+    mov   r2, #192
+8:  ldrh  r3, [r1]
+    add   r3, r3, r0
+    strh  r3, [r1], #2
+    subs  r2, r2, #1
+    bne   8b
+    sub   r0, r1, #0x180
+    bl    W_CLEAN
+7:  ldrh  r0, [r4, #0xAE]
     bl    3f
+    ldr   r1, =0x020CAD50
+    add   r1, r1, r5, lsl #1
+    ldrh  r1, [r1]
+    cmp   r1, #0
+    bne   6f
     ldr   r1, [r10, #12]
     add   r1, r1, r0
     str   r1, [r10, #12]
     pop   {r4-r11, pc}
+6:  cmp   r11, #0                 @ 192 words, 256 a pixel
+    popeq {r4-r11, pc}
+    cmp   r11, #1
+    ldreq r1, =0x020CAD20
+    ldrne r1, =0x020CAD1C
+    ldr   r1, [r1]
+    cmp   r1, #0
+    popeq {r4-r11, pc}
+    mov   r0, r0, asr #4
+    mov   r2, #192
+8:  ldr   r3, [r1]
+    add   r3, r3, r0
+    str   r3, [r1], #4
+    subs  r2, r2, #1
+    bne   8b
+    sub   r0, r1, #0x300
+    bl    W_CLEAN
+    pop   {r4-r11, pc}
+@ How far a layer goes with the drawn camera, and besides, all of it so far to the right that the picture starts, at the
+@ left end, at column 0 as in the original: some pictures of 512 pixels do not join with themselves.
 3:  ldr   r1, =0x020C7B48         @ how much of the camera's way a layer goes
     and   r0, r0, #15
     ldr   r1, [r1, r0, lsl #2]
-    smull r2, r3, r1, r9
+    sub   r2, r9, r8
+    smull r2, r3, r1, r2
     mov   r0, r2, lsr #12
     orr   r0, r0, r3, lsl #20
+    add   r0, r0, r8
     bx    lr
 4:  ldr   r1, =0x04FFFA84         @ too narrow
     mov   r0, #0
@@ -146,7 +206,18 @@ W_LAYERS:
     str   r0, [r6, #4]
     str   r0, [r6, #8]
     str   r0, [r6, #16]
+    str   r0, [r6, #20]
     pop   {r4-r11, pc}
+
+@ W_CLEAN: r0 a table of lines: it is sent from memory, not from the cache.
+W_CLEAN:
+    mov   r1, #0x300
+1:  mcr   p15, 0, r0, c7, c10, 1
+    add   r0, r0, #32
+    subs  r1, r1, #32
+    bne   1b
+    mcr   p15, 0, r1, c7, c10, 4
+    bx    lr
 
 @ W_SPRX: site 0x020CE448, was `ldr r2, [r2, r0, lsl #2]`: the camera of the sprites.
 W_SPRX:
