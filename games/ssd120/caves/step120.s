@@ -620,6 +620,78 @@ camwait:
     mov   r0, r4
     bx    lr
 
+@ ---- 02060FDC, was bl 0205FE44: what the camera adds to the place of Spider-Man (look ahead, up and down, height; +0xC to
+@ +0x28 of its data, r0). Decided once a step, with what he moved in the whole of it; each pass shows a quarter of the change.
+@ aimend (02061058, the values are already read): the real ones back, since the states of Spider-Man write them too
+    .equ AIM,   0x01FFD000      @ (free ITCM) whose, 1: a quarter is in place of the real ones, the 8 values before, the 8 real
+aim:
+    ldr   r12, =ST
+    ldr   r1, [r12, #oLIVE]
+    ldr   r3, =AIM
+    cmp   r1, #0
+    streq r1, [r3]
+    ldreq pc, =0x0205FE45
+    push  {r4, r5, r6, r7, lr}
+    mov   r4, r0
+    mov   r5, r3
+    ldr   r6, [r12, #oG]
+    ldr   r7, [r5]
+    subs  r7, r7, r4            @ 0: the same as in the pass before
+    bne   1f
+    cmp   r6, #0
+    bne   3f
+    bl    aimold
+1:  mov   r0, r4
+    ldr   r1, =0x0205FE45
+    bl    call
+    cmp   r7, #0
+    strne r4, [r5]
+    blne  aimold
+3:  add   r0, r4, #0xC
+    add   r1, r5, #8
+    add   r6, r6, #1
+    mov   r7, #8
+4:  ldr   r2, [r0]
+    str   r2, [r1, #32]
+    ldr   r3, [r1], #4
+    sub   r2, r2, r3
+    mul   r12, r2, r6
+    add   r3, r3, r12, asr #2
+    str   r3, [r0], #4
+    subs  r7, r7, #1
+    bne   4b
+    mov   r0, #1
+    str   r0, [r5, #4]
+    pop   {r4, r5, r6, r7, pc}
+aimold:
+    add   r0, r4, #0xC
+    add   r1, r5, #8
+    push  {r4, r5, r6, r7}
+    ldmia r0!, {r2, r3, r4, r5}
+    stmia r1!, {r2, r3, r4, r5}
+    ldmia r0, {r2, r3, r4, r5}
+    stmia r1, {r2, r3, r4, r5}
+    pop   {r4, r5, r6, r7}
+    bx    lr
+aimend:
+    push  {r0, r1, r2, r3, r4}
+    ldr   r3, =AIM
+    ldr   r1, [r3, #4]
+    cmp   r1, #0
+    beq   1f
+    mov   r1, #0
+    str   r1, [r3, #4]
+    ldr   r0, [r3]
+    add   r0, r0, #0xC
+    add   r3, r3, #40
+    mov   r4, #8
+2:  ldr   r1, [r3], #4
+    str   r1, [r0], #4
+    subs  r4, r4, #1
+    bne   2b
+1:  pop   {r0, r1, r2, r3, r4}
+    bx    lr
+
 @ ---- 020A6886: bodies thrown keep as speed what they really moved: 4 times the quarter
 thrown:
     ldr   r2, =ST
@@ -885,6 +957,18 @@ voices:
     cmpne r2, #0
     bxne  lr
     ldr   pc, =0x020F9DE5
+
+@ ---- 020F2BE0, was ldr r1, [r5]; movs r0, #0xFF: the time played, saved with the game, counts steps
+clock:
+    ldr   r12, =ST
+    ldr   r1, [r12, #oLIVE]
+    ldr   r2, [r12, #oG]
+    cmp   r1, #0
+    cmpne r2, #0
+    ldr   r1, [r5]
+    mov   r0, #0xFF
+    bxeq  lr
+    ldr   pc, =0x020F2BF9
 
 @ ---- hooks in ITCM, that a code cannot reach
 install:

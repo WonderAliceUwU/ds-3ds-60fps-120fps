@@ -75,6 +75,8 @@ PATCHES = [
     *(hook(a, "ramp", "ramps of the camera") for a in (0x020C64DE, 0x020C64E8, 0x020C64F2)),
     hook(0x020C6434, "shake", "shaking of the camera, once a step"),
     hook(0x020C64CC, "camwait", "countdown of the camera"),
+    hook(0x02060FDC, "aim", "where the camera looks from Spider-Man: decided once a step"),
+    hook(0x02061058, "aimend", "the same, its real values back"),
     hook(0x020A6886, "thrown", "speed of a body thrown = 4 x what it moved"),
     hook(0x020A5278, "tick", "states of a character"),
     hook(0x020AB9BA, "parts", "its parts, once a step"),
@@ -93,6 +95,7 @@ PATCHES = [
     hook(0x020099C6, "limit", "limiter: one refresh for a quarter of a step"),
     hook(0x02009A3E, "count", "step counter once a step"),
     hook(0x020EFA20, "menus", "menus and lower screen once a step"),
+    hook(0x020F2BE0, "clock", "time played, in steps"),
     hook(0x020CF32E, "voices", "voices once a step"),
 ]
 
