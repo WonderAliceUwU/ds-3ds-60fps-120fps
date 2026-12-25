@@ -44,7 +44,7 @@ User data on the Retroid:
 
 ## Current status
 - **Where the 16:9 stands (2026-12-25)**: IE1 and IE2 done (overworld and matches), waiting for the player's look at the last fixes. IE3: overworld
-  on the bench (world flag, characters at the ends, map, bag, pause menu with all its submenus, shop, way into a street match work; `menu_left_low` needs the emulator from the commit "a second, taller area for the menu at the left"; and the pause panel); fades and stills being looked at, matches not started.
+  on the bench (world flag, characters at the ends, map, bag, pause menu with all its submenus, shop, way into a street match work; `menu_left_low` needs the emulator from the commit "a second, taller area for the menu at the left"; and the pause panel); cold boot and a new game of The Ogre up to the first field: scenes, dialogs, fades right. Matches not started.
   The panel needed a change in the shared LABT/LABP (code.ips of the two WIDE builds; it also ends the overlapped "players" label of IE2): IE1/IE2
   CROs and the build without 16:9 are the same bytes. On the bench never put new words over a state loaded with an older mod folder (`MODD`): the
   shared caves move and the game crashes; build the mod first. Not in
