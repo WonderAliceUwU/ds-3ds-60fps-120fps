@@ -202,6 +202,7 @@ W_LAYERS:
     mov   r0, #0
     str   r0, [r6]
     str   r0, [r1]
+    bl    W_BARS
 5:  mov   r0, #0
     str   r0, [r6, #4]
     str   r0, [r6, #8]
@@ -272,3 +273,40 @@ W_CURTAIN:
     moveq r12, r2
     str   r12, [sp, #44]
     bx    lr
+
+@ W_BARS: called by W_LAYERS in a place that stays in 4:3. WideMelon draws the 3D wider than the screen even so, and pieces of
+@ water, clouds and figures would show at both sides. Two black rectangles there, in front of everything.
+W_BARS:
+    ldr   r0, =0x04000400
+    mov   r1, #0
+    str   r1, [r0, #0x40]         @ projection: keep it, and none
+    str   r1, [r0, #0x44]
+    str   r1, [r0, #0x54]
+    mov   r2, #2
+    str   r2, [r0, #0x40]         @ position: the same
+    str   r1, [r0, #0x44]
+    str   r1, [r0, #0x54]
+    ldr   r2, =0x001F00C0         @ both faces, opaque
+    str   r2, [r0, #0xA4]
+    str   r1, [r0, #0xA8]         @ no texture
+    str   r1, [r0, #0x80]         @ black
+    mov   r2, #1
+    str   r2, [r0, #0x100]        @ rectangles
+    adr   r2, 2f
+    ldr   r12, =0xF001            @ the nearest
+    mov   r3, #8
+1:  ldr   r1, [r2], #4
+    str   r1, [r0, #0x8C]
+    str   r12, [r0, #0x8C]
+    subs  r3, r3, #1
+    bne   1b
+    str   r3, [r0, #0x104]
+    str   r3, [r0, #0x40]         @ both back, position last
+    mov   r2, #1
+    str   r2, [r0, #0x48]
+    mov   r1, #2
+    str   r1, [r0, #0x40]
+    str   r2, [r0, #0x48]
+    bx    lr
+2:  .word 0x10001000, 0x10001700, 0xF0001700, 0xF0001000    @ y, x (4.12) from the edge of the screen (1) outwards
+    .word 0x1000F000, 0x1000E900, 0xF000E900, 0xF000F000
