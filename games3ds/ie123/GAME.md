@@ -44,7 +44,8 @@ User data on the Retroid:
 
 ## Current status
 - **Where the 16:9 stands (2026-12-25)**: done on the bench in the three games, overworld and matches, IE3 included (see "Inazuma Eleven 3 in
-  16:9"). Nothing half done. Nobody has seen IE3's on the Retroid. Good package: `ie123-16x9-ie3-b-20261225` (five bytes from the one before). **Next step**: the player installs emulator and mods together and looks;
+  16:9"). Half done: "Matches of IE3, half done". Nobody has seen IE3's on the Retroid. Good package: `ie123-16x9-ie3-c-20261225` (the speaker's
+  portrait fixed; `-ie3-` and `-ie3-b-` have that fault). **Next step**: the player installs emulator and mods together and looks;
   then what "Not checked" of that section lists. `ie123-120` is merged up to 1b92d39. IE1/IE2 CROs did not change with IE3's work; the code.ips
   of the two WIDE builds did (pause panel), and so did `ina_main3ogre.cro` of the plain 120 build (one address, see that section).
   Files as built today (md5), emulator `wide-field` 81734a133:
@@ -1370,6 +1371,33 @@ fouls; a special move in Spark; the encounter dice in IE1 (same code as IE2, no 
 - Not checked: a hop on screen in IE1 or IE2; whether IE1's lists have the same fault (its code has no such counter; the 30-update wait at
   0xBC69E8 was not looked at).
 
+## The speaker's portrait behind the name plate in 16:9 (2026-12-25, FIXED, emulator unchanged)
+Seen by the player in story dialogs: the portrait stands under the name plate. **Only in the two 16:9 mods** and only since IE3 got its pause panel (commit
+9444134, packages `ie123-16x9-ie3*-20261225`); the original, the plain 120 mod and the package before (`...-final`) are right.
+- Cause: `LABP` (code.bin 0x1A0730) moves the pictures of the left players of the pause panel 32 px. It knew them by a width of 64 and an x of 17 to 19; IE3
+  needed 20, and the portrait of a dialog is a picture of that kind there too, so it was moved to the right, under the plate.
+- Fix: it acts only while `MENUON` holds a code.bin address, which the world mark writes only under the team panel (IE1/IE2 `WORLD`, IE3 the VBlank count).
+- Only `code.ips` of the two 16:9 mods changes (25 words).
+- To see it: IE2, talk to a story character (plain townspeople have no portrait). Dialog object: argument of 0xA373CC; +0x5C and +0x138 = left and right portrait
+  (+0xCE phase, +0xCF on), +0x39 the plate's side. Copying one over the other puts the same face at the right or at both sides.
+
+| Checked on cold boots of the fixed mods (bench, software renderer) | |
+|---|---|
+| IE2, talk with a face at the left, at the right, at both sides, sliding in | placed as in the original |
+| IE2 with the overworld-only 16:9 mod, talk and pause | right |
+| IE1, story dialog after loading the save (3 lines) | face left of the plate |
+| IE3 (The Ogre), new game to the first field, 3 dialogs with a face | face left of the plate |
+| Pause panel in the three games, every step while it opens and closes | faces in their frames, in IE2 as in the build before |
+| IE2, from the talk into the match | right |
+
+A face at the RIGHT (the player said "the right side"), with the faulty build, the original and the fixed one: a new speaker sliding in there, the same without sliding,
+another expression, both sides at once: the same place in the three. The faulty build moves only the left speaker's face, to the right, and the plate covers its
+right part. The first delivery (mods of `ie123-zip-final-20261224`, core built just before 86b71c3d8) is right at both sides. The box does not slide out: it is gone within 8 steps.
+
+**Not checked**: the Retroid; a real scene with a speaker at the right or with two (only the copied face); Spark and Bomber (same code); a dialog in a match.
+**Lesson**: a cave in code.bin that knows a piece by its size and place needs the state too (which menu is open): the same drawer serves every screen. And moving a
+state from one build to another (`ov3.to`) missed a page of code.bin: judge a change of code.ips from a cold boot.
+
 ## Inazuma Eleven 3 in 16:9 (2026-12-25, `IE_WIDE=1 IE_WIDEMATCH=1`)
 **What was needed** (`ie3.py`)
 - `WORLD_3`, last thing ADV3 does: `patch60.world_text` with main 0xBF8420, sub 0xBF6CC0 (map) or 0xBF9F54 (pause panel), count of windows 0x8823FF4.
@@ -1402,12 +1430,24 @@ fouls; a special move in Spark; the encounter dice in IE1 (same code as IE2, no 
 - Banner in the corner at the start of a street match: fixed (five constants, 0xAE30F0..0xAE3630: it waits at tile 64, not 32). Of 250 pictures
   only the 7 with the fault change. IE2 never showed it: its slide starts before the fade.
 - Fields: walked end to end in the forest of Bomber and the town of Spark, and all round the first street of The Ogre: map, dialogs and menu right.
-- A door: not checked. Three ways failed: on foot (in the three versions the story turns the player back before each exit), the exits' boxes made larger, and
-  another destination written in them (table in the map info 0x8800374+0x44A0, stride 0x78: centre, half size, name of the map at +0x22; the
-  box is not what lets the player out, and who reads it was not found).
+- A door: see the third round.
 - Build of this round: only `ie123-120fps-16x9-partidos/romfs/cro/ina_main3ogre.cro` changes, md5 9a935e4b0e947764e4b313bb68d5b6c1.
-**Not checked**: the Retroid; a goal of ours in IE3; the lists of the submenus one by one; other maps than the first
-field of each version (so no second or third field of The Ogre); a door; still pictures of the story (none came up); Spark and Bomber from a new game (they were still in the opening film).
+**Third round (2026-12-25): later maps and still pictures**
+- **Any map by program**: `map3.py`. The exits of a map are at the map info 0x8800374 + 0x4494, stride 0x78 (name +0x2E, arrival +0x50); 0xA68F78 tells whether
+  the player is inside one. Making it answer 10 for half a second takes the player through the first exit, wherever its name leads.
+- 14 places at 120 and in 16:9, 750 steps each (walk in four directions, pause menu): mr02b02, mr02b08, mr09b01, mr10b01, mr16i10/i13, mr16i21, mr20b01, mr20b04,
+  mr20i01, mr26b01, mr26b02, mr34b01/b11, mr88b01, mr88b40. Several exits and stairs were crossed on foot on the way. World, map, names, characters and menu right. New
+  pictures walking: 60 of 60 steps (original 15 to 30). Three of them (mr20b01, mr10b01, mr09b01) against the original: same place at every stop.
+- **Still pictures**: all go through 0x9742AC (manager, slot, name), as 0xA3A014 in IE2. The opening of The Ogre uses it six times. Real ones and forced ones (title
+  `pdn_t01`, photo `c3t0101`, referee `gmdn_f02`, result `gmdn_v00`): none stretched; the referee's strip reaches both edges, a photo keeps its shape.
+
+**Matches of IE3, half done (2026-12-25; stopped for the portrait bug)**
+- Seen right at 120 and in 16:9: a goal of ours (the rivals' keeper, player 4 of 0x88241D4 + 0x20*i, moved away), celebration, win and results, same steps as the
+  original; a rival's special move and goal 11 a side, a blocked shot with its move; free play and duels 11 a side (match id 5) against the original; end of the
+  first half with its band. The T and ST icons answer nothing before the pass in both. Half time: write [0x87EB0FC]+0x598, 0x88092E0 and 0x88092E4 (30 = a second).
+- Left: what follows the talk of half time; a real foul, a penalty; fades of fouls and half time (IE2 too); a move in Spark and one in Bomber.
+
+**Not checked**: the Retroid; the lists of the submenus one by one; the other maps; Spark and Bomber from a new game (they were still in the opening film).
 **Lessons**: the state of a selector carries the mod's CRO it booted with: make it again for each build. A translated vtable must be compared by its
 methods. In the bench the 16:9 picture has 225 lines, so a touch at game y needs y * 0.9375.
 
