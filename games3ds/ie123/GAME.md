@@ -1276,6 +1276,7 @@ refreshes, not 62. `cmp r0, #0` -> `cmn r0, #1` at IE1 0xB9392C, IE2 0xB376CC, I
 **Files**: `code.ips` of both builds and the 60 build's IE1 and IE2 files byte for byte as before. The 120 build's IE1 and IE2 files: one word, but `compact.py` then places the
 caves elsewhere (2750 and 949 bytes). Old and new words give the same pictures in an IE1 match and an IE2 screen (252 and 328); in an IE1 scene and the IE2 field they
 differ no more than the old words run twice.
+Cold boot of the 120 build: all words in RAM in Ogre and Bomber (20480), IE1 (25470) and IE2 (26193, save loaded).
 
 **Not checked**: the T and ST icons (they answer nothing in the scripted match: before the kick-off in both, before "Continue" and before the kick in the original); free play 11 a side; penalties,
 fouls; a special move in Spark; the encounter dice in IE1 (same code as IE2, no field state in this bench's format); the Retroid.
