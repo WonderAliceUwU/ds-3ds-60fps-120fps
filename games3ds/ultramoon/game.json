@@ -1,0 +1,13 @@
+{
+  "name": "Pokemon Ultra Moon (v1.0)",
+  "gameid": "00040000001B5100",
+  "status": "wip",
+  "completion": 80,
+  "summary": "60 different pictures a second at the original speed, as an Azahar mod (one folder to copy, no cheat): overworld, battles, scenes and menus. The game's logic is untouched; the mod makes it draw the exact picture halfway between two of its frames.",
+  "cheats": "games3ds/ultramoon/release/README.md",
+  "cheats_label": "Azahar mod",
+  "known_issues": [
+    "Tested on the PC bench only, not on the Retroid yet",
+    "Mantine Surf, Ultra Warp Ride, Festival Plaza, Rotom Dex and other late places not opened yet"
+  ]
+}

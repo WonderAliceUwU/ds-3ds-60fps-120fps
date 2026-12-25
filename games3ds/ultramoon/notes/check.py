@@ -1,6 +1,7 @@
 """The one test: original against patch, same state, same keys.   check.py <state> "<keys>" [-v]
  same   the game's own pictures with the patch are the original's, triangle by triangle, at the same VBlank
  made   the pictures in between; "off" = more than 10 % of the moving triangles not halfway (camera cuts are listed apart)
+ CONTROL=1 in the environment: original against original (loadings are not repeatable on the bench)
  held   VBlanks without any new picture, and those with one in the original (30 a second at best)"""
 from mid import *
 import hashlib, pickle, subprocess, tempfile
@@ -13,6 +14,7 @@ def record(state, keys, patch, path):
     play(e, keys, each)
     h = [hashlib.md5(t.tobytes()).hexdigest() if len(t) else "" for t in o]
     res = dict(h=h, made=made, cut=cut, n=[len(t) for t in o])
+    res["judge"] = []; res["stats"] = {}
     if patch:
         idx = [i for i, t in enumerate(o) if len(t)]
         res["judge"] = [(idx[x[0]],) + tuple(x[1:]) for x in judge([o[i] for i in idx]) if made[idx[x[0]]]]
@@ -21,7 +23,7 @@ def record(state, keys, patch, path):
 if __name__ == "__main__":
     if sys.argv[1] == "rec": record(sys.argv[2], sys.argv[3], sys.argv[4] == "1", sys.argv[5]); sys.exit()
     d = tempfile.mkdtemp(dir=OUT + "tmp")
-    ps = [subprocess.Popen([sys.executable, os.path.abspath(__file__), "rec", sys.argv[1], sys.argv[2], p, d + "/" + p]) for p in "01"]
+    ps = [subprocess.Popen([sys.executable, os.path.abspath(__file__), "rec", sys.argv[1], sys.argv[2], "0" if os.environ.get("CONTROL") else p, d + "/" + p]) for p in "01"]
     if any([p.wait() for p in ps]): sys.exit("failed")
     a, b = (pickle.load(open(d + "/" + p, "rb")) for p in "01")
     n = len(a["h"]); own = [i for i in range(n) if a["h"][i]]
