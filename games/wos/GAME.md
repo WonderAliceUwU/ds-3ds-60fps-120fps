@@ -41,7 +41,7 @@ Mac workshop.
 - 2026-12-21: 120 fps version for WideMelon 120 built from the same sources at F = 4: `games/wos120/`
   (folder "120 FPS"). It found three enemy movements the 60 fps code never scaled, now fixed at
   every F (`caves/enemymove.s`, 321 codes): the enemy speed ramps `0x0209ED18`/`0x0209ED60` (target
-  / F, step / F^2, not the hero; the chase cave only caught the 4096 the ramp landed on), ground
+  / F, step / F^2, not the hero; the chase cave only caught the 4096 the ramp landed on, and was removed on 2026-12-25), ground
   friction `0x020742C4` (vx / 2 per step -> vx * 2^(-1/F)) and the enemy walk speed after landing
   (`0x020986DC`). `tests/enemy_jump.json`: the enemy now brakes, jumps and walks after landing as in
   the original. Pending the player's check on the Retroid.
@@ -58,6 +58,8 @@ Mac workshop.
 - 2026-12-25 (1348 codes): compared again with the original together with the 120 version: swings, jumps, short wall jumps, crates, the whole
   camera (the "fast shadows" of the opening were its roll), every wait kept in memory, enemies' corners, homing shots. Before / after
   tables: `games/wos120/GAME.md`. Pending the player's check on the Retroid.
+- 2026-12-25, difficulty (1454 codes): the fights compared with the same random choices in every version; causes below ("Enemies").
+  The chase cave (`0x02370600`, hook `0x02070A6C`) is gone: with the ramps corrected it halved the run a second time.
 
 ## States
 | State | What it is |
@@ -213,3 +215,19 @@ T+0x90 (12 instead of 122/4) had been tuned against the second one; it is 122 / 
 - Free fall is told from states that write vy in every step (hovering, ramps): only a speed that is the one left by the step before.
 - The code is in the start-up functions' place (0x02116000, see `games/wos120/GAME.md`), under `5213D87C 00000004`. In the 60 fps codes the
   condition is asked again every 14 words, so that parts of 18 lines still work.
+
+## Enemies: what made the fights differ (2026-12-25, every F)
+| What | Where | Fix |
+|---|---|---|
+| Lunge drawn into the attack animation: the enemy went on at one small step in F, so it stopped short (12 px at 120) | `0x02073A68`: from / to of the animation at `0x02073D18`, `0x02073D2C`; events at `0x02073C44`, `0x02073C84` | the move uses the real position each small step, the events the last whole one (`anim_whole`) |
+| Speed left when that animation ends | `0x02075224` | / F |
+| Attack out of a run never happened: asks for 8 steps and the full run speed | `0x0208DFE4`, `0x0208E004`; twin `0x020AEFE0`, `0x020AF010` | x F, / F |
+| How far ahead it aims when it jumps | `0x0208FCA4`-`0x0208FCC8` | time counted in small steps |
+| Homing shot flew up to 9 % faster | thrust `0x02138E50`: each step (v + thrust) x 0.8 | the thrust that keeps the same speed |
+| Wall crawling, running jump, group following the hero, wait before one off the screen is replaced | `MOTION_SITES`, `0x02082F54` | / F, one step in F |
+| How far touching characters are pushed apart, moving floors | `0x0213046C`, `0x02130474` | / F |
+
+22. **A constant equal to a scaled value gets scaled twice.** The chase cave recognised +-4096; an enemy that runs at 8192 is at 4096 at 60, and was
+    halved again.
+23. **Compare a speed or a counter: scale the other side too.** `|vx| >= run speed` was never true, and a whole attack was missing without any error.
+24. **Thrust and drag balance at another speed with shorter steps.** Solve for the speed that must stay, do not divide by F^2.

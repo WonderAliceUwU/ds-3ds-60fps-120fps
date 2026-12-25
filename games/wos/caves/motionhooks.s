@@ -127,3 +127,44 @@ still:
     subeq r0, r0, #1
 3:  cmn   r0, #1                @ greater: the store after this one is conditional
     bx    lr
+
+@ Site 0x0204BA7C (ldr r0, [r9, #0x84]; the next one takes r4 away from it): how long an enemy that is not on the screen
+@ stays before the game removes it and lets another one in. r4 = 0 but for one step in F.
+    .global far_wait
+far_wait:
+    ldr   r0, 1f
+    ldr   r0, [r0]
+    tst   r0, #(F - 1)
+    movne r4, #0
+    ldr   r0, [r9, #0x84]
+    bx    lr
+1:  .word GCOPY
+
+@ Speeds of an enemy type ([machine, #0x48]) that go straight into vx or vy, or are compared with them: / F. Flags kept.
+@ +0x20 on walls and ceilings (7 stores and one threshold), +0x1C of a jump and the one that lets a run end in a slide.
+.macro TYPE name, rd, rn, off
+    .global \name
+\name:
+    ldr   \rd, [\rn, #\off]
+    asr   \rd, \rd, #SH
+    bx    lr
+.endm
+    TYPE  crawl_01, r0, r1, 0x20
+    TYPE  crawl_20, r2, r0, 0x20
+    TYPE  crawl_21, r2, r1, 0x20
+    TYPE  run_01, r0, r1, 0x1C
+    TYPE  run_11, r1, r1, 0x1C
+    TYPE  leap_10, r1, r0, 0x24
+
+@ Sites 0x02073D18 (ldr r1, [sp, #0x108]) and 0x02073D2C (ldr r3, [r0]): the move drawn into an animation, from and to.
+    .global drawn_to
+drawn_to:
+    ldr   r1, 1f
+    ldr   r1, [r1, #4]
+    bx    lr
+    .global drawn_from
+drawn_from:
+    ldr   r3, 1f
+    ldr   r3, [r3]
+    bx    lr
+1:  .word drawn

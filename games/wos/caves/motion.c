@@ -127,6 +127,25 @@ void anim_pos(s32* out, Anim* a)
     *out = p >> 22 ? p : (s32)(a->bits >> 10);
 }
 
+// The move that is drawn into an animation (a punch that steps forward) and its frame events (0x02073A68): both ask where
+// the animation was and is. The events hear of whole steps, at the moment of the original's; the move is taken in the
+// small steps, or it would go on only once per original step.
+struct { s32 from, to; } drawn;
+void anim_whole(s32* out, u8* o)
+{
+    Anim* a = (Anim*)(o + 0xC + *(s32*)(o + 0xFC) * 0x78);
+    s32 p = live(a);
+    drawn.from = drawn.to; drawn.to = p;
+    *out = p >> 22 ? p : (s32)(a->rounds >> 10);
+}
+
+// The speed that is left when such an animation ends is the move of its next original step: / F.
+void drawn_speed(s32* out, void* o, int forward, s32 from, s32 to)
+{
+    ((void (*)(s32*, void*, int, s32, s32))0x02071BAC)(out, o, forward, from, to);
+    out[0] /= F; out[1] /= F;
+}
+
 s32 anim_rounds(u8* o)
 {
     Anim* a = (Anim*)(o + 0xC + *(s32*)(o + 0xFC) * 0x78);

@@ -27,6 +27,8 @@ the step factor F = 4. Never edit `codes.txt` by hand. The 60 fps code (`games/w
 - 2026-12-25: play compared with the original again and corrected at 60 and 120 (2176 codes at F = 4, 1348 at F = 2): web swings, jumps,
   wall jumps, crates, camera, enemies' waits and combat, homing shots. All 75 rooms opened by program. Tables below; the causes are in
   `games/wos/GAME.md`, "Shorter steps". Mac only, not on the Retroid yet. `cheats/` and README not regenerated.
+- 2026-12-25, difficulty (2272 codes at F = 4, 1454 at F = 2): enemies' lunges, attacks out of a run, wall crawling, reinforcements and shots
+  compared one by one and corrected. Boss and shots rooms now deal the original's damage ("Is it as hard as the original?"). Mac only.
 
 ## How it works
 - Same patch as the 60 fps one with F = 4 instead of 2: speeds / 4, accelerations / 16, step
@@ -150,18 +152,27 @@ a point worse than before (cy of the crate too). smoke_title stays at 30, as it 
 The 4th hit of the chasing enemy comes earlier because it stands at the edge of its walk / jump distance (24.0 units; 23.9 against 24.5).
 Damage per hit is the same number in these scenes.
 
-### Combat from many starts (WideMelon 120's core)
-The original plays nine fights (eight rooms, one with a boss) and is saved at 10 moments of each; each of the 90 goes on for 200 steps
-without keys in every version. Hits taken per 400 steps 7.3 / 7.0 / 6.7, damage 37587 / 33145 / 30444 (original / 60 / 120).
-**Read it with care:** the 10 moments of a fight are one fight, so a hit counts up to 5 times, and a shot already in the air at
-the start keeps the speed of the original's step and flies F times too fast. Each fight then goes its own way. No cause was left found that would make the
-codes easier, but 12-19 % less damage in this sample is not proof of equality. Most of the difference is in the boss's room (45504 / 28810 / 17633:
-its two strongest hits land or not) and the room with shots (52706 / 41957 / 35871).
+### Is it as hard as the original? (WideMelon 120's core)
+`bench/wos120/tools/hard.py` (table: `hardtab.py`): 8 seeds a room, 12 s each, the hero stands still. The fight starts with no attack and no shot in
+the air, and every random choice gets the same number in the three versions, by decision and not by step. Damage taken per fight, in game units:
+
+| Room | Original (spread) | 60 | 120 |
+|---|---|---|---|
+| Boss | 10787 (1712) | 10853 (+0.6 %) | 11078 (+2.7 %) |
+| Shots | 44350 (2710) | 44350 (0 %) | 45270 (+2.1 %) |
+
+- Boss's room, hits by size (2061 / 1846 / 775): 31 / 5 / 17 in the original, 29 / 5 / 23 at 60, 31 / 5 / 20 at 120.
+- Shots: 48 / 48 / 49 % hit; same speed (2.00 px a step) and the same way to the hero within about 0.4 px.
+- Eight more rooms, same test: -12 to +7 % standing still, inside the original's spread except the first room (+6.6 %; there a stray shot of the
+  enemies hits one of them in the original and not here). With a fixed script of attacks the spread is as big as the damage, so 8 seeds
+  decide nothing: 18 of 20 comparisons are inside; outside are one room at 60 with -55 % and one at 60 with +42 %, opposite signs.
+- The "12-19 % less damage" and the boss's "two strongest hits" of the test before this one were partly the test: it held the health above its maximum,
+  and the game cut it back as if it were a hit. What was real (shots, enemies' lunges, attacks out of a run) is corrected; see the 60 fps notes.
 
 ### Rooms
 `bench/wos120/tools/rooms_open.py` starts a new game from the menu with another room id: all 75 (0x00-0x4A) open. `rooms.py` plays the
-same 300 steps in each, original / 60 / 120: within 20 units of the original all the way in 53 rooms at 60 and 46 at 120; within 6 units
-for the first 60 steps in 59 and 56. The rest separate at an edge or a wall, where half a step decides (lands or slips), and then the
+same 300 steps in each, original / 60 / 120: within 20 units of the original all the way in 55 rooms at 60 and 44 at 120; within 6 units
+for the first 60 steps in 59 and 57. The rest separate at an edge or a wall, where half a step decides (lands or slips), and then the
 same keys do other things. 119-120 steps a second in play; less mostly where the script goes through doors. The sweep found two faults of this
 version, fixed: the hero fell through the wall of the save rooms, and a black picture after some doors.
 
@@ -209,7 +220,7 @@ towards zero like the divider). Enemy ramp step / 16 rounds down, at least 1. Th
 counts every other step, so the hang can end up to half an original step late.
 
 ## What does not match, and why
-- Contacts with walls and edges shift by up to one small step, so long chains (symwall_jumps; the 22 rooms at 60 and 29 at 120 that pass 20 units) end elsewhere.
+- Contacts with walls and edges shift by up to one small step, so long chains (symwall_jumps; the 20 rooms at 60 and 31 at 120 that pass 20 units) end elsewhere.
 - Enemies' jumps: 6 % / 16 % off at the worst moment at 120, about one small step early.
 - Random choices are asked at other moments, so a long fight is not the same fight.
 - The lower screen in the 60 fps codes still goes 2 times too fast (not in this one).
@@ -218,6 +229,7 @@ counts every other step, so the hang can end up to half an original step late.
 - Anything on the Retroid since 2026-12-22 (performance, feel).
 - Of the bosses only one, and only its attacks on a hero that stands still; the end of its fight no. Three other boss classes were not found in any room at load.
 - Enemies that appear only after a story event; symbiote waterfall animation; saving.
+- Difficulty with the hero fighting back: only 8 seeds a room, too few to decide (above). A bigger test was started and stopped.
 - Rooms are opened at their first door, 10 s each; what is far inside was not visited.
 - Random keys in a room opened by program can end in a black screen (data abort 0x020360C4). The original does it too (2 of 8 seeds; 60: 3; 120: 2),
   so it is the way in, not the codes. From normal play (3 seeds, 50 s each) it does not happen.
@@ -236,3 +248,4 @@ counts every other step, so the hang can end up to half an original step late.
 - Things that count main loops and not G (lower screen, fades) are missed when only the hero is measured.
 - After dividing the waits, sweep every room again: two faults of the last round (a wall, a camera) showed only through a door.
 - Ten starts of one fight are one sample. Say how many independent ones there are before calling a difference a bias.
+- A test that holds a value above the game's own maximum measures the test: the clamp looked like the boss's strongest hits.
