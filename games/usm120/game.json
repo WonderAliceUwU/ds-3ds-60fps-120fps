@@ -9,7 +9,7 @@
   "original_60": true,
   "status_text": "Work in progress: measured on a computer, not tried on a device yet",
   "bench": {"step": "02000D2C", "native": 60},
-  "completion": 80,
+  "completion": 95,
   "summary": "Shows 120 fps in WideMelon 120. The game already runs at 60: its own 60 steps a second do not change, and extra pictures are drawn between them, with camera, characters, web line, menus, comic panels and labels at their in-between places. In other emulators the game stays at its original 60.",
   "known_issues": [
     "Not tried on a device yet.",
@@ -18,7 +18,7 @@
     "In menus, what is redrawn instead of moved (the character on the title screen, screen fades) keeps its original rate.",
     "Effects that change their drawing instead of moving (flashes, animated textures) still change 60 times a second.",
     "2-player wireless is meant to stay at 60 fps, and has not been tried.",
-    "Only the football field and the first levels (17 % of the game) have been checked. Later levels and most bosses have not."
+    "All 27 story levels were opened and compared on a computer, ten seconds or more each. Their later parts and the ending were not played."
   ],
   "blocks": true
 }

@@ -183,3 +183,66 @@ original at x4. Memory: 622,592 words at 14 moments, a word counts when it is ne
 - The 3D is on one screen at a time in every level: upper with Spider-Man and Peter, lower with Venom, and upper too with the option "Venom on top".
 - `shake` in the 27: 17 groups of about 9,500 sprites and layers that move disagree, all icons that turn or change, by 1 pixel. 3D: half under 0.02 pixels from the straight path.
 
+## In depth, one of each kind (2026-12-25)
+Peter 0, Spider-Man 1, Venom 2, a level with loads 9, bosses 11 and 22.
+
+| Check | Places | Result |
+|---|---|---|
+| `rate` x4 / x2 / x1 | 0, 1, 2, 11, 22 | 119 / 117-119 / 108-116 new pictures a second (level 9, with a load: 109 / 107 / 102; the original 54) |
+| `gl` (the player's renderer) | the same 6 | 119 (level 9: 103), 0 GL errors |
+| `delay` of B, A, right / Y | 1, 2, 11 | 20.8 / 29.2 ms, original 50.0 |
+| `random`, 60 s | seeds 1, 2, 3 in 0, 1, 2, 9; seed 1 in 11; seeds 2, 3 in 10 | the only stops are those of "quit" below; went through deaths, "retry", pause, comics, menus |
+| ten minutes of random buttons from power-on (`notes/long_run.py`) | 2 seeds with the codes, 1 original | no stop: 3,250 to 3,580 steps every minute, caves unchanged |
+| pause and "quit", pause and "restart" | the 27 levels, each | with the codes "restart" works in 27; "quit" ends as in the original in 27, stops included (below) |
+| menus and comics (`notes/places.py`) | options, credits, erase slot, new game, the way out of 19 levels to the next comic | 120 while something moves (60 in the original) but the credits (30, below) and the options (short slides) |
+| saving (`notes/saving.py`) | options changed, slot erased, power-on again | the 512 bytes are the original's, and each opens the other's save |
+| emulator states | 2, 5, 24 | 358 of 359 pictures the same after loading |
+| codes turned on in play | 2, 5, 24 | 114 to 120 new pictures a second |
+| option "Venom on top" | 1, 2 | 119 on the upper screen |
+| web line, web pull | swing in 1, 5, 12, 16, 24; scenes `swing`, `pull`, `pulls` | one picture of 1,195 further from its neighbours than they are from each other (a blink after a blow); the scenes give the figures of "Measured" |
+| widescreen 16:9, OpenGL, HUD at the sides | 27 levels, 1.2 s each | no dark edge that the original does not have, life bars at the ends |
+| display at 60 Hz | 0, 1, 2, 9, 11, 22 | the original's code runs, 2 to 84 of 600 pictures differ: next line |
+
+- The original writes a character's bones while the 3D that uses them is being sent, so the picture depends on a few hundred cycles. Without codes, an
+  empty loop of 100 to 1,000 turns before each step changes 27 to 92 of 600 pictures: as much as the codes do at 60 Hz (levels 0, 2, 11, 22).
+- **"Quit" stops the original** in levels 3, 5, 8, 9, 11, 14, 16 and 24 when they are opened by number (data abort, mostly at `0x02065720`, adding
+  two texts). With the codes, the same 8. The cause was not followed; not known if it happens in a save that got there by playing.
+- "Restart" in level 26 stops the original at x4 (data abort at `0x01FFA988`), not at x2 or x1, and not with the codes at any of the three.
+- The web line is thin and looks dotted in some pictures, also in the original.
+
+## Definition of done
+- [x] Places, each with a state; ten seconds in each. [x] Both screens, menus, title, texts, fades. [x] Changes between places.
+- [x] `random`, 3 seeds in one of each kind. The boss had one seed. [x] Speeds in real time. [x] One press counts once, `delay` better.
+- [x] Difficulty: equal memory. [x] ARM9 x4, x2, x1; display at 60 Hz. [x] Power-on, in play, save, states. [x] `gl`. [x] Ten minutes.
+- [x] `codes.py check`: one cheat.
+
+## Done
+Camera, characters, web, shadows, sprites, menus, titles and comics show 120 pictures a second (B). Nothing is A: the logic takes its 60 steps. Buttons are
+seen sooner.
+
+## Coverage
+27 of 27 story levels, their ways out of the pause, and all the menus but the wireless ones. Tables above.
+
+## What stays at the original rate, and why
+- The logic, 60 steps a second: "Would the logic itself at 120 be realistic?".
+- Screen fades (16 levels), drawings that change instead of moving, the blinking after a blow: nothing in between.
+- Credits, 30: they climb one pixel every two steps, and there is nothing between two pixels.
+- Steps with a load, or too heavy for the halfway picture: only the whole one.
+
+## Not checked
+- The Retroid: real speed, how it feels, battery.
+- What needs the levels to be played: their later parts, the last phases of bosses, the ending, and the comics after the 8 levels where "quit" stops.
+- Saving at the end of a level (the options and "erase slot" were saved).
+- 2-player wireless and its arenas (27, 28; two tries): left out on purpose, it is meant to stay at 60.
+- Scenes with more than 192 models or 32 animated characters: what does not fit would move at 60.
+- The stylus gestures (lift, smash) done well on purpose: only random touches and a tap.
+
+## Lessons
+- **A long load counted as two late steps**, and the codes ran one step too many after it. The original forgives one late step and runs a second one
+  only after two in a row: `frame.s` keeps how late the step before was (LATE).
+- **A halfway camera shakes far from the origin**: the view matrix is rounded, and the error of its turn is multiplied by the distance to the origin.
+  `blend.s` puts back what the halving took. The first maps hid it: test in maps far from it.
+- Before blaming the codes for a stop or a difference, run the original with the same buttons, and with a small wait.
+
+## To do
+- [ ] Try on the Retroid (any ARM9 clock from x1, x2 recommended). The codes have to be imported again.
