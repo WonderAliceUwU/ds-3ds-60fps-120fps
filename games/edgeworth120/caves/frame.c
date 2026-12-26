@@ -29,16 +29,18 @@ typedef signed char s8; typedef signed short s16; typedef signed int s32;
 #define START 15                        // pixels in one step that something at rest may begin with
 #define CAP 96
 #define MAX 128
+#define AWAY 288                        // x of a sprite that the game has put away
 
 typedef struct { u32 key; s16 x, y; s8 vx, vy; u16 first; u32 used; } Call;    // used: 1, paired with one of the next step; 2, it moves
 typedef struct { Call c[2][MAX]; u8 n[2]; u8 cur, moved; } Log;
 typedef struct { u32 reg, val; } Pend;
 struct {
     u32 cnt, real, c0;                  // VBlanks since the start, as the game would count them, at the start of this step
-    u8 hz, mid, mid3, again, npend, odd;
+    u8 hz, mid, mid3, again, npend, odd, nedge;
     Pend pend[16], late[8];             // exact values that wait: for the VBlank of after(); for the next one, whichever it is
     u32 scr[8]; s8 scrv[8][2];
     u32 bld[2], win[2];
+    u32 *edge[8];                       // sprites left in their exact place: half way they would look put away
     Log log[3];                         // 3D, sprites of the upper and the lower screen
 } D;
 
@@ -145,8 +147,12 @@ static void build(u32 *list, u32 which, s32 sign)
         if (c->used & 2)
             for (u32 k = c->first; k < c[1].first; k++) {
                 u32 *a = &list[267 + k * 4], x = *a >> 16 & 511;
-                if (x == 288) continue;                     // put away by the game
-                *a = (*a & 0xFE00FF00) | ((x + sign * half(c->vx)) & 511) << 16 | ((*a + sign * half(c->vy)) & 255);
+                if (x == AWAY) continue;
+                for (u32 e = 0; e < D.nedge; e++) if (D.edge[e] == a) goto next;
+                x = (x + sign * half(c->vx)) & 511;
+                if (x == AWAY) { if (D.nedge < 8) D.edge[D.nedge++] = a; continue; }
+                *a = (*a & 0xFE00FF00) | x << 16 | ((*a + sign * half(c->vy)) & 255);
+                next:;
             }
     BUILD(list);
 }
@@ -221,6 +227,7 @@ void after(void)
         }
         build((u32 *)0x02122800, 1, 1);
         build((u32 *)0x0212382C, 2, 1);
+        D.nedge = 0;
     }
     if (D.cnt - D.c0 < 2) WAIT(1, 1);
     if (D.mid) {
