@@ -61,6 +61,8 @@ movie:
 .equ vMB, 108
 .equ vMAE, 112
 .equ vMBE, 116
+.equ vSLOW, 136   @ 1 = 60 Hz display
+.equ vCHG, 140    @ measures in a row that say the other thing
 .equ vMID, 120     @ 1 while the picture in between is built
 .equ MODELS, 0x4a4004
 
@@ -96,7 +98,21 @@ ready:
   ldr r1, =3360000
   mul r1, r6, r1
   cmp r0, r1
-  bls fast
+  mov r0, #0
+  movhi r0, #1
+  @ one late step is not another display: change after four measures in a row
+  ldr r1, [r5, #vSLOW]
+  ldr r3, [r5, #vCHG]
+  cmp r0, r1
+  addne r3, r3, #1
+  moveq r3, #0
+  cmp r3, #4
+  movhs r1, r0
+  movhs r3, #0
+  str r1, [r5, #vSLOW]
+  str r3, [r5, #vCHG]
+  cmp r1, #0
+  beq fast
   mov r0, #0
   bl capture
 plain:

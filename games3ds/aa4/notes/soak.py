@@ -59,22 +59,40 @@ def main():
         g.shot("title")
         print("SOAK boot", a[2], "installed", hex(g.read(0x1031A8)), "first step at", first, "routine", g.read_bytes(0x3DE8FC, 4).hex())
         play(g, 5400, int(a[3]), f"boot {a[2]}")
+    if a[1] == "idle":  # power on and no key: the title, and the movie it plays by itself
+        g = AA4(f"idle{a[2]}", ips=None if a[2] == "orig" else IPS, fps=120 if a[2] == "patch" else 60)
+        g.draw(False)
+        runs, was = [], None
+        for i in range(12000):
+            g.step(["START"] if 600 <= i < 606 else None)
+            n, t = g.read(0x4A438C), g.read(0x4A44B0)
+            if n != was:
+                if was is None or n < was:
+                    runs.append([i, n, i, n, t])
+                runs[-1][2:] = [i, n, t]
+                was = n
+        print("SOAK idle", a[2], "movies (first refresh, picture, last refresh, picture, clock)", runs[:12])
+        g.shot("end")
     if a[1] == "play":
         g = AA4(f"soak{a[2]}{a[4]}", fps=120)
         g.load(f"out/aa4/{a[2]}.st", patch=True)
         g.go(60)
         play(g, int(a[3]), int(a[4]), a[2])
     if a[1] == "sixty":
-        logs = []
-        for p in (False, True):
-            g = AA4(f"sixty{a[2]}{p}")
-            g.load(f"out/aa4/{a[2]}.st", patch=p)
+        import pickle
+        import subprocess
+        f = f"out/aa4/sixty_{a[2]}_"
+        if len(a) > 4:
+            g = AA4(f"sixty{a[2]}{a[4]}")
+            g.load(f"out/aa4/{a[2]}.st", patch=a[4] == "patch")
             log = []
             for i in range(int(a[3])):
                 g.step(["A"] if i % 50 < 5 else None)
-                log.append((g.read(STEP), g.read(PIC) - 0, g.read_bytes(0x3DE8F4, 0x1000)))
-            logs.append(log)
-        o, p = logs
+                log.append((g.read(STEP), g.read(PIC), g.read_bytes(STEP, 0x1000)))
+            pickle.dump(log, open(f + a[4], "wb"))
+            os._exit(0)
+        [p.wait() for p in [subprocess.Popen([sys.executable] + a + [m], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for m in ("orig", "patch")]]
+        logs = o, p = [pickle.load(open(f + m, "rb")) for m in ("orig", "patch")]
         same = sum(x[2] == y[2] for x, y in zip(o, p))
         pics = [sum(l[i][1] != l[i - 1][1] for i in range(1, len(l))) for l in logs]
         print("SOAK 60 Hz", a[2], "same memory in", same, "of", len(o), "refreshes | pictures", *pics)
