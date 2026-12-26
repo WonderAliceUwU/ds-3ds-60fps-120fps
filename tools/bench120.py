@@ -20,6 +20,7 @@ What each game has to say, in game.json:
     "bench": {"step": "02004EC8",           an instruction that runs once per step of the logic (top of the main loop)
               "native": 60,                 steps a second of the original: 60, 30 or 20
               "skip": ["02087600-02088900"],     memory that may differ (sound, draw lists). Keep it short and say why in GAME.md
+              "lead": 1,                    steps that the codes gain while they start (see machine); 0 if left out
               "fix": ["0204DBE8:E3A00000"]}      writes to hold still what differs between two runs of the original itself
 `logic` leaves out what the codes themselves write. A number is not a verdict: look at the image of what it reports."""
 import argparse
@@ -76,7 +77,8 @@ def machine(g, codes, state, a, before=None):
         m.w(at, v)
     if before:
         before(m)
-    m.f(n=4 * (2 if codes else 1))          # the codes go in, and the game asks for 120 Hz
+    # The codes go in, and the game asks for 120 Hz. "lead": steps that the codes gain on the original until then.
+    m.f(n=4 * 2 if codes else 4 + g.bench.get("lead", 0))
     if codes and m.now != 2:
         print("  WARNING: the codes do not ask for 120 Hz here")
     return m

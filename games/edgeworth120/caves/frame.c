@@ -1,0 +1,211 @@
+// The picture in between. The game keeps its 60 steps a second; at 120 Hz a step lasts two refreshes:
+//
+//   VBlank B                    VBlank A                       VBlank B
+//   | buttons, step N, drawn    | the game sends step N        | this file sends the exact step N
+//   | shows N-1                 | shows N, half way there      | shows N (when the original shows it)
+//
+// All the game's logic, texts, scripts and waits count steps, so they do not notice. What moves is paired OBJECT by object,
+// not piece by piece: the game asks for each one with one call (its place and who it is), so a walking figure whose drawing
+// changes in this step still goes half way in one piece. It lives in the 28 KB of ITCM that the game never uses
+// (notes/build_codes.py), so no load of the game can meet it.
+typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
+typedef signed char s8; typedef signed short s16; typedef signed int s32;
+#define R16(a) (*(volatile u16 *)(a))
+#define R32(a) (*(volatile u32 *)(a))
+#define FN(a, ...) ((void (*)(__VA_ARGS__))(a))
+#define REFRESH R32(0x04FFFA80)
+#define VCOUNT R16(0x04000006)
+#define BUSY R32(0x0211F534)            // 0: the VBlank interrupt may do the loads that wait
+#define SENDS FN(0x02019410, void)      // after the VBlank: sprites, palettes, and the tasks that write scrolls
+#define WAIT FN(0x0203E658, u32, u32)   // until the next VBlank interrupt
+#define RENDER FN(0x0202223C, void)     // the 3D list (figures, portraits, windows)
+#define MODELS FN(0x020230E4, void)
+#define RESET FN(0x020224CC, void)      // empties the 3D list
+#define BUILD FN(0x02020220, u32 *)     // list of sprites -> copy of OAM
+#define COUNT3 R32(0x0211F550)
+#define SPR3 0x0212F330                 // 768 pieces of 68 bytes: +8 x, +10 y, +12 w, +14 h
+#define START 15                        // pixels in one step that something at rest may begin with
+#define CAP 96
+#define MAX 128
+
+typedef struct { u32 key; s16 x, y; s8 vx, vy; u16 first; u32 used; } Call;
+typedef struct { Call c[2][MAX]; u8 n[2]; u8 cur, moved; } Log;
+typedef struct { u32 reg, val; } Pend;
+struct {
+    u32 cnt, real, c0;                  // VBlanks since the start, as the game would count them, at the start of this step
+    u8 hz, mid, mid3, again, npend, odd;
+    Pend pend[16];
+    u32 scr[8]; s8 scrv[8][2];
+    u32 bld[2]; s32 bri[2]; u32 win[2];
+    Log log[3];                         // 3D, sprites of the upper and the lower screen
+} D;
+
+static s32 iabs(s32 a) { return a < 0 ? -a : a; }
+static s32 far(s32 a, s32 b) { a = iabs(a); b = iabs(b); return a > b ? a : b; }
+// What is taken from a place to be half way: the same rounding for everything, or things shake against each other.
+static s32 half(s32 d) { return (d + 1) >> 1; }
+
+// Did it move, or is it somewhere else? Short steps are movement; a long one only if the last step was much the same.
+static int moved(s32 dx, s32 dy, s32 vx, s32 vy)
+{
+    s32 m = far(dx, dy);
+    return m <= START || (m <= CAP && 2 * far(dx - vx, dy - vy) <= m);
+}
+
+// The VBlank interrupt, first of all.
+void vblank(void)
+{
+    D.cnt++;
+    D.odd ^= 1;
+    if (!D.hz) D.real = R32(0x027FFC3C);
+    else if (D.odd) D.real++;
+}
+
+// An object is asked for: from hooks.s.
+void ask(u32 which, u32 key, const s32 *xy, u32 first)
+{
+    Log *l = &D.log[which];
+    u32 n = l->n[l->cur];
+    if (!D.hz || n >= MAX - 1 || first >= 768) return;
+    Call *c = &l->c[l->cur][n];
+    c->key = key; c->x = xy[0]; c->y = xy[1]; c->first = first; c->vx = c->vy = c->used = 0;
+    l->n[l->cur] = n + 1;
+}
+
+// Pair the calls of this step with those of the last one, and turn the page.
+static void match(Log *l, u32 end)
+{
+    Call *c = l->c[l->cur], *o = l->c[l->cur ^ 1];
+    s32 n = l->n[l->cur], m = l->n[l->cur ^ 1], shift = 0;
+    l->moved = 0;
+    for (s32 i = 0; i < n; i++, c++) {
+        s32 bd = CAP + 1; Call *b = 0;
+        for (s32 k = 0; k < 24; k++) {
+            s32 j = i + shift + (k & 1 ? -(k + 1) / 2 : k / 2);
+            if (j < 0 || j >= m || o[j].used || o[j].key != c->key) continue;
+            s32 d = far(c->x - o[j].x, c->y - o[j].y);
+            if (d < bd) { bd = d; b = &o[j]; }
+            if (!d) break;
+        }
+        if (!b) continue;
+        b->used = 1; shift = b - o - i;
+        s32 dx = c->x - b->x, dy = c->y - b->y;
+        c->vx = dx; c->vy = dy;
+        c->used = moved(dx, dy, b->vx, b->vy) && bd ? 2 : 0;
+        l->moved |= c->used;
+    }
+    c->first = end > 768 ? 768 : end;   // where the last one ends
+    l->cur ^= 1; l->n[l->cur] = 0;
+}
+
+// sign -1: everything that moved goes half way back. 1: to its exact place again.
+static void shift3(s32 sign)
+{
+    Log *l = &D.log[0];
+    Call *c = l->c[l->cur ^ 1];
+    for (u32 i = l->n[l->cur ^ 1]; i; i--, c++)
+        if (c->used & 2)
+            for (u32 k = c->first; k < c[1].first; k++) {
+                s16 *s = (s16 *)(SPR3 + k * 68);
+                s[4] += sign * half(c->vx); s[5] += sign * half(c->vy);
+            }
+}
+
+// bl 0x0202223C: the 3D list goes to the hardware. With time to spare, half way; its exact picture follows in after().
+void render(void)
+{
+    s32 line = VCOUNT;
+    match(&D.log[0], COUNT3);
+    D.mid = D.hz && D.cnt == D.c0 && (line < 130 || line > 191);
+    D.mid3 = D.mid && D.log[0].moved;
+    for (u32 a = 0x021203E4; a != 0x021203E4 + 4 * 516; a += 516)
+        if (R32(a) == 1 && R32(a + 4) == 1) D.mid3 = 0;     // 3D models: drawing them twice would animate them twice
+    if (D.mid3) shift3(-1);
+    RENDER();
+    if (D.mid3) shift3(1);
+}
+void models(void) { if (!D.again) MODELS(); }
+void reset(void) { if (!D.mid3 || D.again) RESET(); }
+
+// The list of sprites of a screen. sign as in shift3.
+static void build(u32 *list, u32 which, s32 sign)
+{
+    Log *l = &D.log[which];
+    Call *c = l->c[l->cur ^ 1];
+    for (u32 i = l->n[l->cur ^ 1]; i; i--, c++)
+        if (c->used & 2)
+            for (u32 k = c->first; k < c[1].first; k++) {
+                u32 *a = &list[267 + k * 4], x = *a >> 16 & 511;
+                if (x == 288) continue;                     // put away by the game
+                *a = (*a & 0xFE00FF00) | ((x + sign * half(c->vx)) & 511) << 16 | ((*a + sign * half(c->vy)) & 255);
+            }
+    BUILD(list);
+}
+// bl 0x02020220
+void sprites(u32 *list)
+{
+    u32 which = list == (u32 *)0x02122800 ? 1 : 2;
+    match(&D.log[which], list[258]);
+    if (D.mid) build(list, which, -1); else BUILD(list);
+}
+
+// Registers written by the game's tasks right after the VBlank. In the picture half way they get v; the exact value waits.
+static void put(u32 reg, u32 val, u32 now)          // reg + 1: 16 bits
+{
+    if (D.mid && now != val && D.npend < 16) { D.pend[D.npend].reg = reg; D.pend[D.npend++].val = val; val = now; }
+    if (reg & 1) R16(reg - 1) = val; else R32(reg) = val;
+}
+void scroll(u32 reg, u32 val)
+{
+    u32 i = (reg >> 2 & 3) | (reg >> 10 & 4), now = val;
+    s32 dx = (s32)((val - D.scr[i]) << 23) >> 23, dy = (s32)(((val >> 16) - (D.scr[i] >> 16)) << 23) >> 23;
+    if (moved(dx, dy, D.scrv[i][0], D.scrv[i][1])) now = ((val - (dx >> 1)) & 511) | ((val >> 16) - (dy >> 1) & 511) << 16;
+    D.scr[i] = val; D.scrv[i][0] = dx; D.scrv[i][1] = dy;
+    put(reg, val, now);
+}
+// 0x04000050: how much of each of the two layers that are mixed.
+void blend(u32 reg, u32 val)
+{
+    u32 i = reg >> 12 & 1, o = D.bld[i];
+    D.bld[i] = val;
+    put(reg, val, (o ^ val) & 0xFFFF ? val : (((o >> 1) & 0x0F0F0000) + ((val >> 1) & 0x0F0F0000) + (o & val & 0x01010000)) | (val & 0xFFFF));
+}
+// The edges of a window go with a layer. at: 0, 0x04000040; 1, 0x04001044. Two bytes.
+void window(u32 i, u32 val)
+{
+    s32 d = (s8)(val - D.win[i]);
+    D.win[i] = val;
+    put(i ? 0x04001045 : 0x04000041, val, iabs(d) <= START ? (val & 0xFF00) | ((val - half(d)) & 255) : val);
+}
+
+// bl 0x02019410, right after the VBlank that ends the step.
+void after(void)
+{
+    SENDS();
+    if (REFRESH != 2) { D.hz = D.mid = D.odd = 0; REFRESH = 2; return; }
+    REFRESH = 2;
+    if (!D.hz) {
+        D.hz = 1; D.odd = 0;
+        for (u32 i = 0; i < 3; i++) D.log[i].n[0] = D.log[i].n[1] = D.log[i].cur = 0;
+    }
+    BUSY = 1;
+    if (D.mid) {
+        if (D.mid3) {
+            D.again = 1; RENDER(); D.again = D.mid3 = 0;
+            R32(0x04000540) = 1;
+        }
+        build((u32 *)0x02122800, 1, 1);
+        build((u32 *)0x0212382C, 2, 1);
+    }
+    if (D.cnt - D.c0 < 2) WAIT(1, 1);
+    if (D.mid) {
+        FN(0x0203CACC, u32, u32, u32)(0x02122800, 0, 1024);
+        FN(0x0203CB20, u32, u32, u32)(0x0212382C, 0, 1024);
+        while (D.npend) {
+            Pend *p = &D.pend[--D.npend];
+            if (p->reg & 1) R16(p->reg - 1) = p->val; else R32(p->reg) = p->val;
+        }
+        D.mid = 0;
+    }
+    D.c0 = D.cnt;
+}
