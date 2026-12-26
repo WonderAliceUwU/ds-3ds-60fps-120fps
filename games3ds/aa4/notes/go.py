@@ -1,4 +1,5 @@
-"""Do things from a state and look.   go.py STATE "A6 w40 p T280,20,6 w60 p ..."   (as dual.py; p = picture, =NAME saves a state out/aa4/NAME.st)
+"""Do things from a state and look.   go.py STATE "A6 w40 p T280,20,6 w60 p ..."   (as dual.py; p = picture, =NAME saves a state out/aa4/NAME.st;
+R5.1 writes the main routine, 5 sub 1)
 AA4_PATCH=1: with the patch, display at 120 Hz."""
 import os
 import sys
@@ -17,6 +18,9 @@ for w in sys.argv[2].split():
         n += 1
     elif w[0] == "=":
         g.save_state(f"out/aa4/{w[1:]}.st")
+    elif w[0] == "R":
+        v = [int(x) for x in w[1:].split(".")] + [0, 0]
+        g.write(0x3DE8FC, v[0] | v[1] << 8 | v[2] << 16)
     else:
         for k, g.touch, g.stick in parse(w):
             g.step(k)

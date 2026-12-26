@@ -443,6 +443,25 @@ turn:
 vert:
   vldmia r6!, {{s0-s8}}
   vldmia r7!, {{s16-s24}}
+  @ colour by weight of its opacity: what is transparent leaves any colour (black), and half of it would show
+  vcmp.f32 s6, s22
+  vmrs apsr_nzcv, fpscr
+  beq even
+  vadd.f32 s9, s6, s22
+  vdiv.f32 s10, s31, s9
+  vmul.f32 s9, s6, s10
+  vmul.f32 s10, s22, s10
+  vadd.f32 s9, s9, s9
+  vadd.f32 s10, s10, s10
+  vadd.f32 s9, s9, s9
+  vadd.f32 s10, s10, s10
+  vmul.f32 s3, s3, s9
+  vmul.f32 s4, s4, s9
+  vmul.f32 s5, s5, s9
+  vmul.f32 s19, s19, s10
+  vmul.f32 s20, s20, s10
+  vmul.f32 s21, s21, s10
+even:
   vadd.f32 s0, s0, s16
   vadd.f32 s1, s1, s17
   vadd.f32 s3, s3, s19
@@ -587,12 +606,22 @@ fades:
   cmp r7, #2
   bxne lr
   vldr s31, half2
-  vadd.f32 s3, s3, s11
-  vadd.f32 s7, s7, s15
-  vmul.f32 s3, s3, s31
-  vmul.f32 s7, s7, s31
-  vstr s3, [r1, #0xc]
-  vstr s7, [r1, #0x1c]
+  @ the colour of the more opaque of the two: a fade that ends leaves the colour of the next one, and half of it would show
+  vcmpe.f32 s3, s11
+  vmrs apsr_nzcv, fpscr
+  vmovgt.f32 s8, s0
+  vmovgt.f32 s9, s1
+  vmovgt.f32 s10, s2
+  vcmpe.f32 s7, s15
+  vmrs apsr_nzcv, fpscr
+  vmovgt.f32 s12, s4
+  vmovgt.f32 s13, s5
+  vmovgt.f32 s14, s6
+  vadd.f32 s11, s3, s11
+  vadd.f32 s15, s7, s15
+  vmul.f32 s11, s11, s31
+  vmul.f32 s15, s15, s31
+  vstmia r1, {{s8-s15}}
   bx lr
 
 @ 3D models (list 0x4A4000; +0x20 serial, +0x48 number of bones, +0x4C their matrices, +0x80 its own matrix, +0xB0 the view), all 3x4.
