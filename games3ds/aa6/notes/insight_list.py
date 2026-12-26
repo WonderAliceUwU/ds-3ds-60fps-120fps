@@ -1,4 +1,13 @@
-import sys,os;sys.path.insert(0,"games3ds/aa6/notes")
+"""The list of revised insights (uSpiritAssertionChangeGUI), forced open: when do its rows and its marker arrive? Original, patch and
+120 without the patch.
+
+    python games3ds/aa6/notes/insight_list.py ROW     needs the state out/aa6/k/assertion.st.xz (mkat.py)
+
+The object's address is that of the state. Prints (VBlank, state function, step, +0x48c, places of the row and the marker, height)."""
+import os
+import sys
+
+sys.path.insert(0, "games3ds/aa6/notes")
 from aa6 import *
 import aa6
 ROW=int(sys.argv[1])
