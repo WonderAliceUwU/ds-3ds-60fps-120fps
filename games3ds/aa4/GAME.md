@@ -49,7 +49,7 @@ Set up as in `docs/3DS.md`, "Shared bench". `out/aa4/code.bin` = decompressed co
 - `survey.py`: every message, original and patch, memory of the game compared step by step. `movies.py`: every movie.
 - `dual.py` (same state and keys: logic, pictures), `tiles.py` (what stays at 60), `mids.py` (pictures in between that look wrong), `tour.py` (the three over many states).
 - `counters.py`: words of memory that grow twice as fast with the patch. `movie.py`: pace of a movie by its pictures.
-- `go.py`, `rout.py`: do things or force a routine, and look. `moving.py`: what changes from step to step.
+- `go.py`, `rout.py`, `ui.py`: do things, force a routine or open a lower screen, and look. `soak.py`: power on with the mod installed, long random runs, 60 Hz display. `moving.py`: what changes from step to step.
 
 ## Lessons (the Trilogy is next)
 - **First question: does the speed double with the display at 120 Hz and no patch?** Yes = steps per refresh. Then look for the interval byte, and whether anything uses it.
