@@ -63,6 +63,9 @@ movie:
 .equ vMBE, 116
 .equ vSLOW, 136   @ 1 = 60 Hz display
 .equ vCHG, 140    @ measures in a row that say the other thing
+.equ vHINT, 0x120  @ record of A after the last one found: the next quad is most often that one
+.equ vSMAX, 0x124  @ highest serial of the last step, and of this one
+.equ vSNOW, 0x128
 .equ vMID, 120     @ 1 while the picture in between is built
 .equ CLK, 0x535f90
 .equ MODELS, 0x4a4004
@@ -341,7 +344,11 @@ capture:
   add r0, r1, r0, lsl #8
   str r0, [sp]
   mov r10, r1
+  str r1, [r5, #vHINT]
+  ldr r0, [r5, #vSNOW]
+  str r0, [r5, #vSMAX]
   mov r0, #0
+  str r0, [r5, #vSNOW]
   str r0, [sp, #8]
   ldr r0, =SCENES
   ldr r6, [r0, #4]
@@ -369,6 +376,9 @@ quad:
   @ r0 quad. record: quad, serial, scene | used << 31, record of A | vertices too, last move x, y, 0, 0, quad + 0xC ...
   ldr r2, [r0]
   ldr r3, [sp, #8]
+  ldr r1, [r5, #vSNOW]
+  cmp r2, r1
+  strhi r2, [r5, #vSNOW]
   mov r1, #0
   stm r11, {{r0, r2, r3}}
   str r1, [r11, #0xc]
@@ -403,7 +413,10 @@ same:
   mov r1, r10
   b found
 reborn:
-  @ the lists are not always in order: look for it in all of A, and go on from there
+  @ the lists are not always in order: look for it in all of A, and go on from there (a serial above all of A's is new)
+  ldr r12, [r5, #vSMAX]
+  cmp r2, r12
+  bhi remade
   ldr r1, [r5, #vA]
 anywhere:
   ldr r12, [sp]
@@ -421,8 +434,10 @@ anywhere:
 remade:
   @ made again in every step: one of A, of the same scene, texture and priority, that is gone. First the same drawing of the sheet
   @ (a letter of a text that slides), then any
-  mov r1, #0
+  mvn r1, #0            @ passes: -1 only the one after the last found, 0 the same drawing, 1 any
   str r1, [sp, #12]
+  ldr r1, [r5, #vHINT]
+  b gone
 remade_pass:
   ldr r1, [r5, #vA]
 gone:
@@ -441,8 +456,8 @@ gone:
   cmp r12, r2
   bne gone_on
   ldr r12, [sp, #12]
-  cmp r12, #0
-  bne any_drawing
+  cmp r12, #1
+  beq any_drawing
   ldr r12, [r1, #0x40]
   ldr r2, [r11, #0x40]
   cmp r12, r2
@@ -457,8 +472,10 @@ any_drawing:
   cmp r12, r2
   bne found
 gone_on:
-  add r1, r1, #0x100
-  b gone
+  ldr r12, [sp, #12]
+  cmp r12, #0
+  addge r1, r1, #0x100
+  bge gone
 pass_done:
   ldr r12, [sp, #12]
   add r12, r12, #1
@@ -467,6 +484,8 @@ pass_done:
   bne remade_pass
   b copied
 found:
+  add r2, r1, #0x100
+  str r2, [r5, #vHINT]
   ldr r2, [r1, #8]
   orr r2, r2, #0x80000000
   str r2, [r1, #8]

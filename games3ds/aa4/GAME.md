@@ -24,12 +24,22 @@ How: same state, same keys at the same steps, original and patch, final build. "
 
 The delay is not longer: the picture of a step comes in the same refresh as in the original.
 
+### What is mixed and what is not (`audit.py`, `look.py`)
+- `audit.py` read the copies of the patch in 148,500 steps (all 165 messages) and 36 menus and minigames. What moves in step after step and is not mixed: only
+  screen shakes (a random place each step) and the noise of "Move". The rest are single events: things that appear, other drawings, jumps, cuts.
+- `look.py` compared the pictures in between with their neighbours in three messages of every scenario. The odd ones were looked at: fast pans, panels that turn,
+  cuts and flashes of one step, all right.
+- The 2 messages of 165 that differed in an early build (00_80 and 02_80) were the patch's fault: movies played at double speed and the script waits for them.
+  `repeat.py`: the original against itself, 4 runs, 0 steps of 1500 differ; the build before the movies' fix, 177 and 744; since that fix, 2 and 1 single steps, read
+  in the middle of a long step and equal again in the next one.
+
 ### What stays at the original rate, and why
 - **Logic, 60 steps a second**: see "Why pictures in between".
 - **Movies**: as filmed, 15-30 pictures a second.
 - **Drawings that change frame** (characters' animation, television noise in the preview of "Move"): each frame is another drawing.
 - **Things that move less than a pixel per step** look the same at 400x240; with a higher internal resolution they gain.
-- **Jumps** (over 8 px in a step from standing still) and big turns: shown without a picture in between.
+- **Shakes**: a random place in each step; half way between two of them would be a weaker shake.
+- **Jumps** (over 8 px in a step from standing still, so also the first step of a fast slide), big turns and cuts: shown without a picture in between.
 
 ### Not checked
 - **Anything on a console**: speed there, sound, heat, 16:9, StreetPass, sleep and home menu.
@@ -57,7 +67,9 @@ The main loop (0x103168) did input, tasks, animation (0x104590), build (0x104000
    things made again in every step, the same texture and priority).
 2. For each picture in between: mix, build, show. Then the real values go back, build, show. Clocks of animations (list 0x52B40C) get the time in between, and
    0x10881C / 0x1089FC run again: sliding textures and animated cameras.
-3. Not mixed: what was born in this step, a jump (over 8 px and not going on from the last move), a big turn, another drawing of the same texture.
+3. Not mixed: what was born in this step, a jump (over 8 px and not going on from the last moves; a stop of one or two steps between them is allowed), a big
+   turn, another drawing of the same texture, and what goes from clear to solid (or back) in one step: a cut. Things made again in every step are
+   matched first with the same drawing of the sheet (the same letter), then with any.
 4. Pictures per step = 2 x (interval + 1). A step that arrives late shows fewer, and up to two refreshes of delay are made up for.
 5. A 60 Hz display is noticed (ticks per refresh, four measures in a row) and gets the original behaviour.
 6. Movies go on when a picture is built (0x112E14): only in the real one, or they play at double speed.
@@ -83,6 +95,7 @@ Lower screens (`3E7704`, first byte): 1 title, 2 text, 5 investigation menu, 6 e
 Set up as in `docs/3DS.md`, "Shared bench". `out/aa4/code.bin` = decompressed code; `out/aa4/episel.st` = a state in the episode selection.
 - `aa4.py`: the class all use. `jump(scenario, message)` starts any message of any scenario. `disa.py` disassembler; `romfs.py`, `deadcode.py`.
 - `survey.py`: every message, original and patch, memory of the game compared step by step. `movies.py`: every movie.
+- `repeat.py`: one message many times, original against itself, patch and older builds. `audit.py`: what is mixed, what not and why. `look.py`: the pictures in between.
 - `dual.py` (same state and keys: logic, pictures), `tiles.py` (what stays at 60), `mids.py` (pictures in between that look wrong), `tour.py` (the three over many states).
 - `counters.py`: words of memory that grow twice as fast with the patch. `movie.py`: pace of a movie by its pictures.
 - `go.py`, `rout.py`, `ui.py`: do things, force a routine or open a lower screen, and look. `soak.py`: power on with the mod installed, long random runs, 60 Hz display. `moving.py`: what changes from step to step.
@@ -98,6 +111,9 @@ Set up as in `docs/3DS.md`, "Shared bench". `out/aa4/code.bin` = decompressed co
 - **Power on with the mod installed from the first day.** Writing the patch over a state hid that the code cave covered a function in use: the game hung at
   power on. The search for unused code followed ARM calls; **Thumb code calls with `blx`** (here the library's divide by 10, from printf) and must be scanned too.
 - **Animations with a clock** (materials, cameras) are not in the lists of values: a picture in between needs the clock in between. Found because `tiles.py` said "stuck".
+- **Read the patch's own copies instead of judging pictures**: a list of what was not mixed in every step of every scene, in 5 minutes, found four cases no picture
+  test had shown. A thing that is unmixed two steps in a row is a fault or a shake.
+- **The original against itself first**: if it never differs, any difference is the patch.
 - One late refresh is not another display: decide the rate by several measures in a row, or at 60 Hz it loses steps.
 - `stm` stores by register number, not in the order written.
 - Things made again in every step have a new serial each time: match them by texture and priority.
