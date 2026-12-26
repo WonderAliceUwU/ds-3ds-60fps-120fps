@@ -2,7 +2,7 @@
     .syntax unified
     .arm
     .text
-    .global VB, STEP, PRESENT, DARK, WORLD, WALK, FORCE, HOPX, HOPY, LESS, MORE, TRAIL, UNTRAIL, LETTERS, SUMS, halt_until_tick
+    .global VB, STEP, PRESENT, DARK, WORLD, WALK, FORCE, HOPX, HOPY, LESS, MORE, TRAIL, UNTRAIL, LETTERS, SUMS, FALL, MS, DROP, DROPPED, SPLASH, PULL, MILK, halt_until_tick
 
 @ VB: the game's VBlank handler in the SDK's table (027E16A8).
 VB: ldr   r1, =D
@@ -67,37 +67,28 @@ FORCE:
     pop   {lr}
     ldr   pc, =0x01FFB324
 
-@ HOPX, HOPY: sites 0208577C and 02085654, were `str r0, [r6]` and `str r0, [r6, #4]`: a speed is given to a particle, and the
-@ game moves it that much at once (r0 = last place + r2, the speed in a step). A push like a jump's then moved it 1/30 s:
-@ here the other three quarters are added, to the last place too, so that the speed stays.
+@ HOPX, HOPY: sites 0208577C and 02085654, were `str r0, [r6]` and `str r0, [r6, #4]`: a speed is given to all the particles of
+@ a body (r4), and the game moves each that much at once (r0 = its last place + r2, the speed in a step; r9 = its number, from 1).
+@ A push like a jump's then moved it 1/30 s: `hop` says how much is missing here, and it goes to the last place too.
 HOPX:
-    ldr   r1, [r6]
+    push  {r0, r6, lr}
+    mov   r3, #0
     b     1f
 HOPY:
-    ldr   r1, [r6, #4]
-1:  sub   r1, r0, r1               @ what the speed grows
-    teq   r1, r2
-    bmi   2f                       @ slower, or a turn that ends slower
-    add   r3, r1, #0x220           @ under 1 unit/s: gravity undone, not a push
-    cmp   r3, #0x440
-    bhi   3f
-2:  mov   r1, #0
-3:  ldr   r3, =D
-    ldr   r3, [r3]                 @ D.hz
-    cmp   r3, #2
-    movne r1, #0
-    add   r1, r1, r1, lsl #1
-    add   r0, r0, r1
-    ldr   r3, =0x02085658          @ who called: the one for y returns here
-    cmp   lr, r3
-    ldreq r3, [r6, #12]
-    ldrne r3, [r6, #8]
-    add   r3, r3, r1
-    streq r0, [r6, #4]
-    streq r3, [r6, #12]
-    strne r0, [r6]
-    strne r3, [r6, #8]
-    bx    lr
+    push  {r0, r6, lr}
+    mov   r3, #1
+    add   r6, r6, #4
+1:  mov   r0, r4
+    mov   r1, r2
+    mov   r2, r9
+    bl    hop
+    ldr   r1, [sp]
+    add   r1, r1, r0
+    str   r1, [r6]
+    ldr   r1, [r6, #8]
+    add   r1, r1, r0
+    str   r1, [r6, #8]
+    pop   {r0, r6, pc}
 
 @ LESS, MORE: were `sub r0, r0, #1` (some `subne`) and `add r4, r0, #1`: timers in steps of 1/30, they go on in one step of
 @ four (D.beat). Flags and every other register stay.
@@ -161,6 +152,64 @@ SUMS:
     tst   r0, #0x8000
     bne   1b
     bx    lr
+
+@ FALL: site 02060250, was `bl 020D45CC`, r0 / 100: how far the water of a fall goes in a step (r4 = its object).
+FALL:
+    cmp   r0, #0
+    bxeq  lr
+    ldr   r2, =D
+    ldr   r2, [r2]                 @ D.hz
+    cmp   r2, #2
+    ldrne pc, =0x020D45CC
+    ldr   r0, [r4, #0xBC]
+    b     fall
+
+@ MS: site 020ABC38, was `bl 020D45CC`, r0 / 1000: seconds out of whole milliseconds, 8 where a step takes 8.33. From the clock.
+MS: ldr   r2, =D
+    ldr   r2, [r2]
+    cmp   r2, #2
+    ldrne pc, =0x020D45CC
+    cmp   r0, #0x8800              @ more than 8: a step that came late
+    ldrhi pc, =0x020D45CC
+    cmp   r0, #0
+    ldrne r0, =0x02170F18
+    ldrne r0, [r0]
+    ldrne r0, [r0, #0x20]
+    bx    lr
+
+@ Milking jellyfish (0209A7B4). Drops: sites 0209ADC8, was `bl 020BC20C` (place of a sprite), and 0209AF54, was `bl 020BC230`
+@ (put it there). r10 = which drop.
+DROP:
+    mov   r3, r10
+    b     drop_at
+DROPPED:
+    mov   r3, r10
+    b     drop_to
+@ site 0209ADD8, was `cmp r10, #0`: the first drop sounds while it is in the first 100 lines, one step in the original
+SPLASH:
+    ldr   r0, =D
+    ldr   r0, [r0]                 @ D.hz
+    cmp   r0, #2
+    ldreq r0, =drop_new
+    ldreq r0, [r0]
+    cmpeq r0, #0                   @ Z: not new
+    beq   1f
+    cmp   r10, #0
+    bx    lr
+1:  cmp   lr, #0                   @ not equal
+    bx    lr
+@ site 0209AB84, was `ldr r0, [r0]`: how far the leg was pulled / seconds. That is the milk of a step, so a quarter of it. Keeps r1.
+PULL:
+    ldr   r0, [r0]
+    ldr   r2, =D
+    ldr   r2, [r2]
+    cmp   r2, #2
+    moveq r0, r0, asr #2
+    bx    lr
+@ sites 0209AC10 and 0209AC24, were `bl 0209A698`, a new drop. [sp, #28] = the milk of this step.
+MILK:
+    ldr   r3, [sp, #28]
+    b     milk
 
 @ Sleeps until D.tick is r0 or more.
 halt_until_tick:

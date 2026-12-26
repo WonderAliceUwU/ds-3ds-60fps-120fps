@@ -41,7 +41,9 @@ else:                               # the game itself at 120 steps, a picture ea
     FILES, HOOKS = ["steps.c", "view.c", "sprites.c", "data.c"], "steps.s"
     SITES = [(0x020B57B8, "b {PRESENT}"), (0x020B7DE4, "bl {DARK}"), (0x020A4078, "bl {widen}"), (0x0200083C, "bl {STEP}"),
              (0x02083C6C, "bl {WORLD}"), (0x020864AC, "b {turn}"), (0x02085654, "bl {HOPY}"), (0x0208577C, "bl {HOPX}"),
-             (0x020C4AE4, "b {SUMS}"), (0x020790C0, "b {LETTERS}"),
+             (0x020C4AE4, "b {SUMS}"), (0x020790C0, "b {LETTERS}"), (0x02060250, "bl {FALL}"), (0x020ABC38, "bl {MS}"),
+             (0x0209ADC8, "bl {DROP}"), (0x0209AF54, "bl {DROPPED}"), (0x0209ADD8, "bl {SPLASH}"), (0x0209AB84, "bl {PULL}"),
+             (0x0209AC10, "bl {MILK}"), (0x0209AC24, "bl {MILK}"),
              (0x0208C798, "b {TRAIL}"), (0x0208C740, "b {UNTRAIL}"), (0x020043FC, "blne {LESS}"),               # ribbons
              (0x020052D0, "bl {MORE}"), (0x02064620, "bl {LESS}"), (0x0203C028, "bl {LESS}"),                   # player, eyes, boss
              (0x020393FC, "blne {LESS}")]                                                                        # an enemy

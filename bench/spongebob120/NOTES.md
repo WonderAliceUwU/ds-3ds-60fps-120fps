@@ -102,4 +102,6 @@ The same random play on the original at 60 Hz and the patch at 120, step by step
 ## Scripts of the third version (`tools/steps/`, run from the root)
 `st.py move|cost <state>` jumps and speeds, steps a second at x4, x2, x1 · `cnt.py` counters by steps · `twitch.py <state> <seed>` pictures A, B, A ·
 `divrace.py <state> <seed> <codes> <arm9>` wrong divisions · `txt.py <state>` pace of the letters · `fin28.py <states>` random play with all
-automatic · `pw3.py <refresh> <arm9> <codes>` power-on to the first room.
+automatic · `pw3.py <refresh> <arm9> <codes>` power-on to the first room. ·
+`bodies.py "0*180" <states>` physics bodies · `conv.py <state> <codes> <out>` new codes in a state saved with others · `hp8.py <codes> <png> <states>`
+health with 3 to 8 bubbles in a wide picture · `flow.py` speed of the waterfall · `milk.py`, `milkn.py`, `fall.py` milking jellyfish.

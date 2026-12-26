@@ -183,6 +183,8 @@ void sprites_keep(void)
 
 // In a wide view: the health at the left and the bar at the right go to the sides. They are always there together, with a
 // face (32x32) at x = 1 and another at 233: those tell that the list is new and has not been moved yet.
+// Health: up to 8 bubbles (16x16) at x = 27, 37 ... 97. Bar: 10 at 129 ... 219. Between them, at 111, an item with its number
+// (32x32 and 8x8) that stays in the middle. A bubble that grows is drawn from 8 pixels before.
 void sprites_wide(u32 side)
 {
     u16* n = side ? (u16*)fresh(0) : 0;
@@ -198,7 +200,8 @@ void sprites_wide(u32 side)
         u16* a = n + i * 4;
         u32 x = a[1] & 511, y = (a[0] + 32) & 255;
         if (hidden(a) || y > 44) continue;                   // the top 12 lines, or coming in from above
-        if (x < 60) x -= side; else if (x >= 100 && x < 256) x += side; else continue;
+        u32 bubble = !(a[0] & 0xC000) && (a[1] & 0xC000) == 0x4000;
+        if (x < 104) x -= side; else if (x < 256 && x >= (bubble ? 116 : 200)) x += side; else continue;
         a[1] = (a[1] & 0xFE00) | (x & 511);
     }
 }

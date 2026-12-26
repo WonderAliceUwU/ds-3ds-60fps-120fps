@@ -4,15 +4,15 @@ Game ID `AS9X 92455D59`. Target: WideMelon 120 (register 0x04FFFA80 asks for 120
 `notes/build_codes.py` from `caves/`: never edit it by hand. The 60 fps version (`games/spongebob60`) is the same code, `--60`.
 
 ## Current status
-- 2026-12-26: **third version: the game itself takes 120 steps a second**, one picture each, nothing made up in between. Measured on
-  the Mac only; not tried on the Retroid yet. The second version (30 steps, 3 pictures in between) is commit 7268abe and ran at 120 there.
+- 2026-12-26: **third version: the game itself takes 120 steps a second**, one picture each, nothing made up in between. Tried
+  on the Retroid the same day: 120, with four faults (below), mended since and measured on the Mac only. The second version (30 steps, 3 pictures in between) is commit 7268abe and ran at 120 there.
 - **The codes must be on when the game starts** (the heap is made once): turned on later, the game stays at 60 Hz until it is
   closed and opened. States saved with other codes break. Enter from the game's save.
 - Native: 30 steps and 30 pictures a second. Now 120 and 120, in play, menus, texts and story.
 - ARM9 on automatic (x4 at 120 Hz). With less the heavy areas run in slow motion: at x2 Kelp Forest 74 to 93 steps, others 113 or more;
   at x1 seven areas between 30 and 87.
 - Without the register, or with the emulator at 60 Hz, the game is the original.
-- To do: try it on the Retroid; the touch-screen games, Muscle Beach and Sulphur Fields (the door trick stops there).
+- To do: try the mended codes on the Retroid; the other touch-screen games, Muscle Beach and Sulphur Fields (the door trick stops there).
 - `games/spongebob60` keeps the other design (`frame.c`, `stream.c`, `hooks.s`; `build_codes.py --60`) and is older than those files.
 
 ## Method: 120 steps
@@ -25,12 +25,16 @@ is a short list. The limiter at one VBlank of 1/120, the clock told that a VBlan
 | clock 020A2B18, 020A2B8C, 020A2B74, 020A2BAC | time per VBlank | halved, only while D.hz = 2 (conditional codes) |
 | `world` 02083C6C | physics (Verlet) made in steps of 1/30: pushes and speed limits depend on it | dt 0x222; worlds made at the other rate are converted (`retime`) |
 | `FORCE` 01FFB2A0 | force * dt * dt rounded down twice | once, to the nearest |
-| `HOPX`, `HOPY` 0208577C, 02085654 | a jump moves the body one step at once: 13 to 17 % lower | the other three quarters added |
+| `HOPX`, `HOPY` 0208577C, 02085654 | a jump moves the body one step at once: 13 to 17 % lower | the other three quarters added, if the body as a whole was pushed (`hop`) |
 | `turn` 020864AC | turning to a slope and back is one table entry off: walking right went left on a slope | exact |
 | `WALK` 0204829C, 0204A678 | indoors 1/60 s for each step: 4 times too fast | half the time of the step |
 | `TRAIL`, `UNTRAIL`, `LESS`, `MORE` | counters by steps: ribbons, landing, eyes of Kelp Forest, a boss, an enemy | one step of four (`D.beat`) |
 | `LETTERS` 020790C0 | a letter waits 45 ms: two steps of 1/30, six of 1/120, so 67 against 50 ms | its time comes at 30 a second |
 | `SUMS` 020C4AE4 | see lesson 10 | waits for the divider |
+| `FALL` 02060250 | the picture of falling water, 64 high, moves 495 a step, seen as 17 the other way; a quarter of 495 is seen as 8, so 1.75 times too fast | a quarter of what was seen |
+| `MS` 020ABC38 | animations of the scenery count whole milliseconds: 8 where a step takes 8.33 | the time from the clock |
+| `DROP`, `DROPPED` 0209ADC8, 0209AF54 | milking: the place of a sprite is in whole pixels, so drops slower than one a step hung in the air | place kept with its fraction (`drop_to`) |
+| `PULL`, `MILK`, `SPLASH` 0209AB84, 0209AC10, 0209AC24, 0209ADD8 | milking: drops, milk and sound by steps | as much as the original, drops once in four steps |
 
 `view.c` (sky and sides of the wide picture), `sprites.c` (bars at the ends) and the darkening square are those of the second version.
 
@@ -43,6 +47,16 @@ is a short list. The limiter at one VBlank of 1/120, the clock told that a VBlan
 - Button to picture: 75 to 25 ms. Wide pictures of 6 areas: sky and bars to the ends. OpenGL: no errors, 120 pictures.
 - Random play, 7 runs of 15 s: no freezes, never at 60. Pictures out of place: only the game's own white blink of an attack and a camera
   nudge of one pixel at a turn or a jump, that the original has too, of two pixels.
+
+Seen on the Retroid, then mended (states of the player reproduced each on the Mac; `conv.py` puts new codes in a state saved with others):
+| Seen | Cause | Check |
+|---|---|---|
+| waterfall of Jellyfish Fields too fast | `FALL` above | 8 a step of 1/30 against 7.3 (the picture moves in whole pixels) |
+| crates of the Restaurant District shake and fly up | `HOPY` looked at one corner at a time: the shaking of a crate at rest passed for a jump and grew | bodies of 28 areas, 6 s without buttons: the same as the original within 0.15 (`bodies.py`) |
+| with 5 or more bubbles of health, some stay in the middle of a wide picture | `sprites_wide` moved only x < 60; health goes on to x = 97. The item in the middle went right | 3, 5, 6 of 8 and 8 bubbles (`hp8.py`); indoors the emulator moves the bars whole |
+| drops hang when milking jellyfish | `DROP` above | fall 16.8 against 17.0 steps of 1/30; milk 54 against 60 pulling fast, 72 against 75 slowly (`fall.py`, `milkn.py`) |
+
+After them, again: 28 areas of random play (118 to 120, worst second 114), power-on in 6 settings, jumps, no wrong division in 6 areas.
 
 ## Second version, and the 60 fps one: pictures in between
 The logic stays at 30 steps and the pictures in between are made from the last two steps:
@@ -93,6 +107,10 @@ those two sites from the table PATCHES.
 | player | +0x13C body, +0x130 distance on the path, +0x208 state |
 | [sound manager] + 0x20 | steps left of the music's fade (0x02099648), -1 none; loads wait for it (0x0200142C) |
 | 0x020C4A90, 0x020C4AFC | give a thread its divider and square root, keep them |
+| 0x0204BBB8 | health panel (r0 object, r1 most, r2 now, r3 and [sp] the bar's): 8 bubbles at +0x2C, 10 at +0xAC, 16 bytes each |
+| 0x020BC230, 0x020BC20C | put a sprite somewhere (whole pixels at +0x14), ask where it is: only milking (0x0209A7B4) asks |
+| 0x0209A698, milking + 0x2C, + 0x64 | a new drop; milk in the jar; the 40 drops |
+| water of a fall + 0xA8, + 0xBC | how far its picture went; its speed (0x02060210) |
 | 0x020F70C4 | table of levels: name, factory, overlay |
 | [0x023AF960] + 0xC, + 0x10 | doors of this area, 0x18 bytes: from, trigger, level id, spawn hash (h * 33 + c), quest, silent |
 
@@ -150,3 +168,7 @@ The same random play on the original at 60 Hz and the patch at 120, step by step
 11. A counter that no test reaches is not a step's until its thread is known: 0209964C is the fade of the music, in the sound's thread.
     Slowed as if by steps, it stopped for ever and the load after "New game" hung, only with everything on automatic. Try power-on in
     all the settings after every change, the last one too.
+12. A threshold for "this was pushed" must look at the whole body, never at one point of it: points of a body at rest always shake.
+13. Look for places kept in whole pixels: search who reads them back to move them. Those that are only written are safe.
+14. A pattern that repeats hides its speed: what is seen is the step modulo its size. Divide what is seen, not the number.
+15. Test bars with all they can hold, not with what a new game has.

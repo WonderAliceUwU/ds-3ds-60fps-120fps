@@ -45,6 +45,72 @@ void world(u32 w, u32 zero, u32 dt)
     do move(w, zero); while (--n > 0);
 }
 
+// A body gets the speed v (per step) along an axis; i: which of its particles is being written, from 1. The other three quarters
+// of a push, or 0. Against the speed of the whole body, never of the particle: crates get their own speed again in every step,
+// and taking the shaking of a corner for a push made it grow until the crate flew away.
+s32 hop(u32 b, s32 v, s32 i, s32 axis)
+{
+    static s32 more[2];
+    if (D.hz != 2) return 0;
+    if (i == 1) {
+        s32 n = R32(b + 0x14), q = R32(b + 0x10) + axis * 4, sum = 0;
+        for (s32 k = 0; k < n; k++, q += 32) sum += (s32)(R32(q) - R32(q + 8));
+        s32 grown = v - ((s32 (*)(s32, s32))0x020D45CC)(sum, n);      // the game's division, all in code
+        int push = (grown ^ v) >= 0 && (grown > 0x220 || grown < -0x220);  // faster, and over 1 unit/s: less is gravity undone
+        more[axis] = push ? grown * (K - 1) : 0;
+    }
+    return more[axis];
+}
+
+// Water that falls: its picture, 64 high, moves by 495 in a step of 1/30, so what is seen is 17 the other way, like the wheel of a
+// cart in a film. A quarter of 495 would be seen as 8, twice as fast. Here a quarter of what was seen. speed: 20.12, times 30/100.
+s32 fall(s32 speed)
+{
+    s32 d = ((s32 (*)(s32, s32))0x020D45CC)(speed * 30 * 33, 100), high = 64 * ONE;
+    return (((d + high / 2) & (high - 1)) - high / 2) / K;
+}
+
+// Milking jellyfish. The place of a sprite is kept in whole pixels: a drop falls 3 or more in a step of the original, but under one
+// in a step here, and stayed where it was. Here its place is kept with its fraction, and it moves a quarter of the whole pixels
+// that the original would.
+static s32 drop[40][2];
+s32 drop_new;                                                // the last one asked for has just been put there by the game
+
+void drop_at(u32 sprite, s32* x, s32* y, u32 i)
+{
+    ((void (*)(u32, s32*, s32*))0x020BC20C)(sprite, x, y);
+    if (D.hz != 2) return;
+    s32* d = drop[i];
+    drop_new = d[0] >> 12 != *x >> 12 || d[1] >> 12 != *y >> 12;
+    if (drop_new) { d[0] = *x; d[1] = *y; }
+    *x = d[0]; *y = d[1];
+}
+
+void drop_to(u32 sprite, s32 x, s32 y, u32 i)
+{
+    if (D.hz == 2) {
+        s32* d = drop[i];
+        d[0] = x = d[0] + (((x - d[0]) * K >> 12 << 12) / K);
+        d[1] = y = d[1] + (((y - d[1]) * K >> 12 << 12) / K);
+    }
+    ((void (*)(u32, s32, s32))0x020BC230)(sprite, x, y);
+}
+
+// A step of the original lets out a drop for each unit of milk, and a small one for the rest: here, once in four steps. This is
+// only called in the steps in which the leg gets longer.
+void milk(u32 game, s32 leg, s32 small, s32 much)
+{
+    static s32 sum, last;
+    void (*let)(u32, s32, s32) = (void*)0x0209A698;
+    if (D.hz != 2) { let(game, leg, small); return; }
+    s32 now = R32(R32(0x02170F18) + 0x14);
+    sum += much;
+    if ((u32)(now - last) > 2 * K) last = now - 1;           // a new pull
+    if (now - last < K) return;
+    for (; sum > 0; sum -= ONE) let(game, leg, sum < ONE);
+    sum = 0; last = now;
+}
+
 // Turns p by the angle a (degrees, 16.16). The game's own looked up a and -a one entry apart in its table of sines: to a
 // slope's own axes and back was 1/4096 of a turn off, always to the same side, in every step.
 void turn(s32* p, s32 a)
