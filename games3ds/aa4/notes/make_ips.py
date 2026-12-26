@@ -22,12 +22,22 @@ import asm
 
 asm.BIN = os.environ.get("ARM_NONE_EABI", asm.BIN)
 CODE_BASE = 0x100000
+MOVIE = 0x13AAC0
+FRAME = MOVIE + 0x14
 CAVE, CAVE_END = 0x13AAC0, 0x13E85C  # picture converters of the movie library that nothing calls (notes/deadcode.py)
 VARS = 0x535F00  # end of the last page of .bss, after its end (0x535DC0)
 CAP = 512
 
 SRC = f"""
 .fpu vfpv2
+@ first of all, at a fixed place: a movie goes on when a picture is built (0x112E14), but only once per step
+movie:
+  ldr r12, ={VARS + 120:#x}
+  ldr r12, [r12]
+  cmp r12, #1
+  bxeq lr
+  b 0x112e14
+
 .equ SCENES, 0x4a9be0
 .equ LCD, 0x52a0c8
 .equ PRES, 0x360158
@@ -49,6 +59,7 @@ SRC = f"""
 .equ vMB, 108
 .equ vMAE, 112
 .equ vMBE, 116
+.equ vMID, 120     @ 1 while the picture in between is built
 .equ MODELS, 0x4a4004
 
 frame:
@@ -109,7 +120,11 @@ two:
   bl 0x1089fc
   ldr r0, =SAVING
   ldr r6, [r0, #0x20]
+  mov r1, #1
+  str r1, [r5, #vMID]
   bl overlays
+  mov r1, #0
+  str r1, [r5, #vMID]
   bl 0x1ce0ec
   ldr r0, =SAVING
   str r6, [r0, #0x20]
@@ -787,9 +802,12 @@ def patches():
     assert CAVE + len(cave) <= CAVE_END, hex(len(cave))
     W = lambda *x: struct.pack("<%dI" % len(x), *x)
     bl = lambda a, t: code_at(a, f"bl {t:#x}")
+    blne = lambda a, t: code_at(a, f"blne {t:#x}")
     nop = W(0xE1A00000)
     return [(CAVE, None, cave),
-            (0x1031A8, bl(0x1031A8, 0x104590), bl(0x1031A8, CAVE)),
+            (0x1031A8, bl(0x1031A8, 0x104590), bl(0x1031A8, FRAME)),
+            (0x10AE60, blne(0x10AE60, 0x112E14), blne(0x10AE60, MOVIE)),
+            (0x10B414, blne(0x10B414, 0x112E14), blne(0x10B414, MOVIE)),
             (0x1031B4, bl(0x1031B4, 0x104000), nop),
             (0x1031C0, bl(0x1031C0, 0x1CE0EC), nop)]
 
