@@ -214,7 +214,7 @@ show:
   strb r11, [r4]
   pop {r4, pc}
 
-@ clocks of the animations (list 0x52B40C, time in +0x3C): 0x10881C (models) and 0x1089FC (cameras) read them before they go on.
+@ clocks of the animations (list 0x54AF50, time in +0x3C): 0x10881C (models) and 0x1089FC (cameras) read them before they go on.
 @ of each one: which, time in the last step, in this one, after it
 clocks_before:
   add r0, r5, #vCLK
@@ -788,7 +788,7 @@ back_fades:
   pop {r4-r8, pc}
 
 .section .models, "ax"
-@ 3D models (list 0x4A4000; +0x20 serial, +0x48 number of bones, +0x4C their matrices, +0x80 its own matrix, +0xB0 the view), all 3x4.
+@ 3D models (list 0x4C9000; +0x20 serial, +0x48 number of bones, +0x4C their matrices, +0x88 its own matrix, +0xB8 the view), all 3x4.
 @ copy: serial, entry, bones, matrices of the bones, then its own, the view and those of the bones
 models:
   push {r4-r11, lr}
@@ -816,7 +816,7 @@ model:
   bhi models_done
   ldr r1, [r6, #0x20]
   stm r11, {r1, r6, r8, r10}
-  add r0, r6, #0x80
+  add r0, r6, #0x88
   add r1, r11, #0x10
   mov r2, #2
   bl copy_matrices
@@ -885,7 +885,7 @@ far:
   bne far
   add r0, r12, #0x10
   add r1, r11, #0x10
-  add r2, r6, #0x80
+  add r2, r6, #0x88
   mov r3, #2
   bl average_matrices
   mov r2, r10
@@ -945,7 +945,7 @@ back_model:
   cmp r4, r6
   pophs {r4-r6, pc}
   ldr r1, [r4, #4]
-  add r1, r1, #0x80
+  add r1, r1, #0x88
   add r0, r4, #0x10
   mov r2, #2
   bl copy_matrices

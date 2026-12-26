@@ -39,7 +39,7 @@ def do(g, script, name="go"):
 
 if __name__ == "__main__":
     a = sys.argv
-    g = AAT("go")
+    g = AAT(os.environ.get("TAG", "go"))
     g.load(f"out/aat/{a[1]}.st")
     g.go(10)
     do(g, a[2])

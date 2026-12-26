@@ -65,3 +65,51 @@ class AAT(Emu3DS):
 
     def places(self):
         return f"step {self.read(self.WORK)} work {self.read_bytes(self.WORK + 8, 24).hex(' ', 4)}"
+
+    CELLS = 0x555FF8  # last 8 bytes of .bss: scenario, message
+    SCRIPT, GAME = 0x3B1F8C, 0x2B45C0  # script (+0xC pointer, +0x4A message); which of the three games (0-2)
+
+    def jump(self, scenario, message=0x80):
+        """Right after load("out/aat/episel<GAME>.st"): confirm the first episode, but start `scenario` at `message` (0x80 = its first one).
+        0x1F5208 reads the scenario of the chosen episode (work +0x89), 0x158574 (trials) and 0x15AC88 (investigations) ask for the first
+        message. They read cells, so that one process can make many jumps (compiled code does not change)."""
+        import asm
+        for k, (at, src) in enumerate(((0x1F5208, "ldrb r0, [r0]\nstrb r0, [r4, #0x89]"), (0x158574, "ldrh r0, [r0, #4]"), (0x15AC88, "ldrh r0, [r0, #4]"))):
+            stub = 0x21CF6C + 0x20 * k  # constructors nothing calls (deadcode.py)
+            for a, w in asm.assemble(stub, f"ldr r0, ={self.CELLS:#x}\n{src}\nb {at + 4:#x}") + asm.assemble(at, f"b {stub:#x}"):
+                self.write(a, w)
+        self.write(self.CELLS, scenario)
+        self.write(self.CELLS + 4, message)
+        self.go(5)
+        self.touch = (280, 230)
+        self.go(6)
+        self.touch = None
+
+    def message(self):
+        return self.read(self.SCRIPT + 0x4A, "u16")
+
+    def bot(self, every=15, bits=1):
+        """A press (bits: 1 = A) every so many steps, put in by the game's own step number right after it has read the buttons (0x10173C), so that
+        the original and the patch get it in the very same step. Pressed from the emulator, a step that comes a refresh late gets it in another."""
+        import asm
+        stub = 0x21CF6C + 0x60
+        src = f"""push {{r4, lr}}
+bl 0x102074
+ldr r0, ={self.WORK:#x}
+ldr r0, [r0]
+bic r0, r0, #0xff0000
+b1: subs r0, r0, #{every}
+bpl b1
+adds r0, r0, #{every}
+ldr r1, =0x477250
+ldr r2, [r1]
+cmp r0, #3
+orrlo r2, r2, #{bits}
+str r2, [r1]
+cmp r0, #0
+moveq r2, #{bits}
+streq r2, [r1, #8]
+streq r2, [r1, #0xc]
+pop {{r4, pc}}"""
+        for a, w in asm.assemble(stub, src) + asm.assemble(0x10173C, f"bl {stub:#x}"):
+            self.write(a, w)
