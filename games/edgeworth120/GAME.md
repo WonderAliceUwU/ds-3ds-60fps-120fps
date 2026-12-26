@@ -4,7 +4,7 @@ Game ID `C32E 04086E38`. Target: WideMelon 120, whose display refreshes at 120 H
 0x04FFFA80). `codes.txt` is **generated** by `notes/build_codes.py` from `caves/`: never edit it by hand.
 
 ## Current status
-- @DATE@: the game keeps its 60 steps a second and shows a picture half way between each two: 120 pictures a second in walks, slides
+- 2026-12-26: the game keeps its 60 steps a second and shows a picture half way between each two: 120 pictures a second in walks, slides
   of menus, portraits, shakes of the screen, cross fades. Measured on the Mac in WideMelon 120's core: **not tried on a device**.
 - No main memory is taken: code and data are in the 28 KB of ITCM that the game leaves free.
 - With the same buttons all the memory of the game is the same, step by step, as in the original (`notes/logic.py`).
@@ -25,6 +25,7 @@ half way, is what the picture in between gives already. So: logic at 60, exact, 
 A step that ends late shows its exact picture and nothing half way; it loses no time.
 
 ## What moves half way
+- Labels and pages whose drawing is the same but its pieces slide: each piece on its own way.
 - What the game draws with its 3D list (figures, shadows, portraits, windows) and its list of sprites, **object by object**:
   each call that asks for an object is noted with who it is (the drawing's file, or the animation) and its place, and paired
   with the call of the last step. A figure whose drawing changes while it walks still moves in one piece.
@@ -48,10 +49,31 @@ A step that ends late shows its exact picture and nothing half way; it loses no 
 Scenes come from the episodes' own tables (records of 60 bytes in overlays 202-206): 139, on 39 maps. `notes/scenes.py` opens
 any of them by program.
 
-@COVERAGE@
+All with the final codes, against the original, for 4 to 5 seconds of buttons in each scene.
+
+| What | Result |
+|---|---|
+| Scenes opened | 139 of 139 by `scenes.py`; 138 have a state ten seconds in, used below (one stops by itself when forced, see "Not checked") |
+| Memory of the game, step by step (`logic.py`) | 138 scenes, 39,096 steps, 0 unequal |
+| Every picture of the original, exact (`samestep.py`) | upper screen 25,947 of 25,947; lower 25,852 of 25,947 (99.6 %): the missing ones are pages that arrive half a step later |
+| Things that move alike, displaced alike (`sweep.py`) | 135 scenes with nothing apart. t3_11: pieces that the game keeps hidden at x = 288. t3_15, t5_11: layer 3 in the first step of a shake |
+| Freezes, seconds stuck at 60, lost steps (`sweep.py`) | none in 138 |
+| Menus: organizer, logic, save, title and list of episodes; confrontation, choices, evidence received, close examination | the same checks: nothing apart in what is seen, and all exact but for slides (half a step late) and the logic screen's random particles |
+| Walking, new pictures a second, upper screen | original 59; codes 92 to 96, the same at ARM9 x4, x2 and x1. Running: 116 |
+| From the button to the picture | original 66.7 ms, codes 45.8 |
+| OpenGL renderer | walking in 2 scenes: median difference 0.00 %, no GL errors |
+| Power-on with codes at ARM9 x4 and x1; codes turned on 20 s later; soft reset; display at 60 Hz | fine; at 60 Hz it is the original |
+| Five minutes of random buttons | a2_11: 17,607 steps the original, 17,675 the codes. The difference is loads, which wait for shorter refreshes |
+| Emulator's widescreen | the game is not drawn for it, with or without codes: leave it off |
+
 
 ## Not checked
-@NOTCHECKED@
+- **The device**: heat, sound and touch on the Retroid. Nothing here says that it works there.
+- The story from start to end, and saving and loading a real game (the save screen opens and moves right).
+- The insides of each confrontation and deduction: one confrontation, one rebuttal's menus and one examination were run, not all.
+- Forced scenes stop by themselves in a few cases because the story before them did not happen: 8 of 139 (episode 4 #26; some of
+  episode 5) while opening. t5_37 aborts at 0x0201FF24 after 130 s of random buttons **in the original too**, at the same second.
+- Scenes after their first ten seconds.
 
 ## Memory map
 | Address | What it is |
@@ -84,3 +106,6 @@ any of them by program.
 4. The codes are written again in each VBlank: the loader must not count a piece as done until it has copied it.
 5. Random numbers use the VBlank counter: to compare two runs, feed both with the counter of steps (`notes/sweep.py`).
 6. Layers written after the picture is sent (line 195 or so) belong to the next step's work: see "What moves half way".
+7. The bench gives buttons by refresh. When the code grew past 4 KB it took one more VBlank to load, the buttons fell in another step
+   and `same` lost 11 pictures of 89 with nothing wrong. Before blaming the codes, use `notes/samestep.py`: buttons by the game's steps.
+8. A crash under random buttons in a forced scene: run the original with the same seed first.

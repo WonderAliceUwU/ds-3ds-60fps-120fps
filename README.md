@@ -117,6 +117,7 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 
 | Game | 60 fps (any melonDS) | 120 fps (WideMelon 120) | Widescreen (WideMelon 120) | Game ID |
 |---|---|---|---|---|
+| Ace Attorney Investigations - Miles Edgeworth for WideMelon 120 (USA) | the original already runs at 60 | **85%**<br>[code](cheats/Ace%20Attorney%20Investigations%20-%20Miles%20Edgeworth%20for%20WideMelon%20120%20%28USA%29.md) · [.xml](cheats/Ace%20Attorney%20Investigations%20-%20Miles%20Edgeworth%20for%20WideMelon%20120%20%28USA%29.xml) | — | `C32E 04086E38` |
 | Bakugan Battle Brawlers (USA) | the original already runs at 60 | **80%**<br>[code](cheats/Bakugan%20Battle%20Brawlers%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Bakugan%20Battle%20Brawlers%20%28USA%29%20for%20WideMelon%20120.xml) | — | `B6RE 189761DF` |
 | Ben 10 Protector of Earth (USA) | the original already runs at 60 | **80%**<br>[code](cheats/Ben%2010%20Protector%20of%20Earth%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Ben%2010%20Protector%20of%20Earth%20%28USA%29%20for%20WideMelon%20120.xml) | — | `AWOE F20C5776` |
 | Code Lyoko (USA) | the original already runs at 60 | **85%**<br>[code](cheats/Code%20Lyoko%20%28USA%29%20for%20WideMelon%20120.md) · [.xml](cheats/Code%20Lyoko%20%28USA%29%20for%20WideMelon%20120.xml) | — | `AL5E 3391BDF5` |
