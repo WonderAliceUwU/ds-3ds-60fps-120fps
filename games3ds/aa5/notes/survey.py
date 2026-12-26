@@ -59,7 +59,7 @@ def scene(n, fps):
     rows, last, u0 = [], 0, g.updates()
     for v in range(a.vb):
         q = v - last
-        g.step("A" if q >= 45 and (q - 45) % a.period < 5 else None)
+        g.step("A" if q >= 45 and (q - 45) % a.period < min(5, a.period // 2) else None)
         ev = g.events()
         if ev:
             last = v

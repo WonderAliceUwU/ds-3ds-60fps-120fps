@@ -1,4 +1,4 @@
-"""Power on, New Game and the first movie to its end: updates a second, picture of the movie, first script commands after it.
+"""Power on, New Game and the first movie to its end: updates a second, second of the movie, first script commands after it.
 
     python games3ds/aa5/notes/boot.py FPS [IPS] [LATE] [VB]     LATE = press New Game this many VBlanks later
 
@@ -24,7 +24,7 @@ for v in range(1, int(vb or 9000)):
         time.sleep(max(0, t0 + (v - 1400) / 60 - time.time()))
     g.step("A" if 0 < t < 6 or 120 < t < 126 else None)
     if v == 100:
-        g.hook(), g.log_script()
+        g.hook(g.SLOT), g.log_script()
         u = g.updates()
     elif v > 100:
         ev += [(v, *e) for e in g.events()]
@@ -33,8 +33,8 @@ for v in range(1, int(vb or 9000)):
         if not m or g.read(m) not in vt:
             f = find(g, "uMovie", [])
             m, vt = (f[0], (g.read(f[0]),)) if f else (0, ())
-        rows.append((v, round((n - u) / (150 if len(rows) else v - 100) * 60), g.read(m + 0x1D0) if m else None))
+        rows.append((v, round((n - u) / (150 if len(rows) else v - 100) * 60), round((g.read(m + 0x1C0) + (g.read(m + 0x1C4) << 32)) / 1e6, 1) if m else None))
         u = n
-    if v in (2200, 3500):
+    if v in (1190, 1310, 1700, 3500, int(vb or 9000) - 60):
         g.shot(f"{v}")
-print(fps, late, "(VBlank, updates/s, picture of the movie)", *rows, "real time %.2f" % ((v - 1400) / 60 / (time.time() - t0)), "\n   first commands", ev[:12])
+print(fps, late, "(VBlank, updates/s, second of the movie)", *rows, "real time %.2f" % ((v - 1400) / 60 / (time.time() - t0)), "\n   first commands", ev[:12])
