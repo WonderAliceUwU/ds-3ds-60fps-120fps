@@ -33,6 +33,7 @@ MAIN = (0x020B7AE4, 0xE1A01005)     # an instruction of the program next to the 
 READY = (0x023FFDA0, BASE)          # start of the free arena once the heap has taken its part
 BL = lambda a, to: assemble(a, f"bl {to:#x}")[0][1]
 HEAP = [(0x020B7AE0, f"sub r5, r0, #{RES:#x}")]
+LIGHT = []                          # as FAST, in an overlay: (address, what tells that it is loaded), address, code, what the game has
 FAST = []                           # only while the display is at 120 Hz: (address, code, what the game has there)
 # TABLE is written by the game itself in every step: codes cannot reach the ITCM and DTCM.
 if T == 1:                          # 60 fps: the logic stays at 30 steps, a picture in between
@@ -53,7 +54,11 @@ else:                               # the game itself at 120 steps, a picture ea
     TABLE = [(0x027E16A8, "{VB:#x}", 0x01FFF158), (0x01FFB2A0, "b {FORCE}", 0xE5901054)]
     FAST = [(0x020A2B18, "mov r3, #0x22", 0xE3A03044), (0x020A2B8C, "mov r2, #0x22", 0xE3A02044),               # clock: seconds per VBlank
             (0x020A2B74, 0x208D, 0x411A), (0x020A2BAC, 0x208D, 0x411A),                                         # and millionths
-            (0x0204829C, "bl {WALK}", 0xE3A00044), (0x0204A678, "bl {WALK}", 0xE3A00044)]
+            (0x0204829C, "bl {WALK}", 0xE3A00044), (0x0204A678, "bl {WALK}", 0xE3A00044),
+            # chances taken once in each step, 1 in 60: electric gongs of the Jumbo Shrimp boss, a sound of Plankton's lab
+            (0x0203BFDC, "mov r1, #240", 0xE3A0103C), (0x0206720C, "mov r1, #240", 0xE3A0103C)]
+    # 1 in 8: a light that flickers, in overlay 47
+    LIGHT = [((0x02177D9C, 0xEBFCAE7C), 0x02177DA0, "ands r0, r0, #31", 0xE2100007)]
 LD = """SECTIONS {
   . = %#x;
   .text : { *(.text) *(.text.*) *(.rodata .rodata.*) . = ALIGN(4); PATCHES = .; . += %d; CODEEND = .; }
@@ -114,10 +119,12 @@ def build():
     group(READY, lines(SITES))
     if FAST:
         val = lambda a, t: t if isinstance(t, int) else enc(a, t)
-        out += ["", "## Time per VBlank, by the rate of the display"]
+        out += ["", "## Time per VBlank and chances per step, by the rate of the display"]
         for hz in (2, 0):                                       # D.hz, once the code above runs
             out += [f"5{READY[0]:07X} {READY[1]:08X}", f"5{c['D']:07X} {hz:08X}"]
             out += [f"{a:08X} {val(a, t) if hz else was:08X}" for a, t, was in FAST] + ["D2000000 00000000"]
+            for g, a, t, was in LIGHT:
+                out += [f"5{READY[0]:07X} {READY[1]:08X}", f"5{c['D']:07X} {hz:08X}", f"5{g[0]:07X} {g[1]:08X}", f"{a:08X} {val(a, t) if hz else was:08X}", "D2000000 00000000"]
     return "\n".join(out) + "\n", c
 
 

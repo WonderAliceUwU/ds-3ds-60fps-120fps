@@ -37,6 +37,7 @@ is a short list. The limiter at one VBlank of 1/120, the clock told that a VBlan
 | `SUMS` 020C4AE4 | see lesson 10 | waits for the divider |
 | `FALL` 02060250 | the picture of falling water, 64 high, moves 495 a step, seen as 17 the other way; a quarter of 495 is seen as 8, so 1.75 times too fast | a quarter of what was seen |
 | `MS` 020ABC38 | animations of the scenery count whole milliseconds: 8 where a step takes 8.33 | the time from the clock |
+| 0203BFDC, 0206720C, 02177DA0 (overlay 47) | chances taken once in each step, so 4 times too often: electric gongs of the Jumbo Shrimp boss, a sound in Plankton's lab, a light that flickers | a quarter as likely, only while D.hz = 2 |
 | `DROP`, `DROPPED` 0209ADC8, 0209AF54 | milking: the place of a sprite is in whole pixels, so drops slower than one a step hung in the air | place kept with its fraction (`drop_to`) |
 | `PULL`, `MILK`, `SPLASH` 0209AB84, 0209AC10, 0209AC24, 0209ADD8 | milking: drops, milk and sound by steps | as much as the original, drops once in four steps |
 
@@ -79,6 +80,15 @@ The logic stays at 30 steps and the pictures in between are made from the last t
 - `sprites.c`: sprites matched by tile, shape and nearness; layer offsets, affine layers, brightness and palette fades.
 - Camera cuts (over 25 degrees or 2 units in a step) and first steps after a change have no pictures in between.
 - Buttons and stylus: `LATE` waits for line 0, where the emulator renews them, if the first picture in between still fits.
+
+Chances per step (`odds.py`, times that each came up of the chances taken; found while making the 60 fps version):
+| | original | before, 120 | now, 120 |
+|---|---|---|---|
+| gongs | 36 of 2700 in 15 s | 649 of 40356 | 163 of 40356 |
+| sound | 7 of 450 in 15 s | 94 of 6640 | 33 of 6640 |
+| light | 1 in 8, 30 chances a second | 911 of 7200 in 60 s | 375 of 11970 in 100 s |
+
+After it, again: Rock Bottom loads, 31 areas and 4 states of the player (118 to 120 steps, worst second 114), power-on in 6 settings.
 
 ## Memory for the caves
 The game gives all its RAM to one heap at start. The heap ends 0x1000 bytes sooner (`RES`): code at 0x023DF000 (up to 0xC80 bytes, 0xC68 in
@@ -189,3 +199,5 @@ The same random play on the original at 60 Hz and the patch at 120, step by step
 15. Test bars with all they can hold, not with what a new game has.
 16. Memory taken from a heap is a fault waiting for the fullest load. Take only what is used, measure the free memory in every load by walking
     the blocks, and with a player's save: a visit through a trick door from an emptier area had passed.
+17. A chance taken once in each step (`random % 60 == 0`) is as much a counter as `sub r0, r0, #1`, and no search for counters finds it. List
+    who asks for random numbers, and look at the sites that ask 4 times as often as in the original. Overlays too.

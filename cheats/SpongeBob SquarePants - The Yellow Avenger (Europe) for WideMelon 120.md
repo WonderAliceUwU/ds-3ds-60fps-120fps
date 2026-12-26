@@ -6,7 +6,7 @@ Runs the whole game at 120 steps and 120 pictures a second in WideMelon 120 inst
 - **Status:** Work in progress: the game itself at 120 steps seen on a Retroid; the last corrections measured on a computer only
 - **Completion:** 93%
 - **Game ID:** `AS9X 92455D59`
-- **Codes:** 898 lines in one cheat
+- **Codes:** 912 lines in one cheat
 - **melonDS import file:** [SpongeBob SquarePants - The Yellow Avenger (Europe) for WideMelon 120.xml](SpongeBob%20SquarePants%20-%20The%20Yellow%20Avenger%20%28Europe%29%20for%20WideMelon%20120.xml)
 
 **Known issues:**
@@ -23,7 +23,7 @@ Runs the whole game at 120 steps and 120 pictures a second in WideMelon 120 inst
 - The heap ends sooner, to make room for the code below
 - The code
 - Calls to the code above
-- Time per VBlank, by the rate of the display
+- Time per VBlank and chances per step, by the rate of the display
 
 ## How to use
 
@@ -548,6 +548,13 @@ D2000000 00000000
 020A2BAC 0000208D
 0204829C EB0E5B6C
 0204A678 EB0E5275
+0203BFDC E3A010F0
+0206720C E3A010F0
+D2000000 00000000
+523FFDA0 023DF000
+523DFC80 00000002
+52177D9C EBFCAE7C
+02177DA0 E210001F
 D2000000 00000000
 523FFDA0 023DF000
 523DFC80 00000000
@@ -557,6 +564,13 @@ D2000000 00000000
 020A2BAC 0000411A
 0204829C E3A00044
 0204A678 E3A00044
+0203BFDC E3A0103C
+0206720C E3A0103C
+D2000000 00000000
+523FFDA0 023DF000
+523DFC80 00000000
+52177D9C EBFCAE7C
+02177DA0 E2100007
 D2000000 00000000
 ```
 

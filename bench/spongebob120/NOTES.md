@@ -106,5 +106,5 @@ automatic · `pw3.py <refresh> <arm9> <codes>` power-on to the first room. ·
 `bodies.py "0*180" <states>` physics bodies · `conv.py <state> <codes> <out>` new codes in a state saved with others · `hp8.py <codes> <png> <states>`
 health with 3 to 8 bubbles in a wide picture · `flow.py` speed of the waterfall · `milk.py`, `milkn.py`, `fall.py` milking jellyfish.
 
-`tools/steps/`: heapw.py free memory of a state; conv2.py moves a state to codes that take less of the heap, or to the original; goto.py makes a door lead
+`tools/steps/`: odds.py how often a chance taken in each step comes up; heapw.py free memory of a state; conv2.py moves a state to codes that take less of the heap, or to the original; goto.py makes a door lead
 to any area and measures the load; cyc.py ten trips in a row.
