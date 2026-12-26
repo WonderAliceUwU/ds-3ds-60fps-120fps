@@ -37,4 +37,4 @@ for v in range(1, int(vb or 9000)):
         u = n
     if v in (1190, 1310, 1700, 3500, int(vb or 9000) - 60):
         g.shot(f"{v}")
-print(fps, late, "(VBlank, updates/s, second of the movie)", *rows, "real time %.2f" % ((v - 1400) / 60 / (time.time() - t0)), "\n   first commands", ev[:12])
+print(fps, late, "(VBlank, updates/s, second of the movie)", *rows, "real time %.2f" % ((v - 1400) / 60 / (time.time() - t0)), "\n   first commands", ev[:12], "\n   commands after 1400", [e for e in ev if e[0] > 1400][:14])

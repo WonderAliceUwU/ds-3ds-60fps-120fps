@@ -22,5 +22,5 @@ Move the cursor or open a menu: movement is smoother and the text appears at the
 Delete the folder `00040000000F1400` from `load/mods/`.
 
 ## Not checked yet
-Anything on a console, the sound, 16:9, choosing an emotion in the mood matrix, and movies after the first one.
+Anything on a console, the sound and 16:9, the end credits and downloadable episodes.
 What was measured is in [`GAME.md`](../GAME.md).
