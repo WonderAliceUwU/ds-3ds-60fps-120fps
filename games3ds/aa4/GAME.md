@@ -1,0 +1,66 @@
+# Apollo Justice: Ace Attorney (USA, 00040000001BD200): 120 fps
+
+## Current status (2026-12-26)
+@@STATUS@@
+
+## Engine and how it keeps time
+- Not MT Framework (Dual Destinies, Spirit of Justice): an engine of its own over the logic of the DS game (codename GSB43DS; `.bch` pictures and
+  models, `.moflex` movies). **One step per refresh of a 60 Hz display, 60 a second, and it counts steps everywhere** (whole numbers: texts, waits, fades,
+  animations, cursors). With only the display at 120 Hz it goes at double speed: 60 -> 120 steps a second, measured.
+- Two screens set the interval byte (0x360158) to 1 and take 30 steps a second: the case file of episode 4 and the episode selection.
+- `0x1CD01C` (value x (interval + 1)) has ~150 callers, but only drawing helpers use it; the logic counts whole steps.
+
+### Why pictures in between, and not 120 steps
+There is no time to scale: some 30 main routines, 34 lower screens and 144 script commands count steps in bytes and halves, most by 1, which cannot be
+halved. Running the logic every second refresh keeps it **bit for bit** the original, and everything on screen is a list of quads, models, cameras and
+fades that can be averaged. So: 60 steps a second (as the original) and 120 different pictures. The real picture comes at the same moment as in
+the original, the one in between 8 ms sooner: no delay added.
+
+## The patch (`notes/make_ips.py`, everything explained there)
+The main loop (0x103168) did input, tasks, animation (0x104590), build (0x104000), show (0x1CE0EC). The last three become FRAME (0x13AAD4):
+1. Quads, cameras, models and fades are copied each step. Each one is looked for in the copy of the last step (same serial, or, for the text window and other
+   things made again in every step, the same texture and priority).
+2. For each picture in between: mix, build, show. Then the real values go back, build, show.
+3. Not mixed: what was born in this step, a jump (over 8 px and not going on from the last move), a big turn, another drawing of the same texture.
+4. Pictures per step = 2 x (interval + 1). A step that arrives late shows fewer, and up to two refreshes of delay are made up for.
+5. A 60 Hz display is noticed (ticks per refresh) and gets the original behaviour.
+6. Movies go on when a picture is built (0x112E14): only in the real one, or they play at double speed.
+
+## Memory map
+| Address | What |
+|---|---|
+| 0x3DE8F4 | game work: +0 step counter, +8..+0xB main routine (table 0x25F9A0, 29), +0x17 episode, +0x19 script bank, +0x150 room, +0x151 scenario 0-19 |
+| 0x3DEA08 | random seed |
+| 0x3DF544 | script: +0xC pointer, +0x4A message; buffer 0x3EADD8 (first word = messages), system messages 0x3E85D8; commands 0x25FE38 (144) |
+| 0x3E7704 | lower screens: entries of 188 bytes, first byte = which (table 0x28B788, 35), +0xB45 = index of the one in use |
+| 0x360158 | drawing: +0 interval, +0xC refresh of the last picture. 0x52A0C8 +0x154/+0x158: refreshes |
+| 0x4A9BE4 | scenes (8); +0x5684 quads. Quad: 0xF0 bytes, see `make_ips.py` |
+| 0x4A4000 | 3D models; 0x450DC4 cameras; 0x452200 fades (2 of r g b a) |
+| 0x4A4370 | movie player; 0x4A438C pictures, 0x4A44B0 its clock |
+| 0x535F00 | variables of the patch (free end of .bss) |
+
+Lower screens (`3E7704`, first byte): 1 title, 2 text, 5 investigation menu, 6 examine, 7 move, 8 talk, 11/12 court record, 13 evidence in 3D, 14 point at a place,
+15 save, 16 spray, 17 powder, 18 safe, 19 compare fingerprints, 24 delete data, 26 perceive, 27 recreate the scene, 28/32 episode selection, 29 x-ray,
+30 film viewer, 31 case file, 33 sound mixer, 34 game over.
+
+## Tools (notes/)
+Set up as in `docs/3DS.md`, "Shared bench". `out/aa4/code.bin` = decompressed code; `out/aa4/episel.st` = a state in the episode selection.
+- `aa4.py`: the class all use. `jump(scenario, message)` starts any message of any scenario. `disa.py` disassembler; `romfs.py`, `deadcode.py`.
+- `survey.py`: every message, original and patch, memory of the game compared step by step. `movies.py`: every movie.
+- `dual.py` (same state and keys: logic, pictures), `tiles.py` (what stays at 60), `mids.py` (pictures in between that look wrong), `tour.py` (the three over many states).
+- `counters.py`: words of memory that grow twice as fast with the patch. `movie.py`: pace of a movie by its pictures.
+- `go.py`, `rout.py`: do things or force a routine, and look. `moving.py`: what changes from step to step.
+
+## Lessons (the Trilogy is next)
+- **First question: does the speed double with the display at 120 Hz and no patch?** Yes = steps per refresh. Then look for the interval byte, and whether anything uses it.
+- **Look for a list of quads** before thinking of changing the logic: with it, 120 pictures come without touching one line of the game, and "same speed" can be
+  proved: the memory of the game has to be the same in every step.
+- **To compare step by step**: see every step (one refresh at a time), set the step counter and the random seed to the same values when the scene starts, feed the keys by the
+  step counter (one refresh later with the patch), leave out pointers to the heap, and run the original against itself first. Without that, everything looked different.
+- **Anything that goes on when a picture is built goes at double speed** (movies here). `counters.py` finds it: memory words that grow twice as fast with the patch.
+- **Colours are mixed by the weight of their opacity**: a transparent quad leaves black, and half of it is a grey veil in every flash.
+- `stm` stores by register number, not in the order written.
+- Things made again in every step have a new serial each time: match them by texture and priority.
+- A jump goes to any scene by changing one word of the "start this episode" code; the lower screens open by writing one byte. Both took minutes; playing would have taken days.
+- `Emu3DS.read_bytes` is quadratic: read big areas in pieces of 64 KB.
+- States saved with a movie open or in the middle of a load are not good to measure: the load ends some steps sooner or later.
