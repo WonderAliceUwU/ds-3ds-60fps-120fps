@@ -31,35 +31,39 @@ WSITES = [
              (0x0201B9B0, "mvn r1, #111", "sprites are left out beyond x = -112 (was -64)"),
              (0x0201B9BC, "cmp r0, #300", "... and 300 (was 256)"),
              (0x0201F07C, "bl {FADE}", "plain rectangles as wide as the screen (was ldrh r1, [r4, #4])")]),
-    ((0x022EFAD8, 0xE28A0C02), [(0x022EFAD4, "bl {wide_map}", "the map of the ground (was blx r1)"),
-                                (0x022EF2D4, "b {wide_camera}", "its camera (was ldr r3, [r2])"),
-                                # Skies and haze: pictures of 256 x 256, put away at 300 when they leave the screen.
-                                (0x022F2B60, "rsb r6, r0, #864", "clouds: leave at x = -316 (was -256)"),
-                                (0x022F2CA8, "bl {SKY}", "sky: its columns go round (was sub r1, r3, r1)"),
-                                *[(a, "mvn r4, #316", "... leave at x = -317 (was -256)") for a in (0x022F2C70, 0x022F2DC4)],
-                                *[(a, "cmp r0, #300", "... and at 300 (was 256)") for a in (0x022F2BB8, 0x022F2CE0, 0x022F2E34)],
-                                *[(a, "mov r0, #320", "... to 320 (was 300)") for a in (0x022F2BC8, 0x022F2CF0, 0x022F2E44)]]),
-    ((0x02336F7C, 0xE59F1190), [(0x02336F80, "bl {DCOL}", "dungeon map: first column"),
-                                (0x023370EC, "cmp r0, #45", "... and how many (was 33)"),
-                                (0x022E31D8, "mov r0, #300", "column that comes in at the right (was 255)"),
+    # An overlay is loaded over another from its first word to its last, in a few tenths of a second. So the word that tells which
+    # one is there has to be BELOW those that change, and near: above, the codes write into the new one while it comes in.
+    ((0x022EF2D0, 0xE12FFF1E), [(0x022EF2D4, "b {wide_camera}", "its camera (was ldr r3, [r2])"),
+                                (0x022EFAD4, "bl {wide_map}", "the map of the ground (was blx r1)")]),
+    ((0x022F2B5C, 0xE59F93A8), [
+        # Skies and haze: pictures of 256 x 256, put away at 300 when they leave the screen.
+        (0x022F2B60, "rsb r6, r0, #864", "clouds: leave at x = -316 (was -256)"),
+        (0x022F2CA8, "bl {SKY}", "sky: its columns go round (was sub r1, r3, r1)"),
+        *[(a, "mvn r4, #316", "... leave at x = -317 (was -256)") for a in (0x022F2C70, 0x022F2DC4)],
+        *[(a, "cmp r0, #300", "... and at 300 (was 256)") for a in (0x022F2BB8, 0x022F2CE0, 0x022F2E34)],
+        *[(a, "mov r0, #320", "... to 320 (was 300)") for a in (0x022F2BC8, 0x022F2CF0, 0x022F2E44)]]),
+    ((0x022E31D4, 0xAA000003), [(0x022E31D8, "mov r0, #300", "column that comes in at the right (was 255)"),
                                 (0x022E31EC, "mvn r0, #47", "... at the left (was 0)"),
                                 (0x022E31F0, "mov r1, #0", "(was mov r1, r0)"),
                                 (0x022E3208, "mvn r0, #47", "row that comes in below: from there (was 0)"),
                                 (0x022E321C, "mvn r0, #47", "... above"),
-                                (0x022E3220, "mov r1, #0", "(was mov r1, r0)"),
+                                (0x022E3220, "mov r1, #0", "(was mov r1, r0)")]),
+    ((0x022ED270, 0xE1CD35B6), [
+        *[(a, "bl {FILL}", "the dark: a piece from side to side") for a in (0x022ED274, 0x022ED2AC, 0x022ED4A0, 0x022ED504)],
+        *[(a, "bl {FILLL}", "the dark: the left piece") for a in (0x022ED2E0, 0x022ED570)],
+        (0x022ED2EC, "mov r1, #304", "the dark: the right piece (was 256)"),
+        (0x022ED528, "cmn r5, #48", "... the left one is there up to this (was 0)"),
+        (0x022ED584, "rsb r1, r7, #304", "... the right one (was 256)"),
+        *[(a, "mvn " + r + ", #79", "... its corners, from (was -32)") for a, r in
+          ((0x022ED5EC, "r0"), (0x022ED668, "r1"), (0x022ED6EC, "r2"), (0x022ED76C, "r2"))],
+        *[(a, "cmp " + r + ", #304", "... and up to (was 288)") for a, r in
+          ((0x022ED5FC, "r5"), (0x022ED680, "r2"), (0x022ED700, "r5"), (0x022ED788, "r5"))]]),
+    ((0x02336F7C, 0xE59F1190), [(0x02336F80, "bl {DCOL}", "dungeon map: first column"),
+                                (0x023370EC, "cmp r0, #45", "... and how many (was 33)"),
                                 (0x023373FC, "cmp r0, #45", "a row's tiles (was 33)"),
                                 (0x02337484, "bl {DCOL2}", "the squares marked on the floor: first column"),
-                                (0x02337764, "cmp r0, #45", "... and how many (was 33)"),
-                                *[(a, "bl {FILL}", "the dark: a piece from side to side") for a in (0x022ED274, 0x022ED2AC, 0x022ED4A0, 0x022ED504)],
-                                *[(a, "bl {FILLL}", "the dark: the left piece") for a in (0x022ED2E0, 0x022ED570)],
-                                (0x022ED2EC, "mov r1, #304", "the dark: the right piece (was 256)"),
-                                (0x022ED528, "cmn r5, #48", "... the left one is there up to this (was 0)"),
-                                (0x022ED584, "rsb r1, r7, #304", "... the right one (was 256)"),
-                                *[(a, "mvn " + r + ", #79", "... its corners, from (was -32)") for a, r in
-                                  ((0x022ED5EC, "r0"), (0x022ED668, "r1"), (0x022ED6EC, "r2"), (0x022ED76C, "r2"))],
-                                *[(a, "cmp " + r + ", #304", "... and up to (was 288)") for a, r in
-                                  ((0x022ED5FC, "r5"), (0x022ED680, "r2"), (0x022ED700, "r5"), (0x022ED788, "r5"))]
-                                ])]
+                                (0x02337764, "cmp r0, #45", "... and how many (was 33)")]),
+    ((0x02338B6C, 0xE5C0102F), [(0x02338B70, "bl {HAZE}", "weather: a column more at each side (was bl 0x0201F2A0)")])]
 LINK = """SECTIONS {
   . = %#x; .text : { *hooks.o(.text) *(.text .text.*) *(.rodata .rodata.*) . = ALIGN(4); CODEEND = .; }
   . = %#x; .bss (NOLOAD) : { *(.bss.D) *(.bss .bss.*) *(COMMON) . = ALIGN(4); BUFEND = .; }
@@ -107,6 +111,8 @@ def section(title, words, guard):
 def sites(title, guard, ss, names):
     out = ["", title, f"5{guard[0]:07X} {guard[1]:08X}"]
     for a, t, why in ss:
+        if not (guard == GUARD or guard[0] < a < guard[0] + 0x1000):
+            raise SystemExit(f"{a:08X}: its guard has to be below and near")
         w = assemble(a, t.format(**{k: hex(v) for k, v in names.items()}))[0][1]
         out.append(f"{a:08X} {w:08X}   # {why}")
     return out + ["D2000000 00000000"]
@@ -122,7 +128,8 @@ def build():
     out += sites("## The game's calls to it", GUARD, SITES, names)
     w2, n2 = caves(WBASE, WDATA, WEND, "widehooks.s", ["wide.c"])
     wide = HEAD + section("## Widescreen, with the scene on the upper screen (caves/wide.c, caves/widehooks.s)", w2, GUARD)
-    for (g, ss), t in zip(WSITES, ("always in memory", "overlay 11, the ground", "overlay 29, the dungeon")):
+    for (g, ss), t in zip(WSITES, ("always in memory", "overlay 11, map of the ground", "overlay 11, skies",
+                                 "overlay 29, new columns and rows", "overlay 29, the dark", "overlay 29, its map", "overlay 29, weather")):
         wide += sites(f"## The game's calls to it: {t}", g, ss, n2)
     return {"eos120": "\n".join(out) + "\n", "eos120wide": "\n".join(wide) + "\n"}, dict(names, **{"W_" + k: v for k, v in n2.items()})
 

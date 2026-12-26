@@ -16,6 +16,8 @@ typedef struct { u8 b0, dirty, b2, b3; s32 x, y; u32 reg, vram, size, src; } Scr
 #define BG1CNT R16(0x0400000A)
 
 u32 wide_on;                                     // read by the other functions
+u32 drawn;                                       // DCOL: a map of a dungeon was drawn with these codes
+static u32 age;                                  // steps in a dungeon without it
 static u32 ground;                               // VBlanks left since a map of the ground was drawn
 
 // The texts' map is as wide as the screen and would be seen again at the sides. With the wide picture it is twice as
@@ -47,9 +49,12 @@ void wide_vblank(void)
     if (on) R16(0x04000304) |= 0x8000;           // the main engine on the upper screen
     else if (wide_on) R16(0x04000304) &= 0x7FFF;
     texts(on);
-    if (on && !wide_on && DUNGEON) {             // the map on show lacks the sides: as if the camera had jumped
+    // Codes turned on in the middle of a floor: its map was drawn without the sides. Drawn again, as if the camera had jumped.
+    // Not before a second: while a dungeon loads, its variables are still those of what was there.
+    if (!DUNGEON) drawn = age = 0;
+    else if (!drawn && ++age == 60) {
         u32 d = R32(0x02353538);
-        if (d) R16(d + 540 + 106496 + 8) += 64;
+        if (d >= 0x02000000 && d < 0x023C0000) R16(d + 540 + 106496 + 8) += 64;
     }
     wide_on = on;
     ((void (*)(void))0x020082E0)();

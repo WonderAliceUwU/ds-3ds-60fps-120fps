@@ -2,11 +2,17 @@
     .syntax unified
     .arm
     .text
-    .global DCOL, DCOL2, FILL, FILLL, SKY, FADE
+    .global DCOL, DCOL2, FILL, FILLL, SKY, FADE, HAZE
 DCOL:                                @ 0x02336F80 (was asr r9, r3, #3)
+    push  {r0, r1}
+    ldr   r0, =drawn
+    mov   r1, #1
+    str   r1, [r0]
+    pop   {r0, r1}
     sub   r9, r3, #48
     asr   r9, r9, #3
     bx    lr
+    .ltorg
 DCOL2:                               @ 0x02337484 (was asr r9, r8, #3)
     sub   r9, r8, #48
     asr   r9, r9, #3
@@ -43,4 +49,21 @@ FADE:                                @ 0x0201F07C (was ldrh r1, [r4, #4]: its wi
     strh  r1, [r0, #4]
     mov   r1, #352
     bx    lr
+
+@ Weather of a dungeon: 3 x 3 pictures of 128 that go round. One more column at each side.
+HAZE:                                @ 0x02338B70 (was bl 0x0201F2A0). r0 = the piece, x at +0; r8 = its column
+    push  {r4, lr}
+    mov   r4, r0
+    ldr   r12, =0x0201F2A0
+    blx   r12
+    cmp   r8, #1
+    popeq {r4, pc}
+    ldrh  r0, [r4]
+    subcc r0, r0, #128
+    addcs r0, r0, #128
+    strh  r0, [r4]
+    mov   r0, r4
+    ldr   r12, =0x0201F2A0
+    blx   r12
+    pop   {r4, pc}
     .ltorg

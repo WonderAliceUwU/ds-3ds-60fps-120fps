@@ -4,7 +4,7 @@
   "gameid": "C2SE 51B02F4C",
   "folder": "120 FPS",
   "status": "wip",
-  "summary": "Draws the game at 120 pictures a second in WideMelon 120. Its logic is untouched.",
+  "summary": "120 pictures a second in towns, dungeons, story, menus and title, for WideMelon 120. The game keeps its 60 steps a second (its turns, scripts and animations count them), and a picture half way is added between two. Same speed, same dungeons, same waits. On a 60 Hz display it plays as the original.",
   "public_name": "Pokemon Mystery Dungeon - Explorers of Sky for WideMelon 120",
   "bench": {
     "step": "0200350C",
@@ -18,5 +18,13 @@
     ],
     "fix": [],
     "lead": 1
-  }
+  },
+  "blocks": true,
+  "completion": 85,
+  "status_text": "Work in progress: measured on a computer, not yet played on a console",
+  "known_issues": [
+    "Only for WideMelon 120.",
+    "Walking moves the picture one pixel at a time, 60 times a second: there is nothing between two pixels, so what gains is running in towns, scrolling scenes, windows, cursors and effects.",
+    "For 16:9 there is a folder of its own, Widescreen."
+  ]
 }

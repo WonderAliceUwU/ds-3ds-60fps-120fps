@@ -27,7 +27,8 @@ from asm import assemble  # noqa: E402
 from wm import M  # noqa: E402
 
 G = wm.Game("eos120")
-C120, BOTH, OUT = "games/eos120/codes.txt", "out/eos120/both.txt", "out/eos120"
+OUT = "out/eos120"
+C120, BOTH = os.environ.get("C120", "games/eos120/codes.txt"), os.environ.get("BOTH", f"{OUT}/both.txt")      # or those of a cheat list
 CAVE, REQUEST, STEP = 0x023DF000, 0x02324FA0, 0x0200350C
 WALK = "B+LEFT*50 B+UP*40 B+RIGHT*50 B+DOWN*40"
 FIGHT = "B+LEFT*40 A*6 _*20 B+UP*40 A*6 _*20 RIGHT*50 X*4 _*20 B*4 _*10 DOWN*50 L+A*6 _*20"
@@ -40,6 +41,8 @@ def guard(limit=2 << 30):
 
 
 def both():
+    if "BOTH" in os.environ:
+        return
     open(BOTH, "w").write(open(C120).read() + open("games/eos120wide/codes.txt").read())
 
 
