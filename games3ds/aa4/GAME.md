@@ -17,7 +17,7 @@ fades that can be averaged. So: 60 steps a second (as the original) and 120 diff
 the original, the one in between 8 ms sooner: no delay added.
 
 ## The patch (`notes/make_ips.py`, everything explained there)
-The main loop (0x103168) did input, tasks, animation (0x104590), build (0x104000), show (0x1CE0EC). The last three become FRAME (0x13AAD4):
+The main loop (0x103168) did input, tasks, animation (0x104590), build (0x104000), show (0x1CE0EC). The last three become FRAME (0x13AB00):
 1. Quads, cameras, models and fades are copied each step. Each one is looked for in the copy of the last step (same serial, or, for the text window and other
    things made again in every step, the same texture and priority).
 2. For each picture in between: mix, build, show. Then the real values go back, build, show.

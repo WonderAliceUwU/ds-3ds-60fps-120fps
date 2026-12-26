@@ -23,9 +23,9 @@ import asm
 
 asm.BIN = os.environ.get("ARM_NONE_EABI", asm.BIN)
 CODE_BASE = 0x100000
-MOVIE = 0x13AAC0
+MOVIE = 0x13AAEC
 FRAME = MOVIE + 0x14
-CAVE, CAVE_END = 0x13AAC0, 0x13E85C  # picture converters of the movie library that nothing calls (notes/deadcode.py)
+CAVE, CAVE_END = 0x13AAEC, 0x13E85C  # picture converters of the movie library that nothing calls (notes/deadcode.py). The function just before, 0x13AAC0, is alive: Thumb code calls it at power on
 VARS = 0x535F00  # end of the last page of .bss, after its end (0x535DC0)
 CAP = 512
 
