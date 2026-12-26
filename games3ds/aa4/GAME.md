@@ -14,12 +14,12 @@ How: same state, same keys at the same steps, original and patch, final build. "
 | Place | Result |
 |---|---|
 | **Scripts: 20 scenarios, 165 of 183 starting messages**, up to 25 s each with a bot pressing A | equal in every step in 165 of 165; steps/s 52.9-60.0 / 53.0-60.0 (loads included); pictures/s 120.0; the patch takes from 8.5 refreshes less to 1 more |
-| Power on with the mod installed, title, New Game, random keys 90 s | 5 starts of 5, 59.5-60.0 steps/s, 118.6-119.9 pictures/s |
+| Power on with the mod installed, title, New Game, random keys 90 s | 3 starts of 3 with the final build (5 of 5 with the one before), 59.5-60.0 steps/s, 118.6-119.9 pictures/s |
 | Random keys: investigation menu and testimony 5 min each, x-ray, 3D evidence, a first scene 2.5 min each, episode selection 1.7 min | no stop; 118-120 pictures/s |
 | Lower screens, opened one by one: point at a place, spray, powder, safe, compare fingerprints, perceive, recreate the scene, x-ray, film viewer, sound mixer, case file, episode selection, delete data, game over, examine, move, talk | equal except single steps at loads ("perceive", forced, loads all the time: 12 of 99); every picture of the original appears; what moves changes x1.7-2.0 as often (x3.8-4.0 in the two at 30) |
 | Court record, 3D evidence, testimony, verdict, save, locks, present, perceive, credits, map of evidence | the same; x1.6-2.0 (locks: after a load the test's key falls one step sooner, 10 pictures differ by that) |
 | Movies: every one in the script's table (46 names) | the first 15-64 pictures of each (1-2 s), never more than one picture apart from the original |
-| Words of memory that grow at double rate, over 30 states (8 of them again with the final build) | only the display's own three |
+| Words of memory that grow at double rate, over 30 states, with earlier builds | only the display's own three |
 | Display at 60 Hz (mod without `refresh`) | as the original, after 4 steps at half speed at power on |
 
 The delay is not longer: the picture of a step comes in the same refresh as in the original.
@@ -114,6 +114,8 @@ Set up as in `docs/3DS.md`, "Shared bench". `out/aa4/code.bin` = decompressed co
 - **Read the patch's own copies instead of judging pictures**: a list of what was not mixed in every step of every scene, in 5 minutes, found four cases no picture
   test had shown. A thing that is unmixed two steps in a row is a fault or a shake.
 - **The original against itself first**: if it never differs, any difference is the patch.
+- **The time the patch itself takes shows as lost pictures**: a slow search with a lot of text cost one picture in four in the case file. Compare the gain of every
+  place between builds, not only equal or not.
 - One late refresh is not another display: decide the rate by several measures in a row, or at 60 Hz it loses steps.
 - `stm` stores by register number, not in the order written.
 - Things made again in every step have a new serial each time: match them by texture and priority.
