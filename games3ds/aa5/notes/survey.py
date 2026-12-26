@@ -1,8 +1,9 @@
-"""Open scenes through the game's jump and log the time of every script command, at 60 and then at 120 updates a second.
+"""Open scenes through the game's jump and log the time of every script command, at 60 or at 120 updates a second.
 
-    python games3ds/aa5/notes/survey.py OUTDIR 60,120 STATE FIRST-LAST[/STEP]|N,N,... [--vb 1500] [--shot]
+    python games3ds/aa5/notes/survey.py OUTDIR 60|120 STATE FIRST-LAST[/STEP]|N,N,... [--vb 1500] [--shot]
 
-A rate "60+3" jumps 3 VBlanks later (original against itself). STATE is a title-screen state made with the cheats off. MAXFPS 60 = original, 120 = the patch's limiter value. The
+A rate "60+3" jumps 3 VBlanks later (original against itself). STATE is a title-screen state made with the cheats off. One rate per run (60 = original, 120 = the release patch); several runs
+can share the folder, each scene is done once. The
 player is a bot: A when nothing has happened for 45 VBlanks. One text file per scene in OUTDIR60 and OUTDIR120: VBlank, updates, command,
 parameter; the last line is a summary. compare.py reads two such folders.
 """
@@ -21,6 +22,7 @@ ap.add_argument("out"); ap.add_argument("max"); ap.add_argument("state"); ap.add
 ap.add_argument("--vb", type=int, default=1500)
 ap.add_argument("--period", type=int, default=40, help="VBlanks between presses of the bot")
 ap.add_argument("--shot", action="store_true")
+ap.add_argument("--gui", action="store_true", help="note in OUTDIR<fps>/gui/ which screens (GUI classes) are open at the end")
 ap.add_argument("--secs", type=float, default=1e9)
 a = ap.parse_args()
 T = scenes.table()
@@ -31,8 +33,15 @@ if "-" in a.scenes:
     todo = [n for k in range(step) for n in range(int(lo) + k, int(hi) + 1, step)]
 else:
     todo = map(int, a.scenes.split(","))
-g = AA5(os.path.basename(a.out))
+g = AA5(f"{os.path.basename(a.out)}_{a.max}_{os.getpid()}", fps=a.max.split("+")[0])
 t0 = time.time()
+
+
+if a.gui:
+    import json
+    import numpy as np
+    from rates import snap
+    GUI = {v[1]: k for k, v in json.load(open("out/aa5/classes.json")).items() if k[0] == "a" or k.endswith("GUI")}
 
 
 def scene(n, fps):
@@ -63,6 +72,11 @@ def scene(n, fps):
         print("end", v + 1, "updates", g.updates() - u0, "events", len(rows), "actual %.2f" % g.main(0x34),
               "max %g" % g.main(0x30), file=h)
     print(n, name, fps, v + 1, g.updates() - u0, len(rows), round(time.time() - t0, 1), flush=True)
+    if a.gui:
+        w = np.unique(snap(g))
+        os.makedirs(f"{d}/gui", exist_ok=True)
+        with open(f"{d}/gui/{n:03d}.txt", "w") as h:
+            print(*sorted(GUI[int(x)] for x in w[np.isin(w, list(GUI))]), file=h)
     if a.shot:
         g.dir = d
         g.shot(f"{n:03d}")

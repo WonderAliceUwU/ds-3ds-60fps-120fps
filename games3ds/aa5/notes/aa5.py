@@ -1,15 +1,15 @@
 """Bench library for Dual Destinies: run fast without drawing, call the game's functions, jump to any scene.
 
     from aa5 import AA5
-    g = AA5("tag"); g.load("out/aa5/orig_b.st"); g.jump(1, 100, 0); g.go(300); g.shot("name")
+    g = AA5("tag"); g.load("out/aa5/title.st"); g.jump(1, 100, 0); g.go(300); g.shot("name")
 
 call(fn, r0..r3): a hook in sArea's vtable (data, so nothing already compiled is touched) runs a stub in the unused
 tail of .text, which calls `fn` once, inside the game's own update.
 """
 import os
 import shutil
+import struct
 import sys
-import time
 
 sys.path.insert(0, "games3ds/tools")
 sys.path.insert(0, "tools")
@@ -24,38 +24,49 @@ SAREA_VT = 0x54EC14
 CAVE, BOX = 0x51B800, 0x51BF00
 
 
-IPS = "games3ds/aa5/release/00040000000F1400/exefs/code.ips"
+IPS = os.environ.get("AA5_IPS") or f"games3ds/aa5/release/{TID}/exefs/code.ips"
 
 
 class AA5(Emu3DS):
-    def __init__(self, tag, ips=None):
+    """One step() is always 1/60 s. fps=120: the emulated display runs at 120 Hz, as with `refresh` = 2 on the Retroid,
+    and a step is two of its VBlanks. The core is the emulator of the Retroid (docs/3DS.md, "Shared bench")."""
+
+    def __init__(self, tag, ips=None, fps=60, **kw):
+        self.mult = 2 if int(float(fps)) == 120 else 1
+        self.each = None  # called after every VBlank (every picture)
+        kw = {"core": "rf", "vblank_mult": self.mult, **kw}
         self.tag = tag
         save = f"out/aa5/save_{tag}/save"
         shutil.rmtree(f"{save}/Azahar/load/mods/{TID}", ignore_errors=True)
         if ips:
             os.makedirs(f"{save}/Azahar/load/mods/{TID}/exefs")
             shutil.copy(ips, f"{save}/Azahar/load/mods/{TID}/exefs/code.ips")
-        super().__init__(ROM, savedir=save)
+        super().__init__(ROM, savedir=save, **kw)
         self.dir = f"out/aa5/{tag}"
         os.makedirs(self.dir, exist_ok=True)
+
+    def step(self, keys=None):
+        for _ in range(self.mult):
+            super().step(keys)
+            if self.each:
+                self.each()
 
     def load(self, st, max=None):
         self.run(1)
         self.load_state(st)
+        if max == 120 and os.path.exists(IPS):
+            self.load_patch()  # before any frame runs: what the emulator has already compiled does not change
         self.draw(False)
         self.run(1)
         if max:
             self.write(self.read(SMAIN) + 0x30, float(max))
-        if max == 120:
-            self.load_patch()
 
     def load_patch(self):
         """A state holds the original code: put the release IPS over it, so that it is what is tested."""
         d, i = open(IPS, "rb").read(), 5
         while d[i:i + 3] != b"EOF":
             o, n = int.from_bytes(d[i:i + 3], "big"), int.from_bytes(d[i + 3:i + 5], "big")
-            for k in range(0, n, 4):
-                self.write(0x100000 + o + k, int.from_bytes(d[i + 5 + k:i + 9 + k], "little"))
+            self.write_bytes(0x100000 + o, d[i + 5:i + 5 + n])
             i += 5 + n
 
     def go(self, n, keys=None):
@@ -131,7 +142,6 @@ b 0x233FDC
         n = self.read(self.LOG)
         if not n:
             return []
-        import struct
         d = struct.unpack("<%dI" % (2 * n), self.read_bytes(self.LOG + 4, 8 * n))
         self.write(self.LOG, 0)
         return list(zip(d[::2], d[1::2]))
@@ -152,6 +162,19 @@ b 0x233FDC
         raise RuntimeError("call not taken")
 
     SLOT = 7  # once per update
+
+    def types(self):
+        """{class name: address of its type object (MtDTI)}: words in .bss that point to a class name."""
+        out = {}
+        d = self.read_bytes(0x57A000, 0x5D3000 - 0x57A000)
+        code = open("out/aa5/code.bin", "rb").read()
+        for i in range(0, len(d) - 32, 4):
+            n, = struct.unpack_from("<I", d, i + 4)
+            if 0x100000 <= n < 0x58B000 and code[n - 0x100000:n - 0xFFFFF] in (b"a", b"u", b"s", b"r", b"n", b"c", b"M"):
+                s = code[n - 0x100000:n - 0x100000 + 48].split(b"\0")[0]
+                if s.isalnum() and len(s) > 3:
+                    out.setdefault(s.decode(), 0x57A000 + i)
+        return out
 
     AREAS = dict(load=0x58AC94, extra=0x58D110, title=0x58ACF4, credit=0x58AC74, check=0x58AC54, logo=0x58ACB4,
                  mystery=0x58D370, purchase=0x58CF70, costume=0x58D0D0, boss=0x58D310)

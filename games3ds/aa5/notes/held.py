@@ -14,7 +14,7 @@ import numpy as np
 def one(st, setup, key, n, fps, out):
     from aa5 import AA5
     from rates import snap
-    g = AA5(f"held{fps}")
+    g = AA5(f"held{fps}", fps=fps)
     g.load(st, float(fps))
     for a in setup.split():
         if a[0] == "w":
