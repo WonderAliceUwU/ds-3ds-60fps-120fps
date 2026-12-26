@@ -1,7 +1,42 @@
 # Apollo Justice: Ace Attorney (USA, 00040000001BD200): 120 fps
 
 ## Current status (2026-12-26)
-@@STATUS@@
+- **Patch written** (`release/00040000001BD200/`: `exefs/code.ips` + `refresh` = 2, built by `notes/make_ips.py`, which explains every change).
+- **Bench coverage finished on the Mac** (azahar-rf core of the Retroid, software renderer). **Nothing was tried on a console.**
+- Next: install (ask the player first; look for an old 60 fps cheat), several launches with New Game, sound, heat, 16:9.
+
+### Done
+- 120 different pictures a second; the game itself keeps its **60 steps a second, the same as the original in every step** (why not 120 steps: below).
+
+### Coverage
+How: same state, same keys at the same steps, original and patch, final build. "Equal" = the game's own memory in each step (pointers left out).
+
+| Place | Result |
+|---|---|
+| **Scripts: 20 scenarios, 165 of 183 starting messages**, up to 25 s each with a bot pressing A | equal in every step in 165 of 165; steps/s 52.9-60.0 / 53.0-60.0 (loads included); pictures/s 120.0; the patch takes from 8.5 refreshes less to 1 more |
+| Power on with the mod installed, title, New Game, random keys 90 s | 5 starts of 5, 59.5-60.0 steps/s, 118.6-119.9 pictures/s |
+| Random keys: investigation menu and testimony 5 min each, x-ray, 3D evidence, a first scene 2.5 min each, episode selection 1.7 min | no stop; 118-120 pictures/s |
+| Lower screens, opened one by one: point at a place, spray, powder, safe, compare fingerprints, perceive, recreate the scene, x-ray, film viewer, sound mixer, case file, episode selection, delete data, game over, examine, move, talk | equal except single steps at loads ("perceive", forced, loads all the time: 12 of 99); every picture of the original appears; what moves changes x1.7-2.0 as often (x3.8-4.0 in the two at 30) |
+| Court record, 3D evidence, testimony, verdict, save, locks, present, perceive, credits, map of evidence | the same; x1.6-2.0 (locks: after a load the test's key falls one step sooner, 10 pictures differ by that) |
+| Movies: every one in the script's table (46 names) | the first 15-64 pictures of each (1-2 s), never more than one picture apart from the original |
+| Words of memory that grow at double rate, over 30 states (8 of them again with the final build) | only the display's own three |
+| Display at 60 Hz (mod without `refresh`) | as the original, after 4 steps at half speed at power on |
+
+The delay is not longer: the picture of a step comes in the same refresh as in the original.
+
+### What stays at the original rate, and why
+- **Logic, 60 steps a second**: see "Why pictures in between".
+- **Movies**: as filmed, 15-30 pictures a second.
+- **Drawings that change frame** (characters' animation, television noise in the preview of "Move"): each frame is another drawing.
+- **Things that move less than a pixel per step** look the same at 400x240; with a higher internal resolution they gain.
+- **Jumps** (over 8 px in a step from standing still) and big turns: shown without a picture in between.
+
+### Not checked
+- **Anything on a console**: speed there, sound, heat, 16:9, StreetPass, sleep and home menu.
+- 18 starting messages: 17 of scenario 17 and one of 19; the game always enters those by their first message.
+- Minigames opened as screens, not inside their real scene: footprint, poison and dusting with their result were not reached (three ways in tried).
+- Each movie after its first 1-2 s, the demonstration movie and 8 movies that no table names; each scene after its first 25 s; nobody played a case through.
+- "Skip All Text" and fast forward: not measured apart (they are logic, and logic is equal).
 
 ## Engine and how it keeps time
 - Not MT Framework (Dual Destinies, Spirit of Justice): an engine of its own over the logic of the DS game (codename GSB43DS; `.bch` pictures and
@@ -20,7 +55,8 @@ the original, the one in between 8 ms sooner: no delay added.
 The main loop (0x103168) did input, tasks, animation (0x104590), build (0x104000), show (0x1CE0EC). The last three become FRAME (0x13AB00):
 1. Quads, cameras, models and fades are copied each step. Each one is looked for in the copy of the last step (same serial, or, for the text window and other
    things made again in every step, the same texture and priority).
-2. For each picture in between: mix, build, show. Then the real values go back, build, show.
+2. For each picture in between: mix, build, show. Then the real values go back, build, show. Clocks of animations (list 0x52B40C) get the time in between, and
+   0x10881C / 0x1089FC run again: sliding textures and animated cameras.
 3. Not mixed: what was born in this step, a jump (over 8 px and not going on from the last move), a big turn, another drawing of the same texture.
 4. Pictures per step = 2 x (interval + 1). A step that arrives late shows fewer, and up to two refreshes of delay are made up for.
 5. A 60 Hz display is noticed (ticks per refresh, four measures in a row) and gets the original behaviour.
@@ -61,6 +97,7 @@ Set up as in `docs/3DS.md`, "Shared bench". `out/aa4/code.bin` = decompressed co
 - **Colours are mixed by the weight of their opacity**: a transparent quad leaves black, and half of it is a grey veil in every flash.
 - **Power on with the mod installed from the first day.** Writing the patch over a state hid that the code cave covered a function in use: the game hung at
   power on. The search for unused code followed ARM calls; **Thumb code calls with `blx`** (here the library's divide by 10, from printf) and must be scanned too.
+- **Animations with a clock** (materials, cameras) are not in the lists of values: a picture in between needs the clock in between. Found because `tiles.py` said "stuck".
 - One late refresh is not another display: decide the rate by several measures in a row, or at 60 Hz it loses steps.
 - `stm` stores by register number, not in the order written.
 - Things made again in every step have a new serial each time: match them by texture and priority.
