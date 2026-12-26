@@ -1,4 +1,5 @@
 # hp8.py codes out state...: the health panel with 5 and 8 bubbles, in a wide picture
+# A: room that the codes left free until the heap got it back; choose another place before running this again
 import sys; sys.path.insert(0,"out/sb"); from us import *
 import PIL.Image as I
 def bl(a,t): return 0xEB000000|((t-a-8)>>2&0xFFFFFF)

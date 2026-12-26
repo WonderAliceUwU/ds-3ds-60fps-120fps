@@ -15,6 +15,7 @@ Draws the whole game at 60 pictures a second instead of 30: levels, menus, texts
 - Best with ARM9 at x2 or more, WideMelon's automatic setting. At x1 it also works, with more moments at 30.
 - Heavy moments show 30 pictures a second for an instant, most of all one boss fight.
 - The story has not been played through: most areas were only visited for some seconds.
+- The game may stop with an error on the way to Rock Bottom, for lack of memory: save before that trip.
 - Do not turn on the 120 fps codes of this game at the same time.
 
 **What the code changes:**

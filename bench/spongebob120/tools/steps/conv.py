@@ -7,7 +7,7 @@ def conv(st,codes,out):
         l=l.split()
         if len(l)!=2 or l[0][0]=="#": continue
         a,v=int(l[0],16),int(l[1],16)
-        if a>>28==5: sk=(a&0xFFFFFFF)==0x23C5000
+        if a>>28==5: sk=(a&0xFFFFFFF)==0x23DFC80
         elif a>>28==0 and not sk: W.append((a,v))
     def f(pc,r):
         if done[0]: return

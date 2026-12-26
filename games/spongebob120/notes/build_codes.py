@@ -24,12 +24,15 @@ from asm import assemble  # noqa: E402
 T = 1 if "--60" in sys.argv else 2    # refreshes of the display per VBlank of the game
 NAME = "spongebob60" if T == 1 else "spongebob120"
 CAVES = os.path.join(ROOT, "games/spongebob120/caves")
-BASE, TOP = 0x023C0000, 0x023E0000
-CODEMAX = 0x5000                    # the code; after it the buffers, which the codes do not write
+TOP = 0x023E0000                    # end of the heap in the original
+# RES: what the heap loses, as little as possible: with 0x20000 the trip to Rock Bottom ran out of memory.
+# CODEMAX: the code; after it the buffers, which the codes do not write
+RES, CODEMAX = (0x20000, 0x5000) if T == 1 else (0x1000, 0xC80)
+BASE = TOP - RES
 MAIN = (0x020B7AE4, 0xE1A01005)     # an instruction of the program next to the heap's site
 READY = (0x023FFDA0, BASE)          # start of the free arena once the heap has taken its part
 BL = lambda a, to: assemble(a, f"bl {to:#x}")[0][1]
-HEAP = [(0x020B7AE0, "sub r5, r0, #0x20000")]
+HEAP = [(0x020B7AE0, f"sub r5, r0, #{RES:#x}")]
 FAST = []                           # only while the display is at 120 Hz: (address, code, what the game has there)
 # TABLE is written by the game itself in every step: codes cannot reach the ITCM and DTCM.
 if T == 1:                          # 60 fps: the logic stays at 30 steps, a picture in between

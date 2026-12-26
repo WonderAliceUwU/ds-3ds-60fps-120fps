@@ -12,7 +12,11 @@ Game ID `AS9X 92455D59`. Target: WideMelon 120 (register 0x04FFFA80 asks for 120
 - ARM9 on automatic (x4 at 120 Hz). With less the heavy areas run in slow motion: at x2 Kelp Forest 74 to 93 steps, others 113 or more;
   at x1 seven areas between 30 and 87.
 - Without the register, or with the emulator at 60 Hz, the game is the original.
-- To do: try the mended codes on the Retroid; the other touch-screen games, Muscle Beach and Sulphur Fields (the door trick stops there).
+- 2026-12-26, later: on the Retroid the game stopped in the load of Rock Bottom, "An error has occurred". The caves took 128 KB of the
+  heap and the load needs 129 KB of what the original has. They take 4 KB now (see "Memory for the caves"). Measured on the Mac only.
+- `games/spongebob60` still takes 128 KB, 104 of them in use: it must stop there too. To mend it, build it from `steps.c`.
+- To do: try the mended codes on the Retroid; the other touch-screen games. Levels 9, 11 and 15 (Muscle Beach, Sulphur Fields) stop in
+  the original too: they are not in this game. The beach is one area, "Goo Lagoon and Muscle Beach".
 - `games/spongebob60` keeps the other design (`frame.c`, `stream.c`, `hooks.s`; `build_codes.py --60`) and is older than those files.
 
 ## Method: 120 steps
@@ -77,10 +81,21 @@ The logic stays at 30 steps and the pictures in between are made from the last t
 - Buttons and stylus: `LATE` waits for line 0, where the emulator renews them, if the first picture in between still fits.
 
 ## Memory for the caves
-The game gives all its RAM to one heap at start. The heap ends 0x20000 bytes sooner: code at 0x023C0000 (up to 0x5000 bytes), data
-from 0x023C5000 (`D` in `sb.h`) to 0x023E0000. Guard for the other codes: 0x023FFDA0 = 0x023C0000. In 11 areas the heap never
-had less than 261 KB free with that already taken, loads included. Codes cannot write the ITCM and DTCM: `step()` patches
-those two sites from the table PATCHES.
+The game gives all its RAM to one heap at start. The heap ends 0x1000 bytes sooner (`RES`): code at 0x023DF000 (up to 0xC80 bytes, 0xC68 in
+use), data at 0x023DFC80 (`D` in `sb.h`), to 0x023DFFD4. Guard for the other codes: 0x023FFDA0 = 0x023DF000. The 60 fps version has
+0x20000 and 0x5000. Codes cannot write the ITCM and DTCM: `step()` patches those two sites from the table PATCHES.
+
+**The heap is nearly full: every KB counts.** Restaurant District to Rock Bottom leaves 129 KB free in the original, in pieces of 97 KB
+at most. With 128 KB taken a request of 7 KB failed and the game showed its card error (0x02091C44, called when 0x020B7990 or 0x020B79B8 get
+nothing). An earlier note here said 261 KB at least: wrong, it read the size of the first blocks as the free total.
+
+| Check (state of the player, `goto.py`, `cyc.py`, `heapw.py`) | Result |
+|---|---|
+| the trip, original / 128 KB taken / 4 KB taken | loads / stops, at 60 and 120 Hz / loads |
+| the same door made to lead to the 34 areas of the game, save of the player | all load; least free memory 129 KB, at Rock Bottom |
+| ten trips in a row between the two areas, twice | no failures, 160 KB free at least after each |
+| 8 s of random play in 31 areas and 4 states of the player | 118 to 120 steps, worst second 114 |
+| power-on to play in 6 settings | 120 in the 5 that allow it |
 
 ## Memory map
 | Address | What it is |
@@ -93,7 +108,7 @@ those two sites from the table PATCHES.
 | 0x01FFF1DC | sends a list to the 3D engine: site of RECORD. Lists of models come through 0x01FFF184 (lr 0x01FFF1D4) |
 | 0x020B862C | end of a renderable's constructor (0x020B8590): site of NODE |
 | 0x020A56C8, 0x02171168 | draw loop; manager of the command ring |
-| 0x020B7AE0 | size of the heap: site of the first code. Header at 0x021847C0: +0x14 size, +0x18 biggest block, +0x1C free |
+| 0x020B7AE0 | size of the heap: site of the first code. Header at 0x021847C0: next arena, last, +0x14 size, blocks from +0x18: size with its own word, top bit = in use, 0 = end. Small requests come from arenas of 0x8020 inside it |
 | 0x021711CC, 0x021711C8 | textures waiting for the VBlank |
 | [0x02173574] | queue of copies for the VBlank: entries at +0xBC, count at +0x18BC |
 | [0x02173620], [0x0217361C] | layer registers, main and sub: +0x20 sprite manager, +0x24 owner of a layer |
@@ -172,3 +187,5 @@ The same random play on the original at 60 Hz and the patch at 120, step by step
 13. Look for places kept in whole pixels: search who reads them back to move them. Those that are only written are safe.
 14. A pattern that repeats hides its speed: what is seen is the step modulo its size. Divide what is seen, not the number.
 15. Test bars with all they can hold, not with what a new game has.
+16. Memory taken from a heap is a fault waiting for the fullest load. Take only what is used, measure the free memory in every load by walking
+    the blocks, and with a player's save: a visit through a trick door from an emptier area had passed.

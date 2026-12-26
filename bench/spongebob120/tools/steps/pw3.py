@@ -9,4 +9,4 @@ print(sys.argv[1:],"rate",mm.now,*r)
 h=[]
 def f(pc,r): h.append(pc)
 if r[-1].startswith("0"):
-    mm.save("hang"+sys.argv[1]+sys.argv[2]); print("  D",[hex(mm.r(0x23C5000+4*i)) for i in range(16)],"LIMIT",hex(mm.r(0x2171164)),hex(mm.r(0x217116C)))
+    mm.save("hang"+sys.argv[1]+sys.argv[2]); print("  D",[hex(mm.r(0x23DFC80+4*i)) for i in range(16)],"LIMIT",hex(mm.r(0x2171164)),hex(mm.r(0x217116C)))

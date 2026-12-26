@@ -47,7 +47,7 @@ tried). The logic stays at 30 steps and the pictures in between are made from th
 ## Memory for the caves
 The game gives all its RAM to one heap at start. The heap ends 0x20000 bytes sooner: code at 0x023C0000 (up to 0x4000 bytes), data
 from 0x023C4000 (`D` in `sb.h`) to 0x023E0000. Guard for the other codes: 0x023FFDA0 = 0x023C0000. In 11 areas the heap never
-had less than 261 KB free with that already taken, loads included. Codes cannot write the ITCM and DTCM: `step()` patches
+had less than 261 KB free with that already taken, loads included (wrong: see `games/spongebob120/GAME.md`, "Memory for the caves"). Codes cannot write the ITCM and DTCM: `step()` patches
 those two sites from the table PATCHES.
 
 ## Memory map
@@ -105,3 +105,6 @@ The same random play on the original at 60 Hz and the patch at 120, step by step
 automatic · `pw3.py <refresh> <arm9> <codes>` power-on to the first room. ·
 `bodies.py "0*180" <states>` physics bodies · `conv.py <state> <codes> <out>` new codes in a state saved with others · `hp8.py <codes> <png> <states>`
 health with 3 to 8 bubbles in a wide picture · `flow.py` speed of the waterfall · `milk.py`, `milkn.py`, `fall.py` milking jellyfish.
+
+`tools/steps/`: heapw.py free memory of a state; conv2.py moves a state to codes that take less of the heap, or to the original; goto.py makes a door lead
+to any area and measures the load; cyc.py ten trips in a row.

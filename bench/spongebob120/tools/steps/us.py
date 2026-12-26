@@ -17,5 +17,5 @@ if __name__=="__main__":
                     p=mm.screens()
                     for q in (0,1): o.paste(Image.fromarray(rgb(p[q])),(j*258,new*388+q*194))
                     j+=1
-        print(new,"now",mm.now,"D",mm.r(0x23C5000))
+        print(new,"now",mm.now,"D",mm.r(0x23DFC80))
     o.save(f"out/sb/us_{st}.png")
