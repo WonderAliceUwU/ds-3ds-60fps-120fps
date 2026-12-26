@@ -30,7 +30,7 @@ typedef signed char s8; typedef signed short s16; typedef signed int s32;
 #define CAP 96
 #define MAX 128
 
-typedef struct { u32 key; s16 x, y; s8 vx, vy; u16 first; u32 used; } Call;
+typedef struct { u32 key; s16 x, y; s8 vx, vy; u16 first; u32 used; } Call;    // used: 1, paired with one of the next step; 2, it moves
 typedef struct { Call c[2][MAX]; u8 n[2]; u8 cur, moved; } Log;
 typedef struct { u32 reg, val; } Pend;
 struct {
@@ -91,13 +91,13 @@ static void match(Log *l, u32 end)
         s32 bd = CAP + 1; Call *b = 0;
         for (s32 k = 0; k < 24; k++) {
             s32 j = i + shift + (k & 1 ? -(k + 1) / 2 : k / 2);
-            if (j < 0 || j >= m || o[j].used || o[j].key != c->key) continue;
+            if (j < 0 || j >= m || (o[j].used & 1) || o[j].key != c->key) continue;
             s32 d = far(c->x - o[j].x, c->y - o[j].y);
             if (d < bd) { bd = d; b = &o[j]; }
             if (!d) break;
         }
         if (!b) continue;
-        b->used = 1; shift = b - o - i;
+        b->used |= 1; shift = b - o - i;
         s32 dx = c->x - b->x, dy = c->y - b->y;
         c->vx = dx; c->vy = dy;
         c->used = moved(dx, dy, b->vx, b->vy) && bd ? 2 : 0;

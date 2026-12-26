@@ -54,10 +54,11 @@ OAMLOG:
     add   r2, sp, #32
     ldr   pc, =ask
 
-@ 3D pieces: the calls to 0x01FF8128 (ADD), 0x01FF8828 (ADDR, and ADDS from 0x020224C0) and 0x01FF85DC (ADDQ)
+@ 3D pieces: the calls to 0x01FF8128 (ADD), 0x01FF8828 (ADDR, and ADDS from 0x020224C0) and 0x01FF85DC (ADDQ). Who: r4, the drawing's file. Not r5,
+@ the place in the list of animations: it is another one in every step.
 ADD:
     push  {r0-r3, ip, lr}
-    mov   r1, r5
+    mov   r1, r4
     bl    LOG3
     pop   {r0-r3, ip, lr}
     ldr   pc, =0x01FF8128
@@ -67,7 +68,7 @@ ADDS:
     b     1f
 ADDR:
     push  {r0-r3, ip, lr}
-    mov   r1, r5
+    mov   r1, r4
 1:  bl    LOG3
     pop   {r0-r3, ip, lr}
     ldr   pc, =0x01FF8828
