@@ -157,9 +157,8 @@ static void half2(u32 *list, u32 s)
                 Call *b = &o[c->was - 1];
                 u32 j = b->first + k - c->first;
                 if (j < b[1].first && j < MAX && !((old[j].tile ^ a[1]) & 0xFFFF) && !((old[j].at ^ at) & SAME) && (old[j].at >> 16 & 511) != AWAY) {
-                    dy = (s8)(at - old[j].at);
-                    dx = (s32)((x - (old[j].at >> 16)) << 23) >> 23;
-                    go = moved(dx, dy, c->vx, c->vy);
+                    s32 px = (s32)((x - (old[j].at >> 16)) << 23) >> 23, py = (s8)(at - old[j].at);
+                    if (moved(px, py, dx, dy)) { dx = px; dy = py; go = 1; }        // or they changed places: with the object
                 }
             }
             if (go) a[0] = (at & 0xFE00FF00) | ((x - half(dx)) & 511) << 16 | ((at - half(dy)) & 255);
