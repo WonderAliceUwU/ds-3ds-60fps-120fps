@@ -403,12 +403,32 @@ same:
   mov r1, r10
   b found
 reborn:
-  @ made again in every step: the first one of A, of the same scene, texture and priority, that is gone
+  @ the lists are not always in order: look for it in all of A, and go on from there
+  ldr r1, [r5, #vA]
+anywhere:
+  ldr r12, [sp]
+  cmp r1, r12
+  beq remade
+  ldr r12, [r1, #4]
+  cmp r12, r2
+  ldreq r12, [r1, #8]
+  biceq r12, r12, #0x80000000
+  cmpeq r12, r3
+  moveq r10, r1
+  beq found
+  add r1, r1, #0x100
+  b anywhere
+remade:
+  @ made again in every step: one of A, of the same scene, texture and priority, that is gone. First the same drawing of the sheet
+  @ (a letter of a text that slides), then any
+  mov r1, #0
+  str r1, [sp, #12]
+remade_pass:
   ldr r1, [r5, #vA]
 gone:
   ldr r12, [sp]
   cmp r1, r12
-  beq copied
+  beq pass_done
   ldr r12, [r1, #8]
   cmp r12, r3           @ also false if used
   bne gone_on
@@ -420,6 +440,17 @@ gone:
   ldr r2, [r11, #0xf4]
   cmp r12, r2
   bne gone_on
+  ldr r12, [sp, #12]
+  cmp r12, #0
+  bne any_drawing
+  ldr r12, [r1, #0x40]
+  ldr r2, [r11, #0x40]
+  cmp r12, r2
+  ldreq r12, [r1, #0x44]
+  ldreq r2, [r11, #0x44]
+  cmpeq r12, r2
+  bne gone_on
+any_drawing:
   ldr r12, [r1]
   ldr r2, [r1, #4]
   ldr r12, [r12]
@@ -428,6 +459,13 @@ gone:
 gone_on:
   add r1, r1, #0x100
   b gone
+pass_done:
+  ldr r12, [sp, #12]
+  add r12, r12, #1
+  str r12, [sp, #12]
+  cmp r12, #2
+  bne remade_pass
+  b copied
 found:
   ldr r2, [r1, #8]
   orr r2, r2, #0x80000000
@@ -459,6 +497,28 @@ judge:
   push {{r4-r8, lr}}
   add r4, r1, #0x20     @ texture, 0x24 vertices, 0xb4 matrix, 0xf4 priority, 0xf8 colour, 0xfc opacity
   add r5, r2, #0x20
+  @ from clear to solid in one step, or back, is a cut: half of it would be a dark picture between two scenes
+  vldr s4, cut
+  vldr s0, [r1, #0xfc]
+  vldr s1, [r2, #0xfc]
+  vldr s2, [r1, #0x3c]  @ and the opacity of the first vertex
+  vldr s3, [r2, #0x3c]
+  vsub.f32 s0, s0, s1
+  vsub.f32 s2, s2, s3
+  vabs.f32 s0, s0
+  vabs.f32 s2, s2
+  vcmpe.f32 s0, s4
+  vmrs apsr_nzcv, fpscr
+  bgt jump
+  vcmpe.f32 s2, s4
+  vmrs apsr_nzcv, fpscr
+  bgt jump
+  ldrb r3, [r1, #0xfb]
+  ldrb r12, [r2, #0xfb]
+  subs r3, r3, r12
+  rsbmi r3, r3, #0
+  cmp r3, #153
+  bgt jump
   @ the drawing: same texture and nearly the same place in it (four vertices)
   mov r8, #0            @ r8 = 1: vertices are averaged
   ldr r3, [r4]
@@ -468,6 +528,12 @@ judge:
   vldr s4, uvmax
   add r6, r1, #0x40
   add r7, r2, #0x40
+  ldm r6, {{r3, r12}}
+  ldr lr, [r7]
+  cmp r3, lr
+  ldreq lr, [r7, #4]
+  cmpeq r12, lr
+  vldreq s4, quarter    @ the same corner: a panel that opens shows more and more of its drawing
   mov r3, #4
 uv:
   vldmia r6, {{s0, s1}}
@@ -506,10 +572,20 @@ no_verts:
   vadd.f32 s0, s0, s2
   vadd.f32 s1, s1, s3
 measured:
-  vstr s0, [r2, #0x10]
-  vstr s1, [r2, #0x14]
   vldr s2, [r1, #0x10]
   vldr s3, [r1, #0x14]
+  @ remember the move; while it stands still half of the last one is kept: some things move every second step
+  vldr s5, half
+  vcmp.f32 s0, #0
+  vmrs apsr_nzcv, fpscr
+  vmov.f32 s4, s0
+  vmuleq.f32 s4, s2, s5
+  vstr s4, [r2, #0x10]
+  vcmp.f32 s1, #0
+  vmrs apsr_nzcv, fpscr
+  vmov.f32 s4, s1
+  vmuleq.f32 s4, s3, s5
+  vstr s4, [r2, #0x14]
   vldr s4, near_px
   vldr s5, quarter
   vabs.f32 s6, s0
@@ -656,6 +732,8 @@ mix_rest:
   pop {{r4-r11, pc}}
 
 quarter: .float 0.25
+cut: .float 0.6
+half: .float 0.5
 near_px: .float 8.0
 uvmax: .float 0.015625
 turnmax: .float 0.35

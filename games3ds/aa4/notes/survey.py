@@ -24,14 +24,14 @@ def state(d):
     return hashlib.md5(w.tobytes()).digest()[:8]
 
 
-def run(n, mode):
+def run(n, mode, first=0x80, count=99, pre=0, tag=""):
+    """pre: refreshes let go by before the jump, so that loads fall in another moment"""
     from aa4 import AA4
-    g = AA4(f"sv{n}{mode}", fps=120 if mode == "patch" else 60)
-    m, total = 0x80, 1
-    while m < 0x80 + total:
+    g = AA4(f"sv{n}{mode}{tag}", fps=120 if mode == "patch" else 60)
+    m, total, end = first, first - 0x7F, first + count
+    while m < min(0x80 + total, end):
         g.load("out/aa4/episel.st", patch=mode == "patch")
-        if mode == "control":
-            g.go(3)  # the original again, loads fall in another moment
+        g.go(3 if mode == "control" else pre)
         g.jump(n, m)
         log, c0, last, total_vb, held = [], None, None, 0, None
         mult, g.mult = g.mult, 1  # one refresh at a time: every step of the game is seen, at the same point in both runs
@@ -54,9 +54,9 @@ def run(n, mode):
             if c0 and g.read(COUNT) != last:
                 last = g.read(COUNT)
                 d = g.read_bytes(COUNT, 0x1600)
-                log.append((last, g.read(PRES), d[8:12], g.read(SCR + 0x4A, "u16"), g.read(SCR + 0xC), state(d), g.read(0x52A0C8 + 0x154)))
+                log.append((last, g.read(PRES), d[8:12], g.read(SCR + 0x4A, "u16"), g.read(SCR + 0xC), state(d), g.read(0x52A0C8 + 0x154)) + ((d,) if tag else ()))
         g.mult = mult
-        pickle.dump(log, open(f"{OUT}/{n:02d}_{m:02x}_{mode}.pkl", "wb"))
+        pickle.dump(log, open(f"{OUT}/{n:02d}_{m:02x}_{mode}{tag}.pkl", "wb"))
         m += 1
 
 
@@ -101,6 +101,9 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     if sys.argv[1] == "run":
         run(int(sys.argv[2]), sys.argv[3])
+        os._exit(0)
+    if sys.argv[1] == "one":  # one SCENARIO MESSAGE MODE PRE TAG: with the memory, for repeat.py
+        run(int(sys.argv[2]), sys.argv[4], int(sys.argv[3], 16), 1, int(sys.argv[5]), sys.argv[6])
         os._exit(0)
     if sys.argv[1] == "all":
         jobs, ps, t = [(n, m) for n in range(20) for m in ("orig", "patch")], [], time.time()

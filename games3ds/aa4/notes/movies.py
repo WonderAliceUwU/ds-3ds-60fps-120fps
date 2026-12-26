@@ -61,6 +61,6 @@ if __name__ == "__main__":
         run(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4])
     if sys.argv[1] == "all":
         jobs = [(a, m) for a in range(0, 60, 15) for m in ("orig", "patch")]
-        for i in range(0, len(jobs), 4):
-            [p.wait() for p in [subprocess.Popen([sys.executable, __file__, "run", str(a), str(a + 15), m], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for a, m in jobs[i:i + 4]]]
+        for i in range(0, len(jobs), 2):
+            [p.wait() for p in [subprocess.Popen([sys.executable, __file__, "run", str(a), str(a + 15), m], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for a, m in jobs[i:i + 2]]]
     report()

@@ -20,5 +20,5 @@ def one(st):
     print(line[0].replace(" | pictures/s 60", ""), "|", b.split("\n")[0].split(": ")[-1], "|", c.strip().split(": ")[-1], flush=True)
 
 
-with ThreadPoolExecutor(2) as ex:
+with ThreadPoolExecutor(int(os.environ.get("PAIRS", 2))) as ex:
     list(ex.map(one, sys.argv[3:]))
