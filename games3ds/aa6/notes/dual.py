@@ -2,7 +2,7 @@
 
     python games3ds/aa6/notes/dual.py NAME STATE "w60 A w30 T160,120 s DOWN w20 s" [FPS,FPS]
 
-wN = wait N VBlanks, T = touch (bottom screen), H = hold: Hx,y,N touch or HKEY,N key for N VBlanks, +x,y,N circle pad, s = picture (6 VBlanks), @NAME = open a screen of AA6.AREAS, other words = press a key. A press or
+wN = wait N VBlanks, T = touch (bottom screen), H = hold: Hx,y,N touch or HKEY,N key for N VBlanks, +x,y,N circle pad, Dx,y,x2,y2,N drag of the pen, s = picture (6 VBlanks), @NAME = open a screen of AA6.AREAS, other words = press a key. A press or
 touch lasts 5 VBlanks. Picture k of both runs is taken at the same VBlank: out/aa6/dual_NAME.png has the original on
 top and 120 below. States: out/aa6/NAME_30.st (end of the original run), out/aa6/NAME_120.st.
 """
@@ -37,6 +37,10 @@ def run(name, st, fps, acts):
             go(5, touch=tuple(map(int, a[1:].split(","))))
         elif a.startswith("@"):  # @load, @extra ...: open that screen of the game
             g.area(a[1:])
+        elif a[0] == "D" and "," in a:
+            x, y, x2, y2, n = map(int, a[1:].split(","))
+            for i in range(n + 1):
+                go(1, touch=(x + (x2 - x) * i // n, y + (y2 - y) * i // n))
         elif a[0] == "+":
             x, y, n = a[1:].split(",")
             g.stick = (float(x), float(y))

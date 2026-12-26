@@ -28,6 +28,7 @@ How: same state, same keys and touches at the same moments, original and patch (
 | Psychology scenes (commands of the kokoro family) | 30 / 120 | same | |
 | Investigation menu, talk, move, court record, evidence and profile lists, page turn | 30 / 119.5 | same | slides last the same |
 | Examine: cursor with full and partial tilt, camera | 30 / 120 | same | 24, 18 and 12 px in 6 VB in both |
+| Examine and pointing at a picture: cursor dragged with the pen | 30 / 120 | same | drag of 80 px at 1, 2 and 4 px/VB: 106-118 px in the original, 117-118 with the patch (26-30 before point 11); the camera turns as far |
 | Fingerprints: rotation, cursor, active area, dusting | 30 / 120 | same | same number of powder pixels at the end |
 | Puzzle box, wall, top view | 30 / 120 | same | 15.75 degrees in 6 VB in both |
 | Court opens, interval, guilty, not guilty, date card | 30 / 115-120 | 11/11, 8/8 | |
@@ -89,7 +90,8 @@ Other globals: sArea `*0x67A3E0`, app `*0x67A42C`, pads `*0x67A418` (held keys +
 6. Evidence zoom and active area. 7. Movies with a cursor: the wait for the next picture (`sMovie::move` 0x47BC3C) becomes a question.
 8. Fast forward and rewind of those movies. The docstring of `make_ips.py` has the addresses. 
 9. Script player: 2/30 s after each command that waits (0x24949C). 10. Bottom screen panel: the last 2/30 s of its opening and closing (0x2CA530).
-Both waits are skipped while a button or the screen is held, so an answer is never later than before. All the no-op runs found are full; the zeros after the end
+11. Examination cursor dragged with the pen: literal 0x364050 1.5 -> 6.0 (found by reading, from the Dual Destinies session; measured here).
+The waits of 9 and 10 are skipped while a button or the screen is held, so an answer is never later than before. All the no-op runs found are full; the zeros after the end
 of the code (0x5DB0C4-0x5DC000, same page) are free from 0x5DB224 on, and the bench hooks use 0x5DB800 up.
 
 ## Tools (notes/)
@@ -100,9 +102,10 @@ Set up as in `docs/3DS.md`, "Shared bench". `out/aa6/code.bin` = decompressed co
 - `mkat.py`: states inside scenes. `dual.py`: same actions, two rates, pictures. `boot.py`: from power on, in real time.
 - `speeds.py`: speed of every moving value of the heap. `series.py`: one value over time. `rates.py`, `counters.py`: values that count updates.
   `held.py`: what a held key moves. `states.py`, `trace.py`, `steps.py`: states over time. `who.py`: who writes an address.
-- `smooth.py`, `motion.py`, `soak.py`. `quake.py`, `insight_list.py`, `zoom.py`: one effect each.
+- `smooth.py`, `motion.py`, `soak.py`. `quake.py`, `insight_list.py`, `zoom.py`, `drag.py` (pen): one effect each.
 
 ## Lessons (also for the other games of this engine)
+- Stick and keys are speeds (times the delta is right); the way of the pen is a distance (times the delta is wrong). Test drags, not only taps and the stick.
 - **Look for the same places first**: screen shake (uQuakeEffect), film grain (uTVNoiseFilter), +-1 per update while a key is held (evidence zoom, active
   area, lists), fixed part of the way per update (`x += 1/16`), loops of two states (fast forward: a jump every 2 updates), `vcvt.s32` after the delta.
 - **Rate per scene, not only on average**: 18 of 818 scenes ran at exactly 30 because of the movie wait. Sort the survey by updates a second.

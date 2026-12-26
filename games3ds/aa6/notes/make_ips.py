@@ -21,6 +21,7 @@
    picture of the movie, 30 a second. Now it only asks if it is time: if not, the movie keeps its picture and the game goes on.
 8. Fast forward and rewind of the point-out movies: as many jumps a second as before.
 9. Script player: 2/30 s after each command that waits. 10. Bottom screen panel: the last 2/30 s of its opening and closing. See DONE and PANEL.
+11. Examination cursor dragged with the pen: it went a quarter as far, see DRAG.
 The caves of 9 and 10 are in the zeros after the end of the code; the others sit in three runs of no-ops (mov r0, r0), in the sMain constructor, at 0x4980EC and at 0x417B68; the code now jumps over them.
 """
 import argparse
@@ -149,6 +150,9 @@ strb r5, [r4, #0x1bd]
 # Fast forward and rewind of those movies (uPointOutMovie, 0x2919A4 and 0x291AB4): a jump, and in the next update one picture. After
 # the picture +0x3C, "updates before the next call", is now 4, so that there are as many jumps a second as before.
 SEEK, SEEK_BACK, SEEK_CAVE = 0x291A08, 0x291AF4, 0x417B98
+# Cursor of an examination dragged with the pen (0x363EB8): way of the pen * 1.5 goes to 0x2E49EC, which multiplies it by the delta. Right for
+# the stick (a speed), wrong for the pen (a distance): a quarter as far. This literal has one reader.
+DRAG = 0x364050
 # The script player (uScriptPlayer, 0x26175C). A command that waits ends in 0x24949C, which raises a flag (0x100) for the reader of the
 # script; the reader sees it in the next update and reads on in another one: 2/30 s after every such command. Now the end leaves
 # "minus the time that is missing" in the command's timer (+0x2CC, zero by then), and the player raises the flag when it reaches zero,
@@ -292,6 +296,7 @@ def patches(maxfps):
               *[(p, W(*[0xE1A00000] * 6) if p == MOVIE_A else W(0xE320F000, 0xE320F000, 0xE1A00000) * (len(x.split("\n")) // 3), code_at(p, x))
                 for p, x in zip((MOVIE_A, MOVIE_B, MOVIE_C), MOVIE_ASM)],
               (SEEK, W(0xE320F000, 0xE320F000), code_at(SEEK, "mov r0, #{n}\nstr r0, [r4, #0x3c]".format(n=2 ** n))),
+              (DRAG, struct.pack("<f", 1.5), struct.pack("<f", 1.5 * 2 ** n)),
               (SEEK_BACK, code_at(SEEK_BACK, "b 0x291b64"), code_at(SEEK_BACK, f"b {SEEK_CAVE:#x}")),
               (SEEK_CAVE, W(0xE320F000, 0xE320F000, 0xE1A00000), code_at(SEEK_CAVE, f"mov r0, #{2 ** n}\nstr r0, [r4, #0x3c]\nb 0x291b64")),
               (MOVIE, W(0xE59401AC), code_at(MOVIE, f"b {MOVIE_A:#x}")),
