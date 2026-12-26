@@ -84,9 +84,9 @@ The logic stays at 30 steps and the pictures in between are made from the last t
 Chances per step (`odds.py`, times that each came up of the chances taken; found while making the 60 fps version):
 | | original | before, 120 | now, 120 |
 |---|---|---|---|
-| gongs | 36 of 2700 in 15 s | 649 of 40356 | 163 of 40356 |
-| sound | 7 of 450 in 15 s | 94 of 6640 | 33 of 6640 |
-| light | 1 in 8, 30 chances a second | 911 of 7200 in 60 s | 375 of 11970 in 100 s |
+| gongs, one round of them | 148 of 10104 | 649 of 40356 | 163 of 40356 |
+| sound, 55 s of it | 20 of 1662 | 94 of 6640 | 33 of 6640 |
+| light | 742 of 5985 in 200 s | 911 of 7200 in 60 s | 375 of 11970 in 100 s |
 
 After it, again: Rock Bottom loads, 31 areas and 4 states of the player (118 to 120 steps, worst second 114), power-on in 6 settings.
 
