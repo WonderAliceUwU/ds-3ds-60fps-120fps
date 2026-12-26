@@ -17,7 +17,7 @@ How: same state, same keys and touches at the same moments, original and patch (
 
 | Place | Updates/s original / patch | Script commands | Other checks |
 |---|---|---|---|
-| **All 818 scenes** that have a script, first 11.7 s each with a bot pressing A | 29.4 / 110.2 (loads included) | 36,837 compared, same order in 810 scenes; in the other 8 the bot, which presses at the same moment, picks another option of a menu | all with the final patch |
+| **All 818 scenes** that have a script, first 11.7 s each with a bot pressing A | 29.5 / 110.5 (loads included) | same order in 812 scenes; in the other 6 the bot, which presses at the same moment, picks another option of a menu | all with the final patch |
 | Power on, title, New Game, first movie | 30 / 118-120 | same | movie at 24 pictures/s in both; 5 cold starts |
 | Dialogue, text | 30.0 / 120 | 8/8 | letter by letter at the same pace |
 | Testimony, cross-examination, present evidence, penalty | 30.0 / 119.6-120 | same | pictures equal |
@@ -31,19 +31,30 @@ How: same state, same keys and touches at the same moments, original and patch (
 | Fingerprints: rotation, cursor, active area, dusting | 30 / 120 | same | same number of powder pixels at the end |
 | Puzzle box, wall, top view | 30 / 120 | same | 15.75 degrees in 6 VB in both |
 | Court opens, interval, guilty, not guilty, date card | 30 / 115-120 | 11/11, 8/8 | |
+| **Watching a witness** (perceive): eye with stick, cross and touch, a miss | 30.1 / 120.1 | 7/7 | eye in the same place in every picture |
+| **Examining a piece of evidence in 3D** in a real scene: zoom with X and with the bar, turning, cursor | 30.1 / 120.3 | same | zoom 3.0 every 6 VB in both |
+| Pointing at a picture of the evidence ("where was...?"), both of the game | 30.1 / 120.1 | 25/25, 25/25 | |
+| **Losing a case**: verdict to the end, "Try again", load and back in the trial | 29.7-30.0 / 114.5-119.0 (loads included) | 51/51, 18/18 | "Return to Title" not pressed |
+| **Saving** in an empty slot and **over a slot**, and back to the game (emulated SD card) | 30.1 / 119.9 | - | the slot shows the new time in both |
+| Locks (psyche-locks): the effect at the start and the texts | 30.1 / 120.1 | 12/12 | the chains themselves were not drawn, see "Not checked" |
 | Extras (illustrations, movies, costumes, event pictures), add-ons, logo | 22-30 / 83-118 (loads included) | - | pictures equal |
 
-- **Where the time goes**: 11,334 waits between commands compared; mean 2.8 VB sooner. Each wait ends in the first update after its time and
-  menu changes chain several one-update states, so a chain gains up to 24 VB (0.4 s, verdict and "Take that!"). It never accumulates inside a text or an animation.
+- **Where the time goes**: 11,349 waits between commands compared; mean 0.7 VB sooner (2.8 before the two waits of 2026-12-26, patch points 9 and
+  10). Longest chains now: guilty 9 VB sooner (was 23), "Take that!" with a penalty 15 (was 24; 7 of them come before its first command: the answer to the button), opening the
+  investigation menu 16 of 210 (was 64), the first load of a scene up to 18. A text or an animation never gets shorter.
+  The rest is left: a wait for all of it would also delay the answers to a button. The other suspect, "run in the next update" (82 classes have the same loop),
+  was built for 80 of them and measured: no difference in the five chains nor in 106 scenes, for 160 more changes in the code. Taken out.
 - **Counters**: `counters.py` made every "load, subtract 1, store" of the code report its value; a sweep of the engine's own
   "wait N updates" field (+0x3C of a unit): 339 places set it, always to 0 or 1.
 - **Random play** with the patch: 45,000 VB (12.5 min) in the investigation menu and as many in a cross-examination, 6,000 in the point-out movie:
-  119.3-120.3 updates/s all along, no stop. Memory use not measured.
+  119.3-120.3 updates/s all along, no stop. Again 45,000 VB in the first two with the final patch: 119.2-120.3, no stop; and 2 cold starts. Memory use not measured.
 
 ### Fluidity and delay (`notes/smooth.py`)
-16 places. What moves changes in 60-110 pictures a second per 8x8 tile (25-31 in the original). The tiles it marks as stuck are slow fades,
+19 places. What moves changes in 60-110 pictures a second per 8x8 tile (25-31 in the original). The tiles it marks as stuck are slow fades,
 the testimony caption that advances one pixel 40 times a second, and the credits. From the press to the first picture that changes, original / patch in ms:
 cursor 17 / 8, next line 67 / 17, page of evidence 83 / 8, testimony 267 / 25, puzzle box 100 / 33, insight list 100 / 8, vision 167 / 8.
+With the final patch again (each value depends on the moment of the press): next line 33 / 8, testimony 267 / 17, evidence 83 / 8, puzzle box 100 / 33,
+witness 17 / 8, investigation menu 17-117 / 8-33 in six moments (the same with and without points 9 and 10).
 
 ### What stays at the original rate, and why
 - **Movies**: 24 or 30 pictures a second, as filmed; while one fills the screen the game waits for it. Letting the game go on was tried: nothing new to
@@ -55,9 +66,11 @@ cursor 17 / 8, next line 67 / 17, page of evidence 83 / 8, testimony 267 / 25, p
 ### Not checked
 - **Anything on the Retroid**: speed there, sound by ear, heat, 16:9.
 - Each scene after its first 11.7 seconds; nobody played a case through.
-- Zoom of 3D evidence: compared with its nominal speed in a forced state, not in a real examination (no way in found by program).
-- Perceive (watching a witness) and the locks as places of their own: their commands are only in scripts that no scene opens by itself.
-- Losing a case to the end, saving over a slot, StreetPass/SpotPass, downloadable episodes.
+- The chains and locks of a psyche-lock on the screen: the script runs and its object goes through its states, but nothing is drawn and the command
+  that breaks one never ends, in the original too (its character is not in the scene). Three ways in tried: from another episode, with the number of locks set
+  (+0x1038 of `*0x65A1D4`), and through the place's own start.
+- Finding the right spot when watching a witness (only a miss was tried).
+- StreetPass/SpotPass, downloadable episodes.
 
 ## How the game keeps time (MT Framework, `sMain`)
 `sMain` is at `*0x67A218` (0x08AF7580 on the heap). Constructor 0x2A181C.
@@ -74,12 +87,16 @@ Other globals: sArea `*0x67A3E0`, app `*0x67A42C`, pads `*0x67A418` (held keys +
 ## The patch
 1. Limiter: constructor, `mMaxFps` = 120. 2. Investigation cursor truncation. 3. Screen shake. 4. Film grain. 5. Insight list.
 6. Evidence zoom and active area. 7. Movies with a cursor: the wait for the next picture (`sMovie::move` 0x47BC3C) becomes a question.
-8. Fast forward and rewind of those movies. The docstring of `make_ips.py` has the addresses. All the no-op runs found are now full.
+8. Fast forward and rewind of those movies. The docstring of `make_ips.py` has the addresses. 
+9. Script player: 2/30 s after each command that waits (0x24949C). 10. Bottom screen panel: the last 2/30 s of its opening and closing (0x2CA530).
+Both waits are skipped while a button or the screen is held, so an answer is never later than before. All the no-op runs found are full; the zeros after the end
+of the code (0x5DB0C4-0x5DC000, same page) are free from 0x5DB224 on, and the bench hooks use 0x5DB800 up.
 
 ## Tools (notes/)
 Set up as in `docs/3DS.md`, "Shared bench". `out/aa6/code.bin` = decompressed code; `out/aa6/title.st` = a state on the title; then `classes.py`.
 - `aa6.py`: the class all use (one step is always 1/60 s; loads a state and puts the IPS over it; script log; jump to a scene; open a screen). `AA6_IPS=file` tries another patch.
 - `survey.py`, `compare.py`: every scene, then the differences. `cover.py`, `places.py`, `kinds.py`, `handlers.py`, `romfs.py`: which scenes have what.
+- `enter.py`: **any script of the game at any label**, places no scene opens by itself. `waits.py`: what the script waits for, step by step.
 - `mkat.py`: states inside scenes. `dual.py`: same actions, two rates, pictures. `boot.py`: from power on, in real time.
 - `speeds.py`: speed of every moving value of the heap. `series.py`: one value over time. `rates.py`, `counters.py`: values that count updates.
   `held.py`: what a held key moves. `states.py`, `trace.py`, `steps.py`: states over time. `who.py`: who writes an address.
@@ -91,6 +108,9 @@ Set up as in `docs/3DS.md`, "Shared bench". `out/aa6/code.bin` = decompressed co
 - **Rate per scene, not only on average**: 18 of 818 scenes ran at exactly 30 because of the movie wait. Sort the survey by updates a second.
 - A scene number is not an index: 0x4B81A8 wants the place in the chapter's list, which 0x54D678 gives. Check that the scene that opens is the one asked
   for (compare its first commands with its script). A first survey opened the wrong one in some, in both rates alike, and looked perfect.
+- **A place no scene opens**: do not play up to it. The script player loads any file at any label if one writes its fields (`enter.py`); enter at the
+  start label of the place first, or its characters are missing and the game stops.
+- **Chains that end early** come from few places, not from everywhere: measure which command loses the time (`waits.py`) before touching the general mechanism.
 - Write the patch over a state before any frame runs: what the emulator already compiled does not change. A state saved inside a wait
   returns into the patched code: keep that `svc` at its address.
 - Movies are read by the host: test them in real time (`boot.py`), or they seem slow in both.

@@ -19,7 +19,9 @@
    of the active area (0x2E5830, called with +-1) moved a fixed step every update that the button or the arrow is held.
 7. Movies with a cursor on them (uMoviePointOut, uMovieSpiritualism): the movie engine makes the whole game wait for the next
    picture of the movie, 30 a second. Now it only asks if it is time: if not, the movie keeps its picture and the game goes on.
-The caves sit in three runs of no-ops (mov r0, r0), in the sMain constructor, at 0x4980EC and at 0x417B68; the code now jumps over them.
+8. Fast forward and rewind of the point-out movies: as many jumps a second as before.
+9. Script player: 2/30 s after each command that waits. 10. Bottom screen panel: the last 2/30 s of its opening and closing. See DONE and PANEL.
+The caves of 9 and 10 are in the zeros after the end of the code; the others sit in three runs of no-ops (mov r0, r0), in the sMain constructor, at 0x4980EC and at 0x417B68; the code now jumps over them.
 """
 import argparse
 import os
@@ -147,6 +149,113 @@ strb r5, [r4, #0x1bd]
 # Fast forward and rewind of those movies (uPointOutMovie, 0x2919A4 and 0x291AB4): a jump, and in the next update one picture. After
 # the picture +0x3C, "updates before the next call", is now 4, so that there are as many jumps a second as before.
 SEEK, SEEK_BACK, SEEK_CAVE = 0x291A08, 0x291AF4, 0x417B98
+# The script player (uScriptPlayer, 0x26175C). A command that waits ends in 0x24949C, which raises a flag (0x100) for the reader of the
+# script; the reader sees it in the next update and reads on in another one: 2/30 s after every such command. Now the end leaves
+# "minus the time that is missing" in the command's timer (+0x2CC, zero by then), and the player raises the flag when it reaches zero,
+# or at once while a button or the screen is held (what a press starts must show at once). Only if the player is running (+0x218 & 1) and
+# its reader is in state 3, the one that comes to IDLE; in any other the flag goes up as before. +0x264 = 0: no command is waiting.
+DONE_AT, IDLE_AT = 0x24949C, 0x261A88
+DONE = 0x5DB0D0  # zeros after the end of the code, in its last page (free up to 0x5DC000)
+PRESSED_ASM = """
+ldr r2, pads
+ldr r2, [r2]
+ldr r1, [r2, #0x8c]
+ldrb r2, [r2, #0x163]
+orrs r1, r1, r2
+"""
+FLAG_ASM = """
+mov r1, #0
+str r1, [{r}, #0x2cc]
+ldr r1, [{r}, #0x214]
+ldr r2, [r1, #0x120]
+orr r2, r2, #0x100
+str r2, [r1, #0x120]
+"""
+DONE_ASM = """
+mov r1, #0
+str r1, [r0, #0x264]
+str r1, [r0, #0x2c8]
+ldr r1, [r0, #0x1c]
+cmp r1, #0x3f400000
+bhs now
+ldr r1, [r0, #0x218]
+tst r1, #1
+beq now
+ldr r1, [r0, #0x214]
+ldr r1, [r1, #0x128]
+cmp r1, #3
+bne now
+""" + PRESSED_ASM + """
+bne now
+vldr s0, [r0, #0x1c]
+vldr s1, one
+vsub.f32 s0, s0, s1
+vadd.f32 s0, s0, s0
+vstr s0, [r0, #0x2cc]
+bx lr
+now:
+""" + FLAG_ASM.format(r="r0") + """
+bx lr
+one:
+.float 1.0
+pads:
+.word 0x67a418
+"""
+IDLE_ASM = """
+vldr s0, [r4, #0x2cc]
+vldr s1, [r4, #0x1c]
+vcmpe.f32 s0, #0
+vmrs apsr_nzcv, fpscr
+bge 0x261a9c
+vadd.f32 s0, s0, s1
+vldr s1, almost
+vstr s0, [r4, #0x2cc]
+vcmpe.f32 s0, s1
+vmrs apsr_nzcv, fpscr
+bge up
+""" + PRESSED_ASM + """
+beq 0x261a9c
+up:
+""" + FLAG_ASM.format(r="r4") + """
+b 0x261a9c
+almost:
+.float -0.1
+pads:
+.word 0x67a418
+"""
+# Bottom screen panel (uSubPanelCtrlGUI): 0x2CA530 ends each phase (close, open) when its animations say they are over, and they say it
+# some updates after their last picture: 3 to 7 VBlanks more in the original. PANEL holds that end 2/30 s, in the phase timer (+0x21C,
+# that nobody else reads) as negative time, from -2.8 to -0.8 (one step must
+# not jump over zero, or it would start again); not while a button or the screen is held.
+PANEL_AT = 0x2CA530
+PANEL_ASM = """
+ldr r1, [r0, #0x1c]
+cmp r1, #0x3f400000
+bhs end
+""" + PRESSED_ASM + """
+bne end
+vldr s0, [r0, #0x21c]
+vcmpe.f32 s0, #0
+vmrs apsr_nzcv, fpscr
+bge first
+vldr s1, almost
+vcmpe.f32 s0, s1
+vmrs apsr_nzcv, fpscr
+bxlt lr
+end:
+push {r4, r5, r6, lr}
+b 0x2ca534
+first:
+vldr s0, hold
+vstr s0, [r0, #0x21c]
+bx lr
+almost:
+.float -0.8
+hold:
+.float -2.8
+pads:
+.word 0x67a418
+"""
 
 
 def caves():
@@ -190,6 +299,15 @@ def patches(maxfps):
               (AREA_JUMP, code_at(AREA_JUMP, f"b {AREA:#x}"), code_at(AREA_JUMP, f"b {area:#x}")),
               *[(c, code_at(c, f"bl {ZOOM:#x}"), code_at(c, f"bl {zoom:#x}")) for c in ZOOM_CALLS],
               *[(c, code_at(c, f"bl {AREA:#x}"), code_at(c, f"bl {area:#x}")) for c in AREA_CALLS]]
+    done = code_at(DONE, DONE_ASM)
+    idle_at = DONE + len(done)
+    idle = code_at(idle_at, IDLE_ASM)
+    panel_at = idle_at + len(idle)
+    panel = code_at(panel_at, PANEL_ASM)
+    cursor += [(DONE, bytes(len(done + idle + panel)), done + idle + panel),
+               (PANEL_AT, W(0xE92D4070), code_at(PANEL_AT, f"b {panel_at:#x}")),
+               (DONE_AT, W(0xE5901214), code_at(DONE_AT, f"b {DONE:#x}")),
+               (IDLE_AT, W(0x0A000003), code_at(IDLE_AT, f"beq {idle_at:#x}"))]
     return cursor + [(0x2A1EA8, W(0xE28F1F89, 0xE1A00004, 0xE1A00000, 0xED9F0A89, 0xE3A01000, 0xED840A0B, 0xED840A0C),
              code_at(0x2A1EA8, "\n".join(["vldr s0, [pc, #0x230]", "vstr s0, [r4, #0x2c]", *double, "mov r1, #0", "nop", "vstr s0, [r4, #0x30]"])))]
 

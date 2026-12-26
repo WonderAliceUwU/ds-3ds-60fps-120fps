@@ -14,6 +14,7 @@ import numpy as np
 
 N, D = 24, 14  # VBlanks of 1/60 s: motion, and the control run without the press
 K = "out/aa6/k/"
+E = "out/aa6/enter_"  # states of enter.py
 PLACES = {  # state, what is pressed: key, "Tx,y", "+x,y" circle pad; "!" = held all along
     "examine": ("out/aa6/exa_30.st", "!+1,0.4"),
     "point_movie": (K + "movie.st", "!+1,0"),
@@ -31,6 +32,9 @@ PLACES = {  # state, what is pressed: key, "Tx,y", "+x,y" circle pad; "!" = held
     "topview": (K + "topview.st", ""),
     "insight_list": (K + "assertion.st", "DOWN"),
     "staff": (K + "staff.st", ""),
+    "perceive": (E + "mnk1.st", "!+1,0.4"),
+    "perceive_touch": (E + "mnk1.st", "T100,150"),
+    "perceive_miss": (E + "mnk1.st", "A"),
 }
 
 

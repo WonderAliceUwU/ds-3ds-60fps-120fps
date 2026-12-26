@@ -2,7 +2,7 @@
 
     python games3ds/aa6/notes/dual.py NAME STATE "w60 A w30 T160,120 s DOWN w20 s" [FPS,FPS]
 
-wN = wait N VBlanks, T = touch (bottom screen), H = hold: Hx,y,N touch or HKEY,N key for N VBlanks, s = picture (6 VBlanks), @NAME = open a screen of AA6.AREAS, other words = press a key. A press or
+wN = wait N VBlanks, T = touch (bottom screen), H = hold: Hx,y,N touch or HKEY,N key for N VBlanks, +x,y,N circle pad, s = picture (6 VBlanks), @NAME = open a screen of AA6.AREAS, other words = press a key. A press or
 touch lasts 5 VBlanks. Picture k of both runs is taken at the same VBlank: out/aa6/dual_NAME.png has the original on
 top and 120 below. States: out/aa6/NAME_30.st (end of the original run), out/aa6/NAME_120.st.
 """
@@ -37,6 +37,11 @@ def run(name, st, fps, acts):
             go(5, touch=tuple(map(int, a[1:].split(","))))
         elif a.startswith("@"):  # @load, @extra ...: open that screen of the game
             g.area(a[1:])
+        elif a[0] == "+":
+            x, y, n = a[1:].split(",")
+            g.stick = (float(x), float(y))
+            go(int(n))
+            g.stick = None
         elif a[0] == "H":
             p = a[1:].split(",")
             go(int(p[-1]), *((None, (int(p[0]), int(p[1]))) if len(p) == 3 else (p[0],)))
@@ -60,7 +65,12 @@ if __name__ == "__main__":
     F = (sys.argv[4] if len(sys.argv) > 4 else "30,120").split(",")
     R = []
     for p in [subprocess.Popen([sys.executable, __file__, "-one", name, st, f, acts], stdout=subprocess.PIPE, text=True) for f in F]:
-        R.append(json.loads(p.communicate()[0].splitlines()[-1]))
+        try:
+            R.append(json.loads(p.communicate(timeout=300)[0].splitlines()[-1]))
+        except (subprocess.TimeoutExpired, IndexError):
+            p.kill()
+            print("a run did not end")
+            R.append({"ev": [], "pics": 0, "vb": 1, "upd": 0})
     from PIL import Image
     n = R[0]["pics"]
     if n:

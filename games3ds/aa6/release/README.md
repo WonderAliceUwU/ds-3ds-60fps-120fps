@@ -23,4 +23,4 @@ Move the cursor or open a menu: movement is much smoother and the text appears a
 Delete the folder `000400000018F400` from `load/mods/`.
 
 ## Not checked yet
-Anything on a console, the sound, 16:9, and each scene beyond its first seconds. What was measured is in [`GAME.md`](../GAME.md).
+Anything on a console, the sound, 16:9, the locks of a witness's secrets, and each scene beyond its first seconds. What was measured is in [`GAME.md`](../GAME.md).
