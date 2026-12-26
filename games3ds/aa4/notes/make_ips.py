@@ -9,7 +9,7 @@ FRAME, which shows two pictures for each step: half way between the last step an
 Everything 2D is a quad of a pool (0xF0 bytes: +0 serial number, never reused; +8 flags, 0x20 = hidden; +0xC texture; +0x10 four vertices
 of x y z r g b a u v; +0xA0 matrix 3x4; +0xE0 priority; +0xE4 colour; +0xE8 opacity), listed in order of serial in the eight scenes of
 0x4A9BE0. FRAME keeps a copy of all of them from step to step, puts the average in the quads, draws, and puts the real values back. The same
-with the cameras (0x450DC4) and the two full-screen fades (0x452200).
+with the cameras (0x450DC4), the 3D models (0x4A4000) and the two full-screen fades (0x452200).
 What is not averaged: things born in this step, jumps (a big move must go on from the last one), a change of drawing.
 """
 import argparse
@@ -45,6 +45,11 @@ SRC = f"""
 .equ vFADE, 32    @ last fades (32 bytes), this one's (32 bytes)
 .equ vSAVE, 96
 .equ vNC, 100
+.equ vMA, 104     @ models: copy of the last step, of this one, and the end of each
+.equ vMB, 108
+.equ vMAE, 112
+.equ vMBE, 116
+.equ MODELS, 0x4a4004
 
 frame:
   push {{r4-r11, lr}}
@@ -127,7 +132,7 @@ alloc:
   mov r0, #0
   str r0, [sp]
   str r0, [sp, #4]
-  ldr r0, ={CAP * 0x100 * 2 + 0x600}
+  ldr r0, ={CAP * 0x100 * 2 + 0x600 + 0x8000}
   mov r1, #4
   mov r2, #0x20
   mov r3, #1
@@ -141,6 +146,12 @@ alloc:
   str r2, [r5, #vB]
   add r2, r2, r1
   str r2, [r5, #vCAM]
+  add r1, r2, #0x600
+  str r1, [r5, #vMA]
+  str r1, [r5, #vMAE]
+  add r1, r1, #0x4000
+  str r1, [r5, #vMB]
+  str r1, [r5, #vMBE]
   mov r1, #0
   str r1, [r5, #vNA]
   str r1, [r5, #vNB]
@@ -278,6 +289,7 @@ scenes_done:
   lsr r0, r0, #8
   str r0, [r5, #vNB]
   bl cameras
+  bl models
   bl fades
   add sp, sp, #16
   pop {{r4-r11, pc}}
@@ -568,6 +580,142 @@ fades:
   vstr s7, [r1, #0x1c]
   bx lr
 
+@ 3D models (list 0x4A4000; +0x20 serial, +0x48 number of bones, +0x4C their matrices, +0x80 its own matrix, +0xB0 the view), all 3x4.
+@ copy: serial, entry, bones, matrices of the bones, then its own, the view and those of the bones
+models:
+  push {{r4-r11, lr}}
+  ldr r0, [r5, #vMA]
+  ldr r1, [r5, #vMB]
+  str r1, [r5, #vMA]
+  str r0, [r5, #vMB]
+  ldr r2, [r5, #vMBE]
+  str r2, [r5, #vMAE]
+  mov r11, r0
+  add r9, r0, #0x4000
+  ldr r4, =MODELS
+  ldr r6, [r4]
+model:
+  cmp r6, r4
+  beq models_done
+  ldr r8, [r6, #0x48]
+  cmp r8, #64
+  movhi r8, #0
+  ldr r10, [r6, #0x4c]
+  add r0, r8, r8, lsl #1
+  add r0, r11, r0, lsl #4
+  add r0, r0, #0x70
+  cmp r0, r9
+  bhi models_done
+  ldr r1, [r6, #0x20]
+  stm r11, {{r1, r6, r8, r10}}
+  add r0, r6, #0x80
+  add r1, r11, #0x10
+  mov r2, #2
+  bl copy_matrices
+  mov r0, r10
+  mov r2, r8
+  bl copy_matrices
+  cmp r7, #2
+  bne model_next
+  @ the same one in the last step
+  ldr r12, [r5, #vMA]
+  ldr lr, [r5, #vMAE]
+model_seek:
+  cmp r12, lr
+  bhs model_next
+  ldm r12, {{r0, r1, r2, r3}}
+  add r2, r2, r2, lsl #1
+  add r2, r12, r2, lsl #4
+  cmp r1, r6
+  ldreq r1, [r6, #0x20]
+  cmpeq r0, r1
+  ldreq r0, [r12, #8]
+  cmpeq r0, r8
+  cmpeq r3, r10
+  beq model_found
+  add r12, r2, #0x70
+  b model_seek
+model_found:
+  @ too far for an average of matrices? sum of differences against sum of values, of the nine numbers that turn; and the place
+  add r0, r12, #0x10
+  add r1, r11, #0x10
+  add r2, r8, #2
+  vldr s30, m_turn
+  vldr s29, m_far
+far:
+  vldmia r0!, {{s0-s11}}
+  vldmia r1!, {{s12-s23}}
+  mov r3, #0
+  vmov s24, r3
+  vmov s25, r3
+  FAR
+  vmul.f32 s25, s25, s30
+  vcmpe.f32 s24, s25
+  vmrs apsr_nzcv, fpscr
+  bgt model_next
+  vcmpe.f32 s26, s29
+  vmrs apsr_nzcv, fpscr
+  bgt model_next
+  subs r2, r2, #1
+  bne far
+  add r0, r12, #0x10
+  add r1, r11, #0x10
+  add r2, r6, #0x80
+  mov r3, #2
+  bl average_matrices
+  mov r2, r10
+  mov r3, r8
+  bl average_matrices
+model_next:
+  add r0, r8, r8, lsl #1
+  add r11, r11, r0, lsl #4
+  add r11, r11, #0x70
+  ldr r6, [r6]
+  b model
+models_done:
+  str r11, [r5, #vMBE]
+  pop {{r4-r11, pc}}
+m_turn: .float 0.3
+m_far: .float 5.0
+
+copy_matrices:          @ r0 from, r1 to, r2 how many (r0 and r1 advance)
+  cmp r2, #0
+  bxeq lr
+  vldmia r0!, {{s0-s11}}
+  vstmia r1!, {{s0-s11}}
+  subs r2, r2, #1
+  b copy_matrices
+
+average_matrices:       @ r0, r1 the two copies, r2 to, r3 how many
+  cmp r3, #0
+  bxeq lr
+  vldr s30, m_half
+  vldmia r0!, {{s0-s11}}
+  vldmia r1!, {{s12-s23}}
+  AVERAGE
+  vstmia r2!, {{s0-s11}}
+  subs r3, r3, #1
+  b average_matrices
+m_half: .float 0.5
+
+back_models:
+  push {{r4-r6, lr}}
+  ldr r4, [r5, #vMB]
+  ldr r6, [r5, #vMBE]
+back_model:
+  cmp r4, r6
+  pophs {{r4-r6, pc}}
+  ldr r1, [r4, #4]
+  add r1, r1, #0x80
+  add r0, r4, #0x10
+  mov r2, #2
+  bl copy_matrices
+  ldr r1, [r4, #0xc]
+  ldr r2, [r4, #8]
+  bl copy_matrices
+  mov r4, r0
+  b back_model
+
 restore:
   push {{r4-r8, lr}}
   ldr r0, [r5, #vB]
@@ -611,12 +759,20 @@ back_next:
   add r7, r7, #1
   b back_cam
 back_fades:
+  bl back_models
   add r0, r5, #vFADE + 32
   ldr r1, =FADES
   vldmia r0, {{s8-s15}}
   vstmia r1, {{s8-s15}}
   pop {{r4-r8, pc}}
 """
+
+
+FAR = "\n".join(f"  vsub.f32 s{i}, s{i}, s{i + 12}\n  vabs.f32 s{i}, s{i}\n  vabs.f32 s{i + 12}, s{i + 12}\n  vadd.f32 s24, s24, s{i}\n"
+                f"  vadd.f32 s25, s25, s{i + 12}" for i in (0, 1, 2, 4, 5, 6, 8, 9, 10))
+FAR += "\n" + "\n".join(f"  vsub.f32 s{i}, s{i}, s{i + 12}\n  vabs.f32 s{i}, s{i}" for i in (3, 7, 11))
+FAR += "\n  vadd.f32 s26, s3, s7\n  vadd.f32 s26, s26, s11"
+AVERAGE = "\n".join(f"  vadd.f32 s{i}, s{i}, s{i + 12}\n  vmul.f32 s{i}, s{i}, s30" for i in range(12))
 
 
 def code_at(addr, src):
@@ -626,7 +782,7 @@ def code_at(addr, src):
 
 
 def patches():
-    src = "\n".join(line.split("@")[0] for line in SRC.split("\n"))
+    src = "\n".join(line.split("@")[0] for line in SRC.replace("  FAR\n", FAR + "\n").replace("  AVERAGE\n", AVERAGE + "\n").split("\n"))
     cave = code_at(CAVE, src)
     assert CAVE + len(cave) <= CAVE_END, hex(len(cave))
     W = lambda *x: struct.pack("<%dI" % len(x), *x)
