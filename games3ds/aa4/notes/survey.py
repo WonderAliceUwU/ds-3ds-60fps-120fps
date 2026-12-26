@@ -26,31 +26,36 @@ def state(d):
 
 def run(n, mode):
     from aa4 import AA4
-    g = AA4(f"sv{n}{mode}", fps=60 if mode == "orig" else 120)
+    g = AA4(f"sv{n}{mode}", fps=120 if mode == "patch" else 60)
     m, total = 0x80, 1
     while m < 0x80 + total:
-        g.load("out/aa4/episel.st", patch=mode != "orig")
+        g.load("out/aa4/episel.st", patch=mode == "patch")
+        if mode == "control":
+            g.go(3)  # the original again, loads fall in another moment
         g.jump(n, m)
-        log, c0 = [], None
-        for i in range(STEPS + 600):
+        log, c0, last, total_vb, held = [], None, None, 0, None
+        mult, g.mult = g.mult, 1  # one refresh at a time: every step of the game is seen, at the same point in both runs
+        while len(log) < STEPS and total_vb < (STEPS + 600) * mult:
             c = g.read(COUNT)
-            on = g.read(SCR + 0x4A, "u16") == m and g.read(0x3DEA45, "u8") == n
-            if c0 is None and on and g.read(0x3DE8FD, "u8") == 1:
-                # loads end some steps sooner or later: same step number and same random seed for both runs from here
-                g.write(COUNT, 0x10000)
-                g.write(0x3DEA08, 0x1234, 2)
-                c0 = c = 0x10000
-                total = g.messages()
-            if c0 is None and i > 700:
-                break
-            k = "A" if c0 and (c - c0) % 15 < 3 else None
-            g.step(k)
             if c0 is None:
-                continue
-            d = g.read_bytes(COUNT, 0x1600)
-            log.append((g.read(COUNT), g.read(PRES), d[8:12], g.read(SCR + 0x4A, "u16"), g.read(SCR + 0xC), state(d)))
-            if len(log) >= STEPS:
-                break
+                if g.read(SCR + 0x4A, "u16") == m and g.read(0x3DEA45, "u8") == n and g.read(0x3DE8FD, "u8") == 1:
+                    # loads end some steps sooner or later: same step number and same random seed for all runs from here
+                    g.write(COUNT, 0x10000)
+                    g.write(0x3DEA08, 0x1234, 2)
+                    c0 = c = last = 0x10000
+                    total = g.messages()
+                elif total_vb > 700 * mult:
+                    break
+            key = "A" if c0 and (c - c0) % 15 < 3 else None
+            # with the patch there is one refresh more between two steps, and a press would arrive one step sooner: hold it back that long
+            g.step(key if mult == 1 else held)
+            held = key
+            total_vb += 1
+            if c0 and g.read(COUNT) != last:
+                last = g.read(COUNT)
+                d = g.read_bytes(COUNT, 0x1600)
+                log.append((last, g.read(PRES), d[8:12], g.read(SCR + 0x4A, "u16"), g.read(SCR + 0xC), state(d), g.read(0x52A0C8 + 0x154)))
+        g.mult = mult
         pickle.dump(log, open(f"{OUT}/{n:02d}_{m:02x}_{mode}.pkl", "wb"))
         m += 1
 
@@ -63,26 +68,33 @@ def report():
             continue
         o, p = (pickle.load(open(x, "rb")) for x in (f, q))
         name = os.path.basename(f)[:5]
-        if len(o) < 100 or len(p) < 100:
+        if min(len(o), len(p)) < 30:
             rows.append((name, "did not start", len(o), len(p)))
             continue
-        P = {e[0]: e[5] for e in p}
-        common = [e for e in o if e[0] in P]
-        same = sum(e[5] == P[e[0]] for e in common)
-        seq = lambda L: [x for i, x in enumerate([(e[3], e[4]) for e in L]) if not i or (L[i - 1][3], L[i - 1][4]) != x]
-        so, sp = seq(o), seq(p)
-        k = min(len(so), len(sp))
-        order = next((i for i in range(k) if so[i] != sp[i]), k)
-        sps = lambda L, j: (L[-1][j] - L[0][j]) * 60 / (len(L) - 1)
-        rows.append((name, same / len(common), order, k, sps(o, 0), sps(p, 0), sps(o, 1), sps(p, 1), o[-1][2].hex()))
+        P, O = {e[0]: e for e in p}, {e[0]: e for e in o}
+        both = sorted(set(O) & set(P))
+        same = sum(O[c][5] == P[c][5] for c in both)
+        # one or two steps by themselves: read in the middle of a long step. A longer run is a real difference
+        far = run_ = 0
+        first = None
+        for c in both:
+            run_ = 0 if O[c][5] == P[c][5] else run_ + 1
+            if run_ > 3 and first is None:
+                first = c - run_ + 1 - both[0]
+            far = max(far, run_)
+        dur = lambda D, r: (D[both[-1]][6] - D[both[0]][6]) * 60 / r
+        sps = lambda L, j, r: (L[-1][j] - L[0][j]) * r / (L[-1][6] - L[0][6])
+        rows.append((name, same / len(both), first, dur(P, 120) - dur(O, 60), sps(o, 0, 60), sps(p, 0, 120), sps(o, 1, 60), sps(p, 1, 120), o[-1][2].hex()))
     ok = [r for r in rows if len(r) > 4]
-    eq = [r for r in ok if r[1] == 1]
+    eq = [r for r in ok if r[2] is None]
     print(f"places {len(rows)}, started {len(ok)}, game memory equal in every step {len(eq)}")
     print(f"steps/s original {min(r[4] for r in ok):.1f}-{max(r[4] for r in ok):.1f} patch {min(r[5] for r in ok):.1f}-{max(r[5] for r in ok):.1f}"
           f" | pictures/s patch {min(r[7] for r in ok):.1f}-{max(r[7] for r in ok):.1f}, mean {sum(r[7] for r in ok) / len(ok):.1f}")
+    d = [r[3] for r in ok]
+    print(f"time of the patch against the original in the same steps: {min(d):.1f} to {max(d):.1f} refreshes of 1/60 s")
     for r in rows:
-        if len(r) <= 4 or r[1] < 1 or r[7] < 112:
-            print(r if len(r) <= 4 else f"{r[0]} equal {r[1]:.3f} script {r[2]}/{r[3]} steps {r[4]:.1f}/{r[5]:.1f} pictures {r[6]:.1f}/{r[7]:.1f} mode {r[8]}")
+        if len(r) <= 4 or r[2] is not None or r[7] < 112:
+            print(r if len(r) <= 4 else f"{r[0]} equal {r[1]:.3f} first different step {r[2]}, {r[3]:.0f} refreshes of lead, steps {r[4]:.1f}/{r[5]:.1f} pictures {r[6]:.1f}/{r[7]:.1f} mode {r[8]}")
 
 
 if __name__ == "__main__":
