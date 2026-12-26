@@ -64,6 +64,7 @@ movie:
 .equ vSLOW, 136   @ 1 = 60 Hz display
 .equ vCHG, 140    @ measures in a row that say the other thing
 .equ vMID, 120     @ 1 while the picture in between is built
+.equ CLK, 0x535f90
 .equ MODELS, 0x4a4004
 
 frame:
@@ -72,8 +73,10 @@ frame:
   bl 0x1089fc
   bl 0x10881c
   ldr r4, =PRES
+  bl clocks_before
   ldrsb r0, [r4, #1]
   bl 0x108638
+  bl clocks_after
   ldrsb r0, [r4, #1]
   bl 0x1098d8
   ldr r5, ={VARS:#x}
@@ -157,6 +160,8 @@ between:
   vstr s0, [r5, #vT]
   vstr s2, [r5, #vU]
   vstr s3, [r5, #vK]
+  bl clocks_mix
+  bl 0x10881c            @ animated materials (textures that slide) and bones at that time
   bl mix_all
   bl 0x1089fc
   mov r1, #1
@@ -180,8 +185,13 @@ between:
 real:
   cmp r7, #3
   bne untouched
+  mov r2, #8
+  bl clocks_set         @ the time this step's models and cameras were made with
+  bl 0x10881c
   bl restore
   bl 0x1089fc
+  mov r2, #12
+  bl clocks_set
 untouched:
   bl overlays
   add r0, r8, r6
@@ -203,6 +213,71 @@ show:
   bl 0x1ce0ec
   strb r11, [r4]
   pop {{r4, pc}}
+
+@ clocks of the animations (list 0x52B40C, time in +0x3C): 0x10881C (models) and 0x1089FC (cameras) read them before they go on.
+@ of each one: which, time in the last step, in this one, after it
+clocks_before:
+  ldr r0, =CLK
+  ldr r1, =0x52b40c
+  ldr r2, [r1]
+  mov r3, #8
+clock:
+  cmp r2, r1
+  moveq r2, #0
+  streq r2, [r0]
+  bxeq lr
+  ldr r12, [r0]
+  str r2, [r0]
+  vldr s0, [r2, #0x3c]
+  cmp r12, r2
+  vldreq s1, [r0, #8]
+  vmovne.f32 s1, s0
+  vstr s1, [r0, #4]
+  vstr s0, [r0, #8]
+  ldr r2, [r2]
+  add r0, r0, #16
+  subs r3, r3, #1
+  bne clock
+  str r3, [r0]
+  bx lr
+clocks_after:
+  ldr r0, =CLK
+clock_a:
+  ldr r1, [r0], #16
+  cmp r1, #0
+  bxeq lr
+  ldr r2, [r1, #0x3c]
+  str r2, [r0, #-4]
+  b clock_a
+clocks_set:             @ r2 = 8 this step's, 12 the one after it
+  ldr r0, =CLK
+clock_s:
+  ldr r1, [r0]
+  cmp r1, #0
+  bxeq lr
+  ldr r3, [r0, r2]
+  str r3, [r1, #0x3c]
+  add r0, r0, #16
+  b clock_s
+clocks_mix:
+  ldr r0, =CLK
+  vldr s0, [r5, #vT]
+  vldr s4, four
+clock_m:
+  ldr r1, [r0]
+  cmp r1, #0
+  bxeq lr
+  vldr s1, [r0, #4]
+  vldr s2, [r0, #8]
+  vsub.f32 s3, s2, s1
+  vabs.f32 s5, s3
+  vcmpe.f32 s5, s4      @ it went round, or was set: no way between the two
+  vmrs apsr_nzcv, fpscr
+  vmlale.f32 s1, s3, s0
+  vmovgt.f32 s1, s2
+  vstr s1, [r1, #0x3c]
+  add r0, r0, #16
+  b clock_m
 
 overlays:
   push {{r4, lr}}

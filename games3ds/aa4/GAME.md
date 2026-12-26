@@ -23,7 +23,7 @@ The main loop (0x103168) did input, tasks, animation (0x104590), build (0x104000
 2. For each picture in between: mix, build, show. Then the real values go back, build, show.
 3. Not mixed: what was born in this step, a jump (over 8 px and not going on from the last move), a big turn, another drawing of the same texture.
 4. Pictures per step = 2 x (interval + 1). A step that arrives late shows fewer, and up to two refreshes of delay are made up for.
-5. A 60 Hz display is noticed (ticks per refresh) and gets the original behaviour.
+5. A 60 Hz display is noticed (ticks per refresh, four measures in a row) and gets the original behaviour.
 6. Movies go on when a picture is built (0x112E14): only in the real one, or they play at double speed.
 
 ## Memory map
@@ -59,6 +59,9 @@ Set up as in `docs/3DS.md`, "Shared bench". `out/aa4/code.bin` = decompressed co
   step counter (one refresh later with the patch), leave out pointers to the heap, and run the original against itself first. Without that, everything looked different.
 - **Anything that goes on when a picture is built goes at double speed** (movies here). `counters.py` finds it: memory words that grow twice as fast with the patch.
 - **Colours are mixed by the weight of their opacity**: a transparent quad leaves black, and half of it is a grey veil in every flash.
+- **Power on with the mod installed from the first day.** Writing the patch over a state hid that the code cave covered a function in use: the game hung at
+  power on. The search for unused code followed ARM calls; **Thumb code calls with `blx`** (here the library's divide by 10, from printf) and must be scanned too.
+- One late refresh is not another display: decide the rate by several measures in a row, or at 60 Hz it loses steps.
 - `stm` stores by register number, not in the order written.
 - Things made again in every step have a new serial each time: match them by texture and priority.
 - A jump goes to any scene by changing one word of the "start this episode" code; the lower screens open by writing one byte. Both took minutes; playing would have taken days.
