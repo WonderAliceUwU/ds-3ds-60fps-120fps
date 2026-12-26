@@ -60,3 +60,25 @@ class AA4(Emu3DS):
         self.run(settle)
         self.draw(False)
         return self.screenshot(f"{self.dir}/{name}.png")
+
+    CELLS = 0x535F80  # free end of .bss: scenario, message
+
+    def jump(self, scenario, message=0x80):
+        """Right after load("out/aa4/episel.st"): confirm the episode, but start `scenario` (0-19) at `message` (0x80 ... 0x7F + messages()).
+        The scenario of the chosen episode is written at 0x203734, the first message is asked for at 0x179908 (trials) and 0x17B608
+        (investigations). They read cells, so that one process can make many jumps (compiled code does not change)."""
+        import asm
+        for at, cell, ret in ((0x203734, 0, 0x20378C), (0x179908, 4, 0x17990C), (0x17B608, 4, 0x17B60C)):
+            stub = 0x13E7A0 + 0x20 * (0, 0x179908, 0x17B608).index(at if at != 0x203734 else 0)
+            for a, w in asm.assemble(stub, f"ldr r0, ={self.CELLS + cell:#x}\nldr r0, [r0]\nb {ret:#x}") + asm.assemble(at, f"b {stub:#x}"):
+                self.write(a, w)
+        self.write(self.CELLS, scenario)
+        self.write(self.CELLS + 4, message)
+        self.go(5)
+        self.touch = (280, 230)
+        self.go(6)
+        self.touch = None
+
+    def messages(self):
+        """How many messages the script of this scenario has."""
+        return self.read(0x3EADD8)
