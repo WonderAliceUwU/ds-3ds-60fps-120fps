@@ -22,6 +22,8 @@ typedef signed char s8; typedef signed short s16; typedef signed int s32;
 #define MODELS FN(0x020230E4, void)
 #define RESET FN(0x020224CC, void)      // empties the 3D list
 #define BUILD FN(0x02020220, u32 *)     // list of sprites -> copy of OAM
+#define BACK FN(0x0202C6EC, void)       // the task of the picture behind: writes the scroll of layer 3
+#define HAS ((int (*)(void *))0x02019C5C)       // is this task alive?
 #define COUNT3 R32(0x0211F550)
 #define SPR3 0x0212F330                 // 768 pieces of 68 bytes: +8 x, +10 y, +12 w, +14 h
 #define START 15                        // pixels in one step that something at rest may begin with
@@ -34,9 +36,9 @@ typedef struct { u32 reg, val; } Pend;
 struct {
     u32 cnt, real, c0;                  // VBlanks since the start, as the game would count them, at the start of this step
     u8 hz, mid, mid3, again, npend, odd;
-    Pend pend[16];
+    Pend pend[16], late[8];             // exact values that wait: for the VBlank of after(); for the next one, whichever it is
     u32 scr[8]; s8 scrv[8][2];
-    u32 bld[2]; s32 bri[2]; u32 win[2];
+    u32 bld[2], win[2];
     Log log[3];                         // 3D, sprites of the upper and the lower screen
 } D;
 
@@ -52,9 +54,16 @@ static int moved(s32 dx, s32 dy, s32 vx, s32 vy)
     return m <= START || (m <= CAP && 2 * far(dx - vx, dy - vy) <= m);
 }
 
+static void store(u32 reg, u32 val)                 // reg + 1: 16 bits
+{
+    if (reg & 1) R16(reg - 1) = val; else R32(reg) = val;
+}
+
 // The VBlank interrupt, first of all.
 void vblank(void)
 {
+    for (Pend *p = D.late; p < D.late + 8; p++)
+        if (p->reg) { store(p->reg, p->val); p->reg = 0; }
     D.cnt++;
     D.odd ^= 1;
     if (!D.hz) D.real = R32(0x027FFC3C);
@@ -149,18 +158,29 @@ void sprites(u32 *list)
     if (D.mid) build(list, which, -1); else BUILD(list);
 }
 
-// Registers written by the game's tasks right after the VBlank. In the picture half way they get v; the exact value waits.
-static void put(u32 reg, u32 val, u32 now)          // reg + 1: 16 bits
+// Registers written by the game's tasks right after the VBlank: in the picture half way they get now; the exact value waits.
+// Others are written when the next step has begun (pages of the lower screen): their next value cannot be known half way, so
+// they take their own two halves, now and in the next refresh.
+static void put(u32 reg, u32 val, u32 now)
 {
-    if (D.mid && now != val && D.npend < 16) { D.pend[D.npend].reg = reg; D.pend[D.npend++].val = val; val = now; }
-    if (reg & 1) R16(reg - 1) = val; else R32(reg) = val;
+    Pend *p, *q = 0;
+    if (D.hz && !D.mid) {
+        for (p = D.late; p < D.late + 8; p++)
+            if (p->reg == reg) p->reg = 0;
+            else if (!p->reg) q = p;
+    } else if (D.mid && D.npend < 16) q = &D.pend[D.npend];
+    if (q && now != val) {
+        q->val = val; q->reg = reg; D.npend += D.mid;
+        val = now;
+    }
+    store(reg, val);
 }
 void scroll(u32 reg, u32 val)
 {
     u32 i = (reg >> 2 & 3) | (reg >> 10 & 4), now = val;
     s32 dx = (s32)((val - D.scr[i]) << 23) >> 23, dy = (s32)(((val >> 16) - (D.scr[i] >> 16)) << 23) >> 23;
     if (moved(dx, dy, D.scrv[i][0], D.scrv[i][1])) now = ((val - (dx >> 1)) & 511) | ((val >> 16) - (dy >> 1) & 511) << 16;
-    D.scr[i] = val; D.scrv[i][0] = dx; D.scrv[i][1] = dy;
+    if (val != D.scr[i] || D.mid) { D.scr[i] = val; D.scrv[i][0] = dx; D.scrv[i][1] = dy; }
     put(reg, val, now);
 }
 // 0x04000050: how much of each of the two layers that are mixed.
@@ -168,7 +188,9 @@ void blend(u32 reg, u32 val)
 {
     u32 i = reg >> 12 & 1, o = D.bld[i];
     D.bld[i] = val;
-    put(reg, val, (o ^ val) & 0xFFFF ? val : (((o >> 1) & 0x0F0F0000) + ((val >> 1) & 0x0F0F0000) + (o & val & 0x01010000)) | (val & 0xFFFF));
+    // One down and the other up: in a cross fade the two add 16, and 15 is a flash.
+    u32 a = ((o >> 16 & 31) + (val >> 16 & 31)) >> 1, b = ((o >> 24 & 31) + (val >> 24 & 31) + 1) >> 1;
+    put(reg, val, (o ^ val) & 0xFFFF ? val : b << 24 | a << 16 | (val & 0xFFFF));
 }
 // The edges of a window go with a layer. at: 0, 0x04000040; 1, 0x04001044. Two bytes.
 void window(u32 i, u32 val)
@@ -190,6 +212,9 @@ void after(void)
     }
     BUSY = 1;
     if (D.mid) {
+        // The picture behind moves with the other layers (a screen shake), but the game writes it later, as the next step
+        // begins: too late for the picture half way. It is known already, so it is asked for now.
+        if (HAS((void *)0x0202C6EC)) BACK();
         if (D.mid3) {
             D.again = 1; RENDER(); D.again = D.mid3 = 0;
             R32(0x04000540) = 1;
@@ -203,7 +228,7 @@ void after(void)
         FN(0x0203CB20, u32, u32, u32)(0x0212382C, 0, 1024);
         while (D.npend) {
             Pend *p = &D.pend[--D.npend];
-            if (p->reg & 1) R16(p->reg - 1) = p->val; else R32(p->reg) = p->val;
+            store(p->reg, p->val);
         }
         D.mid = 0;
     }
