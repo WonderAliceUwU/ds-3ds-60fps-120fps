@@ -30,17 +30,19 @@ typedef signed char s8; typedef signed short s16; typedef signed int s32;
 #define CAP 96
 #define MAX 128
 #define AWAY 288                        // x of a sprite that the game has put away
+#define SAME 0xC000C000                 // shape and size of a sprite
 
-typedef struct { u32 key; s16 x, y; s8 vx, vy; u16 first; u32 used; } Call;    // used: 1, paired with one of the next step; 2, it moves
+typedef struct { u32 key; s16 x, y; s8 vx, vy; u16 first, used, was; } Call;    // used: 1, paired with one of the next step; 2, it moves. was: its place in the last step's list, from 1
 typedef struct { Call c[2][MAX]; u8 n[2]; u8 cur, moved; } Log;
 typedef struct { u32 reg, val; } Pend;
+typedef struct { u32 at, tile; } Piece;       // the first two words of a sprite
 struct {
     u32 cnt, real, c0;                  // VBlanks since the start, as the game would count them, at the start of this step
-    u8 hz, mid, mid3, again, npend, odd, nedge;
+    u8 hz, mid, mid3, again, npend, odd, page[2];
     Pend pend[16], late[8];             // exact values that wait: for the VBlank of after(); for the next one, whichever it is
     u32 scr[8]; s8 scrv[8][2];
     u32 bld[2], win[2];
-    u32 *edge[8];                       // sprites left in their exact place: half way they would look put away
+    Piece spr[2][2][MAX];               // the sprites of each screen, exact, in this step and in the last one
     Log log[3];                         // 3D, sprites of the upper and the lower screen
 } D;
 
@@ -79,7 +81,7 @@ void ask(u32 which, u32 key, const s32 *xy, u32 first)
     u32 n = l->n[l->cur];
     if (!D.hz || n >= MAX - 1 || first >= 768) return;
     Call *c = &l->c[l->cur][n];
-    c->key = key; c->x = xy[0]; c->y = xy[1]; c->first = first; c->vx = c->vy = c->used = 0;
+    c->key = key; c->x = xy[0]; c->y = xy[1]; c->first = first; c->vx = c->vy = c->used = c->was = 0;
     l->n[l->cur] = n + 1;
 }
 
@@ -99,7 +101,7 @@ static void match(Log *l, u32 end)
             if (!d) break;
         }
         if (!b) continue;
-        b->used |= 1; shift = b - o - i;
+        b->used |= 1; shift = b - o - i; c->was = b - o + 1;
         s32 dx = c->x - b->x, dy = c->y - b->y;
         c->vx = dx; c->vy = dy;
         c->used = moved(dx, dy, b->vx, b->vy) && bd ? 2 : 0;
@@ -138,30 +140,44 @@ void render(void)
 void models(void) { if (!D.again) MODELS(); }
 void reset(void) { if (!D.mid3 || D.again) RESET(); }
 
-// The list of sprites of a screen. sign as in shift3.
-static void build(u32 *list, u32 which, s32 sign)
+// The sprites of a screen, half way. An object goes in one piece, unless its drawing is the same as in the last step but for the
+// places of its pieces (labels and pages that slide): then each piece has its own way. The exact ones are kept.
+static void half2(u32 *list, u32 s)
 {
-    Log *l = &D.log[which];
-    Call *c = l->c[l->cur ^ 1];
+    Log *l = &D.log[s + 1];
+    Call *c = l->c[l->cur ^ 1], *o = l->c[l->cur];
+    Piece *now = D.spr[s][D.page[s] ^= 1], *old = D.spr[s][D.page[s] ^ 1];
     for (u32 i = l->n[l->cur ^ 1]; i; i--, c++)
-        if (c->used & 2)
-            for (u32 k = c->first; k < c[1].first; k++) {
-                u32 *a = &list[267 + k * 4], x = *a >> 16 & 511;
-                if (x == AWAY) continue;
-                for (u32 e = 0; e < D.nedge; e++) if (D.edge[e] == a) goto next;
-                x = (x + sign * half(c->vx)) & 511;
-                if (x == AWAY) { if (D.nedge < 8) D.edge[D.nedge++] = a; continue; }
-                *a = (*a & 0xFE00FF00) | x << 16 | ((*a + sign * half(c->vy)) & 255);
-                next:;
+        for (u32 k = c->first; k < c[1].first && k < MAX; k++) {
+            u32 *a = &list[267 + k * 4], at = a[0], x = at >> 16 & 511;
+            s32 dx = c->vx, dy = c->vy, go = c->used & 2;
+            now[k].at = at; now[k].tile = a[1];
+            if (!D.mid || x == AWAY) continue;
+            if (c->was) {
+                Call *b = &o[c->was - 1];
+                u32 j = b->first + k - c->first;
+                if (j < b[1].first && j < MAX && !((old[j].tile ^ a[1]) & 0xFFFF) && !((old[j].at ^ at) & SAME) && (old[j].at >> 16 & 511) != AWAY) {
+                    dy = (s8)(at - old[j].at);
+                    dx = (s32)((x - (old[j].at >> 16)) << 23) >> 23;
+                    go = moved(dx, dy, c->vx, c->vy);
+                }
             }
+            if (go) a[0] = (at & 0xFE00FF00) | ((x - half(dx)) & 511) << 16 | ((at - half(dy)) & 255);
+        }
+    BUILD(list);
+}
+static void exact2(u32 *list, u32 s)
+{
+    Piece *now = D.spr[s][D.page[s]];
+    for (u32 k = 0; k < list[258] && k < MAX; k++) list[267 + k * 4] = now[k].at;
     BUILD(list);
 }
 // bl 0x02020220
 void sprites(u32 *list)
 {
-    u32 which = list == (u32 *)0x02122800 ? 1 : 2;
-    match(&D.log[which], list[258]);
-    if (D.mid) build(list, which, -1); else BUILD(list);
+    u32 s = list != (u32 *)0x02122800;
+    match(&D.log[s + 1], list[258]);
+    if (D.hz) half2(list, s); else BUILD(list);
 }
 
 // Registers written by the game's tasks right after the VBlank: in the picture half way they get now; the exact value waits.
@@ -225,9 +241,8 @@ void after(void)
             D.again = 1; RENDER(); D.again = D.mid3 = 0;
             R32(0x04000540) = 1;
         }
-        build((u32 *)0x02122800, 1, 1);
-        build((u32 *)0x0212382C, 2, 1);
-        D.nedge = 0;
+        exact2((u32 *)0x02122800, 0);
+        exact2((u32 *)0x0212382C, 1);
     }
     if (D.cnt - D.c0 < 2) WAIT(1, 1);
     if (D.mid) {

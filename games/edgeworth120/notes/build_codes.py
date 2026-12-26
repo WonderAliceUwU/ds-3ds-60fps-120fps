@@ -21,7 +21,7 @@ from asm import assemble  # noqa: E402
 CAVES = os.path.join(ROOT, "games/edgeworth120/caves")
 CODES = os.path.join(ROOT, "games/edgeworth120/codes.txt")
 LOADER, STAGE = 0x02000000, 0x02000360
-BASE, DATA, END = 0x01FF9400, 0x01FFB800, 0x02000000
+BASE, DATA, END = 0x01FF9400, 0x01FFB000, 0x02000000
 GUARD = (0x0201D4AC, 0xE59F0024)          # an instruction of the VBlank handler that no code changes
 SITES = [(0x0201D090, "bl {render}", "the 3D list (was bl 0x0202223C)"), (0x0201D168, "bl {render}", "... from the loop of the waits"),
          (0x020222CC, "bl {models}", "its models"), (0x020222D0, "bl {reset}", "it is emptied"),
