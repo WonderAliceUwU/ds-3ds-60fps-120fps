@@ -1,0 +1,655 @@
+"""Build the exefs/code.ips of the Apollo Justice (USA) 120 fps patch.
+
+    .venv/bin/python games3ds/aa4/notes/make_ips.py OUT.ips [--code out/aa4/code.bin]
+
+The game takes one fixed step per refresh and counts steps everywhere, so its logic stays at 60 a second. The main loop
+(0x103168) did: input, tasks (the logic), animation, build the pictures, show them. The patch replaces the last three by
+FRAME, which shows two pictures for each step: half way between the last step and this one, and then the step itself.
+
+Everything 2D is a quad of a pool (0xF0 bytes: +0 serial number, never reused; +8 flags, 0x20 = hidden; +0xC texture; +0x10 four vertices
+of x y z r g b a u v; +0xA0 matrix 3x4; +0xE0 priority; +0xE4 colour; +0xE8 opacity), listed in order of serial in the eight scenes of
+0x4A9BE0. FRAME keeps a copy of all of them from step to step, puts the average in the quads, draws, and puts the real values back. The same
+with the cameras (0x450DC4) and the two full-screen fades (0x452200).
+What is not averaged: things born in this step, jumps (a big move must go on from the last one), a change of drawing.
+"""
+import argparse
+import os
+import struct
+import sys
+
+sys.path.insert(0, os.path.abspath(__file__ + "/../../../../tools"))
+import asm
+
+asm.BIN = os.environ.get("ARM_NONE_EABI", asm.BIN)
+CODE_BASE = 0x100000
+CAVE, CAVE_END = 0x13AAC0, 0x13E85C  # picture converters of the movie library that nothing calls (notes/deadcode.py)
+VARS = 0x535F00  # end of the last page of .bss, after its end (0x535DC0)
+CAP = 512
+
+SRC = f"""
+.fpu vfpv2
+.equ SCENES, 0x4a9be0
+.equ LCD, 0x52a0c8
+.equ PRES, 0x360158
+.equ CAMS, 0x450dc4
+.equ FADES, 0x452200
+.equ SAVING, 0x3601a4
+.equ vA, 0        @ copy of the last step
+.equ vB, 4        @ copy of this step
+.equ vNA, 8
+.equ vNB, 12
+.equ vCAM, 16     @ cameras: last, this (0x60 bytes each, 8 of each)
+.equ vTICK, 20
+.equ vVB, 24
+.equ vMIXED, 28
+.equ vFADE, 32    @ last fades (32 bytes), this one's (32 bytes)
+.equ vSAVE, 96
+.equ vNC, 100
+
+frame:
+  push {{r4-r11, lr}}
+  bl 0x1089fc
+  bl 0x10881c
+  ldr r4, =PRES
+  ldrsb r0, [r4, #1]
+  bl 0x108638
+  ldrsb r0, [r4, #1]
+  bl 0x1098d8
+  ldr r5, ={VARS:#x}
+  ldr r0, [r5, #vA]
+  cmp r0, #0
+  bne ready
+  bl alloc
+  cmp r0, #0
+  beq plain
+ready:
+  @ how long does a refresh last? 60 Hz display: one picture per step, as the original
+  svc 0x28
+  ldr r1, =LCD
+  ldr r2, [r1, #0x154]
+  ldr r3, [r5, #vTICK]
+  ldr r1, [r5, #vVB]
+  str r0, [r5, #vTICK]
+  str r2, [r5, #vVB]
+  sub r0, r0, r3
+  subs r6, r2, r1
+  moveq r6, #1
+  ldr r1, =3360000
+  mul r1, r6, r1
+  mov r7, #0            @ r7: 0 = 60 Hz, 1 = 120 but late, 2 = two pictures
+  cmp r0, r1
+  bhi decided
+  mov r7, #1
+  ldr r1, [r4, #0xc]    @ refresh of the last picture
+  sub r2, r2, r1
+  cmp r2, #1
+  movlt r7, #2
+decided:
+  mov r0, r7
+  bl capture
+  cmp r7, #2
+  beq two
+plain:
+  bl overlays
+  cmp r7, #1
+  ldrbeq r6, [r4]
+  addeq r0, r6, r6
+  addeq r0, r0, #1
+  strbeq r0, [r4]
+  bl 0x1ce0ec
+  cmp r7, #1
+  strbeq r6, [r4]
+  pop {{r4-r11, pc}}
+two:
+  bl 0x1089fc
+  ldr r0, =SAVING
+  ldr r6, [r0, #0x20]
+  bl overlays
+  bl 0x1ce0ec
+  ldr r0, =SAVING
+  str r6, [r0, #0x20]
+  bl restore
+  bl 0x1089fc
+  bl overlays
+  bl 0x1ce0ec
+  pop {{r4-r11, pc}}
+
+overlays:
+  push {{r4, lr}}
+  bl 0x109c00
+  bl 0x10a660
+  bl 0x104000
+  pop {{r4, pc}}
+
+alloc:
+  push {{r4, lr}}
+  sub sp, sp, #8
+  mov r0, #0
+  str r0, [sp]
+  str r0, [sp, #4]
+  ldr r0, ={CAP * 0x100 * 2 + 0x600}
+  mov r1, #4
+  mov r2, #0x20
+  mov r3, #1
+  bl 0x1cd964
+  add sp, sp, #8
+  cmp r0, #0
+  popeq {{r4, pc}}
+  ldr r1, ={CAP * 0x100}
+  str r0, [r5, #vA]
+  add r2, r0, r1
+  str r2, [r5, #vB]
+  add r2, r2, r1
+  str r2, [r5, #vCAM]
+  mov r1, #0
+  str r1, [r5, #vNA]
+  str r1, [r5, #vNB]
+  mov r1, #0x600
+clr:
+  subs r1, r1, #4
+  mov r3, #0
+  str r3, [r2, r1]
+  bne clr
+  pop {{r4, pc}}
+
+@ copy every visible quad into B; with r0 = 2 also put the average with A in the quad
+@ r4 end of scenes, r5 vars, r6 scene pointer, r7 mode, r8 quad list, r9 its end, r10 = next of A, r11 = next of B, sp+0 end of A, sp+4 end of B, sp+8 scene number
+capture:
+  push {{r4-r11, lr}}
+  sub sp, sp, #16
+  mov r7, r0
+  str r0, [r5, #vMIXED]
+  ldr r0, [r5, #vA]
+  ldr r1, [r5, #vB]
+  str r1, [r5, #vA]
+  str r0, [r5, #vB]
+  mov r11, r0
+  add r0, r0, #{CAP * 0x100}
+  str r0, [sp, #4]
+  ldr r0, [r5, #vNB]
+  str r0, [r5, #vNA]
+  add r0, r1, r0, lsl #8
+  str r0, [sp]
+  mov r10, r1
+  mov r0, #0
+  str r0, [sp, #8]
+  ldr r0, =SCENES
+  ldr r6, [r0, #4]
+  ldr r4, [r0, #8]
+scene:
+  cmp r6, r4
+  beq scenes_done
+  ldr r0, [r6]
+  ldrb r1, [r0, #4]
+  tst r1, #1
+  beq next_scene
+  add r0, r0, #0x5600
+  ldr r8, [r0, #0x84]
+  ldr r9, [r0, #0x88]
+quad:
+  cmp r8, r9
+  beq next_scene
+  ldr r0, [r8], #4
+  ldrb r1, [r0, #8]
+  tst r1, #0x20
+  bne quad
+  ldr r1, [sp, #4]
+  cmp r11, r1
+  beq scenes_done
+  @ r0 quad. record: quad, serial, scene | used << 31, 0, last move x, y, 0, 0, quad + 0xC ...
+  ldr r2, [r0]
+  ldr r3, [sp, #8]
+  mov r1, #0
+  stm r11, {{r0, r2, r3}}
+  str r1, [r11, #0x10]
+  str r1, [r11, #0x14]
+  add r1, r0, #0xc
+  add r12, r11, #0x20
+  vldmia r1!, {{s0-s27}}
+  vstmia r12!, {{s0-s27}}
+  vldmia r1, {{s0-s27}}
+  vstmia r12, {{s0-s27}}
+  cmp r7, #2
+  bne copied
+  @ the same quad in A: both are in order of scene and serial
+seek:
+  ldr r1, [sp]
+  cmp r10, r1
+  beq reborn
+  ldr r1, [r10, #8]
+  bic r1, r1, #0x80000000
+  cmp r1, r3
+  blo seek_on
+  bhi reborn
+  ldr r1, [r10, #4]
+  cmp r1, r2
+  beq same
+  bhi reborn
+seek_on:
+  add r10, r10, #0x100
+  b seek
+same:
+  mov r1, r10
+  b found
+reborn:
+  @ made again in every step: the first one of A, of the same scene, texture and priority, that is gone
+  ldr r1, [r5, #vA]
+gone:
+  ldr r12, [sp]
+  cmp r1, r12
+  beq copied
+  ldr r12, [r1, #8]
+  cmp r12, r3           @ also false if used
+  bne gone_on
+  ldr r12, [r1, #0x20]
+  ldr r2, [r11, #0x20]
+  cmp r12, r2
+  bne gone_on
+  ldr r12, [r1, #0xf4]
+  ldr r2, [r11, #0xf4]
+  cmp r12, r2
+  bne gone_on
+  ldr r12, [r1]
+  ldr r2, [r1, #4]
+  ldr r12, [r12]
+  cmp r12, r2
+  bne found
+gone_on:
+  add r1, r1, #0x100
+  b gone
+found:
+  ldr r2, [r1, #8]
+  orr r2, r2, #0x80000000
+  str r2, [r1, #8]
+  mov r2, r11
+  bl mix
+copied:
+  add r11, r11, #0x100
+  b quad
+next_scene:
+  add r6, r6, #4
+  ldr r0, [sp, #8]
+  add r0, r0, #1
+  str r0, [sp, #8]
+  b scene
+scenes_done:
+  ldr r0, [r5, #vB]
+  sub r0, r11, r0
+  lsr r0, r0, #8
+  str r0, [r5, #vNB]
+  bl cameras
+  bl fades
+  add sp, sp, #16
+  pop {{r4-r11, pc}}
+
+@ r0 quad, r1 last step's record, r2 this step's. Free: r3, r12, s0-s31, lr after saving
+mix:
+  push {{r4-r8, lr}}
+  add r4, r1, #0x20     @ texture, 0x24 vertices, 0xb4 matrix, 0xf4 priority, 0xf8 colour, 0xfc opacity
+  add r5, r2, #0x20
+  vldr s31, half
+  @ the drawing: same texture and nearly the same place in it (four vertices)
+  mov r8, #0            @ r8 = 1: vertices are averaged
+  ldr r3, [r4]
+  ldr r12, [r5]
+  cmp r3, r12
+  bne no_verts
+  vldr s4, uvmax
+  add r6, r1, #0x40
+  add r7, r2, #0x40
+  mov r3, #4
+uv:
+  vldmia r6, {{s0, s1}}
+  vldmia r7, {{s2, s3}}
+  vsub.f32 s0, s0, s2
+  vsub.f32 s1, s1, s3
+  vabs.f32 s0, s0
+  vabs.f32 s1, s1
+  vcmpe.f32 s0, s4
+  vmrs apsr_nzcv, fpscr
+  bgt no_verts
+  vcmpe.f32 s1, s4
+  vmrs apsr_nzcv, fpscr
+  bgt no_verts
+  add r6, r6, #0x24
+  add r7, r7, #0x24
+  subs r3, r3, #1
+  bne uv
+  mov r8, #1
+no_verts:
+  @ how far has it gone? place of the matrix, and of the first vertex if vertices count
+  vldr s0, [r2, #0xc0]
+  vldr s1, [r2, #0xd0]
+  vldr s2, [r1, #0xc0]
+  vldr s3, [r1, #0xd0]
+  vsub.f32 s0, s0, s2
+  vsub.f32 s1, s1, s3
+  cmp r8, #0
+  beq measured
+  vldr s2, [r2, #0x24]
+  vldr s3, [r2, #0x28]
+  vldr s4, [r1, #0x24]
+  vldr s5, [r1, #0x28]
+  vsub.f32 s2, s2, s4
+  vsub.f32 s3, s3, s5
+  vadd.f32 s0, s0, s2
+  vadd.f32 s1, s1, s3
+measured:
+  vstr s0, [r2, #0x10]
+  vstr s1, [r2, #0x14]
+  vldr s2, [r1, #0x10]
+  vldr s3, [r1, #0x14]
+  vldr s4, near_px
+  vldr s5, quarter
+  vabs.f32 s6, s0
+  vcmpe.f32 s6, s4
+  vmrs apsr_nzcv, fpscr
+  ble x_ok
+  vmul.f32 s7, s0, s2   @ a big move: the last one in the same sense, and at least a quarter of it
+  vmul.f32 s8, s0, s0
+  vmul.f32 s8, s8, s5
+  vcmpe.f32 s7, s8
+  vmrs apsr_nzcv, fpscr
+  blt jump
+x_ok:
+  vabs.f32 s6, s1
+  vcmpe.f32 s6, s4
+  vmrs apsr_nzcv, fpscr
+  ble y_ok
+  vmul.f32 s7, s1, s3
+  vmul.f32 s8, s1, s1
+  vmul.f32 s8, s8, s5
+  vcmpe.f32 s7, s8
+  vmrs apsr_nzcv, fpscr
+  blt jump
+y_ok:
+  @ turned or changed size too much for an average of matrices?
+  add r6, r1, #0xb4
+  add r7, r2, #0xb4
+  mov r3, #3
+turn:
+  vldmia r6!, {{s0, s1, s2, s3}}
+  vldmia r7!, {{s4, s5, s6, s7}}
+  vsub.f32 s0, s0, s4
+  vsub.f32 s1, s1, s5
+  vldr s8, turnmax
+  vabs.f32 s0, s0
+  vabs.f32 s1, s1
+  vcmpe.f32 s0, s8
+  vmrs apsr_nzcv, fpscr
+  bgt jump
+  vcmpe.f32 s1, s8
+  vmrs apsr_nzcv, fpscr
+  bgt jump
+  subs r3, r3, #1
+  bne turn
+  @ matrix: rows x and y whole; row z as it is (it only orders)
+  add r6, r1, #0xb4
+  add r7, r2, #0xb4
+  add r12, r0, #0xa0
+  vldmia r6, {{s0-s7}}
+  vldmia r7, {{s8-s15}}
+  vadd.f32 s0, s0, s8
+  vadd.f32 s1, s1, s9
+  vadd.f32 s2, s2, s10
+  vadd.f32 s3, s3, s11
+  vadd.f32 s4, s4, s12
+  vadd.f32 s5, s5, s13
+  vadd.f32 s6, s6, s14
+  vadd.f32 s7, s7, s15
+  vmul.f32 s0, s0, s31
+  vmul.f32 s1, s1, s31
+  vmul.f32 s2, s2, s31
+  vmul.f32 s3, s3, s31
+  vmul.f32 s4, s4, s31
+  vmul.f32 s5, s5, s31
+  vmul.f32 s6, s6, s31
+  vmul.f32 s7, s7, s31
+  vstmia r12, {{s0-s7}}
+  @ vertices
+  cmp r8, #0
+  beq colour
+  add r6, r1, #0x24
+  add r7, r2, #0x24
+  add r12, r0, #0x10
+  mov r3, #4
+vert:
+  vldmia r6!, {{s0-s8}}
+  vldmia r7!, {{s16-s24}}
+  vadd.f32 s0, s0, s16
+  vadd.f32 s1, s1, s17
+  vadd.f32 s3, s3, s19
+  vadd.f32 s4, s4, s20
+  vadd.f32 s5, s5, s21
+  vadd.f32 s6, s6, s22
+  vadd.f32 s7, s7, s23
+  vadd.f32 s8, s8, s24
+  vmul.f32 s0, s0, s31
+  vmul.f32 s1, s1, s31
+  vmov.f32 s2, s18
+  vmul.f32 s3, s3, s31
+  vmul.f32 s4, s4, s31
+  vmul.f32 s5, s5, s31
+  vmul.f32 s6, s6, s31
+  vmul.f32 s7, s7, s31
+  vmul.f32 s8, s8, s31
+  vstmia r12!, {{s0-s8}}
+  subs r3, r3, #1
+  bne vert
+colour:
+  ldr r3, [r1, #0xf8]
+  ldr r12, [r2, #0xf8]
+  uhadd8 r3, r3, r12
+  cmp r12, #-1
+  cmpeq r3, #-1
+  strne r3, [r0, #0xe4]
+  vldr s0, [r1, #0xfc]
+  vldr s1, [r2, #0xfc]
+  vadd.f32 s0, s0, s1
+  vmul.f32 s0, s0, s31
+  vstr s0, [r0, #0xe8]
+jump:
+  pop {{r4-r8, pc}}
+half: .float 0.5
+quarter: .float 0.25
+near_px: .float 8.0
+uvmax: .float 0.015625
+turnmax: .float 0.35
+
+@ cameras: +0xC .. +0x64 of each; the game computes its matrices again when bits 0 and 1 of +4 are set
+cameras:
+  push {{r4-r8, lr}}
+  ldr r4, =CAMS
+  ldr r6, [r4, #4]!
+  ldr r8, [r5, #vCAM]
+  mov r12, #0
+cam:
+  cmp r6, r4
+  cmpne r12, #8
+  beq cams_done
+  add r0, r6, #0x14     @ camera +0xC (the camera is at +8)
+  add r1, r8, #0x300    @ this step's
+  vldmia r8, {{s0-s21}}  @ last step
+  vldr s31, [r8, #0x5c]
+  mov r2, r8
+  vldmia r0, {{s24-s31}}
+  vstmia r2!, {{s24-s31}}
+  vstmia r1!, {{s24-s31}}
+  add r3, r0, #0x20
+  vldmia r3!, {{s24-s31}}
+  vstmia r2!, {{s24-s31}}
+  vstmia r1!, {{s24-s31}}
+  vldmia r3, {{s24-s29}}
+  vstmia r2, {{s24-s29}}
+  vstmia r1, {{s24-s29}}
+  ldr r3, [r8, #0x58]   @ is the last step's copy of this same camera?
+  str r6, [r8, #0x58]
+  cmp r3, r6
+  cmpeq r7, #2
+  bne cam_next
+  @ change?
+  sub sp, sp, #0x60
+  vstmia sp, {{s0-s21}}
+  mov r1, #0
+  mov r2, #0
+camcmp:
+  ldr r3, [sp, r1]
+  push {{r4}}
+  ldr r4, [r0, r1]
+  cmp r3, r4
+  pop {{r4}}
+  movne r2, #1
+  add r1, r1, #4
+  cmp r1, #0x58
+  bne camcmp
+  cmp r2, #0
+  beq cam_skip
+  vldr s31, half2
+  vldr s30, near2
+  mov r1, #0
+camnear:
+  add r2, sp, r1
+  add r3, r0, r1
+  vldr s0, [r2]
+  vldr s1, [r3]
+  vsub.f32 s2, s0, s1
+  vabs.f32 s2, s2
+  vcmpe.f32 s2, s30
+  vmrs apsr_nzcv, fpscr
+  bgt cam_skip
+  add r1, r1, #4
+  cmp r1, #0x58
+  bne camnear
+  mov r1, #0
+camavg:
+  add r2, sp, r1
+  add r3, r0, r1
+  vldr s0, [r2]
+  vldr s1, [r3]
+  vadd.f32 s0, s0, s1
+  vmul.f32 s0, s0, s31
+  vstr s0, [r3]
+  add r1, r1, #4
+  cmp r1, #0x58
+  bne camavg
+  mov r1, #1
+  str r1, [r8, #0x5c]
+  ldr r1, [r6, #0xc]
+  orr r1, r1, #3
+  str r1, [r6, #0xc]
+cam_skip:
+  add sp, sp, #0x60
+cam_next:
+  ldr r6, [r6]
+  add r8, r8, #0x60
+  add r12, r12, #1
+  b cam
+cams_done:
+  pop {{r4-r8, pc}}
+half2: .float 0.5
+near2: .float 24.0
+
+fades:
+  add r0, r5, #vFADE
+  ldr r1, =FADES
+  vldmia r0, {{s0-s7}}
+  vldmia r1, {{s8-s15}}
+  vstmia r0, {{s8-s15}}
+  add r0, r5, #vFADE + 32
+  vstmia r0, {{s8-s15}}
+  cmp r7, #2
+  bxne lr
+  vldr s31, half2
+  vadd.f32 s3, s3, s11
+  vadd.f32 s7, s7, s15
+  vmul.f32 s3, s3, s31
+  vmul.f32 s7, s7, s31
+  vstr s3, [r1, #0xc]
+  vstr s7, [r1, #0x1c]
+  bx lr
+
+restore:
+  push {{r4-r8, lr}}
+  ldr r0, [r5, #vB]
+  ldr r1, [r5, #vNB]
+back:
+  subs r1, r1, #1
+  blt back_cams
+  ldr r2, [r0]
+  add r3, r0, #0x24
+  add r2, r2, #0x10
+  vldmia r3!, {{s0-s27}}
+  vstmia r2!, {{s0-s27}}
+  vldmia r3, {{s0-s26}}
+  vstmia r2, {{s0-s26}}
+  add r0, r0, #0x100
+  b back
+back_cams:
+  ldr r4, =CAMS
+  ldr r6, [r4, #4]!
+  ldr r8, [r5, #vCAM]
+  mov r7, #0
+back_cam:
+  cmp r6, r4
+  cmpne r7, #8
+  beq back_fades
+  ldr r0, [r8, #0x5c]
+  cmp r0, #0
+  beq back_next
+  mov r0, #0
+  str r0, [r8, #0x5c]
+  add r1, r8, #0x300
+  add r2, r6, #0x14
+  vldmia r1, {{s0-s21}}
+  vstmia r2, {{s0-s21}}
+  ldr r1, [r6, #0xc]
+  orr r1, r1, #3
+  str r1, [r6, #0xc]
+back_next:
+  ldr r6, [r6]
+  add r8, r8, #0x60
+  add r7, r7, #1
+  b back_cam
+back_fades:
+  add r0, r5, #vFADE + 32
+  ldr r1, =FADES
+  vldmia r0, {{s8-s15}}
+  vstmia r1, {{s8-s15}}
+  pop {{r4-r8, pc}}
+"""
+
+
+def code_at(addr, src):
+    old = asm.assemble.__globals__["BIN"]
+    words = asm.assemble(addr, ".arch armv6k\n" + src)
+    return b"".join(struct.pack("<I", w) for _, w in words)
+
+
+def patches():
+    src = "\n".join(line.split("@")[0] for line in SRC.split("\n"))
+    cave = code_at(CAVE, src)
+    assert CAVE + len(cave) <= CAVE_END, hex(len(cave))
+    W = lambda *x: struct.pack("<%dI" % len(x), *x)
+    bl = lambda a, t: code_at(a, f"bl {t:#x}")
+    nop = W(0xE1A00000)
+    return [(CAVE, None, cave),
+            (0x1031A8, bl(0x1031A8, 0x104590), bl(0x1031A8, CAVE)),
+            (0x1031B4, bl(0x1031B4, 0x104000), nop),
+            (0x1031C0, bl(0x1031C0, 0x1CE0EC), nop)]
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--code", help="decompressed code.bin: check the original bytes first")
+    a = ap.parse_args()
+    ps = patches()
+    if a.code:
+        code = open(a.code, "rb").read()
+        for ad, old, _ in ps:
+            assert old is None or code[ad - CODE_BASE:ad - CODE_BASE + len(old)] == old, hex(ad)
+        print("original bytes OK")
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    with open(a.out, "wb") as f:
+        f.write(b"PATCH" + b"".join((ad - CODE_BASE).to_bytes(3, "big") + struct.pack(">H", len(d)) + d for ad, _, d in ps) + b"EOF")
+    print(a.out, [(hex(x), len(d)) for x, _, d in ps])
