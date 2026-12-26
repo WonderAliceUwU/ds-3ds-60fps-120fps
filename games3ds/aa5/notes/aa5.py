@@ -72,6 +72,22 @@ class AA5(Emu3DS):
     def go(self, n, keys=None):
         self.run(n, keys)
 
+    def drag(self, x0, y0, x1, y1, n, after=None):
+        """Pen down at (x0, y0), n steps to (x1, y1), and up. after() runs once per step. The place changes every VBlank."""
+        k = 0
+
+        def move():
+            nonlocal k
+            k += 1
+            t = min(1, k / (n * self.mult))
+            self.touch = (round(x0 + (x1 - x0) * t), round(y0 + (y1 - y0) * t))
+        self.touch, old, self.each = (x0, y0), self.each, move
+        for _ in range(n):
+            self.step()
+            if after:
+                after()
+        self.touch, self.each = None, old
+
     def main(self, off, t="f32"):
         return self.read(self.read(SMAIN) + off, t)
 

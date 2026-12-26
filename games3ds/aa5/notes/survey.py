@@ -41,7 +41,7 @@ if a.gui:
     import json
     import numpy as np
     from rates import snap
-    GUI = {v[1]: k for k, v in json.load(open("out/aa5/classes.json")).items() if k[0] == "a" or k.endswith("GUI")}
+    GUI = {v[1] - o: k for o in (0, 4) for k, v in json.load(open("out/aa5/classes.json")).items() if k[0] == "a" or k.endswith("GUI")}
 
 
 def scene(n, fps):
@@ -76,7 +76,7 @@ def scene(n, fps):
         w = np.unique(snap(g))
         os.makedirs(f"{d}/gui", exist_ok=True)
         with open(f"{d}/gui/{n:03d}.txt", "w") as h:
-            print(*sorted(GUI[int(x)] for x in w[np.isin(w, list(GUI))]), file=h)
+            print(*sorted({GUI[int(x)] for x in w[np.isin(w, list(GUI))]}), file=h)
     if a.shot:
         g.dir = d
         g.shot(f"{n:03d}")
