@@ -4,7 +4,8 @@
 
 The game takes one fixed step per refresh and counts steps everywhere, so its logic stays at 60 a second. The main loop
 (0x103168) did: input, tasks (the logic), animation, build the pictures, show them. The patch replaces the last three by
-FRAME, which shows two pictures for each step: half way between the last step and this one, and then the step itself.
+FRAME, which shows two pictures for each step: half way between the last step and this one, and then the step itself. The two screens
+in which the game itself takes 30 steps a second (interval 1 at 0x360158) get four. A step that arrives late gets fewer.
 
 Everything 2D is a quad of a pool (0xF0 bytes: +0 serial number, never reused; +8 flags, 0x20 = hidden; +0xC texture; +0x10 four vertices
 of x y z r g b a u v; +0xA0 matrix 3x4; +0xE0 priority; +0xE4 colour; +0xE8 opacity), listed in order of serial in the eight scenes of
@@ -51,10 +52,11 @@ movie:
 .equ vCAM, 16     @ cameras: last, this (0x60 bytes each, 8 of each)
 .equ vTICK, 20
 .equ vVB, 24
-.equ vMIXED, 28
 .equ vFADE, 32    @ last fades (32 bytes), this one's (32 bytes)
-.equ vSAVE, 96
-.equ vNC, 100
+.equ vT, 96       @ how far between the last step and this one the picture is: T, and U = 1 - T
+.equ vU, 100
+.equ vK, 28       @ the same in quarters
+.equ vDUE, 124    @ refresh in which the last step had to be shown
 .equ vMA, 104     @ models: copy of the last step, of this one, and the end of each
 .equ vMB, 108
 .equ vMAE, 112
@@ -63,7 +65,8 @@ movie:
 .equ MODELS, 0x4a4004
 
 frame:
-  push {{r4-r11, lr}}
+  push {{r3-r11, lr}}
+  vpush {{d8-d15}}
   bl 0x1089fc
   bl 0x10881c
   ldr r4, =PRES
@@ -92,47 +95,98 @@ ready:
   moveq r6, #1
   ldr r1, =3360000
   mul r1, r6, r1
-  mov r7, #0            @ r7: 0 = 60 Hz, 1 = 120 but late, 2 = two pictures
   cmp r0, r1
-  bhi decided
-  mov r7, #1
-  ldr r1, [r4, #0xc]    @ refresh of the last picture
-  sub r2, r2, r1
-  cmp r2, #1
-  movlt r7, #2
-decided:
-  mov r0, r7
+  bls fast
+  mov r0, #0
   bl capture
-  cmp r7, #2
-  beq two
 plain:
   bl overlays
-  cmp r7, #1
-  ldrbeq r6, [r4]
-  addeq r0, r6, r6
-  addeq r0, r0, #1
-  strbeq r0, [r4]
   bl 0x1ce0ec
-  cmp r7, #1
-  strbeq r6, [r4]
-  pop {{r4-r11, pc}}
-two:
-  bl 0x1089fc
+  vpop {{d8-d15}}
+  pop {{r3-r11, pc}}
+fast:
+  @ r6 pictures per step, r8 refresh in which the last step had to be shown, r9 number of this picture, r11 interval of the game
+  ldrb r11, [r4]
+  add r6, r11, #1
+  lsl r6, r6, #1
+  ldr r1, [r4, #0xc]    @ refresh of the last picture
+  ldr r8, [r5, #vDUE]
+  sub r0, r1, r8
+  cmp r0, #2            @ a step shown one or two refreshes late is made up for; more (a load) is not, as in the original
+  movhi r8, r1
+  sub r9, r2, r8
+  add r9, r9, #1
+  cmp r9, #1
+  movlt r9, #1
+  mov r7, #1
+  cmp r9, r6
+  movlt r7, #2
+  mov r0, r7
+  bl capture
   ldr r0, =SAVING
-  ldr r6, [r0, #0x20]
+  ldr r10, [r0, #0x20]
+between:
+  cmp r9, r6
+  bge real
+  vmov s0, r9
+  vmov s1, r6
+  vcvt.f32.s32 s0, s0
+  vcvt.f32.s32 s1, s1
+  vdiv.f32 s0, s0, s1
+  vldr s2, one
+  vldr s3, four
+  vsub.f32 s2, s2, s0
+  vmul.f32 s3, s3, s0
+  vcvt.s32.f32 s3, s3
+  vstr s0, [r5, #vT]
+  vstr s2, [r5, #vU]
+  vstr s3, [r5, #vK]
+  bl mix_all
+  bl 0x1089fc
   mov r1, #1
   str r1, [r5, #vMID]
   bl overlays
   mov r1, #0
   str r1, [r5, #vMID]
-  bl 0x1ce0ec
+  add r0, r8, r9
+  bl show
   ldr r0, =SAVING
-  str r6, [r0, #0x20]
+  str r10, [r0, #0x20]
+  mov r7, #3
+  ldr r0, =LCD
+  ldr r0, [r0, #0x154]
+  sub r0, r0, r8
+  add r0, r0, #1
+  add r9, r9, #1
+  cmp r9, r0
+  movlt r9, r0
+  b between
+real:
+  cmp r7, #3
+  bne untouched
   bl restore
   bl 0x1089fc
+untouched:
   bl overlays
+  add r0, r8, r6
+  str r0, [r5, #vDUE]
+  bl show
+  vpop {{d8-d15}}
+  pop {{r3-r11, pc}}
+one: .float 1.0
+four: .float 4.0
+
+@ show the picture in refresh r0, or in the next one if that is gone
+show:
+  push {{r4, lr}}
+  ldr r1, [r4, #0xc]
+  sub r0, r0, r1
+  subs r0, r0, #1
+  movmi r0, #0
+  strb r0, [r4]
   bl 0x1ce0ec
-  pop {{r4-r11, pc}}
+  strb r11, [r4]
+  pop {{r4, pc}}
 
 overlays:
   push {{r4, lr}}
@@ -178,13 +232,12 @@ clr:
   bne clr
   pop {{r4, pc}}
 
-@ copy every visible quad into B; with r0 = 2 also put the average with A in the quad
+@ copy every visible quad into B; with r0 = 2 also find each one in A and decide whether it is averaged (+0xC of the record)
 @ r4 end of scenes, r5 vars, r6 scene pointer, r7 mode, r8 quad list, r9 its end, r10 = next of A, r11 = next of B, sp+0 end of A, sp+4 end of B, sp+8 scene number
 capture:
   push {{r4-r11, lr}}
   sub sp, sp, #16
   mov r7, r0
-  str r0, [r5, #vMIXED]
   ldr r0, [r5, #vA]
   ldr r1, [r5, #vB]
   str r1, [r5, #vA]
@@ -222,11 +275,12 @@ quad:
   ldr r1, [sp, #4]
   cmp r11, r1
   beq scenes_done
-  @ r0 quad. record: quad, serial, scene | used << 31, 0, last move x, y, 0, 0, quad + 0xC ...
+  @ r0 quad. record: quad, serial, scene | used << 31, record of A | vertices too, last move x, y, 0, 0, quad + 0xC ...
   ldr r2, [r0]
   ldr r3, [sp, #8]
   mov r1, #0
   stm r11, {{r0, r2, r3}}
+  str r1, [r11, #0xc]
   str r1, [r11, #0x10]
   str r1, [r11, #0x14]
   add r1, r0, #0xc
@@ -288,7 +342,7 @@ found:
   orr r2, r2, #0x80000000
   str r2, [r1, #8]
   mov r2, r11
-  bl mix
+  bl judge
 copied:
   add r11, r11, #0x100
   b quad
@@ -310,11 +364,10 @@ scenes_done:
   pop {{r4-r11, pc}}
 
 @ r0 quad, r1 last step's record, r2 this step's. Free: r3, r12, s0-s31, lr after saving
-mix:
+judge:
   push {{r4-r8, lr}}
   add r4, r1, #0x20     @ texture, 0x24 vertices, 0xb4 matrix, 0xf4 priority, 0xf8 colour, 0xfc opacity
   add r5, r2, #0x20
-  vldr s31, half
   @ the drawing: same texture and nearly the same place in it (four vertices)
   mov r8, #0            @ r8 = 1: vertices are averaged
   ldr r3, [r4]
@@ -410,30 +463,21 @@ turn:
   bgt jump
   subs r3, r3, #1
   bne turn
+  orr r1, r1, r8
+  str r1, [r2, #0xc]
+jump:
+  pop {{r4-r8, pc}}
+
+@ every picture in between: r0 quad, r1 record of A, r2 of B, r8 = 1 vertices too, s31 T, s30 U
+apply:
   @ matrix: rows x and y whole; row z as it is (it only orders)
   add r6, r1, #0xb4
   add r7, r2, #0xb4
   add r12, r0, #0xa0
   vldmia r6, {{s0-s7}}
   vldmia r7, {{s8-s15}}
-  vadd.f32 s0, s0, s8
-  vadd.f32 s1, s1, s9
-  vadd.f32 s2, s2, s10
-  vadd.f32 s3, s3, s11
-  vadd.f32 s4, s4, s12
-  vadd.f32 s5, s5, s13
-  vadd.f32 s6, s6, s14
-  vadd.f32 s7, s7, s15
-  vmul.f32 s0, s0, s31
-  vmul.f32 s1, s1, s31
-  vmul.f32 s2, s2, s31
-  vmul.f32 s3, s3, s31
-  vmul.f32 s4, s4, s31
-  vmul.f32 s5, s5, s31
-  vmul.f32 s6, s6, s31
-  vmul.f32 s7, s7, s31
+  MIX8
   vstmia r12, {{s0-s7}}
-  @ vertices
   cmp r8, #0
   beq colour
   add r6, r1, #0x24
@@ -444,168 +488,185 @@ vert:
   vldmia r6!, {{s0-s8}}
   vldmia r7!, {{s16-s24}}
   @ colour by weight of its opacity: what is transparent leaves any colour (black), and half of it would show
+  vmov.f32 s9, s30
+  vmov.f32 s10, s31
   vcmp.f32 s6, s22
   vmrs apsr_nzcv, fpscr
   beq even
-  vadd.f32 s9, s6, s22
-  vdiv.f32 s10, s31, s9
-  vmul.f32 s9, s6, s10
-  vmul.f32 s10, s22, s10
-  vadd.f32 s9, s9, s9
-  vadd.f32 s10, s10, s10
-  vadd.f32 s9, s9, s9
-  vadd.f32 s10, s10, s10
+  vmul.f32 s9, s6, s30
+  vmul.f32 s10, s22, s31
+  vadd.f32 s11, s9, s10
+  vdiv.f32 s9, s9, s11
+  vdiv.f32 s10, s10, s11
+even:
   vmul.f32 s3, s3, s9
   vmul.f32 s4, s4, s9
   vmul.f32 s5, s5, s9
-  vmul.f32 s19, s19, s10
-  vmul.f32 s20, s20, s10
-  vmul.f32 s21, s21, s10
-even:
-  vadd.f32 s0, s0, s16
-  vadd.f32 s1, s1, s17
-  vadd.f32 s3, s3, s19
-  vadd.f32 s4, s4, s20
-  vadd.f32 s5, s5, s21
-  vadd.f32 s6, s6, s22
-  vadd.f32 s7, s7, s23
-  vadd.f32 s8, s8, s24
-  vmul.f32 s0, s0, s31
-  vmul.f32 s1, s1, s31
+  vmla.f32 s3, s19, s10
+  vmla.f32 s4, s20, s10
+  vmla.f32 s5, s21, s10
+  vmul.f32 s0, s0, s30
+  vmul.f32 s1, s1, s30
+  vmul.f32 s6, s6, s30
+  vmul.f32 s7, s7, s30
+  vmul.f32 s8, s8, s30
+  vmla.f32 s0, s16, s31
+  vmla.f32 s1, s17, s31
+  vmla.f32 s6, s22, s31
+  vmla.f32 s7, s23, s31
+  vmla.f32 s8, s24, s31
   vmov.f32 s2, s18
-  vmul.f32 s3, s3, s31
-  vmul.f32 s4, s4, s31
-  vmul.f32 s5, s5, s31
-  vmul.f32 s6, s6, s31
-  vmul.f32 s7, s7, s31
-  vmul.f32 s8, s8, s31
   vstmia r12!, {{s0-s8}}
   subs r3, r3, #1
   bne vert
 colour:
   ldr r3, [r1, #0xf8]
   ldr r12, [r2, #0xf8]
-  uhadd8 r3, r3, r12
-  cmp r12, #-1
-  cmpeq r3, #-1
-  strne r3, [r0, #0xe4]
+  cmp r3, r12
+  beq plain_colour
+  ldr r6, [r5, #vK]
+  uhadd8 r7, r3, r12
+  cmp r6, #2
+  uhadd8lt r7, r7, r3
+  uhadd8gt r7, r7, r12
+  str r7, [r0, #0xe4]
+plain_colour:
   vldr s0, [r1, #0xfc]
   vldr s1, [r2, #0xfc]
-  vadd.f32 s0, s0, s1
-  vmul.f32 s0, s0, s31
+  vmul.f32 s0, s0, s30
+  vmla.f32 s0, s1, s31
   vstr s0, [r0, #0xe8]
-jump:
-  pop {{r4-r8, pc}}
-half: .float 0.5
+  bx lr
+
+mix_all:
+  push {{r4-r11, lr}}
+  vldr s30, [r5, #vU]
+  vldr s31, [r5, #vT]
+  ldr r4, [r5, #vB]
+  ldr r9, [r5, #vNB]
+mix_quad:
+  subs r9, r9, #1
+  blt mix_rest
+  ldr r1, [r4, #0xc]
+  cmp r1, #0
+  beq mix_next
+  and r8, r1, #1
+  bic r1, r1, #1
+  ldr r0, [r4]
+  mov r2, r4
+  bl apply
+mix_next:
+  add r4, r4, #0x100
+  b mix_quad
+mix_rest:
+  bl mix_cameras
+  bl mix_models
+  bl mix_fades
+  pop {{r4-r11, pc}}
+
 quarter: .float 0.25
 near_px: .float 8.0
 uvmax: .float 0.015625
 turnmax: .float 0.35
 
 @ cameras: +0xC .. +0x64 of each; the game computes its matrices again when bits 0 and 1 of +4 are set
+@ copies: +0 last step, +0x300 this one, 0x60 each (+0x58 which camera)
 cameras:
   push {{r4-r8, lr}}
   ldr r4, =CAMS
   ldr r6, [r4, #4]!
   ldr r8, [r5, #vCAM]
-  mov r12, #0
+  mov r7, #8
 cam:
+  add r1, r8, #0x300
+  vldmia r1, {{s0-s22}}
+  vstmia r8, {{s0-s22}}
+  mov r0, #0
   cmp r6, r4
-  cmpne r12, #8
-  beq cams_done
-  add r0, r6, #0x14     @ camera +0xC (the camera is at +8)
-  add r1, r8, #0x300    @ this step's
-  vldmia r8, {{s0-s21}}  @ last step
-  vldr s31, [r8, #0x5c]
-  mov r2, r8
-  vldmia r0, {{s24-s31}}
-  vstmia r2!, {{s24-s31}}
-  vstmia r1!, {{s24-s31}}
-  add r3, r0, #0x20
-  vldmia r3!, {{s24-s31}}
-  vstmia r2!, {{s24-s31}}
-  vstmia r1!, {{s24-s31}}
-  vldmia r3, {{s24-s29}}
-  vstmia r2, {{s24-s29}}
-  vstmia r1, {{s24-s29}}
-  ldr r3, [r8, #0x58]   @ is the last step's copy of this same camera?
-  str r6, [r8, #0x58]
-  cmp r3, r6
-  cmpeq r7, #2
-  bne cam_next
-  @ change?
-  sub sp, sp, #0x60
-  vstmia sp, {{s0-s21}}
-  mov r1, #0
-  mov r2, #0
-camcmp:
-  ldr r3, [sp, r1]
-  push {{r4}}
-  ldr r4, [r0, r1]
-  cmp r3, r4
-  pop {{r4}}
-  movne r2, #1
-  add r1, r1, #4
-  cmp r1, #0x58
-  bne camcmp
-  cmp r2, #0
-  beq cam_skip
-  vldr s31, half2
-  vldr s30, near2
-  mov r1, #0
-camnear:
-  add r2, sp, r1
-  add r3, r0, r1
+  beq cam_none
+  add r2, r6, #0x14     @ camera +0xC (the camera is at +8)
+  vldmia r2, {{s0-s21}}
+  vstmia r1, {{s0-s21}}
+  mov r0, r6
+  ldr r6, [r6]
+cam_none:
+  str r0, [r1, #0x58]
+  add r8, r8, #0x60
+  subs r7, r7, #1
+  bne cam
+  pop {{r4-r8, pc}}
+
+mix_cameras:
+  push {{r4-r8, lr}}
+  ldr r8, [r5, #vCAM]
+  vldr s29, near2
+  mov r7, #8
+mix_cam:
+  add r1, r8, #0x300
+  ldr r6, [r1, #0x58]
+  ldr r0, [r8, #0x58]
+  cmp r6, #0
+  cmpne r6, r0
+  bne mix_cam_next
+  mov r0, #0
+  mov r4, #0            @ is there any change?
+cam_near:
+  add r2, r8, r0
+  add r3, r1, r0
   vldr s0, [r2]
   vldr s1, [r3]
   vsub.f32 s2, s0, s1
-  vabs.f32 s2, s2
-  vcmpe.f32 s2, s30
+  vcmp.f32 s2, #0
   vmrs apsr_nzcv, fpscr
-  bgt cam_skip
-  add r1, r1, #4
-  cmp r1, #0x58
-  bne camnear
-  mov r1, #0
-camavg:
-  add r2, sp, r1
-  add r3, r0, r1
+  movne r4, #1
+  vabs.f32 s2, s2
+  vcmpe.f32 s2, s29
+  vmrs apsr_nzcv, fpscr
+  bgt mix_cam_next
+  add r0, r0, #4
+  cmp r0, #0x58
+  bne cam_near
+  cmp r4, #0
+  beq mix_cam_next
+  mov r0, #0
+  add r4, r6, #0x14
+cam_mix:
+  add r2, r8, r0
+  add r3, r1, r0
   vldr s0, [r2]
   vldr s1, [r3]
-  vadd.f32 s0, s0, s1
-  vmul.f32 s0, s0, s31
-  vstr s0, [r3]
-  add r1, r1, #4
-  cmp r1, #0x58
-  bne camavg
-  mov r1, #1
-  str r1, [r8, #0x5c]
-  ldr r1, [r6, #0xc]
-  orr r1, r1, #3
-  str r1, [r6, #0xc]
-cam_skip:
-  add sp, sp, #0x60
-cam_next:
-  ldr r6, [r6]
+  vmul.f32 s0, s0, s30
+  vmla.f32 s0, s1, s31
+  add r2, r4, r0
+  vstr s0, [r2]
+  add r0, r0, #4
+  cmp r0, #0x58
+  bne cam_mix
+  mov r0, #1
+  str r0, [r8, #0x5c]
+  ldr r0, [r6, #0xc]
+  orr r0, r0, #3
+  str r0, [r6, #0xc]
+mix_cam_next:
   add r8, r8, #0x60
-  add r12, r12, #1
-  b cam
-cams_done:
+  subs r7, r7, #1
+  bne mix_cam
   pop {{r4-r8, pc}}
-half2: .float 0.5
 near2: .float 24.0
 
 fades:
-  add r0, r5, #vFADE
-  ldr r1, =FADES
+  add r0, r5, #vFADE + 32
   vldmia r0, {{s0-s7}}
+  add r1, r5, #vFADE
+  vstmia r1, {{s0-s7}}
+  ldr r1, =FADES
   vldmia r1, {{s8-s15}}
   vstmia r0, {{s8-s15}}
-  add r0, r5, #vFADE + 32
-  vstmia r0, {{s8-s15}}
-  cmp r7, #2
-  bxne lr
-  vldr s31, half2
+  bx lr
+mix_fades:
+  add r0, r5, #vFADE
+  ldr r1, =FADES
+  vldmia r0, {{s0-s15}}
   @ the colour of the more opaque of the two: a fade that ends leaves the colour of the next one, and half of it would show
   vcmpe.f32 s3, s11
   vmrs apsr_nzcv, fpscr
@@ -617,10 +678,10 @@ fades:
   vmovgt.f32 s12, s4
   vmovgt.f32 s13, s5
   vmovgt.f32 s14, s6
-  vadd.f32 s11, s3, s11
-  vadd.f32 s15, s7, s15
   vmul.f32 s11, s11, s31
   vmul.f32 s15, s15, s31
+  vmla.f32 s11, s3, s30
+  vmla.f32 s15, s7, s30
   vstmia r1, {{s8-s15}}
   bx lr
 
@@ -659,14 +720,31 @@ model:
   mov r0, r10
   mov r2, r8
   bl copy_matrices
-  cmp r7, #2
-  bne model_next
+model_next:
+  add r0, r8, r8, lsl #1
+  add r11, r11, r0, lsl #4
+  add r11, r11, #0x70
+  ldr r6, [r6]
+  b model
+models_done:
+  str r11, [r5, #vMBE]
+  pop {{r4-r11, pc}}
+mix_models:
+  push {{r4-r11, lr}}
+  ldr r11, [r5, #vMB]
+mix_model:
+  ldr r0, [r5, #vMBE]
+  cmp r11, r0
+  pophs {{r4-r11, pc}}
+  ldr r6, [r11, #4]
+  ldr r8, [r11, #8]
+  ldr r10, [r11, #0xc]
   @ the same one in the last step
   ldr r12, [r5, #vMA]
   ldr lr, [r5, #vMAE]
 model_seek:
   cmp r12, lr
-  bhs model_next
+  bhs mix_model_next
   ldm r12, {{r0, r1, r2, r3}}
   add r2, r2, r2, lsl #1
   add r2, r12, r2, lsl #4
@@ -684,7 +762,7 @@ model_found:
   add r0, r12, #0x10
   add r1, r11, #0x10
   add r2, r8, #2
-  vldr s30, m_turn
+  vldr s28, m_turn
   vldr s29, m_far
 far:
   vldmia r0!, {{s0-s11}}
@@ -693,13 +771,13 @@ far:
   vmov s24, r3
   vmov s25, r3
   FAR
-  vmul.f32 s25, s25, s30
+  vmul.f32 s25, s25, s28
   vcmpe.f32 s24, s25
   vmrs apsr_nzcv, fpscr
-  bgt model_next
+  bgt mix_model_next
   vcmpe.f32 s26, s29
   vmrs apsr_nzcv, fpscr
-  bgt model_next
+  bgt mix_model_next
   subs r2, r2, #1
   bne far
   add r0, r12, #0x10
@@ -710,15 +788,11 @@ far:
   mov r2, r10
   mov r3, r8
   bl average_matrices
-model_next:
+mix_model_next:
   add r0, r8, r8, lsl #1
   add r11, r11, r0, lsl #4
   add r11, r11, #0x70
-  ldr r6, [r6]
-  b model
-models_done:
-  str r11, [r5, #vMBE]
-  pop {{r4-r11, pc}}
+  b mix_model
 m_turn: .float 0.3
 m_far: .float 5.0
 
@@ -733,14 +807,12 @@ copy_matrices:          @ r0 from, r1 to, r2 how many (r0 and r1 advance)
 average_matrices:       @ r0, r1 the two copies, r2 to, r3 how many
   cmp r3, #0
   bxeq lr
-  vldr s30, m_half
   vldmia r0!, {{s0-s11}}
   vldmia r1!, {{s12-s23}}
   AVERAGE
   vstmia r2!, {{s0-s11}}
   subs r3, r3, #1
   b average_matrices
-m_half: .float 0.5
 
 back_models:
   push {{r4-r6, lr}}
@@ -816,7 +888,8 @@ FAR = "\n".join(f"  vsub.f32 s{i}, s{i}, s{i + 12}\n  vabs.f32 s{i}, s{i}\n  vab
                 f"  vadd.f32 s25, s25, s{i + 12}" for i in (0, 1, 2, 4, 5, 6, 8, 9, 10))
 FAR += "\n" + "\n".join(f"  vsub.f32 s{i}, s{i}, s{i + 12}\n  vabs.f32 s{i}, s{i}" for i in (3, 7, 11))
 FAR += "\n  vadd.f32 s26, s3, s7\n  vadd.f32 s26, s26, s11"
-AVERAGE = "\n".join(f"  vadd.f32 s{i}, s{i}, s{i + 12}\n  vmul.f32 s{i}, s{i}, s30" for i in range(12))
+AVERAGE = "\n".join(f"  vmul.f32 s{i}, s{i}, s30\n  vmla.f32 s{i}, s{i + 12}, s31" for i in range(12))
+MIX8 = "\n".join(f"  vmul.f32 s{i}, s{i}, s30\n  vmla.f32 s{i}, s{i + 8}, s31" for i in range(8))
 
 
 def code_at(addr, src):
@@ -826,7 +899,7 @@ def code_at(addr, src):
 
 
 def patches():
-    src = "\n".join(line.split("@")[0] for line in SRC.replace("  FAR\n", FAR + "\n").replace("  AVERAGE\n", AVERAGE + "\n").split("\n"))
+    src = "\n".join(line.split("@")[0] for line in SRC.replace("  FAR\n", FAR + "\n").replace("  AVERAGE\n", AVERAGE + "\n").replace("  MIX8\n", MIX8 + "\n").split("\n"))
     cave = code_at(CAVE, src)
     assert CAVE + len(cave) <= CAVE_END, hex(len(cave))
     W = lambda *x: struct.pack("<%dI" % len(x), *x)
