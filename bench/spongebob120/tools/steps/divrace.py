@@ -1,7 +1,7 @@
 # how often a thread comes back right between the end of a division and reading it; and reads that were wrong
 import sys; sys.path.insert(0,"bench/spongebob120/tools/steps"); from st import *; import random
 st,seed,codes=sys.argv[1],int(sys.argv[2]),sys.argv[3]; new=codes!="orig"
-mm=M("spongebob120",refresh=2 if new else 1,arm9=int(sys.argv[4]),sav="",state=st,codes=codes if new else "bench/spongebob120/tools/heap.txt"); fr=2 if new else 1
+mm=M("spongebob120",refresh=FR if new else 1,arm9=int(sys.argv[4]),sav="",state="n6"+st if SIX and new else st,codes=codes if new else "bench/spongebob120/tools/heap.txt"); fr=FR if new else 1
 arg=[None]; bad=[0,0]
 def sg64(a): return a-(1<<32) if a>>31 else a
 def f(pc,r):

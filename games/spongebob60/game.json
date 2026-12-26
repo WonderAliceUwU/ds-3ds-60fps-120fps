@@ -6,14 +6,13 @@
   "folder": "60 FPS",
   "status": "wip",
   "status_text": "Work in progress: measured on a computer only",
-  "completion": 80,
-  "summary": "Draws the whole game at 60 pictures a second instead of 30: levels, menus, texts and fades. The game's own logic stays at its 30 steps a second, so speeds and difficulty are the original's, and buttons answer sooner.",
+  "completion": 88,
+  "summary": "Runs the whole game at 60 frames a second instead of 30: levels, menus, texts and fades. The game itself takes 60 steps a second, with speeds, jumps and timers brought back to the original's, and buttons answer sooner.",
   "known_issues": [
     "Not tried on a device yet.",
-    "Best with ARM9 at x2 or more, WideMelon's automatic setting. At x1 it also works, with more moments at 30.",
-    "Heavy moments show 30 pictures a second for an instant, most of all one boss fight.",
-    "The story has not been played through: most areas were only visited for some seconds.",
-    "The game may stop with an error on the way to Rock Bottom, for lack of memory: save before that trip.",
+    "The codes must be on when the game starts. After turning them on, close the game and open it again, and enter from the game's own save: save states made without them, or with older ones, can break.",
+    "Best with ARM9 at x2 or more, WideMelon's automatic setting. At x1 the heaviest areas run somewhat below 60.",
+    "The story has not been played through: most areas were only visited for some seconds. Most touch-screen games have not been seen.",
     "Do not turn on the 120 fps codes of this game at the same time."
   ],
   "blocks": true

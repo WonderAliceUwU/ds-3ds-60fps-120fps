@@ -108,3 +108,6 @@ health with 3 to 8 bubbles in a wide picture · `flow.py` speed of the waterfall
 
 `tools/steps/`: heapw.py free memory of a state; conv2.py moves a state to codes that take less of the heap, or to the original; goto.py makes a door lead
 to any area and measures the load; cyc.py ten trips in a row.
+
+The 60 fps codes with the same tools: `mk60st.py <states>` makes the states, then `SB60=1` in the environment. `dice.py <states>` who asks for random
+numbers; `odds.py gongs|sound|light 0|1` chances taken in each step; `pics.py "0*280" <states>` pictures against the original's.

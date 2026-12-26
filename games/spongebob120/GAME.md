@@ -1,7 +1,7 @@
 # SpongeBob SquarePants: The Yellow Avenger (Europe) at 120 pictures a second (WideMelon 120)
 
 Game ID `AS9X 92455D59`. Target: WideMelon 120 (register 0x04FFFA80 asks for 120 Hz). `codes.txt` is **generated** by
-`notes/build_codes.py` from `caves/`: never edit it by hand. The 60 fps version (`games/spongebob60`) is the same code, `--60`.
+`notes/build_codes.py` from `caves/`: never edit it by hand. The 60 fps version (`games/spongebob60`) is the same code for 60 steps, `--60`.
 
 ## Current status
 - 2026-12-26: **third version: the game itself takes 120 steps a second**, one picture each, nothing made up in between. Tried
@@ -14,10 +14,14 @@ Game ID `AS9X 92455D59`. Target: WideMelon 120 (register 0x04FFFA80 asks for 120
 - Without the register, or with the emulator at 60 Hz, the game is the original.
 - 2026-12-26, later: on the Retroid the game stopped in the load of Rock Bottom, "An error has occurred". The caves took 128 KB of the
   heap and the load needs 129 KB of what the original has. They take 4 KB now (see "Memory for the caves"). Measured on the Mac only.
-- `games/spongebob60` still takes 128 KB, 104 of them in use: it must stop there too. To mend it, build it from `steps.c`.
+- 2026-12-26: `games/spongebob60` stopped there too; built from `steps.c` now, 4 KB as well (its `GAME.md`).
+- **To mend here (found while making the 60 version): three chances are taken once in each step**, so they come up 4 times too often at
+  120: `mov r1, #60` at 0x0203BFDC (electric gongs of the Jumbo Shrimp boss) and at 0x0206720C (a sound in Plankton's lab) want #240;
+  `ands r0, r0, #7` at 0x02177DA0 (a light that flickers, overlay 47: guard 0x02177D9C = 0xEBFCAE7C) wants #31. Only while D.hz = 2, as
+  `FAST` in `build_codes.py`. Not put in, not measured at 120. Tools: `dice.py`, `odds.py`.
 - To do: try the mended codes on the Retroid; the other touch-screen games. Levels 9, 11 and 15 (Muscle Beach, Sulphur Fields) stop in
   the original too: they are not in this game. The beach is one area, "Goo Lagoon and Muscle Beach".
-- `games/spongebob60` keeps the other design (`frame.c`, `stream.c`, `hooks.s`; `build_codes.py --60`) and is older than those files.
+- `frame.c`, `stream.c`, `hooks.s` (pictures in between) are not built by anything now; the last 60 fps codes made so are in commit 252b5f7.
 
 ## Method: 120 steps
 Earlier notes said that a faster step could not be faithful. It can: nearly everything uses the time since the last step; what does not
@@ -62,7 +66,7 @@ Seen on the Retroid, then mended (states of the player reproduced each on the Ma
 
 After them, again: 28 areas of random play (118 to 120, worst second 114), power-on in 6 settings, jumps, no wrong division in 6 areas.
 
-## Second version, and the 60 fps one: pictures in between
+## Second version, and the first 60 fps one: pictures in between
 The logic stays at 30 steps and the pictures in between are made from the last two steps:
 
 | refresh | 0 | 1 | 2 | 3 | 4 = 0 |
@@ -83,7 +87,7 @@ The logic stays at 30 steps and the pictures in between are made from the last t
 ## Memory for the caves
 The game gives all its RAM to one heap at start. The heap ends 0x1000 bytes sooner (`RES`): code at 0x023DF000 (up to 0xC80 bytes, 0xC68 in
 use), data at 0x023DFC80 (`D` in `sb.h`), to 0x023DFFD4. Guard for the other codes: 0x023FFDA0 = 0x023DF000. The 60 fps version has
-0x20000 and 0x5000. Codes cannot write the ITCM and DTCM: `step()` patches those two sites from the table PATCHES.
+the same places. Codes cannot write the ITCM and DTCM: `step()` patches those two sites from the table PATCHES.
 
 **The heap is nearly full: every KB counts.** Restaurant District to Rock Bottom leaves 129 KB free in the original, in pieces of 97 KB
 at most. With 128 KB taken a request of 7 KB failed and the game showed its card error (0x02091C44, called when 0x020B7990 or 0x020B79B8 get
@@ -189,3 +193,6 @@ The same random play on the original at 60 Hz and the patch at 120, step by step
 15. Test bars with all they can hold, not with what a new game has.
 16. Memory taken from a heap is a fault waiting for the fullest load. Take only what is used, measure the free memory in every load by walking
     the blocks, and with a player's save: a visit through a trick door from an emptier area had passed.
+17. A chance taken once in each step (`random % 60 == 0`) is as much a counter as `sub r0, r0, #1`, and no search for counters finds it. List
+    who asks for random numbers and how many times, original against codes (`dice.py`): twice as many calls = look at the site.
+    Overlays too. And try a search on a place where the answer is known: the first search of the overlays found nothing for a wrong mask.

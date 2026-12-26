@@ -1,4 +1,5 @@
 // The game itself at 120 steps a second (it takes 30): one step, one picture, nothing in between is made up.
+// With T = 1, at 60 on a display of 60 Hz, in any emulator: the same with half as many steps, and D.hz is always 2.
 //
 // Most of the game goes by a clock in seconds: it only has to count VBlanks of 1/120 (sites in notes/build_codes.py).
 // What did a fixed amount per step is here: the physics of players, enemies and things (a world of particles with its own
@@ -9,7 +10,8 @@
 #define FRAMES  R32(R32(0x02170F14) + 0x14)                  // the game's VBlank count
 #define LIMIT   R32(0x0217116C)                              // count at which the next step may begin
 #define SIDES   R32(0x04FFFA84)
-#define K 4                                                  // steps per step of the original
+#define K (2 * T)                                            // steps per step of the original
+#define DT (0x44 / T)                                        // the clock's time for a VBlank, 1/60 or 1/120 s
 #define DT0 0x888                                            // 1/30, 16.16
 
 typedef struct { u32 at, was, now; } Patch;
@@ -33,20 +35,20 @@ static void retime(u32 w, u32 dt)
     }
 }
 
-// In place of the call that moves a world one step. dt: time since the last step, 0x22 per VBlank: a step that came late
+// In place of the call that moves a world one step. dt: time since the last step, DT per VBlank: a step that came late
 // moves it as often as it should have.
 void world(u32 w, u32 zero, u32 dt)
 {
     void (*move)(u32, u32) = (void*)0x01FFBD58;
-    int fast = D.hz == 2, n = fast ? dt / 0x22 : 1;
+    int fast = D.hz == 2, n = fast ? dt / DT : 1;
     u32 want = fast ? DT0 / K : DT0;
     if (R32(w + 0x2C) != want) retime(w, want);
     if (n > K) n = K;
     do move(w, zero); while (--n > 0);
 }
 
-// A body gets the speed v (per step) along an axis; i: which of its particles is being written, from 1. The other three quarters
-// of a push, or 0. Against the speed of the whole body, never of the particle: crates get their own speed again in every step,
+// A body gets the speed v (per step) along an axis; i: which of its particles is being written, from 1. What is missing of a
+// push, three quarters (at 60, half), or 0. Against the speed of the whole body, never of the particle: crates get their own speed again in every step,
 // and taking the shaking of a corner for a push made it grow until the crate flew away.
 s32 hop(u32 b, s32 v, s32 i, s32 axis)
 {
@@ -56,7 +58,7 @@ s32 hop(u32 b, s32 v, s32 i, s32 axis)
         s32 n = R32(b + 0x14), q = R32(b + 0x10) + axis * 4, sum = 0;
         for (s32 k = 0; k < n; k++, q += 32) sum += (s32)(R32(q) - R32(q + 8));
         s32 grown = v - ((s32 (*)(s32, s32))0x020D45CC)(sum, n);      // the game's division, all in code
-        int push = (grown ^ v) >= 0 && (grown > 0x220 || grown < -0x220);  // faster, and over 1 unit/s: less is gravity undone
+        int push = (grown ^ v) >= 0 && (grown > 0x440 / T || grown < -0x440 / T);  // faster, and over 1 unit/s: less is gravity undone
         more[axis] = push ? grown * (K - 1) : 0;
     }
     return more[axis];
@@ -141,9 +143,9 @@ void step(void)
     }
     for (Patch* p = PATCHES; p->at; p++) if (R32(p->at) == p->was) R32(p->at) = p->now;
     D.side = sky();
-    RATE = 2;                                                // in every step: a saved state does not bring it back
-    D.hz = RATE == 2 ? 2 : 0;
-    u32 q = D.tick >> 2;                                     // one step of four is the first in its 1/30 s
+    if (T == 2) RATE = 2;                                    // in every step: a saved state does not bring it back
+    D.hz = T == 1 || RATE == 2 ? 2 : 0;
+    u32 q = D.tick / K;                                      // one step of four (at 60, of two) is the first in its 1/30 s
     D.beat = D.hz != 2 || q != D.last;
     D.last = q;
 }

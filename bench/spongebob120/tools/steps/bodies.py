@@ -1,5 +1,5 @@
 # all physics bodies: height through time with no buttons, original and 120
-import sys; sys.path.insert(0,"out/sb"); from st import *
+import sys; sys.path.insert(0,"bench/spongebob120/tools/steps"); from st import *
 def run(st,new,keys):
     mm=load(st,new); W=set(); cb=CALLBACK(lambda pc,r:W.add(r[0])); wm.exec_on(0x2083C6C); L.wm_cb(C.cast(cb,C.c_void_p)); mm.f(0,n=8*mm.fr); wm.hooks_off(); wm.events(); B=[]
     for w in sorted(W):
