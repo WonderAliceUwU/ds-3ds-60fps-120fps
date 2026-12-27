@@ -15,7 +15,7 @@ if len(a) > 5 and a[5] == "go":
     mode, tag, pre = a[6], a[7], int(a[8])
     survey.run(mode, "x", [(int(a[1]), int(a[2]), int(a[3], 16))], tag, int(a[4]), True, pre)
     os._exit(0)
-steps = a[4] if len(a) > 4 else "1500"
+steps = a[4] if len(a) > 4 else "1500"  # MESSAGE in hexadecimal, 80 = the first
 runs = [("orig", "A", 0), ("orig", "B", 7), ("patch", "C", 0)]
 for r in runs:
     os.makedirs(f"out/aat/survey/x{r[1]}", exist_ok=True)

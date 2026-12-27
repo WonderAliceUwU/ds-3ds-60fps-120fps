@@ -70,13 +70,17 @@ class AAT(Emu3DS):
     SCRIPT, GAME = 0x3B1F8C, 0x2B45C0  # script (+0xC pointer, +0x4A message); which of the three games (0-2)
 
     def jump(self, scenario, message=0x80, fresh=False):
-        """Right after load("out/aat/episel<GAME>.st"): confirm the first episode, but start `scenario` at `message` (0x80 = its first one).
+        """Right after load("out/aat/episel<GAME>.st"): confirm the first episode, but start `scenario` at `message` (0x80 = its first one;
+        1-0x7F = that many 128ths of the way through the messages it has).
         0x1F5208 reads the scenario of the chosen episode (work +0x89), 0x158574 (trials) and 0x15AC88 (investigations) ask for the first
         message. They read cells, so that one process can make many jumps (compiled code does not change)."""
         import asm
-        for k, (at, src) in enumerate(((0x1F5208, "ldrb r0, [r0]\nstrb r0, [r4, #0x89]"), (0x158574, "ldrh r0, [r0, #4]"), (0x15AC88, "ldrh r0, [r0, #4]"))):
-            stub = 0x21CF6C + 0x20 * k  # constructors nothing calls (deadcode.py)
-            for a, w in asm.assemble(stub, f"ldr r0, ={self.CELLS:#x}\n{src}\nb {at + 4:#x}") + asm.assemble(at, f"b {stub:#x}"):
+        code = [(0x21CF6C, f"ldr r0, ={self.CELLS:#x}\nldrb r0, [r0]\nstrb r0, [r4, #0x89]\nb 0x1f520c"), (0x1F5208, "b 0x21cf6c")]
+        # here the script of the scenario is loaded: below 0x80 the cell is a part (128ths) of its messages. Only r0, r2 and r3 are free
+        code += [(0x21CF8C, f"ldr r2, ={self.CELLS:#x}\nldrh r0, [r2, #4]\ncmp r0, #0x80\nbxhs lr\nldr r3, =0x3f9250\nldrh r3, [r3]\n"
+                            "mul r0, r3, r0\nlsr r0, r0, #7\nadd r0, r0, #0x80\nbx lr"), (0x158574, "bl 0x21cf8c"), (0x15AC88, "bl 0x21cf8c")]
+        for at, src in code:  # constructors nothing calls (deadcode.py)
+            for a, w in asm.assemble(at, src):
                 self.write(a, w)
         self.write(self.CELLS, scenario)
         self.write(self.CELLS + 4, message)

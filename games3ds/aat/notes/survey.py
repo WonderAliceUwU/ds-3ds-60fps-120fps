@@ -19,7 +19,7 @@ sys.path.insert(0, "games3ds/aat/notes")
 COUNT, PRES, REFRESH, SEED = 0x3B1A28, 0x2DF1FC, 0x549AE0 + 0x154, 0x3B1A28 + 0x3C
 SCENARIOS = {1: 35, 2: 22, 3: 23}
 HOME = {(1, 23): 22, (1, 29): 28, (1, 30): 28}  # these three change to another scenario by themselves
-STEPS = {"first": 1500, "deep": 500, "ep5": 400, "near": 500}
+STEPS = {"first": 1500, "deep": 500, "ep5": 400}
 SIZE = 0x1600
 
 
@@ -36,10 +36,6 @@ def places(which):
         return [(g, s, 0x80) for g, s in p]
     if which == "ep5":  # the fifth episode of the first game has the minigames
         return [(1, s, round(0.03 + k / 16, 3)) for s in range(17, 35) for k in range(16)]
-    if which == "near":  # beside the 28 of "deep" that crash the original too when entered from nowhere
-        bad = {(1, 17): (.6, .8), (1, 19): (.6,), (1, 20): (.8,), (1, 21): (.4, .6, .8), (1, 22): (.8,), (1, 25): (.6, .8), (1, 26): (.6, .8), (1, 27): (.2, .4, .6, .8),
-               (1, 32): (.6, .8), (1, 33): (.8,), (1, 34): (.2, .4, .6, .8), (3, 5): (.8,), (3, 13): (.8,), (3, 14): (.8,), (3, 21): (.6, .8)}
-        return [(*k, round(f + d, 2)) for k, F in bad.items() for f in F for d in (-.07, .06)]
     return [(g, s, f) for g, s in p for f in (0.2, 0.4, 0.6, 0.8)]  # part of the way through its messages
 
 
@@ -54,14 +50,7 @@ def enter(g, gm, sc, m, mult):
     """After load() of the episode selection: jump, and go on refresh by refresh until the first step of the scene. False = it does not start.
     From there on all runs have the same step number and random seed."""
     old, g.mult = g.mult, mult
-    g.jump(sc, 0x80 if m < 1 else m)
-    if m < 1:  # the script says how many messages it has only once it is loaded: choose before the first one is asked for
-        for _ in range(400):
-            g.go(1)
-            n = g.read(0x3F9250, "u16")
-            if g.read(COUNT + 0x89, "u8") == sc and g.read(COUNT + 8, "u8") in (4, 5) and 1 < n < 400:
-                g.write(g.CELLS + 4, 0x80 + int(n * m))
-                break
+    g.jump(sc, round(m * 128) if m < 1 else m)  # a part of the way: the game itself counts the messages once the script is loaded
     g.mult = 1
     for _ in range(700 * mult):
         if g.read(COUNT + 0x89, "u8") == HOME.get((gm, sc), sc) and g.read(COUNT + 8, "u8") in (4, 5) and g.read(COUNT + 9, "u8") == 1 and 0x80 <= g.message() < 0xFFFF:
@@ -88,6 +77,7 @@ def run(mode, which, todo, tag="", steps=None, keep=False, pre=0):
         log, vb, last, late = [], 0, 0x10000, None
         ok = enter(g, gm, sc, m, mult)
         start = g.message()
+        pickle.dump((start, g.read(0x3F9250, "u16")), open(f"out/aat/survey/{which}{tag}/{name}_{mode}.n", "wb"))
         while ok and len(log) < steps and vb < (steps + 600) * mult:  # one refresh at a time: every step of the game is seen
             if not alive(g):
                 log.append("crash")
@@ -137,6 +127,9 @@ def report(which):
     print(f"places {len(rows)}, started {len(ok)}, game memory equal in every step {len(eq)}, steps compared {sum(r[6] for r in ok)}")
     print(f"steps/s original {min(r[4] for r in ok):.1f}-{max(r[4] for r in ok):.1f} patch {min(r[5] for r in ok):.1f}-{max(r[5] for r in ok):.1f}")
     d = [r[3] for r in ok]
+    N = {os.path.basename(f)[:-2]: pickle.load(open(f, "rb")) for f in glob.glob(f"out/aat/survey/{which}/*_orig.n")}
+    far = sorted((k, hex(v[0]), v[1]) for k, v in N.items() if not 0x80 <= v[0] < 0x80 + v[1])
+    print(f"different messages entered {len({(k[:4], v[0]) for k, v in N.items()})}, not in the script {len(far)} {far[:8]}")
     print(f"time of the patch against the original in the same steps: {min(d):.1f} to {max(d):.1f} refreshes of 1/60 s")
     for r in rows:
         if len(r) <= 4:
@@ -154,7 +147,7 @@ if __name__ == "__main__":
     if a[1] == "all":
         import pool
         os.makedirs(f"out/aat/survey/{a[2]}", exist_ok=True)
-        for f in glob.glob(f"out/aat/survey/{a[2]}/*.pkl"):
+        for f in glob.glob(f"out/aat/survey/{a[2]}/*.*"):
             os.remove(f)
         P = places(a[2])
         n = int(a[3]) if len(a) > 3 else 4
