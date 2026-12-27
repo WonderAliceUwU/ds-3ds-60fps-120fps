@@ -29,3 +29,8 @@ if __name__ == "__main__":
             break
     g.go(60)
     print(i, b.log(), g.save_state("out/pl/base.st"))
+    b.goto(1200, 20010)  # out of the movie: a quiet place with nothing decoding
+    for i in range(700):
+        b.fill(lambda s: (), 1 << 30)
+        g.step()
+    print(b.log()[1][-1], g.save_state("out/pl/base.st"))

@@ -14,6 +14,8 @@ ones at 30. After the last piece everything is where the original has it, and th
   FRAME    instead of the update in the main loop.
   SPLIT    in the update, between 1 and 2: gives the first piece only.
   SCRIPT   scripts that belong to an object run inside 2: only in the first piece, with the time of the whole step.
+  RANDOM   shakes ask for random numbers each time a manager runs: every piece of a step gets the ones of the first piece, so a shake keeps its place
+           for the step and the game's random numbers are the original's.
   MOVIE    movies count whole refreshes: only in the first piece.
 """
 import argparse
@@ -37,6 +39,9 @@ SRC = """
 .equ vFULL,  20         @ time of the whole step
 .equ vSTART, 24         @ vREAL when the last step was shown
 .equ vLEFT,  28         @ half refreshes still to do in this step
+.equ vRAND0, 32         @ random numbers (4 words) before the first piece
+.equ vRAND1, 48         @ and after it
+.equ RAND,   0x38cc00
 .equ FRAME60, 4481136   @ ticks in a refresh of 60 Hz
 
 .section .main, "ax"
@@ -87,6 +92,10 @@ frame:
   mov r8, r0
   cmp r0, #0
   beq 9f
+  ldr r7, =RAND
+  ldm r7, {r0, r1, r2, r3}
+  add r7, r6, #vRAND1
+  stm r7, {r0, r1, r2, r3}
 1:ldr r7, [r6, #vLEFT]
   cmp r7, #0
   ble 8f
@@ -125,8 +134,12 @@ frame:
   vstr s0, [r5, #0x14]
   mov r0, #1
   str r0, [r6, #vSUB]
+  add r7, r6, #vRAND0
+  bl rand
   mov r0, r4
   bl managers
+  add r7, r6, #vRAND1
+  bl rand
   b 1b
 8:ldr r0, [r6, #vFULL]
   str r0, [r5, #0x14]
@@ -135,6 +148,11 @@ frame:
   mov r0, r8
   pop {r4, r5, r6, r7, r8, pc}
 half: .float 0.5
+rand:
+  ldm r7, {r0, r1, r2, r3}
+  ldr r7, =RAND
+  stm r7, {r0, r1, r2, r3}
+  bx lr
 
 @ the second half of the update (from 0x2E03D0) as a routine: its registers and its table of managers
 managers:
@@ -167,6 +185,12 @@ split:
   subs r1, r1, #1           @ 60 Hz: 0, nothing to cut
   strge r1, [r2, #vLEFT]
   bxle lr
+  push {r0, r1, r3}
+  ldr r3, =RAND
+  ldm r3, {r0, r1, r3, r12}
+  add r2, r2, #vRAND0
+  stm r2, {r0, r1, r3, r12}
+  pop {r0, r1, r3}
   vmov s0, r1
   vcvt.f32.s32 s0, s0
   vldr s1, half
@@ -244,7 +268,8 @@ def patches():
     bl = lambda a, t: struct.pack("<I", 0xEB000000 | (t - a - 8 >> 2) & 0xFFFFFF)
     nop = struct.pack("<I", 0xE320F000)
     call = lambda a, old, new: (a, bl(a, old), bl(a, sym[new]))
-    return ps + [call(0x2DAC80, 0x2DFF70, "frame"), call(0x2EDE7C, 0x2F397C, "vblank"), (0x2E0384, nop, bl(0x2E0384, sym["split"])),
+    return ps + [(0x180B6C, struct.pack('<I', 0xEEB00A68), struct.pack('<I', 0xEEB00A48)),
+                 call(0x2DAC80, 0x2DFF70, "frame"), call(0x2EDE7C, 0x2F397C, "vblank"), (0x2E0384, nop, bl(0x2E0384, sym["split"])),
                  call(0x2E2B64, 0x2EDFA8, "script"), call(0x2E4400, 0x2EDFA8, "script"), call(0x2E04B8, 0x2E4D04, "movie"),
                  call(0x2DBE08, 0x2E08EC, "shown")]
 
