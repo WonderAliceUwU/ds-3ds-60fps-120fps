@@ -71,17 +71,21 @@ def main():
         if len(a) > 4:
             g = AAT(f"sixty{a[2]}{a[4]}")
             g.load(f"out/aat/{a[2]}.st", patch=a[4] == "patch")
+            g.bot(50)
             log = []
             for i in range(int(a[3])):
-                g.step(["A"] if i % 50 < 5 else None)
+                g.step()
                 log.append((g.read(STEP), g.read(PIC), g.read_bytes(STEP, 0x1600)))
             pickle.dump(log, open(f + a[4], "wb"))
             os._exit(0)
         [p.wait() for p in [subprocess.Popen([sys.executable] + a + [m], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for m in ("orig", "patch")]]
         logs = o, p = [pickle.load(open(f + m, "rb")) for m in ("orig", "patch")]
-        same = sum(x[2] == y[2] for x, y in zip(o, p))
+        import survey
+        O, P = ({x[0]: survey.state(x[2]) for x in l} for l in logs)  # by step: the patch needs some to notice the display
+        both = sorted(set(O) & set(P))
+        same = sum(O[k] == P[k] for k in both)
         pics = [sum(l[i][1] != l[i - 1][1] for i in range(1, len(l))) for l in logs]
-        print("SOAK 60 Hz", a[2], "same memory in", same, "of", len(o), "refreshes | pictures", *pics)
+        print("SOAK 60 Hz", a[2], "same memory in", same, "of", len(both), "steps, the patch behind by", o[-1][0] - p[-1][0], "| pictures", *pics)
     sys.stdout.flush()
     os._exit(0)
 

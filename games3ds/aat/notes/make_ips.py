@@ -525,6 +525,7 @@ judge:
   cmp r3, r12
   bne no_verts
   vldr s4, uvmax
+  vldr s6, near_px
   add r6, r1, #0x40
   add r7, r2, #0x40
   ldm r6, {r3, r12}
@@ -546,6 +547,8 @@ uv:
   bgt no_verts
   vcmpe.f32 s1, s4
   vmrs apsr_nzcv, fpscr
+  bgt no_verts
+  bl piece
   bgt no_verts
   add r6, r6, #0x24
   add r7, r7, #0x24
@@ -898,6 +901,24 @@ mix_model_next:
   b mix_model
 m_turn: .float 0.3
 m_far: .float 5.0
+
+@ gt = this corner shows another place of the drawing and is over 8 px (s6) away: a character's face that changes, made of pieces of 12 px.
+@ (a panel that opens moves its corner 6 or 7 px a step.) Mixed, the piece would leave a hole for one picture.
+piece:                  @ r6, r7 u v of the corner in the two records; s0, s1 how much they differ
+  vadd.f32 s0, s0, s1
+  vcmp.f32 s0, #0
+  vmrs apsr_nzcv, fpscr
+  bxeq lr
+  vldr d0, [r6, #-0x1c]
+  vldr d1, [r7, #-0x1c]
+  vsub.f32 s0, s0, s2
+  vsub.f32 s1, s1, s3
+  vabs.f32 s0, s0
+  vabs.f32 s1, s1
+  vadd.f32 s0, s0, s1
+  vcmpe.f32 s0, s6
+  vmrs apsr_nzcv, fpscr
+  bx lr
 
 copy_matrices:          @ r0 from, r1 to, r2 how many (r0 and r1 advance)
   cmp r2, #0

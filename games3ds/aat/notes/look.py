@@ -13,7 +13,7 @@ import numpy as np
 sys.path.insert(0, "games3ds/aat/notes")
 import pool
 import survey
-COUNT = survey.COUNT
+COUNT, SKIP = survey.COUNT, 300
 
 
 def tiles(x):
@@ -79,6 +79,8 @@ def run(which, todo, steps):
         g.bot()
         ok = survey.enter(g, gm, sc, m, 2)
         g.mult = 1
+        for _ in range(SKIP * 2):  # the start of a scene is often black
+            ok = ok and survey.alive(g)
         if ok:
             watch(g, steps, f"out/aat/look/{which}/{gm}_{sc:02d}_{int(m * 100 if m < 1 else m):02d}")
         g.mult = 2
@@ -109,6 +111,6 @@ if __name__ == "__main__":
     if a[1] == "all":
         shutil.rmtree(f"out/aat/look/{a[2]}", ignore_errors=True)
         os.makedirs(f"out/aat/look/{a[2]}")
-        n, k = int(a[3]) if len(a) > 3 else 4, a[4] if len(a) > 4 else "400" if a[2] == "first" else "250"
-        pool.run(lambda L: [sys.executable, __file__, "run", a[2], k, ",".join(map(str, L))], len(survey.places(a[2])), n)
+        n, k = int(a[3]) if len(a) > 3 else 4, a[4] if len(a) > 4 else "60"
+        pool.run(lambda L: [sys.executable, __file__, "run", a[2], k, ",".join(map(str, L))], len(survey.places(a[2])), n, stall=150)
     report(a[2])

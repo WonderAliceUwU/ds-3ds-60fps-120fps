@@ -6,7 +6,7 @@ import sys
 import threading
 import time
 
-STALL = 25
+STALL = 12
 
 
 def run(cmd, n, jobs, stall=STALL):
