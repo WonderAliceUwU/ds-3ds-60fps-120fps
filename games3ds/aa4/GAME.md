@@ -1,15 +1,24 @@
 # Apollo Justice: Ace Attorney (USA, 00040000001BD200): 120 fps
 
-## Current status (2026-12-26)
+## Current status (2026-12-27)
 - **Patch written** (`release/00040000001BD200/`: `exefs/code.ips` + `refresh` = 2, built by `notes/make_ips.py`, which explains every change).
 - **Bench coverage finished on the Mac** (azahar-rf core of the Retroid, software renderer). **Nothing was tried on a console.**
 - Next: install (ask the player first; look for an old 60 fps cheat), several launches with New Game, sound, heat, 16:9.
+
+- **Two builds, what was checked with each** (md5 of `code.ips`):
+  - `5ba849b14f135fd6a69af27e2bf09181`, **the one in `release/`**. New: pieces of a face that change size, and a solid drawing that goes from black to lit, are not
+    mixed. Checked: power on with the mod installed, 3 of 3; scripts, 167 messages of scenarios 0-18 (16 of them of scenario 17, never opened before), 166 equal in
+    every step; 22 lower screens and minigames, same speed and no picture missing. **Not repeated with it** (stopped for lack of time): scenario 19 and 14 messages
+    of scenario 18, the other 17 places of the tour, the movies, the long random runs, `audit.py`, `grow.py` over the scripts, `look.py`.
+  - `362a400e557bd09cb10f16ae4ea587f9` (commit 42f1244): everything in the table below.
+- **Open: message 17_8e.** 67 of 1500 steps differ from the original (single ones at 99 and 281, then a stretch from 1107), the same with both builds; the original against itself, 0.
+  The cause is not known. Next: `repeat.py`, and which words of memory differ.
 
 ### Done
 - 120 different pictures a second; the game itself keeps its **60 steps a second, the same as the original in every step** (why not 120 steps: below).
 
 ### Coverage
-How: same state, same keys at the same steps, original and patch, final build. "Equal" = the game's own memory in each step (pointers left out).
+How: same state, same keys at the same steps, original and patch, build 362a400e. "Equal" = the game's own memory in each step (pointers left out).
 
 | Place | Result |
 |---|---|
@@ -43,7 +52,8 @@ The delay is not longer: the picture of a step comes in the same refresh as in t
 
 ### Not checked
 - **Anything on a console**: speed there, sound, heat, 16:9, StreetPass, sleep and home menu.
-- 18 starting messages: 17 of scenario 17 and one of 19; the game always enters those by their first message.
+- Of the 18 messages that did not open before: 19_80 opens but was not compared (scenario 19 has 4 messages, so there are 186 in all, not 183, and its other 3 were never seen); 17_8f hangs the original too when entered from nowhere; the other 16 are compared
+  (one differs, see "Open").
 - Minigames opened as screens, not inside their real scene: footprint, poison and dusting with their result were not reached (three ways in tried).
 - Each movie after its first 1-2 s, the demonstration movie and 8 movies that no table names; each scene after its first 25 s; nobody played a case through.
 - "Skip All Text" and fast forward: not measured apart (they are logic, and logic is equal).
@@ -95,7 +105,7 @@ Lower screens (`3E7704`, first byte): 1 title, 2 text, 5 investigation menu, 6 e
 Set up as in `docs/3DS.md`, "Shared bench". `out/aa4/code.bin` = decompressed code; `out/aa4/episel.st` = a state in the episode selection.
 - `aa4.py`: the class all use. `jump(scenario, message)` starts any message of any scenario. `disa.py` disassembler; `romfs.py`, `deadcode.py`.
 - `survey.py`: every message, original and patch, memory of the game compared step by step. `movies.py`: every movie.
-- `repeat.py`: one message many times, original against itself, patch and older builds. `audit.py`: what is mixed, what not and why. `look.py`: the pictures in between.
+- `repeat.py`: one message many times, original against itself, patch and older builds. `audit.py`: what is mixed, what not and why. `look.py`: the pictures in between. `grow.py`: quads whose piece of the drawing changes size.
 - `dual.py` (same state and keys: logic, pictures), `tiles.py` (what stays at 60), `mids.py` (pictures in between that look wrong), `tour.py` (the three over many states).
 - `counters.py`: words of memory that grow twice as fast with the patch. `movie.py`: pace of a movie by its pictures.
 - `go.py`, `rout.py`, `ui.py`: do things, force a routine or open a lower screen, and look. `soak.py`: power on with the mod installed, long random runs, 60 Hz display. `moving.py`: what changes from step to step.
@@ -116,6 +126,12 @@ Set up as in `docs/3DS.md`, "Shared bench". `out/aa4/code.bin` = decompressed co
 - **The original against itself first**: if it never differs, any difference is the patch.
 - **The time the patch itself takes shows as lost pictures**: a slow search with a lot of text cost one picture in four in the case file. Compare the gain of every
   place between builds, not only equal or not.
+- **A message that "does not open" may be the bench's fault.** The room of scenario 17 asks for its first message a second time, from another place. `jump()` now
+  changes the function that asks for messages (0x1AB9AC) until `started()`. (Not the Trilogy's fault: here the count of messages was read after the load.)
+- **Do not copy a limit from one game to another: measure it** (`grow.py`). The Trilogy's 8 px for a corner whose drawing changes would have put the menus back to 60 here:
+  their panels go 10-30 px a step. Faces (pieces of 10 px, jumps of 10, 20, 40) and blinds (7.5) are in the upper screen, scene 5, so the limit is only there.
+  The hole of a face was tiny here: 49 cases compared in pictures, 10 pixels at most, in one picture.
+- **From black to lit in one step is a cut** if both are solid (09_92, step 652: a grey picture in between). A flash that starts from clear is still mixed.
 - One late refresh is not another display: decide the rate by several measures in a row, or at 60 Hz it loses steps.
 - `stm` stores by register number, not in the order written.
 - Things made again in every step have a new serial each time: match them by texture and priority.

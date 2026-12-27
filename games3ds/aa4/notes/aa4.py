@@ -65,12 +65,14 @@ class AA4(Emu3DS):
 
     def jump(self, scenario, message=0x80):
         """Right after load("out/aa4/episel.st"): confirm the episode, but start `scenario` (0-19) at `message` (0x80 ... 0x7F + messages()).
-        The scenario of the chosen episode is written at 0x203734, the first message is asked for at 0x179908 (trials) and 0x17B608
-        (investigations). They read cells, so that one process can make many jumps (compiled code does not change)."""
+        The scenario of the chosen episode is written at 0x203734; every message is asked for with 0x1AB9AC: the start of a trial or an
+        investigation, and also the room (scenario 17 asks for 0x80 twice), so the change is there. They read cells, so that one process can make many jumps (compiled code does not change)."""
         import asm
-        for at, cell, ret in ((0x203734, 0, 0x20378C), (0x179908, 4, 0x17990C), (0x17B608, 4, 0x17B60C)):
-            stub = 0x13E7A0 + 0x20 * (0, 0x179908, 0x17B608).index(at if at != 0x203734 else 0)
-            for a, w in asm.assemble(stub, f"ldr r0, ={self.CELLS + cell:#x}\nldr r0, [r0]\nb {ret:#x}") + asm.assemble(at, f"b {stub:#x}"):
+        # 0x1AB9AC asks for a message: until started() is called, 0x80 and 0x81 become `message`
+        ask = (f"cmp r0, #0x80\ncmpne r0, #0x81\nbne out\nldr r12, ={self.CELLS + 4:#x}\nldr r12, [r12]\ncmp r12, #0\nmovne r0, r12\n"
+               f"out:\nldr r1, ={self.read(0x1AB9B8):#x}\nb 0x1ab9b0")
+        for at, src in ((0x13E7A0, f"ldr r0, ={self.CELLS:#x}\nldr r0, [r0]\nb 0x20378c"), (0x203734, "b 0x13e7a0"), (0x13E7C0, ask), (0x1AB9AC, "b 0x13e7c0")):
+            for a, w in asm.assemble(at, src):
                 self.write(a, w)
         self.write(self.CELLS, scenario)
         self.write(self.CELLS + 4, message)
@@ -78,6 +80,10 @@ class AA4(Emu3DS):
         self.touch = (280, 230)
         self.go(6)
         self.touch = None
+
+    def started(self):
+        """The scene is at its message: from here the game asks for the ones it wants."""
+        self.write(self.CELLS + 4, 0)
 
     def messages(self):
         """How many messages the script of this scenario has."""

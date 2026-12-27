@@ -30,6 +30,9 @@ def run(n, mode, first=0x80, count=99, pre=0, tag=""):
     g = AA4(f"sv{n}{mode}{tag}", fps=120 if mode == "patch" else 60)
     m, total, end = first, first - 0x7F, first + count
     while m < min(0x80 + total, end):
+        if (n, m) == (17, 0x8F):  # entered from nowhere it hangs the game, the original too
+            m += 1
+            continue
         g.load("out/aa4/episel.st", patch=mode == "patch")
         g.go(3 if mode == "control" else pre)
         g.jump(n, m)
@@ -44,6 +47,7 @@ def run(n, mode, first=0x80, count=99, pre=0, tag=""):
                     g.write(0x3DEA08, 0x1234, 2)
                     c0 = c = last = 0x10000
                     total = g.messages()
+                    g.started()
                 elif total_vb > 700 * mult:
                     break
             key = "A" if c0 and (c - c0) % 15 < 3 else None

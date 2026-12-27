@@ -73,6 +73,9 @@ def run(n, steps):
     g = AA4(f"au{n}", fps=120)
     m, total = 0x80, 1
     while m < 0x80 + total:
+        if (n, m) == (17, 0x8F):  # entered from nowhere it hangs the game, the original too
+            m += 1
+            continue
         g.load("out/aa4/episel.st", patch=True)
         g.jump(n, m)
         ev, c0, last, t, held, cnt = [], None, None, 0, None, 0
@@ -83,6 +86,7 @@ def run(n, steps):
             if c0 is None:
                 if g.read(SCR + 0x4A, "u16") == m and g.read(0x3DEA45, "u8") == n and g.read(0x3DE8FD, "u8") == 1:
                     c0, total = c, g.messages()
+                    g.started()
                 elif t > 1400:
                     break
             key = "A" if c0 and (c - c0) % 15 < 3 else None

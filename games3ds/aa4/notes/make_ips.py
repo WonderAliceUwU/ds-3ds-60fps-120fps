@@ -511,13 +511,15 @@ scenes_done:
   add sp, sp, #16
   pop {{r4-r11, pc}}
 
+j_cut: .float 0.6
+j_half: .float 0.5
 @ r0 quad, r1 last step's record, r2 this step's. Free: r3, r12, s0-s31, lr after saving
 judge:
   push {{r4-r8, lr}}
   add r4, r1, #0x20     @ texture, 0x24 vertices, 0xb4 matrix, 0xf4 priority, 0xf8 colour, 0xfc opacity
   add r5, r2, #0x20
   @ from clear to solid in one step, or back, is a cut: half of it would be a dark picture between two scenes
-  vldr s4, cut
+  vldr s4, j_cut
   vldr s0, [r1, #0xfc]
   vldr s1, [r2, #0xfc]
   vldr s2, [r1, #0x3c]  @ and the opacity of the first vertex
@@ -532,6 +534,24 @@ judge:
   vcmpe.f32 s2, s4
   vmrs apsr_nzcv, fpscr
   bgt jump
+  @ and a solid drawing that goes from black to lit in one step, or back (its red). A flash that starts from clear is not that
+  vldr s0, [r1, #0x30]
+  vldr s1, [r2, #0x30]
+  vsub.f32 s0, s0, s1
+  vabs.f32 s0, s0
+  vcmpe.f32 s0, s4
+  vmrs apsr_nzcv, fpscr
+  ble lit
+  vldr s0, [r1, #0x3c]
+  vldr s1, [r2, #0x3c]
+  vldr s2, j_half
+  vcmpe.f32 s0, s2
+  vmrs apsr_nzcv, fpscr
+  ble lit
+  vcmpe.f32 s1, s2
+  vmrs apsr_nzcv, fpscr
+  bgt jump
+lit:
   ldrb r3, [r1, #0xfb]
   ldrb r12, [r2, #0xfb]
   subs r3, r3, r12
@@ -553,6 +573,13 @@ judge:
   ldreq lr, [r7, #4]
   cmpeq r12, lr
   vldreq s4, quarter    @ the same corner: a panel that opens shows more and more of its drawing
+  ldr lr, [r2, #8]
+  bic lr, lr, #0x80000000
+  cmp lr, #5            @ the upper screen: 8 px at most (see piece). The panels of the lower one go up to 30 px a step
+  moveq lr, #8
+  movne lr, #1000
+  vmov s6, lr
+  vcvt.f32.u32 s6, s6
   mov r3, #4
 uv:
   vldmia r6, {{s0, s1}}
@@ -567,6 +594,25 @@ uv:
   vcmpe.f32 s1, s4
   vmrs apsr_nzcv, fpscr
   bgt no_verts
+  @ piece: this corner shows another place of the drawing and is far away. A character's face that changes is made of pieces of 10 px,
+  @ and one that changes size, mixed, would leave a hole for one picture. (A blind of the upper screen moves its corner 7.5 px a step.)
+  vadd.f32 s0, s0, s1
+  vcmp.f32 s0, #0
+  vmrs apsr_nzcv, fpscr
+  beq same_place
+  vldr s0, [r6, #-0x1c]
+  vldr s1, [r6, #-0x18]
+  vldr s2, [r7, #-0x1c]
+  vldr s3, [r7, #-0x18]
+  vsub.f32 s0, s0, s2
+  vsub.f32 s1, s1, s3
+  vabs.f32 s0, s0
+  vabs.f32 s1, s1
+  vadd.f32 s0, s0, s1
+  vcmpe.f32 s0, s6
+  vmrs apsr_nzcv, fpscr
+  bgt no_verts
+same_place:
   add r6, r6, #0x24
   add r7, r7, #0x24
   subs r3, r3, #1
@@ -751,7 +797,6 @@ mix_rest:
   pop {{r4-r11, pc}}
 
 quarter: .float 0.25
-cut: .float 0.6
 half: .float 0.5
 near_px: .float 8.0
 uvmax: .float 0.015625

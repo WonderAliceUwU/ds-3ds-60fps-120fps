@@ -27,6 +27,8 @@ def run(a, b, mode):
         log, start = [], None
         for i in range(1200):
             g.step()
+            if g.read(0x3DE8FD, "u8") == 1 and g.read(0x3DEA45, "u8") == 0:
+                g.started()
             t = g.read(0x4A44B0)
             if start is None and g.read(0x4A438C) and i > 60:
                 start = i
