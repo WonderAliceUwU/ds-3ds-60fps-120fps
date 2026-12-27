@@ -19,7 +19,7 @@ sys.path.insert(0, "games3ds/aat/notes")
 COUNT, PRES, REFRESH, SEED = 0x3B1A28, 0x2DF1FC, 0x549AE0 + 0x154, 0x3B1A28 + 0x3C
 SCENARIOS = {1: 35, 2: 22, 3: 23}
 HOME = {(1, 23): 22, (1, 29): 28, (1, 30): 28}  # these three change to another scenario by themselves
-STEPS = {"first": 1500, "deep": 500, "ep5": 400}
+STEPS = {"first": 1500, "deep": 500, "ep5": 400, "near": 500}
 SIZE = 0x1600
 
 
@@ -36,6 +36,10 @@ def places(which):
         return [(g, s, 0x80) for g, s in p]
     if which == "ep5":  # the fifth episode of the first game has the minigames
         return [(1, s, round(0.03 + k / 16, 3)) for s in range(17, 35) for k in range(16)]
+    if which == "near":  # beside the 28 of "deep" that crash the original too when entered from nowhere
+        bad = {(1, 17): (.6, .8), (1, 19): (.6,), (1, 20): (.8,), (1, 21): (.4, .6, .8), (1, 22): (.8,), (1, 25): (.6, .8), (1, 26): (.6, .8), (1, 27): (.2, .4, .6, .8),
+               (1, 32): (.6, .8), (1, 33): (.8,), (1, 34): (.2, .4, .6, .8), (3, 5): (.8,), (3, 13): (.8,), (3, 14): (.8,), (3, 21): (.6, .8)}
+        return [(*k, round(f + d, 2)) for k, F in bad.items() for f in F for d in (-.07, .06)]
     return [(g, s, f) for g, s in p for f in (0.2, 0.4, 0.6, 0.8)]  # part of the way through its messages
 
 
