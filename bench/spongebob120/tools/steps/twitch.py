@@ -19,4 +19,4 @@ for new in (0,1):
             if len(P)==3:
                 a,b,d=P; ab=int((abs(a-b)>24).sum()); ad=int((abs(a-d)>24).sum()); bd=int((abs(b-d)>24).sum())
                 if min(ab,bd)>800 and ad<.25*min(ab,bd): out.append((round(i/60,2),k,ab,ad,shift(a,b)))
-    print(st,seed,"120" if new else "30 ",len(out),out[:7])
+    print(st,seed,LAB if new else "30 ",len(out),out[:7])

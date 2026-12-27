@@ -1,7 +1,8 @@
 # states saved with the codes on: the codes at 60 Hz (= the original) above, at 120 below
-import sys; sys.path.insert(0,"out/sb"); from st import *; from PIL import Image
+import sys; sys.path.insert(0,"bench/spongebob120/tools/steps"); from st import *; from PIL import Image
 rgb=lambda p:np.stack([(p>>s&255) for s in(16,8,0)],-1).astype("u1")
 def loadu(st,new,arm9=4):
+    if SIX: return load(st,new,arm9)
     mm=M("spongebob120",refresh=2 if new else 1,arm9=arm9,sav="",state=st,codes=CODES); who.m=mm; mm.fr=2 if new else 1; mm.f(0,n=8*mm.fr); return mm
 if __name__=="__main__":
     st,keys=sys.argv[1],sys.argv[2].split(); step=int(sys.argv[3]); o=Image.new("RGB",(8*258,4*194))

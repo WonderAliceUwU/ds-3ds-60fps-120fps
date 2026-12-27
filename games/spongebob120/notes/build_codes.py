@@ -4,7 +4,7 @@
     .venv/bin/python games/spongebob120/notes/build_codes.py --check    # compare with codes.txt, write nothing
     .venv/bin/python games/spongebob120/notes/build_codes.py --labels   # addresses of the caves
     With --out FILE: write there.
-    With --60 as well: the 60 fps version, games/spongebob60/codes.txt: another design, 30 steps and pictures made in between.
+    With --60 as well: the 60 fps version, games/spongebob60/codes.txt: the same caves for 60 steps (T = 1).
 
 Needs a clang that knows ARM (Apple's does) and the GNU ARM binutils (arm-none-eabi-as, -ld, -objcopy, -nm).
 The game gives all the main RAM to its heap once, at start. One code makes the heap end RES bytes sooner: caves and
@@ -26,32 +26,33 @@ NAME = "spongebob60" if T == 1 else "spongebob120"
 CAVES = os.path.join(ROOT, "games/spongebob120/caves")
 TOP = 0x023E0000                    # end of the heap in the original
 # RES: what the heap loses, as little as possible: with 0x20000 the trip to Rock Bottom ran out of memory.
-# CODEMAX: the code; after it the buffers, which the codes do not write
-RES, CODEMAX = (0x20000, 0x5000) if T == 1 else (0x1000, 0xC80)
+# CODEMAX: the code; after it the data, which the codes do not write
+RES, CODEMAX = 0x1000, 0xC80
 BASE = TOP - RES
 MAIN = (0x020B7AE4, 0xE1A01005)     # an instruction of the program next to the heap's site
 READY = (0x023FFDA0, BASE)          # start of the free arena once the heap has taken its part
 BL = lambda a, to: assemble(a, f"bl {to:#x}")[0][1]
 HEAP = [(0x020B7AE0, f"sub r5, r0, #{RES:#x}")]
-LIGHT = []                          # as FAST, in an overlay: (address, what tells that it is loaded), address, code, what the game has
+LIGHT = []                          # in an overlay: (address, what tells that it is loaded), address, code, what the game has there (with FAST)
 FAST = []                           # only while the display is at 120 Hz: (address, code, what the game has there)
 # TABLE is written by the game itself in every step: codes cannot reach the ITCM and DTCM.
-if T == 1:                          # 60 fps: the logic stays at 30 steps, a picture in between
-    FILES, HOOKS = ["frame.c", "stream.c", "view.c", "sprites.c", "data.c"], "hooks.s"
-    SITES = [(0x020B862C, "bl {NODE}"), (0x020B57B8, "b {PRESENT}"), (0x020B7DE4, "bl {DARK}"), (0x020A4078, "bl {widen}"),
-             (0x02000854, "bl {LATE}"), (0x0200083C, "bl {STEP}")]
-    TABLE = [(0x027E16A8, "{VB:#x}", 0x01FFF158), (0x01FFF1DC, "b {RECORD}", 0xE92D4070)]
-else:                               # the game itself at 120 steps, a picture each
-    FILES, HOOKS = ["steps.c", "view.c", "sprites.c", "data.c"], "steps.s"
-    SITES = [(0x020B57B8, "b {PRESENT}"), (0x020B7DE4, "bl {DARK}"), (0x020A4078, "bl {widen}"), (0x0200083C, "bl {STEP}"),
-             (0x02083C6C, "bl {WORLD}"), (0x020864AC, "b {turn}"), (0x02085654, "bl {HOPY}"), (0x0208577C, "bl {HOPX}"),
-             (0x020C4AE4, "b {SUMS}"), (0x020790C0, "b {LETTERS}"), (0x02060250, "bl {FALL}"), (0x020ABC38, "bl {MS}"),
-             (0x0209ADC8, "bl {DROP}"), (0x0209AF54, "bl {DROPPED}"), (0x0209ADD8, "bl {SPLASH}"), (0x0209AB84, "bl {PULL}"),
-             (0x0209AC10, "bl {MILK}"), (0x0209AC24, "bl {MILK}"),
-             (0x0208C798, "b {TRAIL}"), (0x0208C740, "b {UNTRAIL}"), (0x020043FC, "blne {LESS}"),               # ribbons
-             (0x020052D0, "bl {MORE}"), (0x02064620, "bl {LESS}"), (0x0203C028, "bl {LESS}"),                   # player, eyes, boss
-             (0x020393FC, "blne {LESS}")]                                                                        # an enemy
-    TABLE = [(0x027E16A8, "{VB:#x}", 0x01FFF158), (0x01FFB2A0, "b {FORCE}", 0xE5901054)]
+FILES, HOOKS = ["steps.c", "view.c", "sprites.c", "data.c"], "steps.s"         # the game itself at 120 or 60 steps, a picture each
+SITES = [(0x020B57B8, "b {PRESENT}"), (0x020B7DE4, "bl {DARK}"), (0x020A4078, "bl {widen}"), (0x0200083C, "bl {STEP}"),
+         (0x02083C6C, "bl {WORLD}"), (0x020864AC, "b {turn}"), (0x02085654, "bl {HOPY}"), (0x0208577C, "bl {HOPX}"),
+         (0x020C4AE4, "b {SUMS}"), (0x020790C0, "b {LETTERS}"), (0x02060250, "bl {FALL}"), (0x020ABC38, "bl {MS}"),
+         (0x0209ADC8, "bl {DROP}"), (0x0209AF54, "bl {DROPPED}"), (0x0209ADD8, "bl {SPLASH}"), (0x0209AB84, "bl {PULL}"),
+         (0x0209AC10, "bl {MILK}"), (0x0209AC24, "bl {MILK}"),
+         (0x0208C798, "b {TRAIL}"), (0x0208C740, "b {UNTRAIL}"), (0x020043FC, "blne {LESS}"),               # ribbons
+         (0x020052D0, "bl {MORE}"), (0x02064620, "bl {LESS}"), (0x0203C028, "bl {LESS}"),                   # player, eyes, boss
+         (0x020393FC, "blne {LESS}")]                                                                        # an enemy
+TABLE = [(0x027E16A8, "{VB:#x}", 0x01FFF158), (0x01FFB2A0, "b {FORCE}", 0xE5901054)]
+WALKS = [(0x0204829C, "bl {WALK}", 0xE3A00044), (0x0204A678, "bl {WALK}", 0xE3A00044)]
+if T == 1:                          # a VBlank is 1/60 s, as the game's clock has it
+    SITES += [w[:2] for w in WALKS]
+    # Chances taken once in each step: with twice the steps, half as likely.
+    SITES += [(0x0203BFDC, "mov r1, #120"), (0x0206720C, "mov r1, #120")]                                   # 1 in 60: gongs of a boss, a sound
+    LIGHT = [((0x02177D9C, 0xEBFCAE7C), 0x02177DA0, "ands r0, r0, #15")]                                    # 1 in 8: a light, in overlay 47
+else:
     FAST = [(0x020A2B18, "mov r3, #0x22", 0xE3A03044), (0x020A2B8C, "mov r2, #0x22", 0xE3A02044),               # clock: seconds per VBlank
             (0x020A2B74, 0x208D, 0x411A), (0x020A2BAC, 0x208D, 0x411A),                                         # and millionths
             (0x0204829C, "bl {WALK}", 0xE3A00044), (0x0204A678, "bl {WALK}", 0xE3A00044),
@@ -117,6 +118,10 @@ def build():
     group(READY, [f"{BASE + i * 4:08X} {w:08X}" for i, w in enumerate(words)], 30)
     out += ["", "## Calls to the code above"]
     group(READY, lines(SITES))
+    if LIGHT and not FAST:
+        out += ["", "## Code that is loaded only in some areas"]
+        for g, a, t in LIGHT:
+            out += [f"5{READY[0]:07X} {READY[1]:08X}", f"5{g[0]:07X} {g[1]:08X}", f"{a:08X} {enc(a, t):08X}", "D2000000 00000000"]
     if FAST:
         val = lambda a, t: t if isinstance(t, int) else enc(a, t)
         out += ["", "## Time per VBlank and chances per step, by the rate of the display"]

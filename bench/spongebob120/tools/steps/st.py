@@ -1,9 +1,11 @@
 # st.py what state...: original against the steps codes, from the same state
-import sys; sys.path.insert(0,"bench/spongebob120/tools/steps"); import who, time, resource; from who import *
+# SB60=1 in the environment, here and in the tools that import this: the 60 fps codes, with the states n6X and o6X of mk60st.py
+import sys; sys.path.insert(0,"bench/spongebob120/tools/steps"); import who, time, resource, os; from who import *
 sg=lambda v:int(v)-(1<<32) if int(v)>>31 else int(v)
-CODES="games/spongebob120/codes.txt"
+SIX=bool(os.environ.get("SB60")); FR=1 if SIX else 2; LAB="60 " if SIX else "120"
+CODES=f"games/spongebob{'60' if SIX else '120'}/codes.txt"
 def load(st,new,arm9=4):
-    mm=M("spongebob120",refresh=2 if new else 1,arm9=arm9,sav="",state=st,codes=CODES if new else "bench/spongebob120/tools/heap.txt"); who.m=mm; mm.fr=2 if new else 1; mm.f(0,n=8*mm.fr); return mm
+    mm=M("spongebob120",refresh=FR if new else 1,arm9=arm9,sav="",state=("n6" if new else "o6")+st if SIX else st,codes=CODES if new else None if SIX else "bench/spongebob120/tools/heap.txt"); who.m=mm; mm.fr=FR if new else 1; mm.f(0,n=8*mm.fr); return mm
 def body(mm):
     s=set(); cb=CALLBACK(lambda pc,r: s.add(r[0])); wm.exec_on(0x2085588); L.wm_cb(C.cast(cb,C.c_void_p)); mm.f("RIGHT",n=20); mm.f("LEFT+B",n=20); wm.hooks_off(); wm.events(); return sorted(s)[0]
 def move(st):
@@ -16,12 +18,12 @@ def move(st):
                 for _ in range(int(n)):
                     mm.f(key,n=mm.fr); i+=1; z=g(); pk=max(pk,z[1]-a[1])
                     if i%6==0: X.append((round(z[0]-a[0],2),round(z[1]-a[1],2)))
-            print("  ",("30 ","120")[new],keys.ljust(26),"top",round(pk,2),"x",*[x[0] for x in X],"" if "B" not in keys else "| y",*([x[1] for x in X] if "B" in keys else []))
+            print("  ",("30 ",LAB)[new],keys.ljust(26),"top",round(pk,2),"x",*[x[0] for x in X],"" if "B" not in keys else "| y",*([x[1] for x in X] if "B" in keys else []))
 def cost(st):
     ks=["RIGHT","RIGHT+B","UP","LEFT","LEFT+B","DOWN"]; r=[]
     for a9 in (4,2,1):
         mm=load(st,1,a9); s=0; last=mm.r(0x217116C); seen=set(); n=300
-        for i in range(n*2):
+        for i in range(n*FR):
             mm.f(ks[(i//60)%6]); c=mm.r(0x217116C); s+=c!=last; last=c; seen.add(hash(mm.screens().tobytes()))
         r.append(f"x{a9} steps/s {s/5:.0f} pics/s {len(seen)/5:.0f}")
     print(st," | ".join(r),flush=True)

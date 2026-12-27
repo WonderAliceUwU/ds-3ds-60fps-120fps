@@ -1,4 +1,5 @@
 @ Where the game's code is left and joined again, for the game at 120 steps (steps.c). Addresses in notes/build_codes.py.
+@ T = 1: at 60 steps. What is said below of 1/120 s and of one step of four is then 1/60 s and one of two.
     .syntax unified
     .arm
     .text
@@ -169,7 +170,11 @@ MS: ldr   r2, =D
     ldr   r2, [r2]
     cmp   r2, #2
     ldrne pc, =0x020D45CC
+    .if T == 1
+    cmp   r0, #0x10800             @ more than 16 (20.12): a step that came late
+    .else
     cmp   r0, #0x8800              @ more than 8: a step that came late
+    .endif
     ldrhi pc, =0x020D45CC
     cmp   r0, #0
     ldrne r0, =0x02170F18
@@ -204,7 +209,7 @@ PULL:
     ldr   r2, =D
     ldr   r2, [r2]
     cmp   r2, #2
-    moveq r0, r0, asr #2
+    moveq r0, r0, asr #T
     bx    lr
 @ sites 0209AC10 and 0209AC24, were `bl 0209A698`, a new drop. [sp, #28] = the milk of this step.
 MILK:
