@@ -151,6 +151,15 @@ ago (`svc 0x28` GetSystemTick). The same build is then right at 60 (stock emulat
 every image shown twice); scenes then opt in to real 120 updates one by one. A tick-driven game (Project Mirai DX)
 just needs its own frame-time constants (`games3ds/mirai/GAME.md`) and must not run without the `refresh` file.
 
+## Shared bench (every core ready, outside the repository)
+There is one folder on the Mac with the cores already built and a Python environment, for all sessions and checkouts; ask the player or read the
+memory notes for its place. Its own README says how to link it (`out/azahar`, `.venv`). If it is not there: build the core as in "120 Hz bench",
+then run `games3ds/tools/prepare_core.py <core.dylib>` on it once.
+- `Emu3DS.draw(False)`: no triangles, 100-250 VBlanks a second instead of ~20. Turn it on 5 VBlanks before a picture.
+- `Emu3DS(rom, core="rf", vblank_mult=2, savedir=...)`: the display at 120 Hz, as `refresh` = 2 does. Always a `savedir` of your own.
+- The `rf` core has the watchpoints too (`watch`).
+- **An MT Framework game (Ace Attorney 5 and 6, and others by Capcom)**: start from `games3ds/aa6/notes/` and its "Lessons".
+
 ## azahar-rf fork (external refresh)
 **Our fork: [azahar-rf-framegen](https://github.com/WonderAliceUwU/azahar-rf-framegen), branch `framegen`** has this patch, the rf120 package and LSFG frame
 generation, with its docs (`docs/LSFG-azahar.md`, `docs/widemelon-120hz.md`) and `tools/update-framegen.sh`,

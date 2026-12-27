@@ -1,0 +1,17 @@
+{
+  "name": "Phoenix Wright: Ace Attorney - Spirit of Justice (USA)",
+  "gameid": "000400000018F400",
+  "status": "wip",
+  "completion": 88,
+  "summary": "120 fps as an Azahar RF 120 mod (30 in the original; movies and the credits stay at their own rate): the beginning of all 818 scenes, trials, investigation, minigames, menus, losing a case and saving measured on the bench at 120 updates a second and the original speed; not yet played on the Retroid.",
+  "known_issues": [
+    "Not tried on a console yet",
+    "Needs Azahar RF 120, which reads the mod's `refresh` file",
+    "Turn off the old [60 FPS] cheat of this game before using it",
+    "Sound and 16:9 not checked"
+  ],
+  "cheats": "games3ds/aa6/release/README.md",
+  "cheats_label": "Azahar mod",
+  "status_note": "Every scene opened, trials, investigation, minigames and menus measured on a computer; not tried on a console yet. Movies and credits stay at their own rate",
+  "folder": "120 FPS"
+}

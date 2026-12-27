@@ -276,12 +276,20 @@ class Emu3DS:
     _ADD_TRIANGLE = (0x10B7C80, 0xBB5A34, 0xBB6D24)
 
     def draw(self, on: bool):
-        """Turn the software renderer's triangles off or on (stock core only). Off, the game runs the same but the
+        """Turn the software renderer's triangles off or on. Off, the game runs the same but the
         pictures keep their old pixels: 20-100 times faster in 3D scenes, to travel through a game. Turn it on a
         few frames before a screenshot."""
-        if self.core not in (CORE, CORE_DEBUG):
-            raise ValueError("draw() knows only the stock core")
-        slot, fn, empty = self._ADD_TRIANGLE
+        if hasattr(self.lib, "emu3ds_video"):  # the bench cores also leave out vertices, transfers and pictures
+            self.lib.emu3ds_video(int(on))
+        side = self.core + ".draw.json"  # cores built here: games3ds/tools/prepare_core.py writes it
+        if os.path.exists(side):
+            import json
+            with open(side) as f:
+                slot, fn, empty = json.load(f)
+        elif self.core in (CORE, CORE_DEBUG):
+            slot, fn, empty = self._ADD_TRIANGLE
+        else:
+            raise ValueError("draw(): run games3ds/tools/prepare_core.py on this core")
         base = self._guard.base
         word = C.c_uint64.from_address(base + slot)
         if word.value not in (base + fn, base + empty):
@@ -290,7 +298,7 @@ class Emu3DS:
         libc = C.CDLL(None)
         libc.mprotect.argtypes = [C.c_void_p, C.c_size_t, C.c_int]
         if libc.mprotect(page, 0x4000, 3):
-            raise RuntimeError("mprotect failed")
+            raise RuntimeError("mprotect failed: run games3ds/tools/prepare_core.py on this core")
         word.value = base + (fn if on else empty)
 
     # ---------- states ----------
@@ -334,7 +342,13 @@ class Emu3DS:
     def host(self, vaddr: int) -> int:
         """Host address of a guest virtual address (0 if unmapped)."""
         if self._pt is None:
-            self._pt = _find_page_table(self.rom)
+            if hasattr(self.lib, "emu3ds_page_table"):  # the shared bench's rf core tells it
+                self.lib.emu3ds_page_table.restype = C.c_uint64
+                self._pt = self.lib.emu3ds_page_table() or None
+                if self._pt is None:
+                    raise RuntimeError("no game running")
+            else:
+                self._pt = _find_page_table(self.rom)
         p = C.c_uint64.from_address(self._pt + 8 * (vaddr >> 12)).value
         return p + (vaddr & 0xFFF) if p else 0
 
