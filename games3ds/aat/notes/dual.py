@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import os
 import pickle
+import signal
 import subprocess
 import sys
 
@@ -59,8 +60,11 @@ def run(state, script, mode, draw, tag, out):
         c = g.read(COUNT)
         k, t, s = sc[min(max(c - c0, 0), len(sc) - 1)] 
         g.touch, g.stick = t, s
+        signal.alarm(8)  # a crash of the game hangs the emulator inside a refresh: this ends the process
+        open(out + ".at", "w").write(str(i))
         g.step(k)
         logic.append((hashlib.md5(g.read_bytes(*GAME)).hexdigest(), g.read(COUNT), g.read(PRES)))
+    signal.alarm(0)
     pickle.dump({"pics": pics, "logic": logic, "mem": g.read_bytes(*GAME), "vb": g.read(VB) - v0}, open(out, "wb"))
 
 
@@ -81,6 +85,9 @@ def main():
     ps = [subprocess.Popen([sys.executable, __file__, a.state, a.script, "--tag", tag, "--mode", m] + ["--draw"] * a.draw) for m in f]
     for p in ps:
         p.wait()
+    if any(p.returncode for p in ps):
+        print(f"{tag}: steps/s none, the game crashes: " + ", ".join(f"{m} {'at step ' + open(f[m] + '.at').read() if p.returncode else 'does not'}" for m, p in zip(f, ps)), flush=True)
+        os._exit(0)
     o, p = (pickle.load(open(f[m], "rb")) for m in ("orig", "patch"))
     n = len(o["logic"])
     # logic step: the step counter lines both runs up
