@@ -512,6 +512,13 @@ judge:
   vcmpe.f32 s2, s4
   vmrs apsr_nzcv, fpscr
   bgt jump
+  vldr s0, [r1, #0x30]  @ and its red: a background that is black behind a blind, and lit when the blind is gone
+  vldr s1, [r2, #0x30]
+  vsub.f32 s0, s0, s1
+  vabs.f32 s0, s0
+  vcmpe.f32 s0, s4
+  vmrs apsr_nzcv, fpscr
+  bgt jump
   ldrb r3, [r1, #0xfb]
   ldrb r12, [r2, #0xfb]
   subs r3, r3, r12
