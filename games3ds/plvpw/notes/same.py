@@ -37,7 +37,14 @@ def rnd(seed, touch=.4):
     return f
 
 
-SCRIPTS = {"none": lambda: lambda s: (), "a": tap, "a20": lambda: tap(20, 3), "start": lambda: tap(90, 4, "START"), **{f"r{i}": (lambda i=i: rnd(i)) for i in range(100)}}
+def drag(s):
+    """the pen goes round and round without leaving the screen; every two seconds it is lifted"""
+    import math
+    a = s * .05
+    return (None, None, None if s % 120 < 5 else (int(160 + 90 * math.cos(a)), int(120 + 60 * math.sin(a))))
+
+
+SCRIPTS = {"drag": lambda: drag, "none": lambda: lambda s: (), "a": tap, "a20": lambda: tap(20, 3), "start": lambda: tap(90, 4, "START"), **{f"r{i}": (lambda i=i: rnd(i)) for i in range(100)}}
 
 
 def dump(g):

@@ -91,7 +91,7 @@ class Bench:
     Three small hooks written over the game right after a state is loaded (they are not part of the patch)."""
     CODE, RING, N = 0x329E00, 0x3C7E00, 32  # ring of 12 bytes: buttons, stick x y, touch x y (0xFFFF = none)
     STEP, STOP, CALL = 0x3C7DF0, 0x3C7DF4, 0x3C7DD0
-    LOG = 0x3C7D40  # changes of place: how many, then the last four: step, number, six arguments
+    LOG = 0x3C7D40  # changes of place: how many, then the last four: step, number, five arguments, who asked (lr)
     BITS = {"A": 1, "B": 2, "SELECT": 4, "START": 8, "RIGHT": 0x10, "LEFT": 0x20, "UP": 0x40, "DOWN": 0x80, "R": 0x100, "L": 0x200, "X": 0x400, "Y": 0x800}
 
     def __init__(self, g):
@@ -174,7 +174,8 @@ ldr r5, [r5]
 str r5, [r4], #4
 stm r4!, {{r1, r2, r3}}
 add r5, sp, #52
-ldm r5, {{r1, r2, r3, r6}}
+ldm r5, {{r1, r2, r3}}
+ldr r6, [sp, #48]
 stm r4!, {{r1, r2, r3, r6}}
 ldm sp, {{r0, r1, r2, r3}}
 b 0x25e634"""
@@ -198,11 +199,11 @@ b 0x25e634"""
         for i in range(6, -1, -1):
             self.g.write(self.CALL + 4 * i, a[i])
 
-    def log(self):
+    def log(self, who=False):
         n, out = self.g.read(self.LOG), []
         for i in range(max(0, n - 4), n):
             out.append([self.g.read(self.LOG + 4 + 32 * (i & 3) + 4 * k, "s32") for k in range(8)])
-        return n, out
+        return n, [t[:7] + [hex(t[7])] if who else t[:7] for t in out]
 
     def fill(self, script, upto):
         import struct

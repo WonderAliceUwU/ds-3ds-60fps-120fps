@@ -18,6 +18,17 @@ sys.path.insert(0, "games3ds/plvpw/notes")
 RNG = 0x38CC00
 
 
+def guard(f):
+    """a place where the emulator hangs: the process ends after 70 s and the next one skips it (NAME.bad stays)"""
+    import faulthandler
+    bad = f + ".bad"
+    if os.path.exists(bad):
+        return False
+    open(bad, "w").close()
+    faulthandler.dump_traceback_later(70, exit=True)
+    return True
+
+
 def places(a):
     out = []
     for x in a:
@@ -35,6 +46,8 @@ def opening(name, keys, n, todo):
         f = f"{d}/{p.replace(',', '_')}"
         if os.path.exists(f + ".xz") or os.path.exists(f"out/pl/survey_{name}_patch/{p.replace(',', '_')}"):
             continue
+        if not guard(f):
+            continue
         g.load("out/pl/base.st")
         b = Bench(g)
         b.goto(*[int(x) for x in p.split(",")])
@@ -42,6 +55,7 @@ def opening(name, keys, n, todo):
         if ok:
             g.save_state(f + "_")
             os.rename(f + "_.xz", f + ".xz")
+        os.remove(f + ".bad")
         print(p, ok, b.log()[1][-1:], flush=True)
     os._exit(0)
 
@@ -60,9 +74,11 @@ def run(name, who, keys, stops, todo):
         t0 = time.time()
         st = f"out/pl/survey_{name}_st/{p.replace(',', '_')}.xz"
         t1 = time.time()
-        while not os.path.exists(st) and time.time() - t1 < 90:
+        while not os.path.exists(st) and time.time() - t1 < float(os.environ.get("WAIT", 90)):
             time.sleep(.3)
         if not os.path.exists(st):
+            continue
+        if not guard(f):
             continue
         g.load(st, patch=who == "patch")
         if who == "orig2":
@@ -80,9 +96,9 @@ def run(name, who, keys, stops, todo):
         every = sorted({t + k for t in stops for k in (0, 1, 2)})  # what a press lights up may come one step earlier with the patch: neighbours are kept
 
         def at(s):
-            g.screenshot(f"{d}/tmp.png")
+            g.screenshot(f"{d}/tmp{os.getpid()}.png")
             g.draw(any(s + 1 == t for t in every))
-            im = Image.open(f"{d}/tmp.png").convert("RGB")
+            im = Image.open(f"{d}/tmp{os.getpid()}.png").convert("RGB")
             bss = b"".join(g.read_bytes(a, 0x1000) for a in range(0x35A000, 0x3C7000, 0x1000))
             res[s] = dict(im=zlib.compress(im.tobytes(), 1), size=im.size, rng=g.read_bytes(RNG, 16), bss=zlib.compress(bss, 1), log=b.log(), clock=g.clock(), vb=vb[0] / g.mult)
         ok = "ok"
@@ -94,6 +110,7 @@ def run(name, who, keys, stops, todo):
         res["ok"] = ok
         res["log"] = b.log()
         pickle.dump(res, open(f, "wb"))
+        os.remove(f + ".bad")
         print(p, ok, round(time.time() - t0, 1), flush=True)
     os._exit(0)
 
@@ -107,7 +124,7 @@ def cmp(name, a="orig", b="patch"):
     da, db = (f"out/pl/survey_{name}_{w}" for w in (a, b))
     n = good = 0
     for f in sorted(os.listdir(da)):
-        if f == "tmp.png" or not os.path.exists(f"{db}/{f}"):
+        if "." in f or not os.path.exists(f"{db}/{f}"):
             continue
         A, B = (pickle.load(open(f"{d}/{f}", "rb")) for d in (da, db))
         n += 1
