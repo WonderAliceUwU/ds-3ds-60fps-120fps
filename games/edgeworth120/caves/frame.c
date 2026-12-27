@@ -24,6 +24,7 @@ typedef signed char s8; typedef signed short s16; typedef signed int s32;
 #define BUILD FN(0x02020220, u32 *)     // list of sprites -> copy of OAM
 #define BACK FN(0x0202C6EC, void)       // the task of the picture behind: writes the scroll of layer 3
 #define SHAKE FN(0x02035C3C, void)      // the task of a screen shake: two random numbers for this step's place
+#define STEPS 0x0211F8D8                // the 16 tasks of a step, 24 bytes each, in the order they run: 0 alive, 20 function
 #define SHAKEN ((volatile u32 *)0x0222470C)     // what it writes: x, y, -, -, steps left
 #define SEED R32(0x0211F51C)
 #define HAS ((int (*)(void *))0x02019C5C)       // is this task alive?
@@ -231,7 +232,10 @@ void window(u32 i, u32 val)
 static void back(void)
 {
     u32 seed = SEED, x = SHAKEN[0], y = SHAKEN[1], left = SHAKEN[4];
-    int shake = (s32)left >= 0 && HAS((void *)0x02035C3C);
+    u32 i = 0, me = 0;
+    for (; i < 16 && (!(R32(STEPS + i * 24) & 255) || (me = R32(STEPS + i * 24 + 20)) != 0x0202C6EC); i++)
+        if ((R32(STEPS + i * 24) & 255) && me == 0x02035C3C) break;
+    int shake = (s32)left >= 0 && i < 16 && me == 0x02035C3C;       // only if its turn comes before that of the picture behind
     if (shake) { D.real++; SHAKE(); D.real--; }
     BACK();
     if (shake) { SEED = seed; SHAKEN[0] = x; SHAKEN[1] = y; SHAKEN[4] = left; }
