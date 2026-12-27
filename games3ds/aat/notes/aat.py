@@ -69,7 +69,7 @@ class AAT(Emu3DS):
     CELLS = 0x555FF8  # last 8 bytes of .bss: scenario, message
     SCRIPT, GAME = 0x3B1F8C, 0x2B45C0  # script (+0xC pointer, +0x4A message); which of the three games (0-2)
 
-    def jump(self, scenario, message=0x80):
+    def jump(self, scenario, message=0x80, fresh=False):
         """Right after load("out/aat/episel<GAME>.st"): confirm the first episode, but start `scenario` at `message` (0x80 = its first one).
         0x1F5208 reads the scenario of the chosen episode (work +0x89), 0x158574 (trials) and 0x15AC88 (investigations) ask for the first
         message. They read cells, so that one process can make many jumps (compiled code does not change)."""
@@ -80,6 +80,9 @@ class AAT(Emu3DS):
                 self.write(a, w)
         self.write(self.CELLS, scenario)
         self.write(self.CELLS + 4, message)
+        if fresh:  # this code has run already since power on: a state makes the emulator compile it again
+            self.save_state(f"{self.dir}/jump.st")
+            self.load_state(f"{self.dir}/jump.st")
         self.go(5)
         self.touch = (280, 230)
         self.go(6)
