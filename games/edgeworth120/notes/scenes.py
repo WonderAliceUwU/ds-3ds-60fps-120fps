@@ -7,11 +7,12 @@ scene loads. The loader, 0x0202A754, asks the episode's overlay for a record of 
 scripts); three instructions at 0x0202A7E0 put the record that is wanted in its place. The scene then runs its own events.
 Needs the episode overlays as out/edgeworth120/ov202.bin ... ov206.bin (tools/rom.py extract)."""
 import os
+import random
 import struct
 import sys
 
 sys.path.insert(0, os.path.abspath(__file__ + "/../../../../tools"))
-from wm import M, ROOT, events, exec_on, hooks_off  # noqa: E402
+from wm import M, ROOT, events, exec_on, hooks_off, keys  # noqa: E402
 
 OUT = os.path.join(ROOT, "out", "edgeworth120")
 RIGHTS = {1: 0, 2: 2, 3: 3, 4: 4, 5: 5}       # presses of RIGHT in the list of episodes
@@ -71,6 +72,22 @@ def go(ep, i):
         m.w(x, v)
     hooks_off()
     return m
+
+
+def drags(seed, n):
+    """Strokes of the stylus: press, move at some speed, stay, lift; and now and then a button, to go on."""
+    r, out = random.Random(seed), []
+    while len(out) < n:
+        if r.random() < .25:
+            out += [(keys(r.choice(["A", "A", "B", "X", "Y", "R", "L"])), None)] * 4 + [(0, None)] * r.choice((4, 20))
+            continue
+        x, y = r.randrange(8, 248), r.randrange(8, 184)
+        for _ in range(r.choice((1, 2, 3))):
+            u, v, k = r.randrange(4, 252), r.randrange(4, 188), r.choice((6, 12, 24, 48))
+            out += [(0, (x + (u - x) * i // k, y + (v - y) * i // k)) for i in range(k)] + [(0, (u, v))] * r.choice((0, 0, 10))
+            x, y = u, v
+        out += [(0, None)] * r.choice((2, 6, 20))
+    return out[:n]
 
 
 if __name__ == "__main__":
