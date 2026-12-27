@@ -23,6 +23,9 @@ typedef signed char s8; typedef signed short s16; typedef signed int s32;
 #define RESET FN(0x020224CC, void)      // empties the 3D list
 #define BUILD FN(0x02020220, u32 *)     // list of sprites -> copy of OAM
 #define BACK FN(0x0202C6EC, void)       // the task of the picture behind: writes the scroll of layer 3
+#define SHAKE FN(0x02035C3C, void)      // the task of a screen shake: two random numbers for this step's place
+#define SHAKEN ((volatile u32 *)0x0222470C)     // what it writes: x, y, -, -, steps left
+#define SEED R32(0x0211F51C)
 #define HAS ((int (*)(void *))0x02019C5C)       // is this task alive?
 #define COUNT3 R32(0x0211F550)
 #define SPR3 0x0212F330                 // 768 pieces of 68 bytes: +8 x, +10 y, +12 w, +14 h
@@ -201,6 +204,7 @@ void scroll(u32 reg, u32 val)
     u32 i = (reg >> 2 & 3) | (reg >> 10 & 4), now = val;
     s32 dx = (s32)((val - D.scr[i]) << 23) >> 23, dy = (s32)(((val >> 16) - (D.scr[i] >> 16)) << 23) >> 23;
     if (moved(dx, dy, D.scrv[i][0], D.scrv[i][1])) now = ((val - (dx >> 1)) & 511) | ((val >> 16) - (dy >> 1) & 511) << 16;
+    if (i == 3 && !D.mid && HAS((void *)0x0202C6EC)) now = val;     // the picture behind: back() has shown its half already
     if (val != D.scr[i] || D.mid) { D.scr[i] = val; D.scrv[i][0] = dx; D.scrv[i][1] = dy; }
     put(reg, val, now);
 }
@@ -221,6 +225,18 @@ void window(u32 i, u32 val)
     put(i ? 0x04001045 : 0x04000041, val, iabs(d) <= START ? (val & 0xFF00) | ((val - half(d)) & 255) : val);
 }
 
+// The picture behind moves with the other layers, but the game writes it as the next step begins: too late for the picture half
+// way. Its place is known already but for a screen shake, whose random numbers are taken right before it, also in the next step:
+// they are taken here with the same seed and the counter that the next step will find, and all is put back.
+static void back(void)
+{
+    u32 seed = SEED, x = SHAKEN[0], y = SHAKEN[1], left = SHAKEN[4];
+    int shake = (s32)left >= 0 && HAS((void *)0x02035C3C);
+    if (shake) { D.real++; SHAKE(); D.real--; }
+    BACK();
+    if (shake) { SEED = seed; SHAKEN[0] = x; SHAKEN[1] = y; SHAKEN[4] = left; }
+}
+
 // bl 0x02019410, right after the VBlank that ends the step.
 void after(void)
 {
@@ -233,9 +249,7 @@ void after(void)
     }
     BUSY = 1;
     if (D.mid) {
-        // The picture behind moves with the other layers (a screen shake), but the game writes it later, as the next step
-        // begins: too late for the picture half way. It is known already, so it is asked for now.
-        if (HAS((void *)0x0202C6EC)) BACK();
+        if (HAS((void *)0x0202C6EC)) back();
         if (D.mid3) {
             D.again = 1; RENDER(); D.again = D.mid3 = 0;
             R32(0x04000540) = 1;

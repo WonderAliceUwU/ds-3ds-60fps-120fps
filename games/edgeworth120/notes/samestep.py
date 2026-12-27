@@ -40,7 +40,7 @@ for st in o.states:
                 out.append((step, x[0].tobytes(), x[1].tobytes()))
         shots.append(out)
     line = f"{st} by steps:"
-    for s, name in ((2, "upper screen"), (1, "lower")):
+    for s, name in ((1, "upper screen"), (2, "lower")):
         new, i, miss = shots[1], 0, []
         for step, *x in shots[0]:
             j = next((j for j in range(i, len(new)) if abs(new[j][0] - step) < 4 and new[j][s] == x[s - 1]), None)
