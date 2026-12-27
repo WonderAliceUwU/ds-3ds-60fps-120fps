@@ -25,6 +25,8 @@
 typedef struct { u32 at, was, now; } Patch;
 extern Patch PATCHES[];                                      // sites in the ITCM, where codes cannot write
 
+#define SIDES R32(0x04FFFA84)                                // see view.c
+
 void step(void)
 {
     if (D.magic != 0x53423132) {                             // the memory of the caves is taken for the first time
@@ -33,6 +35,8 @@ void step(void)
         D.magic = 0x53423132;
     }
     for (Patch* p = PATCHES; p->at; p++) if (R32(p->at) == p->was) R32(p->at) = p->now;
+    u32 side = sky();
+    if (side != D.side) { D.side = side; D.oamok = 0; }      // the bars jump: no pictures of them in between
     // Asked for in every step: a saved state brings our fields back, but not the display's rate.
     if (T == 2) RATE = 2;
     if (T == 1 || RATE == 2) {
@@ -78,7 +82,7 @@ static u32 until(u32 e)
 
 int present(void)
 {
-    if (D.hz != 2) return 0;
+    if (D.hz != 2) { sprites_wide(D.side & 0xFF); SIDES = D.side; return 0; }
     u32 (*finish)(u32) = (u32 (*)(u32))0x020B58E4;           // adds the swap to the list and sends what is left
     s32 per = PERSTEP; if (per < 1) per = 1;
     u32 end = D.start + per * T;
@@ -88,9 +92,12 @@ int present(void)
         if ((s32)(end - e) > 0) e = end;
         halt_until_tick(e - 1);
         finish(0);
+        sprites_wide(D.side & 0xFF);
+        SIDES = D.side;                                      // from the next picture on
         end = until(e);
     } else {
         finish(0);
+        sprites_wide(D.side & 0xFF);
         Buf* c = &B[D.cur];
         if (!c->full && D.pendn > OUTWORDS / 2) D.valid = 0;
         if (!c->full && c->n < MAXENT) {                     // what came after the last model, the swap with it
@@ -126,6 +133,7 @@ int present(void)
             halt_until_tick(e - 1);
             send_real();
             wait_dma();
+            SIDES = D.side;
             if ((s32)(D.tick - e) >= 0) e = NEXT;
             end = until(e);
             D.valid = 1;
@@ -133,6 +141,7 @@ int present(void)
             u32 e = NEXT;
             if ((s32)(end - e) > 0) e = end;
             wait_dma();
+            SIDES = D.side;
             end = until(e);
             D.valid = 0;
         }

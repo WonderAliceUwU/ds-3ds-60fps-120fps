@@ -19,7 +19,7 @@ A place nobody visited is **not checked**. It is never "should work", and the re
 
 | | A. The game itself takes 120 steps a second | B. The logic keeps its steps, and pictures are added between them |
 |---|---|---|
-| Examples | play in Web of Shadows and Spider-Man 3 | Pokemon, SpongeBob, New Super Mario Bros., menus of nearly all |
+| Examples | play in Web of Shadows and Spider-Man 3, all of SpongeBob | Pokemon, New Super Mario Bros., menus of nearly all |
 | What the player gets | moves, physics and buttons answer at 120 | the same smooth picture; buttons are read once per original step |
 | How | speeds / n, accelerations / n^2, durations x n, counters advance in one of n | a mix of the last two steps is drawn |
 | Risk | one missed value changes speed or difficulty | things that must not be mixed; about a step of delay for the picture |
@@ -29,7 +29,7 @@ A place nobody visited is **not checked**. It is never "should work", and the re
 1. Look for what makes A cheap: a time step the engine already multiplies by (Spider-Man 3 scales its own physics), a 60 fps patch in `games/`
    that already divides (its factor F goes from 2 to 4), one limiter, one table of speeds.
 2. If it is there, do A in play. Menus, texts, maps and fades use B: there is nothing to gain in their logic.
-3. If the logic counts steps everywhere, mixes them with real time (SpongeBob, Friend or Foe) or takes whole VBlanks only (Code Lyoko), do B and
+3. If the logic counts steps everywhere, mixes them with real time (Friend or Foe; SpongeBob looked so, and the exceptions were a dozen: list them before giving up) or takes whole VBlanks only (Code Lyoko), do B and
    write in GAME.md **why A was not possible**, with what was tried. "It was easier" is not a reason. A middle way is fine: Friend or
    Foe's decisions stay at 20 a second, while its physics, animation and camera advance in every picture.
 4. A game that already takes 60 steps a second: B is the normal answer, with the buttons read as late as possible; A only if it is cheap.
@@ -47,7 +47,7 @@ scenes only; play needs its own table original / 120, as in `games/wos120/GAME.m
 How to get a picture in between, from least to most work:
 - **The game draws from objects with one function** (Code Lyoko, Ben 10): put half-way places in the objects, call the game's own draw,
   put the real ones back.
-- **The game sends one 3D list and one sprite list** (SpongeBob): keep what it sends, pair the pieces of two steps, send the mix.
+- **The game sends one 3D list and one sprite list** (SpongeBob at first, commit d7e77e0): keep what it sends, pair the pieces of two steps, send the mix.
 - **All the 2D goes through one "build the sprites" function and a VBlank queue** (Ranger): hook both, and every menu is done at once.
 
 Register `0x04FFFA80`: write 2 to ask for 120 Hz; it reads 2 only where it can be had. If it does not read 2, the game must be the original.

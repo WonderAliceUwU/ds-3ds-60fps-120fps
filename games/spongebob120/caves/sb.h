@@ -20,7 +20,8 @@ typedef struct {
     u32 hz;                  // 2: the display is at 120 Hz and the game hears of every second VBlank   (hooks.s: +0)
     volatile u32 tick;       // VBlanks at 120 Hz; the game's own ones are the even ones               (+4)
     u32 rec;                 // the 3D is written down                                                   (+8)
-    u32 start;               // tick at which this step began
+    union { u32 start, beat; };   // tick at which this step began; steps.c: this step counts for timers in 1/30 s (+12)
+    u32 last;
     u32 cur;                 // which of the two buffers is being filled
     u32 valid;               // the other buffer, the sprites and the layers hold the last step
     u32 pend, pendn;         // words written down that wait for their model
@@ -34,6 +35,7 @@ typedef struct {
     u32 waited;              // lines that the step waited for newer buttons
     u32 peak;                // lines of the longest of the last steps, without that wait
     u32 pending;             // new textures go to the video memory at the end of this step
+    u32 side;                // what this step asks for at 04FFFA84
     s32 bg[2][50];           // the copies of the registers at the last step
 } Data;
 extern Data D;                                           // first word of the data: hooks.s reads it
@@ -50,7 +52,10 @@ int  camera_cut(void);
 void send_between(s32 f);
 void send_real(void);
 void wait_dma(void);
+u32  root(u32 x);
+u32  sky(void);
 void sprites_between(s32 f);
 void layers_between(s32 f);
 void sprites_keep(void);
+void sprites_wide(u32 side);
 static inline s32 lerp(s32 a, s32 b, s32 f) { return a + (((b - a) * f + ONE / 2) >> 12); }

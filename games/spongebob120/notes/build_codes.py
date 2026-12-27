@@ -1,9 +1,10 @@
-"""Build the 120 fps (and 60 fps) codes of The Yellow Avenger from caves/*.c, caves/hooks.s and the patch sites below.
+"""Build the 120 fps (and 60 fps) codes of The Yellow Avenger from caves/ and the patch sites below.
 
     .venv/bin/python games/spongebob120/notes/build_codes.py            # writes games/spongebob120/codes.txt
     .venv/bin/python games/spongebob120/notes/build_codes.py --check    # compare with codes.txt, write nothing
     .venv/bin/python games/spongebob120/notes/build_codes.py --labels   # addresses of the caves
-    With --60 as well: the same for the 60 fps version, games/spongebob60/codes.txt.
+    With --out FILE: write there.
+    With --60 as well: the 60 fps version, games/spongebob60/codes.txt: another design, 30 steps and pictures made in between.
 
 Needs a clang that knows ARM (Apple's does) and the GNU ARM binutils (arm-none-eabi-as, -ld, -objcopy, -nm).
 The game gives all the main RAM to its heap once, at start. One code makes the heap end RES bytes sooner: caves and
@@ -23,19 +24,44 @@ from asm import assemble  # noqa: E402
 T = 1 if "--60" in sys.argv else 2    # refreshes of the display per VBlank of the game
 NAME = "spongebob60" if T == 1 else "spongebob120"
 CAVES = os.path.join(ROOT, "games/spongebob120/caves")
-BASE, TOP = 0x023C0000, 0x023E0000
-CODEMAX = 0x4000                    # the code; after it the buffers, which the codes do not write
+TOP = 0x023E0000                    # end of the heap in the original
+# RES: what the heap loses, as little as possible: with 0x20000 the trip to Rock Bottom ran out of memory.
+# CODEMAX: the code; after it the buffers, which the codes do not write
+RES, CODEMAX = (0x20000, 0x5000) if T == 1 else (0x1000, 0xC80)
+BASE = TOP - RES
 MAIN = (0x020B7AE4, 0xE1A01005)     # an instruction of the program next to the heap's site
 READY = (0x023FFDA0, BASE)          # start of the free arena once the heap has taken its part
 BL = lambda a, to: assemble(a, f"bl {to:#x}")[0][1]
-HEAP = [(0x020B7AE0, "sub r5, r0, #0x20000")]
-SITES = [(0x020B862C, "bl {NODE}"), (0x020B57B8, "b {PRESENT}"), (0x02000854, "bl {LATE}"), (0x0200083C, "bl {STEP}")]
-# Written by the game itself in every step: codes cannot reach the ITCM and DTCM.
-TABLE = [(0x027E16A8, "{VB:#x}", 0x01FFF158), (0x01FFF1DC, "b {RECORD}", 0xE92D4070)]
-FILES = ["frame.c", "stream.c", "sprites.c", "data.c"]
+HEAP = [(0x020B7AE0, f"sub r5, r0, #{RES:#x}")]
+LIGHT = []                          # as FAST, in an overlay: (address, what tells that it is loaded), address, code, what the game has
+FAST = []                           # only while the display is at 120 Hz: (address, code, what the game has there)
+# TABLE is written by the game itself in every step: codes cannot reach the ITCM and DTCM.
+if T == 1:                          # 60 fps: the logic stays at 30 steps, a picture in between
+    FILES, HOOKS = ["frame.c", "stream.c", "view.c", "sprites.c", "data.c"], "hooks.s"
+    SITES = [(0x020B862C, "bl {NODE}"), (0x020B57B8, "b {PRESENT}"), (0x020B7DE4, "bl {DARK}"), (0x020A4078, "bl {widen}"),
+             (0x02000854, "bl {LATE}"), (0x0200083C, "bl {STEP}")]
+    TABLE = [(0x027E16A8, "{VB:#x}", 0x01FFF158), (0x01FFF1DC, "b {RECORD}", 0xE92D4070)]
+else:                               # the game itself at 120 steps, a picture each
+    FILES, HOOKS = ["steps.c", "view.c", "sprites.c", "data.c"], "steps.s"
+    SITES = [(0x020B57B8, "b {PRESENT}"), (0x020B7DE4, "bl {DARK}"), (0x020A4078, "bl {widen}"), (0x0200083C, "bl {STEP}"),
+             (0x02083C6C, "bl {WORLD}"), (0x020864AC, "b {turn}"), (0x02085654, "bl {HOPY}"), (0x0208577C, "bl {HOPX}"),
+             (0x020C4AE4, "b {SUMS}"), (0x020790C0, "b {LETTERS}"), (0x02060250, "bl {FALL}"), (0x020ABC38, "bl {MS}"),
+             (0x0209ADC8, "bl {DROP}"), (0x0209AF54, "bl {DROPPED}"), (0x0209ADD8, "bl {SPLASH}"), (0x0209AB84, "bl {PULL}"),
+             (0x0209AC10, "bl {MILK}"), (0x0209AC24, "bl {MILK}"),
+             (0x0208C798, "b {TRAIL}"), (0x0208C740, "b {UNTRAIL}"), (0x020043FC, "blne {LESS}"),               # ribbons
+             (0x020052D0, "bl {MORE}"), (0x02064620, "bl {LESS}"), (0x0203C028, "bl {LESS}"),                   # player, eyes, boss
+             (0x020393FC, "blne {LESS}")]                                                                        # an enemy
+    TABLE = [(0x027E16A8, "{VB:#x}", 0x01FFF158), (0x01FFB2A0, "b {FORCE}", 0xE5901054)]
+    FAST = [(0x020A2B18, "mov r3, #0x22", 0xE3A03044), (0x020A2B8C, "mov r2, #0x22", 0xE3A02044),               # clock: seconds per VBlank
+            (0x020A2B74, 0x208D, 0x411A), (0x020A2BAC, 0x208D, 0x411A),                                         # and millionths
+            (0x0204829C, "bl {WALK}", 0xE3A00044), (0x0204A678, "bl {WALK}", 0xE3A00044),
+            # chances taken once in each step, 1 in 60: electric gongs of the Jumbo Shrimp boss, a sound of Plankton's lab
+            (0x0203BFDC, "mov r1, #240", 0xE3A0103C), (0x0206720C, "mov r1, #240", 0xE3A0103C)]
+    # 1 in 8: a light that flickers, in overlay 47
+    LIGHT = [((0x02177D9C, 0xEBFCAE7C), 0x02177DA0, "ands r0, r0, #31", 0xE2100007)]
 LD = """SECTIONS {
   . = %#x;
-  .text : { *(.text .text.*) *(.rodata .rodata.*) . = ALIGN(4); PATCHES = .; . += %d; CODEEND = .; }
+  .text : { *(.text) *(.text.*) *(.rodata .rodata.*) . = ALIGN(4); PATCHES = .; . += %d; CODEEND = .; }
   . = %#x;
   .bss (NOLOAD) : { D = .; . += 0x200; *(.bss .bss.*) *(COMMON) *(.buffers) . = ALIGN(4); BUFEND = .; }
   .data : { *(.data .data.*) }
@@ -50,11 +76,11 @@ def link():
         for f in FILES:
             objs.append(f"{t}/{f}.o")
             run("clang", "--target=armv5te-none-eabi", "-mcpu=arm946e-s", "-O2", "-ffreestanding", "-fomit-frame-pointer",
-                "-fno-builtin", "-fno-unroll-loops", "-fno-vectorize", "-Wall", "-Wno-unused-function", f"-DT={T}", "-c", f"{CAVES}/{f}", "-o", objs[-1])
-        run("arm-none-eabi-as", "-mcpu=arm946e-s", "--defsym", f"T={T}", f"{CAVES}/hooks.s", "-o", f"{t}/hooks.o")
+                "-fno-builtin", "-fno-unroll-loops", "-fno-vectorize", "-ffunction-sections", "-Wall", "-Wno-unused-function", f"-DT={T}", "-c", f"{CAVES}/{f}", "-o", objs[-1])
+        run("arm-none-eabi-as", "-mcpu=arm946e-s", "--defsym", f"T={T}", f"{CAVES}/{HOOKS}", "-o", f"{t}/hooks.o")
         open(f"{t}/ld", "w").write(LD % (BASE, len(TABLE) * 12 + 12, BASE + CODEMAX))
         try:
-            run("arm-none-eabi-ld", "-T", f"{t}/ld", "-o", f"{t}/all.elf", f"{t}/hooks.o", *objs)
+            run("arm-none-eabi-ld", "--gc-sections", *[f"-u{x}" for _, t, *_ in SITES + TABLE + FAST for x in re.findall(r"\{(\w+)", str(t))], "-T", f"{t}/ld", "-o", f"{t}/all.elf", f"{t}/hooks.o", *objs)
         except subprocess.CalledProcessError as e:
             raise SystemExit(e.stderr)
         run("arm-none-eabi-objcopy", "-O", "binary", "-j", ".text", f"{t}/all.elf", f"{t}/all.bin")
@@ -91,12 +117,22 @@ def build():
     group(READY, [f"{BASE + i * 4:08X} {w:08X}" for i, w in enumerate(words)], 30)
     out += ["", "## Calls to the code above"]
     group(READY, lines(SITES))
+    if FAST:
+        val = lambda a, t: t if isinstance(t, int) else enc(a, t)
+        out += ["", "## Time per VBlank and chances per step, by the rate of the display"]
+        for hz in (2, 0):                                       # D.hz, once the code above runs
+            out += [f"5{READY[0]:07X} {READY[1]:08X}", f"5{c['D']:07X} {hz:08X}"]
+            out += [f"{a:08X} {val(a, t) if hz else was:08X}" for a, t, was in FAST] + ["D2000000 00000000"]
+            for g, a, t, was in LIGHT:
+                out += [f"5{READY[0]:07X} {READY[1]:08X}", f"5{c['D']:07X} {hz:08X}", f"5{g[0]:07X} {g[1]:08X}", f"{a:08X} {val(a, t) if hz else was:08X}", "D2000000 00000000"]
     return "\n".join(out) + "\n", c
 
 
 if __name__ == "__main__":
     txt, labels = build()
     path = os.path.join(ROOT, f"games/{NAME}/codes.txt")
+    if "--out" in sys.argv:
+        path = sys.argv[sys.argv.index("--out") + 1]
     if "--labels" in sys.argv:
         print("\n".join(f"{v:08X} {k}" for k, v in sorted(labels.items(), key=lambda x: x[1])))
     elif "--check" in sys.argv:
