@@ -5,7 +5,7 @@ Game ID `AS9X 92455D59`. Target: WideMelon 120 (register 0x04FFFA80 asks for 120
 
 ## Current status
 - 2026-12-26: **third version: the game itself takes 120 steps a second**, one picture each, nothing made up in between. Tried
-  on the Retroid the same day: 120, with four faults (below), mended since and measured on the Mac only. The second version (30 steps, 3 pictures in between) is commit 7268abe and ran at 120 there.
+  on the Retroid the same day: 120, with four faults (below), mended since and measured on the Mac only. The second version (30 steps, 3 pictures in between) is commit d7e77e0 and ran at 120 there.
 - **The codes must be on when the game starts** (the heap is made once): turned on later, the game stays at 60 Hz until it is
   closed and opened. States saved with other codes break. Enter from the game's save.
 - Native: 30 steps and 30 pictures a second. Now 120 and 120, in play, menus, texts and story.
