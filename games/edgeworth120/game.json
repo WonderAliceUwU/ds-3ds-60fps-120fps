@@ -1,0 +1,38 @@
+{
+  "name": "Ace Attorney Investigations - Miles Edgeworth",
+  "rom": "roms/Ace Attorney Investigations - Miles Edgeworth.nds",
+  "gameid": "C32E 04086E38",
+  "folder": "120 FPS",
+  "status": "wip",
+  "summary": "Shows the game at 120 pictures a second in WideMelon 120 instead of 60: walking, characters' portraits, menus and labels that slide, screen shakes and cross fades, on both screens. The game's own logic is untouched, so text, waits, animations and music keep their speed. In other emulators it plays as the original.",
+  "public_name": "Ace Attorney Investigations - Miles Edgeworth for WideMelon 120",
+  "bench": {
+    "step": "02020B0C",
+    "native": 60,
+    "skip": [
+      "02000000-02000800",
+      "02225200-02227100",
+      "023FFC3C-023FFC40",
+      "0222A500-0222AB00",
+      "0213BF90-0213BFA0"
+    ],
+    "fix": [],
+    "lead": 4
+  },
+  "blocks": true,
+  "single": true,
+  "guard": [
+    "0201D4AC",
+    "E59F0024"
+  ],
+  "completion": 85,
+  "original_60": true,
+  "status_text": "Work in progress: measured on a computer, not yet tried on a device",
+  "known_issues": [
+    "Not tried on a device yet.",
+    "Letters of the text, the drawings of each animation, fades to black or white, and things that grow or turn stay at 60.",
+    "Places are whole pixels in this game: a walk gives about 90 to 100 new pictures a second, not 120.",
+    "Leave the emulator's widescreen off for this game: it is not drawn for it, with or without the cheat.",
+    "Every scene of the five episodes was opened by program and compared for some seconds; the game has not been played from start to end."
+  ]
+}
