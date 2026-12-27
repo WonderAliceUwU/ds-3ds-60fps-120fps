@@ -5,7 +5,7 @@ Game ID `C32E 04086E38`. Target: WideMelon 120, whose display refreshes at 120 H
 
 ## Current status
 - 2026-12-27: the codes grew a repair: during a shake of the screen the picture behind was half a step off in its exact place. If a list
-  made before this date is on a device (md5 a9735df0...), it has that fault (one to three pixels, only while the screen shakes).
+  made before this date is on a device (md5 a9735df0...), it has that fault (a few pixels, only while the screen shakes). The list with the repair: 19b5ac3d....
 - 2026-12-26: the game keeps its 60 steps a second and shows a picture half way between each two: 120 pictures a second in walks, slides
   of menus, portraits, shakes of the screen, cross fades. Measured on the Mac in WideMelon 120's core: **not tried on a device**.
 - No main memory is taken: code and data are in the 28 KB of ITCM that the game leaves free.
