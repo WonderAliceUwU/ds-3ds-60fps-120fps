@@ -7,7 +7,7 @@
   "known_issues": [
     "Not tried on a console yet",
     "Needs Azahar RF 120, which reads the mod's `refresh` file",
-    "Sound, 16:9 and choosing an emotion in the mood matrix not checked"
+    "Sound and 16:9 not checked"
   ],
   "cheats": "games3ds/aa5/release/README.md",
   "cheats_label": "Azahar mod",

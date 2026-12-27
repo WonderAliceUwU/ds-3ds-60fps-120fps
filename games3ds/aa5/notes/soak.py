@@ -3,6 +3,7 @@ script commands run and how much of the heap is mapped; stops if nothing updates
 
     python games3ds/aa5/notes/soak.py STATE [N=36000] [SEED=1] [FPS=120]
 """
+import os
 import random
 import sys
 import time
@@ -14,7 +15,7 @@ st = sys.argv[1]
 n, seed, fps = (int(sys.argv[i]) if len(sys.argv) > i else d for i, d in ((2, 36000), (3, 1), (4, 120)))
 r = random.Random(seed)
 K = ["A"] * 6 + ["B", "UP", "DOWN", "LEFT", "RIGHT", "L", "R", "X", "Y"]
-g = AA5(f"soak{seed}")
+g = AA5(f"soak{seed}_{os.getpid()}", fps=fps)
 g.load(st, float(fps))
 g.hook(g.SLOT)
 g.log_script()

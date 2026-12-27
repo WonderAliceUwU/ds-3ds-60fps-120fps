@@ -33,7 +33,7 @@ def snap(g):
 
 def one(st, fps, warm, win, keys, dest):
     from aa5 import AA5
-    g = AA5(f"rates{fps}_{os.getpid()}")
+    g = AA5(f"rates{fps}_{os.getpid()}", fps=fps)
     g.load(st, fps)
     g.hook(g.SLOT)
     r = []
