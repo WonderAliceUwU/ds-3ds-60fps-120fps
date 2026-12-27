@@ -1,0 +1,317 @@
+diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
+index 54df4dcdc..a869da19e 100644
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -760,3 +760,95 @@ size_t retro_get_memory_size(unsigned id) {
+ void retro_cheat_reset() {}
+ 
+ void retro_cheat_set(unsigned index, bool enabled, const char* code) {}
++
++// ---------------------------------------------------------------------------------------------
++// emu3ds debug API (ds-60fps test bench): memory watchpoints through Azahar's own watchpoint
++// pages. Accesses to a watched page leave the JIT fast path; every access that overlaps a watched
++// range is recorded with the guest PC and LR (with the JIT, PC is the last synced PC, usually the
++// start of the block; use the interpreter, citra_use_cpu_jit=disabled, for the exact instruction).
++#include <mutex>
++#include "core/hle/kernel/process.h"
++namespace {
++struct Emu3dsWatch {
++    u32 addr, size;
++    bool reads;
++};
++struct Emu3dsHit {
++    u32 vaddr, size;
++    u64 value;
++    u32 pc, lr, write;
++};
++std::mutex emu3ds_mutex;
++std::vector<Emu3dsWatch> emu3ds_watches;
++std::vector<Emu3dsHit> emu3ds_hits;
++constexpr size_t EMU3DS_MAX_HITS = 1 << 20;
++
++void Emu3dsHook(u32 vaddr, u32 size, u64 value, u32 pc, u32 lr, bool write) {
++    std::lock_guard lock{emu3ds_mutex};
++    for (const auto& w : emu3ds_watches) {
++        if (vaddr < w.addr + w.size && vaddr + size > w.addr && (write || w.reads)) {
++            if (emu3ds_hits.size() < EMU3DS_MAX_HITS) {
++                emu3ds_hits.push_back({vaddr, size, value, pc, lr, write ? 1u : 0u});
++            }
++            return;
++        }
++    }
++}
++} // namespace
++
++extern "C" {
++RETRO_API int emu3ds_watch_add(uint32_t addr, uint32_t size, int reads) {
++    auto& system = Core::System::GetInstance();
++    auto process = system.Kernel().GetCurrentProcess();
++    if (!process || size == 0) {
++        return 0;
++    }
++    system.Memory().RegisterWatchpoint(*process, addr, size);
++    std::lock_guard lock{emu3ds_mutex};
++    emu3ds_watches.push_back({addr, size, reads != 0});
++    Memory::g_watch_hook = Emu3dsHook;
++    return 1;
++}
++
++RETRO_API void emu3ds_watch_clear() {
++    auto& system = Core::System::GetInstance();
++    auto process = system.Kernel().GetCurrentProcess();
++    std::lock_guard lock{emu3ds_mutex};
++    if (process) {
++        for (const auto& w : emu3ds_watches) {
++            system.Memory().UnregisterWatchpoint(*process, w.addr, w.size);
++        }
++    }
++    emu3ds_watches.clear();
++    Memory::g_watch_hook = nullptr;
++}
++
++/// Copies up to `max` hits (6 u32 each: vaddr, size, value, pc, lr, write) and removes them.
++RETRO_API size_t emu3ds_watch_hits(uint32_t* out, size_t max) {
++    std::lock_guard lock{emu3ds_mutex};
++    const size_t n = std::min(max, emu3ds_hits.size());
++    for (size_t i = 0; i < n; i++) {
++        const auto& h = emu3ds_hits[i];
++        const uint32_t rec[6] = {h.vaddr, h.size, static_cast<uint32_t>(h.value), h.pc, h.lr,
++                                 h.write};
++        std::memcpy(out + 6 * i, rec, sizeof(rec));
++    }
++    emu3ds_hits.erase(emu3ds_hits.begin(), emu3ds_hits.begin() + n);
++    return n;
++}
++
++/// 0: no vertices, transfers or pictures (the game runs the same, much faster); 1: normal.
++RETRO_API void emu3ds_video(int on) {
++    Memory::g_no_video = !on;
++}
++
++/// Host address of the array of 2^20 page pointers of the game's address space (0: no game).
++RETRO_API void* emu3ds_page_table() {
++    auto& system = Core::System::GetInstance();
++    if (!system.IsPoweredOn()) {
++        return nullptr;
++    }
++    auto process = system.Kernel().GetCurrentProcess();
++    return process ? process->vm_manager.page_table->GetPointerArray().data() : nullptr;
++}
++}
+diff --git a/src/citra_libretro/core_settings.cpp b/src/citra_libretro/core_settings.cpp
+index 3aaa72a68..46467991f 100644
+--- a/src/citra_libretro/core_settings.cpp
++++ b/src/citra_libretro/core_settings.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv3 or any later version
+ // Refer to the LICENSE.txt file included.
+ 
++#include <cstdlib>
+ #include <boost/hana/string.hpp>
+ 
+ #include "citra_libretro/core_settings.h"
+@@ -894,6 +895,8 @@ void RegisterCoreOptions(void) {
+ }
+ 
+ static void ParseCpuOptions(void) {
++    // bench only: files take the time of the console's card, not of this computer, so that two runs are the same
++    Settings::values.deterministic_async_operations = std::getenv("AZAHAR_HOST_ASYNC") == nullptr;
+     Settings::values.use_cpu_jit =
+ #ifdef IOS
+         false;
+diff --git a/src/citra_libretro/emu_window/libretro_window.cpp b/src/citra_libretro/emu_window/libretro_window.cpp
+index b6a3cba14..87ba8b021 100644
+--- a/src/citra_libretro/emu_window/libretro_window.cpp
++++ b/src/citra_libretro/emu_window/libretro_window.cpp
+@@ -14,6 +14,7 @@
+ #include "citra_libretro/input/input_factory.h"
+ #include "common/settings.h"
+ #include "core/3ds.h"
++#include "core/memory.h"
+ #ifdef ENABLE_OPENGL
+ #include "video_core/renderer_opengl/gl_state.h"
+ #endif
+@@ -93,6 +94,7 @@ void EmuWindow_LibRetro::SwapBuffers() {
+         break;
+     }
+     case Settings::GraphicsAPI::Software: {
++        if (Memory::g_no_video) break;
+         retro_framebuffer fb;
+         u8* data;
+         size_t pitch;
+diff --git a/src/citra_libretro/libretro.osx.def b/src/citra_libretro/libretro.osx.def
+index 53a556a60..3d2cd9ecc 100644
+--- a/src/citra_libretro/libretro.osx.def
++++ b/src/citra_libretro/libretro.osx.def
+@@ -25,3 +25,8 @@ _retro_unload_game
+ _retro_get_region
+ _retro_get_memory_data
+ _retro_get_memory_size
++_emu3ds_watch_add
++_emu3ds_watch_clear
++_emu3ds_watch_hits
++_emu3ds_page_table
++_emu3ds_video
+diff --git a/src/core/memory.cpp b/src/core/memory.cpp
+index 5ef17d71a..a6215966a 100644
+--- a/src/core/memory.cpp
++++ b/src/core/memory.cpp
+@@ -69,6 +69,9 @@ constexpr u32 SIGSEGV = 11;
+ 
+ namespace Memory {
+ 
++bool g_no_video = false; // bench: leave out vertices, transfers and pictures
++WatchHook g_watch_hook = nullptr; // bench: called on every access to a watched range
++
+ namespace {
+ 
+ /// The emulated system's memory when host MMU access is in use: one shared piece that page
+@@ -983,6 +986,9 @@ public:
+     u32 GetPC() const noexcept {
+         return system.GetRunningCore().GetPC();
+     }
++    u32 GetLR() const noexcept {
++        return system.GetRunningCore().GetReg(14);
++    }
+ 
+     template <bool UNSAFE>
+     void ReadBlockImpl(const Kernel::Process& process, const VAddr src_addr, void* dest_buffer,
+@@ -1737,6 +1743,7 @@ T MemorySystem::Read(const std::shared_ptr<PageTable>& page_table, const VAddr v
+         ReadType value;
+         std::memcpy(&value, it->second.memory.GetPtr() + (vaddr & CITRA_PAGE_MASK), read_size);
+ 
++        if (g_watch_hook) g_watch_hook(vaddr, read_size, static_cast<u64>(value), impl->GetPC(), impl->GetLR(), false);
+ #ifdef ENABLE_GDBSTUB
+         if (GDBStub::CheckBreakpoint(vaddr, read_size, GDBStub::BreakpointType::Read)) {
+             GDBStub::Break(SIGTRAP);
+@@ -1755,6 +1762,7 @@ T MemorySystem::Read(const std::shared_ptr<PageTable>& page_table, const VAddr v
+ 
+         ReadType value;
+         std::memcpy(&value, impl->RasterizerCachePointer(vaddr), read_size);
++        if (g_watch_hook) g_watch_hook(vaddr, read_size, static_cast<u64>(value), impl->GetPC(), impl->GetLR(), false);
+         return value;
+     }
+     case PageType::RasterizerCachedMemoryWatchpoint: {
+@@ -1849,6 +1857,7 @@ void MemorySystem::Write(const std::shared_ptr<PageTable>& page_table, const VAd
+                    "Missing memory for watchpoint page");
+ 
+         std::memcpy(it->second.memory.GetPtr() + (vaddr & CITRA_PAGE_MASK), &data, sizeof(T));
++        if (g_watch_hook) g_watch_hook(vaddr, sizeof(T), static_cast<u64>(data), impl->GetPC(), impl->GetLR(), true);
+ #ifdef CITRA_ENABLE_TRACE_MARKERS
+         impl->NoteWatchedWrite(vaddr, static_cast<u32>(data));
+ #endif
+@@ -1871,6 +1880,7 @@ void MemorySystem::Write(const std::shared_ptr<PageTable>& page_table, const VAd
+     case PageType::RasterizerCachedMemoryWatchpoint: {
+         RasterizerFlushVirtualRegion(vaddr, sizeof(T), FlushMode::Invalidate);
+         std::memcpy(impl->RasterizerCachePointer(vaddr), &data, sizeof(T));
++        if (g_watch_hook) g_watch_hook(vaddr, sizeof(T), static_cast<u64>(data), impl->GetPC(), impl->GetLR(), true);
+ #ifdef CITRA_ENABLE_TRACE_MARKERS
+         impl->NoteWatchedWrite(vaddr, static_cast<u32>(data));
+ #endif
+@@ -1920,6 +1930,7 @@ bool MemorySystem::WriteExclusive(const VAddr vaddr, const T data, const T expec
+ 
+         bool ret = Common::AtomicCompareAndSwap(volatile_pointer, data, expected);
+ 
++        if (g_watch_hook) g_watch_hook(vaddr, sizeof(T), static_cast<u64>(data), impl->GetPC(), impl->GetLR(), true);
+ #ifdef ENABLE_GDBSTUB
+         if (GDBStub::CheckBreakpoint(vaddr, sizeof(T), GDBStub::BreakpointType::Write)) {
+             GDBStub::Break(SIGTRAP);
+diff --git a/src/core/memory.h b/src/core/memory.h
+index 8fc7478d1..6519ea9fb 100644
+--- a/src/core/memory.h
++++ b/src/core/memory.h
+@@ -39,6 +39,11 @@ class DspInterface;
+ 
+ namespace Memory {
+ 
++/// emu3ds debug hook: (vaddr, size, value, pc, lr, is_write) for accesses to watchpoint pages.
++using WatchHook = void (*)(u32, u32, u64, u32, u32, bool);
++extern WatchHook g_watch_hook;
++extern bool g_no_video;
++
+ /**
+  * Page size used by the ARM architecture. This is the smallest granularity with which memory can
+  * be mapped.
+diff --git a/src/video_core/gpu.cpp b/src/video_core/gpu.cpp
+index 0da4f8ad2..48506b95c 100644
+--- a/src/video_core/gpu.cpp
++++ b/src/video_core/gpu.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv3 or any later version
+ // Refer to the LICENSE.txt file included.
+ 
++#include <cstdlib>
+ #include <algorithm>
+ #include <bit>
+ #include <array>
+@@ -2130,8 +2131,15 @@ void GPU::VBlankCallback(std::uintptr_t user_data, s64 cycles_late) {
+     // frame-rate mod in use; the profile property raises it for tests): the game sees all of
+     // those VBlanks, and as many images are presented as the host display refreshes: every one
+     // on a 120 Hz screen, every other one on a 60 Hz screen
+-    const u32 multiplier = std::max<u32>(FileSys::BundledMods::RefreshMultiplier(),
+-                                         Common::TraceMarkers::RefreshMultiplier());
++    // bench only (ds120-bench): AZAHAR_VBLANK_MULT forces the multiplier, AZAHAR_PRESENT_ALL
++    // hands every emulated VBlank to the frontend
++    static const u32 env_mult = [] {
++        const char* v = std::getenv("AZAHAR_VBLANK_MULT");
++        return v ? std::clamp<u32>(static_cast<u32>(std::atoi(v)), 1, 4) : 1u;
++    }();
++    static const bool env_all = std::getenv("AZAHAR_PRESENT_ALL") != nullptr;
++    const u32 multiplier = std::max<u32>({FileSys::BundledMods::RefreshMultiplier(),
++                                          Common::TraceMarkers::RefreshMultiplier(), env_mult});
+     const s64 period = static_cast<s64>(FRAME_TICKS / multiplier);
+     u32 present_every = multiplier;
+     if (multiplier > 1) {
+@@ -2145,7 +2153,7 @@ void GPU::VBlankCallback(std::uintptr_t user_data, s64 cycles_late) {
+     }
+     // (profile builds: every image presented at 60 Hz, the game at a fraction of its speed)
+     const bool every_image = multiplier > 1 && Common::TraceMarkers::PresentEveryImage();
+-    if (every_image) {
++    if (every_image || env_all) {
+         present_every = 1;
+     }
+     if (multiplier != impl->refresh_multiplier || present_every != impl->present_every) {
+diff --git a/src/video_core/pica/pica_core.cpp b/src/video_core/pica/pica_core.cpp
+index f2ed7873e..f91e6e619 100644
+--- a/src/video_core/pica/pica_core.cpp
++++ b/src/video_core/pica/pica_core.cpp
+@@ -1807,6 +1807,7 @@ void PicaCore::DrawArrays(bool is_indexed) {
+ }
+ 
+ void PicaCore::LoadVertices(bool is_indexed, std::vector<OutputVertex>* kept) {
++    if (Memory::g_no_video) return;
+     // Read and validate vertex information from the loaders
+     const auto& pipeline = regs.internal.pipeline;
+     const PAddr base_address = pipeline.vertex_attributes.GetPhysicalBaseAddress();
+diff --git a/src/video_core/renderer_software/renderer_software.cpp b/src/video_core/renderer_software/renderer_software.cpp
+index 2b7b5eb9b..e7cf996ec 100644
+--- a/src/video_core/renderer_software/renderer_software.cpp
++++ b/src/video_core/renderer_software/renderer_software.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the misc/licenses/gplv2.txt file included.
+ 
+ #include "common/color.h"
++#include "core/memory.h"
+ #include "core/core.h"
+ #include "core/frontend/emu_window.h"
+ #include "video_core/gpu.h"
+@@ -34,6 +35,7 @@ void RendererSoftware::SwapBuffers() {
+ }
+ 
+ void RendererSoftware::PrepareRenderTarget() {
++    if (Memory::g_no_video) return;
+     if (pica.Field().Wanted()) {
+         pica.SetBottomWideFactor(
+             1.f / Layout::FieldWidening(render_window.GetFramebufferLayout()));
+diff --git a/src/video_core/renderer_software/sw_blitter.cpp b/src/video_core/renderer_software/sw_blitter.cpp
+index 1e980b645..05242d197 100644
+--- a/src/video_core/renderer_software/sw_blitter.cpp
++++ b/src/video_core/renderer_software/sw_blitter.cpp
+@@ -131,6 +131,7 @@ void SwBlitter::TextureCopy(const Pica::DisplayTransferConfig& config) {
+ }
+ 
+ void SwBlitter::DisplayTransfer(const Pica::DisplayTransferConfig& config) {
++    if (Memory::g_no_video) return;
+     const PAddr src_addr = config.GetPhysicalInputAddress();
+     PAddr dst_addr = config.GetPhysicalOutputAddress();
+ 
