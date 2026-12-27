@@ -6,7 +6,7 @@ Game ID `AS9X 92455D59`, native 30. `codes.txt` is **generated**: `games/spongeb
 - 2026-12-26: **second version: the game itself takes 60 steps a second**, one picture each. Same caves as `games/spongebob120` (`steps.c`,
   `steps.s`) built with `T = 1`; method, addresses and lessons are in that game's `GAME.md`. Measured on the Mac only, in WideMelon's core.
   **Not tried on a device.**
-- It takes 4 KB of the game's heap. The first version (30 steps and a picture made in between, commit 252b5f7) took 128 KB and stopped with
+- It takes 4 KB of the game's heap. The first version (30 steps and a picture made in between, commit 67fa3ff) took 128 KB and stopped with
   "An error has occurred" on the way to Rock Bottom: confirmed at ARM9 x4, x2 and x1, a request of 7228 bytes failed.
 - **The codes must be on when the game starts.** States saved with other codes, the first version's too, break: enter from the game's save.
 - Never on together with the 120 codes: same memory, same hooks.

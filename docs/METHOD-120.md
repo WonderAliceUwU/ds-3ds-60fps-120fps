@@ -47,7 +47,7 @@ scenes only; play needs its own table original / 120, as in `games/wos120/GAME.m
 How to get a picture in between, from least to most work:
 - **The game draws from objects with one function** (Code Lyoko, Ben 10): put half-way places in the objects, call the game's own draw,
   put the real ones back.
-- **The game sends one 3D list and one sprite list** (SpongeBob at first, commit 7268abe): keep what it sends, pair the pieces of two steps, send the mix.
+- **The game sends one 3D list and one sprite list** (SpongeBob at first, commit d7e77e0): keep what it sends, pair the pieces of two steps, send the mix.
 - **All the 2D goes through one "build the sprites" function and a VBlank queue** (Ranger): hook both, and every menu is done at once.
 
 Register `0x04FFFA80`: write 2 to ask for 120 Hz; it reads 2 only where it can be had. If it does not read 2, the game must be the original.

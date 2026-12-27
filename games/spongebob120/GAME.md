@@ -5,7 +5,7 @@ Game ID `AS9X 92455D59`. Target: WideMelon 120 (register 0x04FFFA80 asks for 120
 
 ## Current status
 - 2026-12-26: **third version: the game itself takes 120 steps a second**, one picture each, nothing made up in between. Tried
-  on the Retroid the same day: 120, with four faults (below), mended since and measured on the Mac only. The second version (30 steps, 3 pictures in between) is commit 7268abe and ran at 120 there.
+  on the Retroid the same day: 120, with four faults (below), mended since and measured on the Mac only. The second version (30 steps, 3 pictures in between) is commit d7e77e0 and ran at 120 there.
 - **The codes must be on when the game starts** (the heap is made once): turned on later, the game stays at 60 Hz until it is
   closed and opened. States saved with other codes break. Enter from the game's save.
 - Native: 30 steps and 30 pictures a second. Now 120 and 120, in play, menus, texts and story.
@@ -21,7 +21,7 @@ Game ID `AS9X 92455D59`. Target: WideMelon 120 (register 0x04FFFA80 asks for 120
   `FAST` in `build_codes.py`. Not put in, not measured at 120. Tools: `dice.py`, `odds.py`.
 - To do: try the mended codes on the Retroid; the other touch-screen games. Levels 9, 11 and 15 (Muscle Beach, Sulphur Fields) stop in
   the original too: they are not in this game. The beach is one area, "Goo Lagoon and Muscle Beach".
-- `frame.c`, `stream.c`, `hooks.s` (pictures in between) are not built by anything now; the last 60 fps codes made so are in commit 252b5f7.
+- `frame.c`, `stream.c`, `hooks.s` (pictures in between) are not built by anything now; the last 60 fps codes made so are in commit 67fa3ff.
 
 ## Method: 120 steps
 Earlier notes said that a faster step could not be faithful. It can: nearly everything uses the time since the last step; what does not
