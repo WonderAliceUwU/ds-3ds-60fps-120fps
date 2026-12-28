@@ -299,8 +299,8 @@ class Emu3DS:
             pg = slot & ~0x3FFF
             lib.mach_vm_protect.argtypes = [C.c_uint, C.c_uint64, C.c_uint64, C.c_int, C.c_int]
             task = C.c_uint.in_dll(lib, "mach_task_self_").value
-            if lib.mach_vm_protect(task, pg, 0x4000, 0, 3 | 0x10) != 0:
-                raise RuntimeError("cannot make the vtable writable")
+            if lib.mach_vm_protect(task, pg, 0x4000, 0, 3) != 0:
+                raise RuntimeError("cannot make the vtable writable: run games3ds/tools/prepare_core.py on this core")
             self._addtri = (slot, C.c_uint64.from_address(slot).value,
                             C.cast(self._guard.swguard_nop, C.c_void_p).value)
         slot, real, nop = self._addtri

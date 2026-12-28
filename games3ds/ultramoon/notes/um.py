@@ -44,12 +44,22 @@ def shot(e, name):
 def bootp(state, defs=(), patch=True, **k):
     """State with the patch written into the code before it is compiled (fresh process, right after the load)."""
     sys.path.insert(0, ROOT + "/games3ds/ultramoon/src")
-    import build
     e = boot(state, **k)
     if patch:
-        for a, d in build.build(defs): e.write_bytes(a, d)
+        if os.environ.get("SHIPPED"): code = shipped()        # the released file itself, no compiler needed
+        else:
+            import build
+            code = build.build(defs)
+        for a, d in code: e.write_bytes(a, d)
         e.write_bytes(0x6D3F10, bytes(0x44))
     return e
+
+def shipped():
+    d, i, r = open(ROOT + "/games3ds/ultramoon/release/00040000001B5100/exefs/code.ips", "rb").read(), 5, []
+    while d[i:i + 3] != b"EOF":
+        n = int.from_bytes(d[i + 3:i + 5], "big")
+        r.append((0x100000 + int.from_bytes(d[i:i + 3], "big"), d[i + 5:i + 5 + n])); i += 5 + n
+    return r
 
 def stats(e):
     import struct
