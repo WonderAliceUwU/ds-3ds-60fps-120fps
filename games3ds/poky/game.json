@@ -1,0 +1,14 @@
+{
+  "name": "Pokemon Y (v1.0)",
+  "gameid": "0004000000055E00",
+  "status": "wip",
+  "completion": 45,
+  "cheats": "games3ds/poky/release/README.md",
+  "cheats_label": "Azahar mod",
+  "summary": "Real 60 fps as an Azahar mod (one folder to copy, no cheat) for v1.0: walking, running and wild battles at the original speed.",
+  "known_issues": [
+    "Only checked on the PC bench",
+    "Trainer battles, captures, evolutions, story scenes, shops, boxes, bicycle, skates and Amie not checked yet"
+  ],
+  "status_note": "Test build"
+}

@@ -153,6 +153,7 @@ How releases are packaged and how install pages are written: [`docs/RELEASE.md`]
 | Phoenix Wright: Ace Attorney - Spirit of Justice (USA) | Work in progress<br>Every scene opened, trials, investigation, minigames and menus measured on a computer; not tried on a console yet. Movies and credits stay at their own rate | — | **88%**<br>[Azahar mod](games3ds/aa6/release/README.md) | — | `000400000018F400` |
 | Phoenix Wright: Ace Attorney Trilogy (USA) | Work in progress<br>120 pictures a second from the games' own 60 steps, in the three games; measured on a computer; not tried on a console yet | — | **90%**<br>[Azahar mod](games3ds/aat/release/README.md) | — | `0004000000138F00` |
 | Pokemon Omega Ruby (v1.4) | Work in progress<br>Test build. Thanks to Schlemmes: ideas from their [Omega Ruby 1.4 True 60 FPS Patch](https://www.reddit.com/r/PokemonROMhacks/comments/1y5x2ym/omega_ruby_14_true_60_fps_patch_release_1/) | **70%**<br>[Azahar mod](games3ds/oras/release14/README.md) | — | — | `000400000011C400` |
+| Pokemon Y (v1.0) | Work in progress<br>Test build | **45%**<br>[Azahar mod](games3ds/poky/release/README.md) | — | — | `0004000000055E00` |
 | Super Mario 3D Land (EUR) | Work in progress<br>Real 60 at the original speed; World 1-1 checked, rest of the game not yet | **35%**<br>[Azahar mod](games3ds/sm3dl/release/README.md) | — | — | `0004000000053F00` |
 <!-- cheats-table:end -->
 
