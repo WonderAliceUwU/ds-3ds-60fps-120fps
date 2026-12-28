@@ -776,8 +776,130 @@ EXTRA.update({
     "PSTEP2": (0x003058A8, 0xEE301A20, "bl", PSTEP_SRC),
 })
 
+# --- Battle waits and presses (2026-12-28; the same faults and fixes as Pokemon Y's, games3ds/poky/notes/p60.py) ---
+# A duration is doubled or its countdown skips odd updates: never both (4x as long), never neither (2x as fast).
+# HP bar: commands 104/105 double its steps, so GAUGE (countdown on even updates only) made the game wait 80 VBlanks more after every hit.
+#   GAUGE is gone; HPALL doubles the 40 and 5 of the other place that starts it (the refresh of every bar).
+# EXPA/EXPB: the EXP bar moves 2 per update -> 1, and its hold counts on even updates. MSGB: 25 updates in the message window.
+# HITA/HITM: commands 12/13 start the attacker's motion at `frame of the hit - the motion's own hit frame`; the first number is on the
+#   doubled timeline, so the second and its extra 20 are doubled too. VDLY, which counts that start in sequence frames, is gone.
+# LCLI: the battle client runs on even updates only, but a press lasts one update when boosted (INPUT): half of the presses on a message
+#   were lost and the message waited for its timeout of 80. The odd update keeps the new presses of the key and touch devices
+#   (pointers at +0x14 and +0x1C of the client's globals, address in the literal 0x6F9DDC); the even one adds them during its call.
+PADK, PADT = HB + 32, HB + 36
+_HIT = P10.GATE + """
+    subeq r0, r6, r0, lsl #1
+    subne r0, r6, r0
+    bx    lr
+"""
+LCLI_SRC = P10.GATE + f"""
+    bxne  r1
+    push  {{r0, r1, r4, r5, r6, r7, r8, lr}}
+    ldr   ip, =0x006F9DDC
+    ldr   r6, [ip]
+    ldr   r0, [r6, #0x14]
+    bl    7f
+    add   r4, r0, #4
+    ldr   r0, [r6, #0x1c]
+    bl    7f
+    add   r5, r0, #9
+    ldr   r6, [r4]
+    ldrb  r7, [r5]
+    ldr   r8, ={PADK:#010x}
+    ldr   r2, [r8]
+    orr   r2, r2, r6
+    ldrb  r3, [r8, #4]
+    orr   r3, r3, r7
+    ldr   ip, ={VBLANK:#010x}
+    ldr   ip, [ip]
+    tst   ip, #1
+    movne r0, #0
+    strne r2, [r8]
+    strbne r3, [r8, #4]
+    bne   3f
+    mov   ip, #0
+    str   ip, [r8]
+    strb  ip, [r8, #4]
+    str   r2, [r4]
+    strb  r3, [r5]
+    ldm   sp, {{r0, r1}}
+    blx   r1
+    str   r6, [r4]
+    strb  r7, [r5]
+3:  add   sp, sp, #8
+    pop   {{r4, r5, r6, r7, r8, pc}}
+7:  ldrb  r1, [r0, #0x1c]
+    cmp   r1, #0
+    ldreq r0, [r0, #0x34]
+    bxeq  lr
+    ldrb  r1, [r0, #0x1d]
+    cmp   r1, #0
+    ldreq r0, [r0, #0x44]
+    ldrne r0, [r0, #0x30]
+    bx    lr
+"""
+WAIT_HOOKS = {
+    "HPALL": (0x0076B654, 0xE8850880, "bl", P10.GATE + """
+    mov   ip, #40
+    lsleq ip, ip, #1
+    str   ip, [r5]
+    mov   ip, #5
+    lsleq ip, ip, #1
+    str   ip, [r5, #4]
+    bx    lr
+"""),
+    "EXPA": (0x0071ED84, 0xE2800002, "bl", P10.GATE + """
+    addne r0, r0, #2
+    addeq r0, r0, #1
+    bx    lr
+"""),
+    "EXPB": (0x0071EDD0, 0xC2400001, "bl", P10.GATE + P10.ODD + """
+    subeq r0, r0, #1
+    msr   CPSR_f, #0
+    bx    lr
+"""),
+    "MSGB": (0x0071D2D0, 0xE2800001, "bl", P10.GATE + P10.ODD + """
+    addeq r0, r0, #1
+    bx    lr
+"""),
+    "HITA": (0x0070667C, 0x02866014, "bl", """
+    bxne  lr
+    add   r6, r6, #20
+""" + P10.GATE + """
+    addeq r6, r6, #20
+    cmp   r0, r0
+    bx    lr
+"""),
+    "HITM": (0x007067A8, 0xE0460000, "bl", _HIT),
+}
+for _n in WAIT_HOOKS:
+    CRO_OF[_n] = "DllBattle.cro"
+EXTRA.update(WAIT_HOOKS)
+_V14 |= {0x006F9DDC, PADK, VBLANK, 0x001528A0}
+CONST.update({v: v for v in _V14})
+# LYT: a layout animation that does not loop takes its first step whole: with frame 0.5 on screen, panes not placed yet showed one picture
+# of the lit scene before the opening circle after a door.
+LYT_SRC = """
+    vldr  s16, [r7, #0x1C]
+""" + P10.GATE + """
+    bxne  lr
+    cmp   r0, #0
+    bxeq  lr
+    ldr   ip, [r0, #0x10]
+    cmp   ip, #0
+    bne   1f
+    push  {r0, r1, r2, r3, ip, lr}
+    bl    0x001528A0
+    cmp   r0, #0
+    pop   {r0, r1, r2, r3, ip, lr}
+    bxeq  lr
+1:  vldr  s17, half
+    vmul.f32 s16, s16, s17
+    bx    lr
+"""
+
 # THROW2 replaces a `moveq`: conditional bl
-COND = {"THROW2": 0x0, "C104A": 0x0, "C105A": 0x0}
+COND = {"EXPB": 0xC, "THROW2": 0x0, "C104A": 0x0, "C105A": 0x0}
 
 # v1.4 source overrides of ported hooks
 OVERRIDE = {
@@ -795,6 +917,8 @@ OVERRIDE = {
     bx    lr
 """,
     "CAM": CAM_SRC,
+    "LCLI": LCLI_SRC,
+    "LYT": LYT_SRC,
     # TransVec::Start dur x2 when boosted, except bit 31 (APPEAR's old mark) and while a seq
     # command is dispatched (DSP: the duration is already on the doubled timeline).
     "TVEC1": f"""
@@ -810,9 +934,12 @@ OVERRIDE = {
     bx    lr
 """,
 }
-DROP = {"APPEAR", "SEQ", "TASK"}
+# GAUGE and VDLY are gone (2026-12-28): both skipped odd updates of a count that the doubled timeline had doubled already (see
+# "Battle waits" below).
+DROP = {"APPEAR", "SEQ", "TASK", "GAUGE", "VDLY"}
 # hooks that branch to another hook's cave (identical source)
-SHARE = {"TVEC2": "TVEC1", "TVEC3": "TVEC1", "SQDSP2": "SQDSP", "PSTEP2": "PSTEP"}
+SHARE = {"TVEC2": "TVEC1", "TVEC3": "TVEC1", "SQDSP2": "SQDSP", "PSTEP2": "PSTEP", "BWAIT": "MSGW", "MSGB": "IDLE", "DLY2": "DLY1",
+         "C105B": "C104B", "INPUT2": "INPUT1"}
 
 HOOKS = {}
 for _n, (_a, _o, _how, _src) in P10.HOOKS.items():
