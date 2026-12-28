@@ -36,13 +36,20 @@ def place(emu, zone, at):
 def party(emu, mons):
     for i, m in enumerate(mons): emu.write_bytes(PARTY + 260 * i, pk6(*m))
     emu.write(PARTY + 0x618, len(mons), 1)
+    live(emu, mons)
+LIVE = 0x08CE1C5C             # the party in play: six pointers to Pokemon (+4 core data, +8 battle stats), then the count
+def live(emu, mons):          # the title's Continue menu may already have copied the (empty) party of the save here
+    for i, m in enumerate(mons):
+        p = emu.read(LIVE + 4 * i); assert emu.read(p) == 0x598A50; b = pk6(*m)
+        emu.write_bytes(emu.read(p + 4), b[:0xE8]); emu.write_bytes(emu.read(p + 8), b[0xE8:])
+    emu.write(LIVE + 24, len(mons), 4)
 def items(emu, bag):          # {pouch offset: [(id, count), ...]}: 0 items, 0x640 key, 0x7C0 TM, 0x968 medicine, 0xA68 berries
     for o, l in bag.items():
         for i, (a, c) in enumerate(l): emu.write_bytes(ITEM + o + 4 * i, struct.pack("<HH", a, c))
 MONS = [(658, 50, (57, 58, 157, 98)), (6, 50, (53, 19, 337, 89)), (25, 50, (85, 98, 86, 87))]
 BAG = {0: [(4, 50), (1, 50), (50, 10)], 0x968: [(17, 20), (23, 5)]}
 def start(emu, zone, at, frames=700, full=True, ev=0, ims=None):
-    emu.run(1); emu.load_state(f"{ST}/cont.st"); emu.run(1); emu._pt = None
+    emu.run(1); emu.load_state(f"{ST}/{os.environ.get('CONT', 'cont')}.st"); emu.run(1); emu._pt = None
     if zone >= 0: place(emu, zone, at)
     if full: party(emu, MONS); items(emu, BAG)
     play(emu, f"A*6,NONE*20,A*6,NONE*{frames - 32}", (lambda n: ev and n % ev == 0 and ims.append((n, img(emu)))), lambda n: n < 60 or n >= frames - 8 or (ev and n % ev >= ev - 7))

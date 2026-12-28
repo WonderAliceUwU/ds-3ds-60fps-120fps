@@ -11,6 +11,7 @@ from drive import *
 import p60
 SYS = None; DRAW = None
 def child(state, keys, tag, mode, mem):
+    state = state.split("/")[-1 if mode == "patch" else 0]      # "a/b": the original starts at a, the patch at b (same moment of a scene, cut.py)
     emu = new(f"ab_{mode}"); emu.run(1); emu.load_state(f"{ST}/{state}.st")
     if mode == "orig":
         L = p60.layout()["code"]; a = p60.HOOKS["VBL"][1]; c = p60.GAP["code"][0][0]

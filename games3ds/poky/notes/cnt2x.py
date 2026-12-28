@@ -31,7 +31,7 @@ def child(st, keys, lo, hi, step, m):
                 a = int(cur["p"][w[i] // 1024]) + 4 * int(w[i] % 1024); res.setdefault(a, []).append((n - 6, int(v[0, i]), int(d.sum(0)[i] > 0) * 2 - 1))
             cur.clear()
     play(emu, keys, each, lambda n: DR(n)); np.save(f"{OUT}/cnt2x_{m}.npy", res, allow_pickle=True); os._exit(0)
-DR = lambda n: n < 110 or n % 8 >= 6
+DR = lambda n: bool(os.environ.get("FULL")) or n < 110 or n % 8 >= 6      # FULL=1: draw all (the original stalls otherwise)
 if __name__ == "__main__":
     a = sys.argv[1:] ; lo, hi = map(int, (a[2] if len(a) > 2 else "0-99999").split("-")); step = int(a[3]) if len(a) > 3 else 24
     if len(a) > 4: child(a[0], a[1], lo, hi, step, a[4])

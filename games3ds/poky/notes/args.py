@@ -4,7 +4,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from drive import *
 from p60 import assemble
-CAVE, LOG = 0x0053BEDC, 0x00660F80
+CAVE, LOG = 0x005A5F00, 0x00660F80        # the end of the second gap: free with the patch in too
 def put(emu, addrs):
     at = CAVE
     for k, a in enumerate(addrs):
@@ -35,7 +35,7 @@ def put(emu, addrs):
         w = assemble(at, src)
         for i, x in enumerate(w): emu.write(at + 4 * i, x, 4)
         emu.write(a, 0xEA000000 | (at - a - 8) >> 2 & 0xFFFFFF, 4); at += 4 * len(w)
-    assert at <= 0x53C000
+    assert at <= 0x5A6000
 def show(emu):
     n = emu.read(LOG); print("calls", n)
     for i in range(min(n, 3)):

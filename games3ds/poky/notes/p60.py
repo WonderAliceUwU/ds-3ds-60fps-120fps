@@ -159,7 +159,24 @@ F, B, S = "DllField", "DllBattle", "DllSequence"
 HOOKS = {
     # --- engine (code.bin) ---
     "VBL": ("code", 0x0010682C, 0xEB000895, "bl", VBL),
-    "LYT": ("code", 0x0014DF34, 0xED978A07, "bl", half("vldr s16, [r7, #0x1c]", "s16", "s17")),
+    # 2D layout animations (r0 = the animation or 0, +0x10 its frame). One that does not loop takes its first step whole: the original
+    # never draws frames 0 to 1, where a pane may not be placed yet (the opening circle after a door showed the whole scene for a picture).
+    "LYT": ("code", 0x0014DF34, 0xED978A07, "bl", "    vldr  s16, [r7, #0x1c]\n" + GATE + """
+    bxne  lr
+    cmp   r0, #0
+    bxeq  lr
+    ldr   ip, [r0, #0x10]
+    cmp   ip, #0
+    bne   1f
+    push  {r0, r1, r2, r3, ip, lr}
+    bl    0x152598
+    cmp   r0, #0
+    pop   {r0, r1, r2, r3, ip, lr}
+    bxeq  lr
+1:  vldr  s17, half
+    vmul.f32 s16, s16, s17
+    bx    lr
+"""),
     "SKY": ("code", 0x0045B77C, 0xED968A08, "bl", half("vldr s16, [r6, #0x20]", "s16", "s17")),
     "H3D": ("code", 0x00369F3C, 0xEDD01A0C, "bl", half("vldr s3, [r0, #0x30]", "s3", "s4")),
     "FADE": ("code", 0x0011C660, 0xE580300C, "b", """
@@ -179,6 +196,14 @@ HOOKS = {
     "INPUT2": ("code", 0x00357DDC, 0xE7D81000, "bl", INPUT),
     "TEXT1": ("code", 0x0038E674, 0xE2800001, "bl", every2("addeq r0, r0, #1")),
     "TEXT2": ("code", 0x0038E6EC, 0xE2800001, "bl", every2("addeq r0, r0, #1")),
+    # state 4 of the message window (0x38F2F0) prints the next letters, two per update at the fast text speed:
+    # odd updates answer 1 ("still printing") and print nothing. Field and battle.
+    "PRINT": ("code", 0x0038F46C, 0xE1A00004, "bl", GATE + ODD + """
+    moveq r0, r4
+    bxeq  lr
+    mov   r0, #1
+    pop   {r4, r5, r6, r7, r8, pc}
+"""),
     # MotionUpdate: frame += step. Field models (vtable xx31C in the page-aligned DllField) with < 64 curves
     # are props with a key on every frame: full step on even updates only (ORAS "STEP").
     "STEP": ("code", 0x00396670, 0xED901A09, "bl", """
@@ -391,6 +416,56 @@ def imm2(op):                         # `op` (mov reg, #n) with reg doubled when
 def gated(call, skip):                # a per-update call: even updates only when boosted
     return GATE + ODD + f"    {call}\n    {skip}\n    bx    lr\n"
 
+# The battle client runs on even updates only, but a press lasts one update when boosted (INPUT), so half of the presses on a message were
+# lost. The odd update keeps the new presses of the key and touch devices (pointers at +0x14 and +0x1C of the client's globals, whose
+# address is the literal at 0x6AD0); the even one adds them for the length of the client's call.
+PADK, PADT = VARS + 0x40, VARS + 0x44
+LCLI = GATE + f"""
+    bxne  r1
+    push  {{r0, r1, r4, r5, r6, r7, r8, lr}}
+    ldr   ip, 9f
+1:  sub   ip, pc, ip
+    ldr   r6, [ip]
+    ldr   r0, [r6, #0x14]
+    bl    7f
+    add   r4, r0, #4
+    ldr   r0, [r6, #0x1c]
+    bl    7f
+    add   r5, r0, #9
+    ldr   r6, [r4]
+    ldrb  r7, [r5]
+    ldr   r8, ={PADK:#x}
+    ldr   ip, ={CNT:#x}
+    ldr   ip, [ip]
+    tst   ip, #1
+    beq   2f
+    str   r6, [r8]
+    strb  r7, [r8, #4]
+    mov   r0, #0
+    b     3f
+2:  ldr   r0, [r8]
+    orr   r0, r0, r6
+    str   r0, [r4]
+    ldrb  r0, [r8, #4]
+    orr   r0, r0, r7
+    strb  r0, [r5]
+    ldm   sp, {{r0, r1}}
+    blx   r1
+    str   r6, [r4]
+    strb  r7, [r5]
+3:  add   sp, sp, #8
+    pop   {{r4, r5, r6, r7, r8, pc}}
+7:  ldrb  r1, [r0, #0x1c]
+    cmp   r1, #0
+    ldreq r0, [r0, #0x34]
+    bxeq  lr
+    ldrb  r1, [r0, #0x1d]
+    cmp   r1, #0
+    ldreq r0, [r0, #0x44]
+    ldrne r0, [r0, #0x30]
+    bx    lr
+9:  .word 1b + 8 - 0x6ad0
+"""
 B_, C_ = "DllBattle", "code"
 BATTLE = {
     "SQD": (C_, 0x3AD3EC, 0xE590100C, "bl", SQD),
@@ -424,13 +499,40 @@ BATTLE = {
     "IDLE": (B_, 0x3B5E4, 0xE2800001, "bl", every2("addeq r0, r0, #1")),
     "MSGW": (B_, 0x2A444, 0xE2500001, "bl", SUBS),
     "BWAIT": (B_, 0x31F2C, 0xE2500001, "bl", SUBS),
-    "GAUGE": (B_, 0x2B908, 0xE5D40050, "bl", "    ldrb  r0, [r4, #0x50]\n" + GATE + ODD + """
-    bxeq  lr
-    pop   {r4, r5, r6, pc}
+    # HP bar: +0x48 steps to go, +0x4C hold. The moves' handlers (104, 105) set them on the doubled timeline and C104/C105
+    # double their constants, so the bar runs on every update; the refresh of all the bars (outside sequences) gets its 40 and 5
+    # doubled here. Skipping odd updates on top of that (Omega Ruby's GAUGE) made the wait after a hit 80 VBlanks longer.
+    "HPALL": (B_, 0x72124, 0xE8850880, "bl", GATE + """
+    mov   ip, #40
+    lsleq ip, ip, #1
+    str   ip, [r5]
+    mov   ip, #5
+    lsleq ip, ip, #1
+    str   ip, [r5, #4]
+    bx    lr
 """),
-    "VDLY": (B_, 0x3EB18, 0xB2800001, "bl", "    bxge  lr\n" + GATE + ODD + """
+    "EXPA": (B_, 0x2BC94, 0xE2800002, "bl", GATE + """
+    addne r0, r0, #2
     addeq r0, r0, #1
-    msr   CPSR_f, #0x80000000
+    bx    lr
+"""),                                  # EXP bar: 2 per cent per update
+    "EXPB": (B_, 0x2BCE0, 0xC2400001, "bl", GATE + ODD + """
+    subeq r0, r0, #1
+    msr   CPSR_f, #0
+    bx    lr
+"""),                                  # and its hold (runs on gt, and leaves gt)
+    "MSGB": (B_, 0x2A36C, 0xE2800001, "bl", every2("addeq r0, r0, #1")),     # 25 updates in the message window
+    # Commands 12 and 13 tell the attacker's motion when to start: frame of the hit (doubled) - the motion's own hit frame. The latter
+    # is doubled here, and so are the 20 frames that command 12 adds. The result (+0x74C) is compared with the sequence's frame, or,
+    # when negative, counted up to 0 before the sequence starts: one per update, so that count must not be gated (Omega Ruby's VDLY is).
+    "HITA": (B_, 0x12BA8, 0x02866014, "bl", "    bxne  lr\n    add   r6, r6, #20\n" + GATE + """
+    addeq r6, r6, #20
+    cmp   r0, r0
+    bx    lr
+"""),
+    "HITM": (B_, 0x12CC8, 0xE0460000, "bl", GATE + """
+    subeq r0, r6, r0, lsl #1
+    subne r0, r6, r0
     bx    lr
 """),
     "TVEC1": (B_, 0xCC9BC, 0xE1A07003, "bl", TVEC),
@@ -438,11 +540,26 @@ BATTLE = {
     "TVEC3": (B_, 0xCD038, 0xE1A07003, "bl", TVEC),
     "LSRV": (B_, 0x16080, 0xE12FFF32, "bl", gated("bxeq  r2", "mov   r0, #0")),
     "LSRV2": (B_, 0x160B0, 0xEB016331, "bl", gated("beq   0x6ed7c", "mov   r0, #0")),
-    "LCLI": (B_, 0x160EC, 0xE12FFF31, "bl", gated("bxeq  r1", "mov   r0, #0")),
+    "LCLI": (B_, 0x160EC, 0xE12FFF31, "bl", LCLI),
     "THROW2": (B_, 0x7E190, 0x03A00028, "bl", GATE + """
     mov   r0, #40
     moveq r0, #81
     cmp   r0, r0
+    bx    lr
+"""),
+    # the player's Pokemon comes out of the ball (task 0x7E36C and the throw before it): waits of 40, 5 and 10
+    # updates, a scale that grows 0.1 per count, a rise of 30 updates and particles that live 40
+    "THROW3": (B_, 0x7E1C0, 0xE3500028, "bl", cmp2("r0", 40, 81)),
+    "APP1": (B_, 0x7E5B0, 0xE3500005, "bl", cmp2("r0", 5, 11)),
+    "APP2": (B_, 0x7E6B0, 0xE350000A, "bl", cmp2("r0", 10, 20)),
+    "APP3": (B_, 0x7E6D0, 0xEE209A29, "bl", half("vmul.f32 s18, s0, s19", "s18", "s0")),
+    "APP4": (B_, 0x7EC98, 0xEBFED7AD, "bl", GATE + """
+    lsleq r1, r1, #1
+    b     0x34b54
+"""),
+    "APP5": (B_, 0x7EDE4, 0xE3A01028, "bl", GATE + """
+    mov   r1, #40
+    lsleq r1, r1, #1
     bx    lr
 """),
     # delay tasks (constants of 10, 18, 20 updates in their +8): count on even updates
@@ -454,8 +571,8 @@ BATTLE = {
     "C105B": (B_, 0x80778, 0xE3A0B005, "bl", imm2("mov fp, #5")),
 }
 HOOKS.update(BATTLE)
-COND = {"THROW2", "C104A", "C105A", "C133A", "VDLY"}
-SHARE = {"BTIM2": "BTIM1", "SQDSP2": "SQDSP", "SQDSP3": "SQDSP", "TVEC2": "TVEC1", "TVEC3": "TVEC1", "BWAIT": "MSGW", "DLY2": "DLY1", "PSTEP2": "PSTEP", "INPUT2": "INPUT1", "TEXT2": "TEXT1", "BLINK2": "BLINK1", "WAIT2": "WAIT1", "WAIT3": "WAIT1", "WAIT4": "WAIT1"}
+COND = {"EXPB", "THROW2", "C104A", "C105A", "C133A", "HITA"}
+SHARE = {"MSGB": "IDLE", "BTIM2": "BTIM1", "SQDSP2": "SQDSP", "SQDSP3": "SQDSP", "TVEC2": "TVEC1", "TVEC3": "TVEC1", "BWAIT": "MSGW", "DLY2": "DLY1", "PSTEP2": "PSTEP", "INPUT2": "INPUT1", "TEXT2": "TEXT1", "BLINK2": "BLINK1", "WAIT2": "WAIT1", "WAIT3": "WAIT1", "WAIT4": "WAIT1"}
 OFF = set(x for x in os.environ.get("OFF", "").split(",") if x)       # bench: leave these hooks out
 
 @functools.lru_cache(None)
@@ -513,6 +630,17 @@ def cros(emu):
             q = emu.read(p + 0x84); r[emu.read_bytes(q, 40).split(b"\0")[0].decode("latin1")] = p
     return r
 
+def stale(emu, m, base, ws):
+    """A state saved with an older patch still branches to its caves: put back the original word of hooks that no longer exist."""
+    import numpy as np
+    sys.path.insert(0, HERE); from armdis import load
+    w, o = load(m); lo, hi = o, GAP[m][0][0]; r = np.frombuffer(emu.read_bytes(base + lo, hi - lo), "<u4")
+    off = ((r & 0xFFFFFF).astype(np.int64) ^ 0x800000) - 0x800000; t = np.arange(len(r)) * 4 + lo + 8 + off * 4
+    hit = ((r >> 25) & 7 == 5) & np.logical_or.reduce([(t >= g[0]) & (t < g[1]) for g in GAP[m]])
+    for i in np.nonzero(hit)[0]:
+        a = int(i) * 4 + lo
+        if a not in ws and int(w[i]) != int(r[i]): emu.write(base + a, int(w[i]), 4); print("stale hook taken out", m, hex(a))
+
 def apply(emu, mods=None):
     """Write the patch right after load_state (before the JIT compiles the hooked code)."""
     L = layout(); base = cros(emu); done = []
@@ -520,6 +648,7 @@ def apply(emu, mods=None):
         if m == "code": b = 0
         elif m in base: b = base[m]
         else: continue
+        stale(emu, m, b, ws)
         for a, w in ws.items(): emu.write(a + b, w, 4)
         done.append(m)
     return done
