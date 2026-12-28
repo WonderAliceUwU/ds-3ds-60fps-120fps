@@ -1,0 +1,25 @@
+# name | state | keys     (states are local; how each was reached is in GAME.md)
+language menu | boot | DOWN*4,NONE*40,DOWN*4,NONE*40,UP*4,NONE*40
+keyboard | n2 | RIGHT*4,NONE*20,DOWN*4,NONE*20,A*4,NONE*40,B*4,NONE*40
+bedroom scene | n3 | A*4,NONE*120,A*4,NONE*120
+talk and text | w3 | NONE*30,A*4,NONE*100,A*4,NONE*100
+walk indoors | w7 | stick:-1:0*60,stick:-1:1*40,stick:1:0.3*60,B*1,NONE*40
+door to a room | y1 | A*4,NONE*260
+new clothes scene | b1 | A*4,NONE*400
+leaving the house | e6 | stick:-0.5:1*60,stick:0:1*40,A*4,NONE*300
+walk outdoors | j0 | stick:0:-1*200,stick:-1:0*60,stick:1:0.3*80
+run outdoors | j0 | B+UP*4,stick:0:-1*20,NONE*40,stick:1:0*60
+choice scene | l5 | A*4,NONE*26,A*4,NONE*26,A*4,NONE*300
+nickname question | m6 | DOWN*4,NONE*30,UP*4,NONE*30,B*4,NONE*200
+tall grass walk | aa0 | stick:0:1*60,stick:-1:0*60,NONE*30
+menu X | aa0 | X*4,NONE*80,RIGHT*4,NONE*20,DOWN*4,NONE*20,B*4,NONE*80
+party | aa1 | A*4,NONE*150,A*4,NONE*60,B*4,NONE*40,B*4,NONE*120
+summary | aa2 | A*4,NONE*60,A*4,NONE*200
+bag | aa1 | RIGHT*4,NONE*12,A*4,NONE*200,RIGHT*4,NONE*60,B*4,NONE*100
+options | aa1 | DOWN*4,NONE*12,RIGHT*4,NONE*12,A*4,NONE*160,DOWN*4,NONE*30,RIGHT*4,NONE*30,B*4,NONE*80
+pokemon refresh | aa1 | DOWN*4,NONE*12,A*4,NONE*400
+save | aa1 | Y*4,NONE*150,A*4,NONE*200
+wild battle, start | u1 | A*4,NONE*20,A*4,NONE*20,stick:-0.5:-1*50,A*4,NONE*16,stick:0.5:-1*50,NONE*400
+battle, a turn | u2 | A*4,NONE*40,A*4,NONE*400
+battle, menus | u2 | DOWN*4,NONE*40,A*4,NONE*160,B*4,NONE*120
+battle, end | u4 | A*4,NONE*120,A*4,NONE*120,A*4,NONE*200
