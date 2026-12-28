@@ -1,0 +1,209 @@
+--- a/melonDS-android-lib/src/ARM.cpp	2026-12-24 14:32:30
++++ b/melonDS-android-lib/src/ARM.cpp	2026-12-24 14:32:30
+@@ -29,6 +29,7 @@
+ #include "GPU.h"
+ #include "ARMJIT_Memory.h"
+ 
++extern unsigned char HkMap[0x400000]; extern void HkExec(void*,unsigned);
+ namespace melonDS
+ {
+ using Platform::Log;
+@@ -657,6 +658,7 @@
+         else
+ #endif
+         {
++            { u32 pc_=R[15]-((CPSR&0x20)?2:4); u32 k_=(pc_&0x3FFFFF)>>1; if((pc_>>22)==8||(pc_>>15)==0x3FF){ if(HkMap[k_|((pc_>>22)==8?0:0x200000)]) HkExec(this,pc_); } }
+             if (CPSR & 0x20) // THUMB
+             {
+                 if constexpr (mode == CPUExecuteMode::InterpreterGDB)
+--- a/melonDS-android-lib/src/CP15.cpp	2026-12-24 14:32:30
++++ b/melonDS-android-lib/src/CP15.cpp	2026-12-24 14:32:30
+@@ -25,6 +25,7 @@
+ #include "ARMJIT_Memory.h"
+ #include "ARMJIT.h"
+ 
++extern unsigned HkLo,HkHi; extern void HkWr(void*,unsigned,unsigned,int);
+ namespace melonDS
+ {
+ using Platform::Log;
+@@ -936,7 +937,7 @@
+         return;
+     }
+ 
+-    DataRegion = addr;
++    if(addr-HkLo<HkHi-HkLo) HkWr(this,addr,val,1); DataRegion = addr;
+ 
+     if (addr < ITCMSize)
+     {
+@@ -964,7 +965,7 @@
+         return;
+     }
+ 
+-    DataRegion = addr;
++    if(addr-HkLo<HkHi-HkLo) HkWr(this,addr,val,2); DataRegion = addr;
+ 
+     addr &= ~1;
+ 
+@@ -994,7 +995,7 @@
+         return;
+     }
+ 
+-    DataRegion = addr;
++    if(addr-HkLo<HkHi-HkLo) HkWr(this,addr,val,4); DataRegion = addr;
+ 
+     addr &= ~3;
+ 
+@@ -1017,7 +1018,7 @@
+ }
+ 
+ void ARMv5::DataWrite32S(u32 addr, u32 val)
+-{
++{if(addr-HkLo<HkHi-HkLo) HkWr(this,addr,val,4); 
+     addr &= ~3;
+ 
+     if (addr < ITCMSize)
+--- a/melonDS-android-lib/src/GPU3D.cpp	2026-12-24 14:32:30
++++ b/melonDS-android-lib/src/GPU3D.cpp	2026-12-24 14:32:30
+@@ -32,6 +32,7 @@
+ #define GPU3D_NEON
+ #endif
+ 
++extern int HkGx; extern void HkGxW(unsigned,unsigned);
+ namespace melonDS
+ {
+ using Platform::Log;
+@@ -1752,7 +1753,7 @@
+ 
+ 
+ void GPU3D::CmdFIFOWrite(const CmdFIFOEntry& entry) noexcept
+-{
++{ if(HkGx) HkGxW(entry.Command,entry.Param);
+     if (CmdFIFO.IsEmpty() && !CmdPIPE.IsFull())
+     {
+         CmdPIPE.Write(entry);
+--- a/
++++ b/
+@@ -0,0 +1,25 @@
++# The core on a computer, to check games without a device:
++#   cmake -S tools/host -B build-host -G Ninja -DVULKAN_HEADERS=<NDK>/toolchains/llvm/prebuilt/<host>/sysroot/usr/include
++# (point VULKAN_HEADERS at a folder with only copies of its vulkan/ and vk_video/)
++cmake_minimum_required(VERSION 3.16)
++project(host C CXX ASM)
++set(CMAKE_BUILD_TYPE Release)
++set(CMAKE_CXX_STANDARD 17)
++option(PROFILE "Record which code runs, for the app's build (see tools/pgo)" OFF)
++foreach(o BUILD_QT_SDL ENABLE_OGLRENDERER ENABLE_GDBSTUB ENABLE_LTO_RELEASE)
++    set(${o} OFF CACHE BOOL "" FORCE)
++endforeach()
++set(ENABLE_JIT ${PROFILE} CACHE BOOL "" FORCE)
++if (PROFILE)
++    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fprofile-instr-generate>)
++    add_link_options(-fprofile-instr-generate)
++endif()
++set(CMAKE_POSITION_INDEPENDENT_CODE ON)
++add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../core core)
++target_include_directories(core PUBLIC ${VULKAN_HEADERS})
++target_compile_definitions(core PUBLIC VK_NO_PROTOTYPES)
++add_library(host SHARED host.cpp stubs.cpp)
++target_link_libraries(host PRIVATE core)
++if (PROFILE)
++    target_compile_definitions(host PRIVATE PROFILE)
++endif()
+--- a/
++++ b/
+@@ -0,0 +1,88 @@
++// Runs a game in the core without a screen, on a computer. host ROM --secs S [--save F] [--keys "t:MASKHEX:dur,..."] [--shot t1,t2,...] [--out PREFIX] [--codes codes.txt] [--watch ADDR,...] [--state-in F] [--state-out F (at the end)]
++// Times are in emulated seconds, so the same script means the same at x1 and x2.
++// Environment: REFRESH=1|2 ARM9X=1|2|4 or 0 (4 at 120 Hz, else 2), TH2D=0 (with NULL3D=2: draw the 2D on the emulator's thread), NOSKIP=1 (run through the time both CPUs wait), SUM=1 (print a checksum of every picture and of the sound)
++// Built with -DPROFILE=ON it runs the JIT and records which code runs to LLVM_PROFILE_FILE; NULL3D=1 leaves the software 3D renderer out, NULL3D=2 also draws the 2D as for OpenGL (see tools/pgo)
++#include "NDS.h"
++#include "NDSCart.h"
++#include "GPU.h"
++#include "SPU.h"
++#include "Args.h"
++#include "Savestate.h"
++#include "Platform.h"
++#include "ARCodeFile.h"
++#include <cstdarg>
++#include <unistd.h>
++#include <cstdio>
++#include <cstring>
++#include <fstream>
++#include <iterator>
++#include <sstream>
++#include <map>
++#include <mutex>
++#include <condition_variable>
++#include <thread>
++#include <chrono>
++using namespace melonDS;
++int gRef=1,gX=1;
++namespace melonDS::Platform {
++u32 RequestedDisplayRefresh(){return gRef;} static u32 Now=1; void SetDisplayRefresh(u32 r){Now=r;} u32 RequestedARM9Speed(u32 r){return gX?gX:r==2?4:2;} bool Wants2DThread(){return 0;}
++void SignalStop(StopReason r,void*){printf("STOP %d\n",(int)r);}
++std::string GetLocalFilePath(const std::string&f){return f;}
++FileHandle* OpenFile(const std::string&,FileMode){return nullptr;} FileHandle* OpenLocalFile(const std::string&,FileMode){return nullptr;}
++bool FileExists(const std::string&){return false;} bool LocalFileExists(const std::string&){return false;}
++bool CheckFileWritable(const std::string&){return false;} bool CheckLocalFileWritable(const std::string&){return false;}
++bool CloseFile(FileHandle*){return true;} bool IsEndOfFile(FileHandle*){return true;} bool FileReadLine(char*,int,FileHandle*){return false;}
++bool FileSeek(FileHandle*,s64,FileSeekOrigin){return false;} void FileRewind(FileHandle*){} u64 FileRead(void*,u64,u64,FileHandle*){return 0;}
++bool FileFlush(FileHandle*){return true;} u64 FileWrite(const void*,u64,u64,FileHandle*){return 0;} u64 FileWriteFormatted(FileHandle*,const char*,...){return 0;} u64 FileLength(FileHandle*){return 0;}
++u64 FilePosition(FileHandle*){return 0;}
++void Log(LogLevel l,const char*f,...){if(l<LogLevel::Warn)return;va_list a;va_start(a,f);vfprintf(stderr,f,a);va_end(a);}
++struct Thread{std::thread t;}; Thread* Thread_Create(std::function<void()> f){return new Thread{std::thread(f)};} void Thread_Free(Thread*t){if(t->t.joinable())t->t.detach();delete t;} void Thread_Wait(Thread*t){t->t.join();}
++struct Semaphore{std::mutex m;std::condition_variable c;int n=0;}; Semaphore*Semaphore_Create(){return new Semaphore;} void Semaphore_Free(Semaphore*s){delete s;} void Semaphore_Reset(Semaphore*s){std::lock_guard l(s->m);s->n=0;}
++void Semaphore_Wait(Semaphore*s){std::unique_lock l(s->m);s->c.wait(l,[&]{return s->n>0;});s->n--;} bool Semaphore_TryWait(Semaphore*s,int ms){std::unique_lock l(s->m);if(!s->c.wait_for(l,std::chrono::milliseconds(ms),[&]{return s->n>0;}))return false;s->n--;return true;}
++void Semaphore_Post(Semaphore*s,int c){{std::lock_guard l(s->m);s->n+=c;}s->c.notify_all();}
++struct Mutex{std::mutex m;}; Mutex*Mutex_Create(){return new Mutex;} void Mutex_Free(Mutex*m){delete m;} void Mutex_Lock(Mutex*m){m->m.lock();} void Mutex_Unlock(Mutex*m){m->m.unlock();} bool Mutex_TryLock(Mutex*m){return m->m.try_lock();}
++void Sleep(u64 us){std::this_thread::sleep_for(std::chrono::microseconds(us));}
++u64 GetMSCount(){return 0;} u64 GetUSCount(){return 0;}
++void WriteNDSSave(const u8*,u32,u32,u32,void*){} void WriteGBASave(const u8*,u32,u32,u32,void*){} void WriteFirmware(const Firmware&,u32,u32,void*){} void WriteDateTime(int,int,int,int,int,int,void*){}
++void MP_Begin(void*){} void MP_End(void*){} int MP_SendPacket(u8*,int,u64,void*){return 0;} int MP_RecvPacket(u8*,u64*,void*){return 0;} int MP_SendCmd(u8*,int,u64,void*){return 0;} int MP_SendReply(u8*,int,u64,u16,void*){return 0;} int MP_SendAck(u8*,int,u64,void*){return 0;} int MP_RecvHostPacket(u8*,u64*,void*){return 0;} u16 MP_RecvReplies(u8*,u64,u16,void*){return 0;}
++int Net_SendPacket(u8*,int,void*){return 0;} int Net_RecvPacket(u8*,void*){return 0;} void Camera_Start(int,void*){} void Camera_Stop(int,void*){} void Camera_CaptureFrame(int,u32*,int,int,bool,void*){}
++void Mic_Start(void*){} void Mic_Stop(void*){} int Mic_ReadInput(s16*,int,void*){return 0;}
++AACDecoder*AAC_Init(){return nullptr;} void AAC_DeInit(AACDecoder*){} bool AAC_Configure(AACDecoder*,int,int){return false;} bool AAC_DecodeFrame(AACDecoder*,const void*,int,void*,int){return false;}
++bool Addon_KeyDown(KeyType,void*){return false;} void Addon_RumbleStart(u32,void*){} void Addon_RumbleStop(void*){} float Addon_MotionQuery(MotionQueryType,void*){return 0;}
++DynamicLibrary*DynamicLibrary_Load(const char*){return nullptr;} void DynamicLibrary_Unload(DynamicLibrary*){} void*DynamicLibrary_LoadFunction(DynamicLibrary*,const char*){return nullptr;}
++}
++static std::vector<double> Nums(const std::string&s){std::vector<double>r;std::stringstream q(s);std::string x;while(getline(q,x,','))r.push_back(atof(x.c_str()));return r;}
++#ifdef PROFILE
++#include "GPU3D_Soft.h"
++extern "C" int __llvm_profile_write_file(void);
++struct Null3D:SoftRenderer{void RenderFrame(GPU&)override{} void VCount144(GPU&)override{} void RestartFrame(GPU&)override{}};
++struct NullGL:Renderer3D{NullGL():Renderer3D(true){} u32 line[1024]{}; void Reset(GPU&)override{} void RenderFrame(GPU&)override{} u32*GetLine(int)override{return line;}};
++#endif
++
++#include "SPU.h"
++unsigned char HkMap[0x400000]; unsigned HkLo=0,HkHi=0; int HkGx=0; static std::vector<u32> gx,wl; static u32 cnt[0x400000];
++typedef void(*XCB)(u32); typedef void(*WCB)(u32,u32,int,u32); static XCB xcb; static WCB wcb; static NDS*N; static bool stop_;
++static u32 key(u32 pc){return ((pc&0x3FFFFF)>>1)|((pc>>22)==8?0:0x200000);}
++static std::vector<u32> tr;
++void HkExec(void*cp,unsigned pc){u32 k=key(pc);cnt[k]++;if(HkMap[k]==3){ARM*c=(ARM*)cp;u32 e[8]={pc,c->R[14],c->R[13],c->R[0],c->R[1],c->R[2],c->R[3],(u32)(N->ARM9Timestamp>>N->ARM9ClockShift)};tr.insert(tr.end(),e,e+8);}if(HkMap[k]==2)xcb(pc);}
++void HkWr(void*c,unsigned a,unsigned v,int n){ARM*x=(ARM*)c;if(wcb)wcb(a,v,n,x->R[15]);else{wl.push_back(a);wl.push_back(v);wl.push_back(n);wl.push_back(x->R[15]);}}
++void HkGxW(unsigned c,unsigned p){gx.push_back(c);gx.push_back(p);}
++extern "C"{
++void h_opt(int r,int x){gRef=r;gX=x;}
++void h_new(const char*rom){std::ifstream f(rom,std::ios::binary);std::vector<u8> d((std::istreambuf_iterator<char>(f)),{});NDSArgs a;a.JIT=std::nullopt;N=new NDS(std::move(a),nullptr);NDSCart::NDSCartArgs ca;N->SetNDSCart(NDSCart::ParseROM(d.data(),d.size(),nullptr,std::move(ca)));N->Reset();N->SetupDirectBoot("g");N->Start();N->SkipsHaltedTime=true;}
++int h_load(const char*p){std::ifstream q(p,std::ios::binary);std::vector<u8> d((std::istreambuf_iterator<char>(q)),{});Savestate st(d.data(),(u32)d.size(),false);return N->DoSavestate(&st);}
++void h_save(const char*p){Savestate st;N->DoSavestate(&st);st.Finish();FILE*g=fopen(p,"wb");fwrite(st.Buffer(),1,st.Length(),g);fclose(g);}
++void h_codes(const u32*c,int n){N->AREngine.Cheats.clear();if(!n)return;ARCode k{};k.Enabled=true;k.Code.assign(c,c+n);N->AREngine.Cheats.push_back(k);}
++int h_frame(u32 keys,int tx,int ty){if(tx>=0)N->TouchScreen(tx,ty);else N->ReleaseScreen();N->SetKeyMask(0xFFF&~keys);N->RunFrame();s16 b[8192];while(N->SPU.ReadOutput(b,4096)>0);return Platform::Now;}
++void h_pic(u32*o){int fb=N->GPU.FrontBuffer;memcpy(o,N->GPU.Framebuffer[fb][0].get(),256*192*4);memcpy(o+256*192,N->GPU.Framebuffer[fb][1].get(),256*192*4);}
++u8*h_ram(){return N->MainRAM;} u8*h_itcm(){return N->ARM9.ITCM;} u8*h_dtcm(){return N->ARM9.DTCM;} u32 h_dtcmbase(){return N->ARM9.DTCMBase;}
++u32 h_r32(u32 a){return N->ARM9Read32(a);} void h_w32(u32 a,u32 v){N->ARM9Write32(a,v);}
++u32 h_reg(int i){return i==16?N->ARM9.CPSR:N->ARM9.R[i];} void h_setreg(int i,u32 v){N->ARM9.R[i]=v;}
++u64 h_time(){return N->ARM9Timestamp>>N->ARM9ClockShift;} int h_vc(){return N->GPU.VCount;}
++void h_hook(u32 a,int m){HkMap[key(a)]=m;} void h_hookrange(u32 a,u32 b,int m){for(;a<b;a+=2)HkMap[key(a)]=m;} u32 h_cnt(u32 a){return cnt[key(a)];} u32*h_cnts(){return cnt;} void h_cntclr(){memset(cnt,0,sizeof cnt);}
++void h_cb(XCB x,WCB w){xcb=x;wcb=w;} void h_watch(u32 a,u32 b){HkLo=a;HkHi=b;}
++int h_wl(u32**p){*p=wl.data();return wl.size();} void h_wlclr(){wl.clear();}
++void h_gx(int on){HkGx=on;gx.clear();} int h_gxl(u32**p){*p=gx.data();return gx.size();}
++int h_tr(u32**p){*p=tr.data();return tr.size();} void h_trclr(){tr.clear();}
++int h_verts(int*o,int max){auto&G=N->GPU.GPU3D;int n=0;for(u32 i=0;i<G.RenderNumPolygons&&n<max-4;i++){auto*p=G.RenderPolygonRAM[i];if(!p)continue;o[n++]=-1-(int)p->NumVertices;o[n++]=p->TexParam;o[n++]=p->Attr;for(u32 j=0;j<p->NumVertices&&n<max-3;j++){o[n++]=p->Vertices[j]->FinalPosition[0];o[n++]=p->Vertices[j]->FinalPosition[1];}}return n;}
++}
+--- a/
++++ b/
+@@ -0,0 +1,4 @@
++#include "types.h"
++using melonDS::u32;
++namespace MelonDSAndroid { bool areRenderer2DDebugControlsActive(){return false;} bool areRenderer2DDebugObjectsEnabled(u32){return true;} bool areRendererDebugBgObjLogsEnabled(){return false;} bool areRendererDebugToolsEnabled(){return false;} int getRenderer2DDebugForcedMode(u32){return -1;}
++bool isRenderer2DDebugBackgroundKindEnabled(u32){return true;} bool isRenderer2DDebugBgLayerEnabled(u32,u32){return true;} bool isRenderer2DDebugBgPriorityEnabled(u32,u32){return true;} bool isRenderer2DDebugObjectFeatureEnabled(u32){return true;} bool isRenderer2DDebugObjectOrderEnabled(u32,u32){return true;} bool isRenderer2DDebugObjectPriorityEnabled(u32,u32){return true;} bool isVulkanGpu2DPerfLoggingEnabled(){return false;} }
