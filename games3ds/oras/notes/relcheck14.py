@@ -32,11 +32,10 @@ shutil.rmtree(mods, ignore_errors=True)
 shutil.copytree(os.path.join(ROOT, "games3ds", "oras", "release14", TID), os.path.join(mods, TID))
 cheats = os.path.join(save, "Azahar", "cheats")
 assert not os.path.isdir(cheats) or not os.listdir(cheats), "cheats dir not empty"
-log = os.path.join(ROOT, "out", "azahar", "azahar.log")
-logstart = os.path.getsize(log) if os.path.exists(log) else 0
-
 emu14.SAVE14 = save
 emu = emu14.new_emu14()
+log = emu._logpath
+emu.draw(False)     # nothing is drawn on the way (20 times faster); the pictures are drawn at the end
 n60 = 0
 for i in range(frames):
     emu.step("A" if i % 40 < 2 else None)
@@ -45,9 +44,12 @@ for i in range(frames):
         cros = sorted(c[:-4] for c in loaded(emu))
         print(f"{i + 1}: 60Hz {n60}/{every} ENABLE {emu.read(Q.ENABLE)} {' '.join(cros)}", flush=True)
         n60 = 0
+emu.draw(True)
+emu.run(4)
+os.makedirs(os.path.join(ROOT, "out", "oras14", "shots"), exist_ok=True)
 emu.screenshot(os.path.join(ROOT, "out", "oras14", "shots", f"rel_{mode}.png"))
+emu.draw(False)
 with open(log, errors="replace") as f:
-    f.seek(logstart)
     print("LayeredFS patched:", sum("patched file" in l for l in f))
 if mode == "continue":
     X = 0x0824A864
@@ -61,3 +63,25 @@ if mode == "continue":
               f" ENABLE {emu.read(Q.ENABLE)}")
         emu.run(20)
     print("after release of R: flag", emu.read(Q.FLAG, "u8"))
+    # a wild battle with the installed files: walk to the grass left of the save's place and up and down in it
+    import turn14
+    save_asm = turn14.cached(Q)
+    hooks = Q.layout()[1]
+    save_asm()
+    for keys, n in [("B+DOWN", 100), ("LEFT", 60)] + [("UP", 40), ("DOWN", 40)] * 25:
+        for _ in range(n):
+            emu.step(keys)
+        if "DllBattle.cro" in loaded(emu):
+            break
+    emu.run(300)
+    ours = [n for n in hooks if Q.cro_of(n) == "DllBattle.cro"]
+    there = [n for n in ours if (emu.read(hooks[n][0] - 4) == Q.branch(0xEA000000, hooks[n][0] - 4, hooks[n][2])
+                                 if Q.HOOKS[n][2] == "word" else emu.read(hooks[n][0]) == hooks[n][2])]
+    print("battle:", "DllBattle.cro" in loaded(emu), f"hooks in memory {len(there)}/{len(ours)}", "60Hz", emu.read(Q.FLAG, "u8") == 0)
+    emu.draw(True)
+    seen = set()
+    for _ in range(30):
+        emu.step(None)
+        seen.add(hash(bytes(emu.fb[0])))
+    print("new pictures in 30 VBlanks:", len(seen))
+    emu.screenshot(os.path.join(ROOT, "out", "oras14", "shots", "rel_battle.png"))

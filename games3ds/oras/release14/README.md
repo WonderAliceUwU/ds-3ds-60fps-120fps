@@ -39,10 +39,12 @@ Delete the folder `000400000011C400` from `Azahar/load/mods/`.
 ## What runs at 60
 - **Overworld**: walking, running, NPCs, the map, the sky, 3D animations, screen fades (doors,
   warps).
-- **Battles**: turns, moves, the Poke Ball send-out, HP bars and text, at the original timing.
+- **Battles**: turns, moves, the Poke Ball send-out, HP bars, experience and text, at the original timing. Fixed: the extra second of
+  waiting after every hit, and A presses lost in battle messages *(new)*.
+- **Doors**: no more flash of one picture when leaving a building *(new)*.
 - **Cutscenes** played by the game's cutscene player: the new-game intro (truck, PokeNav), leaving
   the truck and the arrival in Littleroot.
-- In the code but not checked yet: entering buildings, wild encounters, fishing, Waterfall.
+- In the code but not checked yet: fishing, Waterfall.
 - Anything not listed (for example the credits, the Hall of Fame and Soaring) stays at the original
   30 fps.
 

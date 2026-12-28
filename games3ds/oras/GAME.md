@@ -19,6 +19,25 @@ User data on the Retroid:
 - Mods: `/sdcard/Azahar/load/mods/000400000011C400/exefs/code.ips` (does not exist yet).
 
 ## Current status
+- **2026-12-28 (v1.4): four faults found by comparing with the original, fixed, release14 rebuilt. Not on the Retroid.**
+  They came to light in Pokemon Y, whose patch is built from the same parts.
+  - **80 VBlanks (1.3 s) of extra waiting after every hit**: commands 104/105 already double the HP bar's steps and GAUGE also skipped odd
+    updates. GAUGE is out. The defeated Pokemon's close-up: original about VBlank 405 after the menu, release of 12-14 about 485, now about 400.
+  - **Half of the A presses in battle messages lost**: a press lasts one update when boosted and the battle client (LCLI) skips odd ones.
+    LCLI keeps the odd update's presses for the next even one and hands them over once (`press14.py`: both parities reach the client).
+  - **One full picture of the scene flashed before the light came back after a door** (leaving Birch's lab: brightness 0, 96, 1, 1, 2...): LYT showed
+    layout frame 0.5. Animations that do not loop take the first step whole. Now 0, 1, 1, 2.
+  - **Start of the attacker's motion** (HITA/HITM, VDLY out) and the **EXP bar** (EXPA/EXPB, 26 VBlanks in the original, 24 now), HPALL and MSGB:
+    ported from Pokemon Y. With the move tried here (Flash) the old build's motion was not clearly late.
+  - Compared with `turn14.py`: a wild battle from the Poke Ball to the field (Bullet Seed, KO, EXP, two messages) and a turn with Flash plus the
+    enemy's Tackle; the patch stays 4 to 13 VBlanks ahead, about 20 when the battle closes. Leaving a building. Cold boot with only the
+    release installed (`relcheck14.py continue 2000`): 9 modules patched, field 60 Hz 250/250, wild battle 39/39 hooks, 30 new pictures in 30 VBlanks.
+  - Not checked: a press that skips a message, seen on screen (the messages of this battle cannot be skipped in the original either; a level up
+    can), level ups, trainer battles, captures, other moves. The v1.0 patch has the same LCLI and LYT hooks, so it probably loses presses and
+    flashes too; its GAUGE is right there, because v1.0's timelines are not doubled.
+  - Bench: use `emu.draw(False)` on the way (needs the prepared core); a state saved with an older patch keeps its hooks, so start
+    patch runs from an original state. swguard.dylib must be built from this branch's swguard.c: an older one never returns from
+    a faulting store and looks like a frozen game.
 - **2026-12-14: the two battle flickers the player saw on the Retroid, found and fixed on the
   bench; release rebuilt, not on the Retroid, not pushed.**
   - **Intro-start flicker = the leaf swirl at 2x.** nw::gfx particles step a fixed 1 per scene
@@ -1142,3 +1161,6 @@ User data on the Retroid:
   0x14000000-0x1C000000 found the camera's FCTL frame in one run after the heap-only scan found
   nothing. Then: watch the frame's writer, caller log `notes/lrlog14.py` (hook written before the
   first `emu.step`, the JIT keeps old blocks), xref the function.
+- **Double a duration or skip its countdown, never both, never neither.** When a timeline is doubled, list every hook that skips updates
+  below it and take out those that count something from that timeline.
+- **What runs on even updates must not read presses directly**: a press lasts one update.
