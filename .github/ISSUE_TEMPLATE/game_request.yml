@@ -1,0 +1,32 @@
+name: Game request
+description: Ask for a 60 fps, 120 fps or widescreen patch for a DS or 3DS game
+labels: [game request]
+body:
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      description: Name and region (or game ID, e.g. from the emulator's game list).
+      placeholder: New Super Mario Bros. (EU)
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [DS, 3DS]
+    validations:
+      required: true
+  - type: checkboxes
+    id: wanted
+    attributes:
+      label: What would you like?
+      options:
+        - label: 60 fps
+        - label: 120 fps
+        - label: Widescreen
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: Parts of the game that run slow, a code that half works, the emulator you use…
